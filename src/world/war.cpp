@@ -1710,6 +1710,11 @@ void eliminate_nation(world& w, const sentiment_params& p, entity_id ended, enti
     w.trades.erase(std::remove_if(w.trades.begin(), w.trades.end(),
                                   [&](const standing_trade& t) { return t.owner == ended; }),
                    w.trades.end());
+    // BL-1923: its rockets in flight and their orders go as its convoys and trades do.
+    for (auto it = w.rocket_flights.begin(); it != w.rocket_flights.end();)
+        it = it->second.nation == ended ? w.rocket_flights.erase(it) : std::next(it);
+    for (auto it = w.rocket_orders.begin(); it != w.rocket_orders.end();)
+        it = it->second.nation == ended ? w.rocket_orders.erase(it) : std::next(it);
 
     // 3b. NO THIRD PARTY STANDS AT PEACE ON THE NEW GROUND (fix round, cold review): with
     //    the ended nation's wars closed, a land unit of a nation NOT at war with the gainer

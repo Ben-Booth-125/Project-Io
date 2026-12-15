@@ -96,6 +96,7 @@
 #include "world/orbital_system.hpp"
 #include "world/resource_names.hpp" // BL-652: name the good in the unpriced-basket warning
 #include "world/supply_system.hpp"
+#include "world/trade.hpp"          // trade_crosses_bodies
 #include "world/recruits.hpp" // BL-1463: a refused Raise names the recruit pool
 
 #include <algorithm>
@@ -4654,7 +4655,8 @@ void app::render()
     // finite, not > 0 or above max_trade_points, the same market at both ends, a
     // market that no longer exists, a good trade does not carry (capacity 0, or
     // a grid good), or no acting corporation; rejected_placement when no leg
-    // reaches the destination from the source market's centre; rejected_state when the
+    // reaches the destination from the source market's centre, or the two markets are
+    // on different bodies (BL-1923: rockets carry that); rejected_state when the
     // corporation already holds max_trades_per_corp trades. The form pre-checks
     // most of these, so a refusal here is mostly a race or an edge the form let
     // through; the message names the whole set rather than guessing one. Other presses' rejections mean a race (the target
@@ -4671,7 +4673,9 @@ void app::render()
                     : (r == corp_command_result::rejected_state)
                         ? "You hold as many trades as a corporation may."
                     : (r == corp_command_result::rejected_placement)
-                        ? "Refused: no route reaches that market from here, or a warring front closes it."
+                        ? (trade_crosses_bodies(m_world, cmd.subject, cmd.counterparty)
+                               ? "Refused: goods cross between bodies by rocket, from a Launchpad."
+                               : "Refused: no route reaches that market from here, or a warring front closes it.")
                         : "Refused: it must leave a market where you hold a Marketplace or Port, "
                           "go to a different market, carry a good trade carries, and have points above 0.";
                 break;

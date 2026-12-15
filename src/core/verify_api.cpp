@@ -9934,7 +9934,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // body has no market a minimal one is created so the Solar route line renders.
     v.set_function("seed_convoy",
         [this](const std::string& src_name, const std::string& dst_name,
-               const std::string& res_name, float qty, sol::optional<float> progress_opt)
+               const std::string& res_name, float qty, sol::optional<float> progress_opt,
+               sol::optional<bool> as_rocket)
         {
             const entity_id src_body = find_body(m_world, src_name);
             const entity_id dst_body = find_body(m_world, dst_name);
@@ -9950,6 +9951,28 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 m_world.markets[mid] = mc;
                 return mid;
             };
+            // BL-1923: trade between bodies flies by rocket. `as_rocket` stages one on the
+            // hop `progress` of its path falls on, in place of the convoy.
+            if (as_rocket.value_or(false))
+            {
+                const orbital_path_result path =
+                    orbital_path(m_world, orbital_graph_params{}, {src_body, orbital_node_kind::surface},
+                                 {dst_body, orbital_node_kind::surface});
+                if (!path.ok || path.nodes.size() < 2)
+                    return;
+                const float t = std::clamp(progress_opt.value_or(0.5f), 0.0f, 0.999f);
+                const std::size_t i = static_cast<std::size_t>(t * static_cast<float>(path.nodes.size() - 1));
+                rocket_flight f;
+                f.nation    = viewing_nation(m_world);
+                f.from_body = src_body;
+                f.to_body   = dst_body;
+                f.node      = path.nodes[i];
+                f.next      = path.nodes[i + 1];
+                f.hop_days  = 1;
+                f.cargo     = { rocket_cargo{ resource_from_name(res_name), qty, ensure_market(src_body), 0.0f } };
+                m_world.rocket_flights.emplace(m_world.next_rocket_id++, std::move(f));
+                return;
+            }
             convoy_component cv{};
             cv.source_market  = ensure_market(src_body);
             cv.dest_market    = ensure_market(dst_body);

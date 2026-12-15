@@ -8,9 +8,7 @@
 #include "nation_tech.hpp"     // nation_scalar: logistics_cost (BL-1274)
 #include "orbital_system.hpp"
 #include "space_effects.hpp"    // BL-1586: the Navigation satellite's haul factor
-#include "space_convoy.hpp"     // BL-1596: inter-body trade ships as a Hauler
-#include "space_units.hpp"      // BL-1637: space_staffed_pad_on, the lane launch's pad
-#include "space_bombard.hpp"    // BL-1599: a blockaded body ships nothing between bodies
+#include "rocket_flights.hpp"   // BL-1923: cargo already flying to a market counts as on its way
 #include "stance.hpp"
 #include "sentiment_emitters.hpp" // BL-1458: trade_conducted at landing
 
@@ -574,58 +572,6 @@ void credit_arrived_convoys(world& w, int tick, std::vector<interception_record>
 
 namespace {
 
-/// Euclidean distance (AU) between two body entities at the given day tick.
-/// Uses the tick-pure angle (orbital_angle_at_tick), never the frame-advanced
-/// orbital_angle_rad — this feeds source selection, dispatch pricing and convoy
-/// speed inside the econ tick, which must not depend on frame rate (BL-354).
-/// Moons are approximated at their parent's position.
-float body_distance_au(const world& w, entity_id a, entity_id b, int day_tick)
-{
-    if (a == b)
-        return 0.0f;
-
-    auto pos = [&](entity_id id) -> std::pair<float, float> {
-        const auto it = w.bodies.find(id);
-        if (it == w.bodies.end())
-            return {0.0f, 0.0f};
-        const body_component& bc = it->second;
-        const float r = bc.orbital_radius_au;
-        const float theta = orbital_angle_at_tick(bc, day_tick);
-        return { r * std::cos(theta), r * std::sin(theta) };
-    };
-
-    const auto [ax, ay] = pos(a);
-    const auto [bx, by] = pos(b);
-    const float dx = ax - bx;
-    const float dy = ay - by;
-    return std::sqrt(dx * dx + dy * dy);
-}
-
-} // namespace
-
-/// True if `owner` has a launchpad building whose tile is on `body`.
-/// BL-1402: any owner — a corporation's `assets` or a nation's `state_assets`.
-bool owner_has_launchpad_on(const world& w, entity_id owner, entity_id body)
-{
-    const std::vector<entity_id>* assets = assets_of(w, owner);
-    if (assets == nullptr)
-        return false;
-    for (entity_id asset : *assets)
-    {
-        const auto bit = w.buildings.find(asset);
-        if (bit == w.buildings.end())
-            continue;
-        if (bit->second.type != building_type::launchpad)
-            continue;
-        const auto tit = w.tiles.find(bit->second.tile);
-        if (tit != w.tiles.end() && tit->second.body == body)
-            return true;
-    }
-    return false;
-}
-
-namespace {
-
 /// Fraction in [0, cap] to discount one leg's haul cost by — summed over the
 /// population-centre (scale-weighted) and hub (flat) tiles the leg crosses, capped.
 /// Deterministic: a pure function of the tiles and the node sets.
@@ -1024,26 +970,6 @@ convoy_leg finish_route(const intra_route& route, float qty, float handling,
     return leg;
 }
 
-/// The space lane's priced tail: cost = rate x distance x qty x (1 - discount), the
-/// discount always 0 off the surface.
-convoy_leg finish_leg(convoy_mode mode, float unit_cost, float dist, float qty,
-                      float node_discount, int travel_ticks)
-{
-    convoy_leg leg;
-    const float cost = unit_cost * dist * qty * (1.0f - node_discount);
-    // A cost that is not a finite, non-negative number is not a price. Reached
-    // by an absurd (but finite) quantity overflowing the product; refused here
-    // rather than debited, since `balance -= inf` is unrecoverable.
-    if (!std::isfinite(cost) || cost < 0.0f)
-        return leg;
-
-    leg.viable       = true;
-    leg.mode         = mode;
-    leg.cost         = cost;
-    leg.travel_ticks = travel_ticks < 1 ? 1 : travel_ticks;
-    return leg;
-}
-
 /// The intra-body market-to-market leg, with @p haul mapping its HAUL part
 /// (finish_route). `price_market_leg` passes the identity; a corporation's trade
 /// passes its home nation's logistics_cost modifiers (BL-1274), so both price
@@ -1061,7 +987,7 @@ convoy_leg market_leg_with_haul(world& w, const recipe_registry& reg,
         return convoy_leg{};
     const entity_id body = sit->second.body;
     if (body == null_entity || dit->second.body != body)
-        return convoy_leg{}; // same body only: a space lane is the trader's (pad, propellant)
+        return convoy_leg{}; // same body only: rockets carry the rest (BL-1923)
     // The haul leaves from the market's own centre — where the shelf stands.
     // Unanchored: no road to leave by. BL-1186: the same router every leg takes
     // (route_intra_body), so a pair this answers viable for is one a convoy can
@@ -1080,32 +1006,6 @@ convoy_leg market_leg_with_haul(world& w, const recipe_registry& reg,
 // ---------------------------------------------------------------------------
 // The shared dispatch (BL-452) — see supply_system.hpp for why it is shared.
 // ---------------------------------------------------------------------------
-
-float lane_launch_boost()
-{
-    float n = 0.0f;
-    for (const float v : launch_draw_per_convoy())
-        n += v;
-    return n;
-}
-
-const std::array<float, resource_count>& launch_draw_per_convoy()
-{
-    // PRODUCTION.md § Launchpad specifies the cost *per launch*, not per tonne
-    // or per AU. One authored round unit of propellant, in the same magnitude
-    // family as the recipe batches (scripts/recipes.lua): two batches of the
-    // atmosphere route, or three of the airless one, buys a launch.
-    //
-    // A vector rather than a scalar so the pass DECLARES what it draws — see
-    // the header for why BL-648 needs that. Pure, immutable, computed once;
-    // nothing here reads world state, so it cannot vary between replays.
-    static const std::array<float, resource_count> draw = [] {
-        std::array<float, resource_count> d{};
-        d[static_cast<std::size_t>(resource_type::propellant)] = 1.0f;
-        return d;
-    }();
-    return draw;
-}
 
 logistics_nodes collect_logistics_nodes(const world& w)
 {
@@ -1219,64 +1119,7 @@ convoy_leg price_trade_leg(world& w, const recipe_registry& reg,
         return leg;
     }
 
-    // Inter-body (TRADE.md § A trade, "Between bodies"): the space lane,
-    // launchpad-gated — the trader must hold a pad on the source body.
-    // BL-1402 (NATIONS.md § What a nation owns): a corporation's pad or a
-    // nation's state one; a nation holding no pad still keeps its trade on the body.
-    if (!owner_has_launchpad_on(w, corp_id, src_body))
-        return leg;
-    // BL-1599 (SPACE_FLEETS.md § Blockade): a blockaded body's space trade stops - no
-    // Hauler and no straight-line lane loads at a blockaded source or unloads at a
-    // blockaded destination. False at once in a world with no space units.
-    if (space_trade_blockaded(w, home, src_market, dest_market_id))
-        return leg;
-    // BL-1596 (SPACE_FLEETS.md § Space convoys): A SPACE CONVOY IS A HAULER. A nation
-    // holding a live Hauler design ships its inter-body trade as one: a Hauler readied
-    // in the source's low orbit (an idle one refuelled over the pad, else one raised
-    // there, paying the climb), the cargo lifted at the source body's climb cost and
-    // set down at the destination's, flown hop by hop along the cheapest path. The
-    // cost is that physical space side per unit the Hauler can carry; the straight-
-    // line lane below stays the lane of a trader holding no Hauler design.
-    if (space_haul_eligible(w, corp_id, home))
-    {
-        if (!nation_mechanic(w, home, "space_dispatch"))
-            return leg;
-        const space_haul_quote q = quote_space_haul(w, reg.space_units(), home, src_market, dest_market_id);
-        if (!q.viable)
-            return leg;
-        const float send = std::min(qty, q.cap);
-        const float cost = q.cost_for(send) * (qty / send);
-        if (!std::isfinite(cost) || cost < 0.0f)
-            return leg;
-        leg.viable       = true;
-        leg.mode         = convoy_mode::space;
-        leg.hauler       = true;
-        leg.cost         = cost;
-        leg.travel_ticks = std::max(1, travel_ticks_for_days(q.days));
-        return leg;
-    }
-    // BL-308 / BL-1637 (SPACE_ASSETS.md § Boost): the launch climbs through the
-    // trader's own staffed pad on the source body and SPENDS ITS BOOST -
-    // `launch_draw_per_convoy()`, summed, in boost. A pad holding less shuts the lane
-    // exactly as if no pad existed. Nothing is bought off a shelf for it.
-    if (!(space_pad_boost(w, space_staffed_pad_on(w, corp_id, src_body)) >= lane_launch_boost()))
-        return leg;
-    // ROCKETRY GATES LAUNCH (Ben, 2026-10-10; ERAS.md § Era 2 -> Era 3 gate,
-    // "Rocketry research purchased"): the pad operates only for a corp whose
-    // home nation holds Rocketry's `space_dispatch` mechanic.
-    if (!nation_mechanic(w, home, "space_dispatch"))
-        return leg;
-    // BL-354: evaluated at the tick-pure angle, so sourcing, pricing and
-    // convoy speed are a pure function of tick, never of frame rate.
-    const float dist      = body_distance_au(w, src_body, dest_body, w.current_day_tick);
-    const float unit_cost = reg.logistics_cost(convoy_mode::space);
-    // The space lane keeps its own calibration — roughly one econ tick per AU.
-    const int travel_ticks = (dist > 1.0f) ? static_cast<int>(dist + 0.999f) : 1;
-    // A space lane is all haul (no port handling): BL-1274's modifiers take the whole cost.
-    convoy_leg space = finish_leg(convoy_mode::space, unit_cost, dist, qty, 0.0f, travel_ticks);
-    if (space.viable)
-        space.cost = nation_haul(space.cost);
-    return space;
+    return leg; // between bodies: rockets carry it (BL-1923, rocket_flights.hpp)
 }
 
 convoy_leg price_market_leg(world& w, const recipe_registry& reg,
@@ -1323,75 +1166,6 @@ float market_lp_left(const lp_tick& lp, entity_id market_id)
     return lp_trade_left(lp, market_id);
 }
 
-namespace {
-
-/// BL-1596: a Hauler leg's shipment (SPACE_FLEETS.md § Space convoys; the steps of
-/// SUPPLY.md § A shipment, with the launch made physical). Re-quoted here, so a
-/// leg priced earlier this tick ships on today's shelves. All-or-nothing: false,
-/// nothing written, when the trip is not viable, the shelf leaves no cargo, or the
-/// trader cannot cover the space side now plus the cargo at the clear.
-bool commit_hauler_shipment(world& w, const recipe_registry& reg, economy_report& report,
-                            entity_id nation, entity_id src_market, entity_id dest_market_id,
-                            std::size_t ri, float qty, float* purse,
-                            float* out_sent, float* io_committed)
-{
-    const space_unit_params& p = reg.space_units();
-    const space_haul_quote q = quote_space_haul(w, p, nation, src_market, dest_market_id);
-    if (!q.viable)
-        return false;
-    market_component& src = w.markets.at(src_market);
-    const std::size_t pr = static_cast<std::size_t>(resource_type::propellant);
-    const entity_id pad_market = space_market_on_body(w, w.buildings.at(q.pad).tile, src.body);
-    // The space lot comes off the pad's shelf; where that is this shelf, the launch's
-    // goods come off first and the cargo has what is left. BL-1637: the climbs are
-    // the pad's boost, not the shelf's (q.cap already holds the lift to the boost).
-    float avail = std::max(0.0f, src.inventory[ri]);
-    if (pad_market == src_market)
-        avail -= q.fixed[ri];
-    (void)pr;
-    const float send = std::min({qty, q.cap, avail});
-    if (!(send > 0.0f) || !std::isfinite(send))
-        return false;
-    const float purchase = send * posted_price(src, ri);
-    const float now      = q.credits_now();
-    const float already  = (io_committed != nullptr) ? *io_committed : 0.0f;
-    if (!std::isfinite(purchase) || !std::isfinite(now) || !(*purse - already >= now + purchase))
-        return false;
-
-    float spent = 0.0f;
-    const entity_id unit = launch_space_haul(w, p, q, nation, ri, send, &spent);
-    if (unit == null_entity)
-        return false; // refused whole: nothing written
-
-    // The cargo: bought off the shelf as any trade's is, billed by the clear.
-    src.inventory[ri] = std::max(0.0f, src.inventory[ri] - send);
-    report.purchases[std::make_pair(nation, src_market)][ri] += send;
-    report.wants[std::make_pair(nation, src_market)][ri]     += send;
-
-    convoy_component c;
-    c.id             = w.allocate_convoy_id();
-    c.source_market  = src_market;
-    c.dest_market    = dest_market_id;
-    c.mode           = convoy_mode::space;
-    c.cargo_resource = static_cast<resource_type>(ri);
-    c.cargo_qty      = send;
-    c.progress       = 0.0f;
-    c.speed          = 0.0f; // it rides the Hauler: released arrived when the Hauler unloads
-    c.corp           = nation;
-    c.arrived        = false;
-    c.held           = false;
-    c.cost_paid      = spent;
-    w.convoys.push_back(c);
-    attach_space_haul(w, q, unit, nation, ri, send, c.id);
-    if (out_sent)
-        *out_sent = send;
-    if (io_committed)
-        *io_committed += purchase;
-    return true;
-}
-
-} // namespace
-
 bool commit_trade_shipment(world& w, const recipe_registry& reg, economy_report& report,
                            entity_id corp_id, entity_id src_market, entity_id dest_market_id,
                            std::size_t ri, float qty, const convoy_leg& leg,
@@ -1420,21 +1194,9 @@ bool commit_trade_shipment(world& w, const recipe_registry& reg, economy_report&
     // TRADE.md § A trade, step 1: IT BUYS at the source shelf, at its posted
     // price, as any buyer does — under the fair-price ceiling (Ben, 2026-10-10).
     // A shelf the ceiling refuses sells nothing; a short shelf sells what it
-    // holds. BL-1637: a space launch spends the pad's boost, not the shelf.
+    // holds.
     if (!shelf_admits(src, ri, res_mult, /*off_buys=*/true))
         return false;
-    // BL-1596: a Hauler leg buys its launch physically (space_convoy.hpp).
-    if (leg.mode == convoy_mode::space && leg.hauler)
-        return commit_hauler_shipment(w, reg, report, corp_id, src_market, dest_market_id, ri, qty, purse,
-                                      out_sent, io_committed);
-    // BL-1637: the straight-line lane's launch spends the trader's pad's boost.
-    entity_id lane_pad = null_entity;
-    if (leg.mode == convoy_mode::space)
-    {
-        lane_pad = space_staffed_pad_on(w, corp_id, src.body);
-        if (!(space_pad_boost(w, lane_pad) >= lane_launch_boost()))
-            return false;
-    }
     const float on_shelf = std::max(0.0f, src.inventory[ri]);
     float send = std::min(qty, on_shelf);
     if (!(send > 0.0f))
@@ -1468,10 +1230,6 @@ bool commit_trade_shipment(world& w, const recipe_registry& reg, economy_report&
     src.inventory[ri] = std::max(0.0f, src.inventory[ri] - send);
     report.purchases[std::make_pair(corp_id, src_market)][ri] += send;
     report.wants[std::make_pair(corp_id, src_market)][ri]     += send;
-    // BL-308 / BL-1637: the launch, once per launch, off the pad's boost.
-    if (leg.mode == convoy_mode::space)
-        space_spend_boost(w, lane_pad, lane_launch_boost()); // checked above
-
     // TRADE.md § A trade, step 2: IT PAYS THE HAUL, and the goods travel as a
     // convoy for the leg's travel time (SUPPLY.md).
     *purse -= haul;
@@ -1633,6 +1391,9 @@ float trade_pending(const world& w, entity_id dest, std::size_t r)
     for (const convoy_component& c : w.convoys)
         if (c.dest_market == dest && static_cast<std::size_t>(c.cargo_resource) == r)
             pending += c.cargo_qty;
+    // Plus what is flying there by rocket (BL-1923).
+    if (!w.rocket_flights.empty())
+        pending += rocket_cargo_bound_for(w, dest, r);
     // Plus this tick's landings on `dest` — production and arrivals, which
     // list at the next clear. A std::map: ascending owner, a fixed order.
     for (const auto& [key, landed] : w.landed_this_tick)

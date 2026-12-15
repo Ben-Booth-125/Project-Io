@@ -18,7 +18,7 @@
 #include "offworld_base.hpp"   // BL-1608: the base's colonists, kit and capital
 #include "space_battle.hpp"    // BL-1608: space_hostile
 #include "space_bombard.hpp"   // BL-1608: blockade, the bombard verb and pick
-#include "space_convoy.hpp"    // BL-1608: load_space_cargo (the base kit)
+#include "space_convoy.hpp"    // space_haul: a landed Lander's kit
 #include "space_units.hpp"     // BL-1608: designs, raises, moves, refuel
 #include "survey_system.hpp"   // BL-1608: what a nation has mapped and prospected
 #include "unit_designs.hpp"     // BL-1533: ship_kit_item_by_id
@@ -2315,51 +2315,6 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
                 return take(far_space_action::embark);
             }
         }
-        // c. LOAD the kit
-        if (programme && at_home_low && st.cargo > 0.0f && kit < bp.kit_qty)
-        {
-            const float qty = bp.kit_qty - kit;
-            const auto hit = w.space_hauls.find(id);
-            const bool other = hit != w.space_hauls.end() && hit->second.cargo_res != bp.kit_res;
-            // The kit is bought only for a trip a full tank can fly laden.
-            space_unit laden = u;
-            laden.cargo += qty;
-            laden.propellant = st.tank;
-            if (!other && u.cargo + qty <= st.cargo && target != null_entity && !far_move_paid(w, laden, target_surface))
-            {
-                note(far_space_block::no_dv);
-                continue;
-            }
-            if (!other && u.cargo + qty <= st.cargo)
-            {
-                const entity_id pad = space_staffed_pad_on(w, nation, home);
-                if (pad == null_entity)
-                {
-                    note(far_space_block::no_pad);
-                    continue;
-                }
-                const entity_id market = space_market_on_body(w, w.buildings.at(pad).tile, home);
-                // BL-1637: the kit off the shelf; its lift off the pad's boost.
-                std::array<float, resource_count> lot{};
-                lot[static_cast<std::size_t>(bp.kit_res)] += qty;
-                float c = 0.0f;
-                if (market == null_entity || !space_quote_lot(w, sup, market, lot, &c))
-                    note(far_space_block::shelf_short);
-                else if (!(space_pad_boost(w, pad) >= space_climb_boost(w, sup, home, qty)))
-                    note(far_space_block::boost_short);
-                else if (!space_reserve_admits(w, nation, p, c, 0.0f))
-                    note(far_space_block::reserve);
-                else
-                {
-                    pick.unit  = id;
-                    pick.count = static_cast<int32_t>(std::ceil(qty));
-                    pick.cost  = c;
-                    pick.from  = u.node;
-                    return take(far_space_action::load_kit);
-                }
-                continue;
-            }
-        }
         // d. MOVE to the target's surface: carrying what a base needs, or to prospect.
         const bool carrying = aboard > 0 || kit >= bp.kit_qty;
         if (at_home_low && (programme ? carrying : true))
@@ -2493,17 +2448,6 @@ int run_nation_far_space_ai(world& w, const recipe_registry& reg, std::vector<fa
             case far_space_action::refuel:
             {
                 const space_unit_op op = refuel_space_unit(w, sup, reg.stations(), n, pick.unit);
-                pick.result = static_cast<uint8_t>(op.result);
-                ok = op.result == space_unit_result::ok;
-                if (ok)
-                    pick.cost = op.credits;
-                break;
-            }
-            case far_space_action::load_kit:
-            {
-                const offworld_base_params bp;
-                const space_unit_op op = load_space_cargo(w, sup, n, pick.unit, static_cast<std::size_t>(bp.kit_res),
-                                                          bp.kit_qty - unit_kit_aboard(w, bp, pick.unit));
                 pick.result = static_cast<uint8_t>(op.result);
                 ok = op.result == space_unit_result::ok;
                 if (ok)

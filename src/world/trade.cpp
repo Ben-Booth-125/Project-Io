@@ -2,6 +2,7 @@
 
 #include "embargo.hpp"         // BL-1418: embargo_refuses (ranking and dispatch skip a closed border)
 #include "market_clearing.hpp" // market_for_tile, shelf_admits, posted_price
+#include "rocket_flights.hpp"  // BL-1923: trade between bodies
 #include "supply_system.hpp"   // price_trade_leg, commit_trade_shipment, trade_room
 
 #include <algorithm>
@@ -141,6 +142,12 @@ std::vector<entity_id> corp_trade_markets(const world& w, entity_id corp)
     return out;
 }
 
+bool trade_crosses_bodies(const world& w, entity_id from_market, entity_id to_market)
+{
+    const auto a = w.markets.find(from_market), b = w.markets.find(to_market);
+    return a != w.markets.end() && b != w.markets.end() && a->second.body != b->second.body;
+}
+
 bool trade_is_valid(const world& w, const recipe_registry& reg, const standing_trade& t)
 {
     const std::size_t r = static_cast<std::size_t>(t.resource);
@@ -152,6 +159,10 @@ bool trade_is_valid(const world& w, const recipe_registry& reg, const standing_t
     if (t.from_market == t.to_market)
         return false;
     if (w.markets.find(t.from_market) == w.markets.end() || w.markets.find(t.to_market) == w.markets.end())
+        return false;
+    // BL-1923 (TRADE.md § Trade between bodies: rockets): trade points move goods within one
+    // body; between bodies the player sets a rocket order.
+    if (trade_crosses_bodies(w, t.from_market, t.to_market))
         return false;
     if (reg.grid_goods().grid(r) || !(reg.trade().capacity[r] > 0.0f))
         return false;
@@ -185,31 +196,28 @@ float trade_haul_per_unit(world& w, const recipe_registry& reg, const logistics_
         const lp_haul_quote q = lp_quote_trade(w, trade_lp_routes(w, reg, memo), owner, a, b);
         return q.reachable ? q.per_weight : std::nanf("");
     };
-    if (ma.body == mb.body)
+    if (ma.body != mb.body)
+        return std::nanf(""); // BL-1923: rockets carry that
+    // BL-1505: a trader at war is not priced on the neutral road it cannot fly.
+    if (const entity_id party = lane_party(w, corp); party != null_entity)
     {
-        // BL-1505: a trader at war is not priced on the neutral road it cannot fly.
-        if (const entity_id party = lane_party(w, corp); party != null_entity)
+        const auto key = std::make_tuple(party, a, b);
+        auto it = memo.at_war.find(key);
+        if (it == memo.at_war.end())
         {
-            const auto key = std::make_tuple(party, a, b);
-            auto it = memo.at_war.find(key);
-            if (it == memo.at_war.end())
-            {
-                const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, party, &trade_lp_routes(w, reg, memo));
-                it = memo.at_war.emplace(key, leg.viable ? bill_per_weight(party) : std::nanf("")).first;
-            }
-            return it->second * hw;
-        }
-        const auto key = std::make_pair(a, b);
-        auto it = memo.intra.find(key);
-        if (it == memo.intra.end())
-        {
-            const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, null_entity, &trade_lp_routes(w, reg, memo));
-            it = memo.intra.emplace(key, leg.viable ? bill_per_weight(null_entity) : std::nanf("")).first;
+            const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, party, &trade_lp_routes(w, reg, memo));
+            it = memo.at_war.emplace(key, leg.viable ? bill_per_weight(party) : std::nanf("")).first;
         }
         return it->second * hw;
     }
-    const convoy_leg leg = price_trade_leg(w, reg, nodes, corp, a, b, ri, 1.0f, &trade_lp_routes(w, reg, memo));
-    return leg.viable ? leg.cost : std::nanf("");
+    const auto key = std::make_pair(a, b);
+    auto it = memo.intra.find(key);
+    if (it == memo.intra.end())
+    {
+        const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, null_entity, &trade_lp_routes(w, reg, memo));
+        it = memo.intra.emplace(key, leg.viable ? bill_per_weight(null_entity) : std::nanf("")).first;
+    }
+    return it->second * hw;
 }
 
 void rank_trade_routes(world& w, const recipe_registry& reg, const logistics_nodes& nodes,
@@ -223,8 +231,8 @@ void rank_trade_routes(world& w, const recipe_registry& reg, const logistics_nod
     const float margin   = reg.dispatch_margin();
     // Ben, 2026-10-10 (NR-1018): reach runs from market centre to market
     // centre — every market a leg reaches from the source's centre is a
-    // destination (the leg prices and gates it: same body, overland or by
-    // Ports; another body, the trader's pad and propellant). Ascending id.
+    // destination (the leg prices and gates it: overland or by Ports), on the
+    // source's own body (BL-1923: rockets carry the rest). Ascending id.
     std::vector<entity_id> dests;
     dests.reserve(w.markets.size());
     for (const auto& [mid, mc] : w.markets)
@@ -247,7 +255,7 @@ void rank_trade_routes(world& w, const recipe_registry& reg, const logistics_nod
                 continue;
             for (const entity_id b : dests)
             {
-                if (b == a)
+                if (b == a || w.markets.at(b).body != ma.body)
                     continue;
                 // BL-1418: a market whose nation embargoes this trader is no
                 // destination at all — auto trade and the scorer's pins skip it.
@@ -332,6 +340,10 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
         return it == extra_tf.end() ? nullptr : &it->second;
     };
 
+    // Purchases each trader has committed this pass (billed at the clear):
+    // the solvency gate weighs its balance less these (cold review).
+    std::map<entity_id, float> committed;
+
     if (!points.empty())
     {
         const logistics_nodes nodes = collect_logistics_nodes(w);
@@ -342,9 +354,6 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
 
         // Ship up to `units` of good `ri` from `a` to `b` for `corp`. Returns
         // the units actually sent.
-        // Purchases each trader has committed this pass (billed at the clear):
-        // the solvency gate weighs its balance less these (cold review).
-        std::map<entity_id, float> committed;
         auto ship = [&](entity_id corp, entity_id a, entity_id b, std::size_t ri, float units,
                         bool is_auto) -> float {
             if (!(units > 0.0f) || !std::isfinite(units))
@@ -496,6 +505,24 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
                 out.points_spent += used;
             }
         }
+    }
+
+    // BL-1923 (TRADE.md § Trade between bodies: rockets): the month's launches, after every
+    // same-body trade has taken its goods and credits. Its goods board at the far price of
+    // the day, as any shipment is recorded.
+    {
+        std::vector<rocket_trip_quote> flown;
+        out.rocket_launches = run_rocket_launches(w, reg, report, committed, &flown);
+        for (const rocket_trip_quote& q : flown)
+            if (trade_flow_pass* f = flow_of(q.nation))
+                for (const rocket_cargo& g : q.load.goods)
+                {
+                    const std::size_t ri = static_cast<std::size_t>(g.resource);
+                    f->shipments.push_back({q.from_market, q.to_market, static_cast<std::uint16_t>(ri), g.qty,
+                                            dispatch_market_price(w.markets.at(q.to_market), ri), convoy_mode::space,
+                                            null_entity, null_entity, null_entity, null_entity, null_entity});
+                    f->best[std::make_pair(q.to_market, static_cast<std::uint16_t>(ri))] = trade_refusal::sent;
+                }
     }
 
     // What each market's anchor still admits once the pass is done — the

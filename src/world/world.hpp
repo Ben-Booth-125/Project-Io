@@ -1303,9 +1303,10 @@ struct world
     /// `body_survey_knowledge`; survey_system.hpp § Mapping, then prospecting).
     /// SERIALISED (world_save.cpp, the BL-1600 section) and hashed when non-empty.
     std::map<std::pair<entity_id, entity_id>, body_survey_knowledge> survey_knowledge;
-    /// BL-1596 — the cargo aboard each space unit carrying any, and each trade
-    /// Hauler's trip, keyed by the unit's id (space_convoy.hpp; SPACE_FLEETS.md
-    /// § Space convoys). SERIALISED (world_save.hpp's BL-1596 block), hashed when non-empty.
+    /// The kit held aboard a landed Lander, keyed by the unit's id (space_convoy.hpp): what
+    /// is left of the Hauler's cargo store (BL-1923), read by the founding alone
+    /// (offworld_base.cpp). NOTHING IN THE GAME WRITES IT. Neither saved nor hashed: an old
+    /// stream's records are dropped as they are read (world_save.hpp, the v87 paragraph).
     std::map<entity_id, space_haul> space_hauls;
     /// BL-1920 - every rocket in flight and every standing rocket order, keyed by an id
     /// drawn from `next_rocket_id` (rocket_trade.hpp; TRADE.md § Trade between bodies:

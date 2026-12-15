@@ -612,8 +612,8 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
                         units[2], units[3], units[4], colonists, bombard, bases,
                         fb != far_block.end() ? fb->second : -1);
         }
-        std::printf("[space-far] %d total designs=%d units=%d bases=%d battles=%zu hauls=%zu\n", year, far_designs,
-                    far_units, far_bases, w.space_battles.size(), w.space_hauls.size());
+        std::printf("[space-far] %d total designs=%d units=%d bases=%d battles=%zu rockets_in_flight=%zu\n", year, far_designs,
+                    far_units, far_bases, w.space_battles.size(), w.rocket_flights.size());
         std::fflush(stdout);
     };
 

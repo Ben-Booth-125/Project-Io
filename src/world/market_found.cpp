@@ -211,12 +211,8 @@ corp_command_result close_market_check(const world& w, entity_id nation, entity_
         if (mid != market && mc.body == mit->second.body) { other = true; break; }
     if (!other)
         return corp_command_result::rejected_state; // the body's tiles would route nowhere
-    for (const auto& [uid, h] : w.space_hauls)
-    {
-        (void)uid;
-        if (h.src_market == market || h.dest_market == market)
-            return corp_command_result::rejected_state; // a hauler's record must name it
-    }
+    // A rocket in flight names its pads, and lands on the market they stand in that day
+    // (rocket_flights.hpp), so it keeps no market open. Cargo already down does.
     for (const convoy_component& c : w.convoys)
         if (c.mode == convoy_mode::space && (c.source_market == market || c.dest_market == market))
             return corp_command_result::rejected_state;

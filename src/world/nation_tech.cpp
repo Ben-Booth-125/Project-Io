@@ -430,9 +430,8 @@ constexpr modifier_subject k_read_subjects[] = {
 };
 
 /// Mechanic keys with a reader: the Digitisation tree's space keys
-/// (space_tech_keys.hpp, `space_keys::near_space`; BL-1592). `space_dispatch`
-/// (Rocketry, Ben 2026-10-10) is read by price_convoy_leg's inter-body branch
-/// through `nation_mechanic`; every other near-space key is read through
+/// (space_tech_keys.hpp, `space_keys::near_space`; BL-1592), `space_dispatch`
+/// (Rocketry) among them, are read through
 /// `nation_has_mechanic` by the space layer that launches, fits or builds the
 /// thing it names (SPACE_ASSETS.md). tech_tree_store.js --check holds the list
 /// to the store's mechanic keys both ways.

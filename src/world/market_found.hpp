@@ -124,8 +124,8 @@ corp_command_result found_market_check(const world& w, entity_id nation, entity_
 /// (rejected_not_owner — an unanchored market is nobody's); it is not a major's
 /// capital market (rejected_state); it is not the last standing market on its
 /// body, which would leave the body's tiles routed nowhere (rejected_state); no
-/// space haul and no space convoy names it, since a hauler's record must name a
-/// standing market (rejected_state).
+/// space convoy names it: a rocket's cargo is down there, waiting for the clear to
+/// sell it (rejected_state).
 corp_command_result close_market_check(const world& w, entity_id nation, entity_id market);
 
 /// What one `close_market` did.

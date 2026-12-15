@@ -1438,27 +1438,6 @@ uint64_t world::state_hash(int tick) const
                     fnv1a_u32(h, pid);
             }
         }
-        // BL-1596: the cargo aboard and the trade Haulers' trips — folded only when
-        // any is held, so a world without them hashes as before.
-        if (!space_hauls.empty())
-        {
-            fnv1a_u32(h, 0x5F18u); // tag
-            fnv1a_u32(h, static_cast<uint32_t>(space_hauls.size()));
-            for (const auto& [uid, sh] : space_hauls)
-            {
-                fnv1a_u32(h, uid);
-                fnv1a_u32(h, sh.owner);
-                fnv1a_u32(h, static_cast<uint32_t>(sh.phase));
-                fnv1a_u32(h, static_cast<uint32_t>(sh.cargo_res));
-                fnv1a_u32(h, sh.src_market);
-                fnv1a_u32(h, sh.convoy);
-                fnv1a_u32(h, sh.dest_market);
-                fnv1a_u32(h, sh.target.body);
-                fnv1a_u32(h, static_cast<uint32_t>(sh.target.kind));
-                fnv1a_u32(h, sh.home.body);
-                fnv1a_u32(h, static_cast<uint32_t>(sh.home.kind));
-            }
-        }
         // BL-1920: the pads' rockets and settings, the flights and the orders - folded only
         // when any is held, so a world without them hashes as before.
         {
@@ -1489,6 +1468,7 @@ uint64_t world::state_hash(int tick) const
                     fnv1a_u32(h, o.to_pad);
                     fnv1a_u32(h, static_cast<uint32_t>(o.resource));
                     fnv1a_f32(h, o.qty);
+                    fnv1a_f32(h, o.sent);
                 }
                 fnv1a_u32(h, static_cast<uint32_t>(rocket_flights.size()));
                 for (const auto& [id, f] : rocket_flights)

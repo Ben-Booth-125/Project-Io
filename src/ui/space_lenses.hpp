@@ -19,11 +19,10 @@
 // the canvas at a glance, and names what it shows in a caption at the canvas's
 // left edge. The roster (Ben, 2026-12-03; BL-1808, space lens roster) is two:
 //
-//   Supply routes the player's space convoys (Haulers carrying a trade): the lane
-//                 each flies, ringed hull, cargo tag. On Solar the land and sea
-//                 convoys between bodies too, each with its progress dot, and the
-//                 player's standing lanes weighted by traffic. Convoys and lanes
-//                 draw on the space rungs under this lens only.
+//   Supply routes the player's rockets in flight: the lane each flies, a mark on its
+//                 hop, a cargo tag. On Solar the player's standing lanes too,
+//                 weighted by traffic. Both draw on the space rungs under this
+//                 lens only.
 //   Survey        every body with ground washed by the player's mapped and
 //                 prospected shares, tagged with them; the home world known whole.
 //

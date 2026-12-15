@@ -7,7 +7,6 @@
 #include "orbital_graph.hpp"
 #include "space_battle.hpp"  // BL-1597: an engaged unit's move is a withdrawal
 #include "space_assets.hpp"    // space_home_body_of, k_space_quarters_to_loss_ceiling
-#include "space_convoy.hpp"     // BL-1596: run_space_convoy_day, prune_space_hauls
 #include "space_bombard.hpp"    // BL-1599: space_blockaded, prune_space_bombard_orders
 #include "space_tech_keys.hpp"
 #include "world.hpp"
@@ -1055,9 +1054,6 @@ void run_space_unit_day(world& w, const space_unit_params& p, const station_para
         u.hull_points = std::min(max_hp, u.hull_points + add);
         r.repaired += add;
     }
-    // BL-1596 (SPACE_FLEETS.md § Space convoys): the convoys fly on the same day, after
-    // the arrivals above; an empty store does nothing.
-    run_space_convoy_day(w, p, stp, &r.convoy);
     run_space_raise_day(w, r); // BL-1828: after the day's flying, so a hull joins at rest
     if (out != nullptr)
         *out = r;
@@ -1106,9 +1102,7 @@ void run_space_unit_quarter(world& w, const space_unit_params& p, const station_
         ++it;
     }
 
-    // BL-1596: a hauler lost above takes its cargo (and any trade riding it) with it.
-    prune_space_hauls(w);
-    prune_space_bombard_orders(w); // BL-1599: and its standing bombard order
+    prune_space_bombard_orders(w); // BL-1599: a lost unit takes its standing bombard order with it
 
     // 2. Depot stock: a station gone takes its stock with it.
     for (auto it = w.station_depot_stock.begin(); it != w.station_depot_stock.end();)

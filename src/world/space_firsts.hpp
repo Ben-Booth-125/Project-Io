@@ -30,8 +30,8 @@ struct research_params;
 //   crew_on_moon  a crewed mission in place on a moon's surface, or a space unit
 //                 with crew aboard landed on a moon
 //   offworld_base an off-world base whose tile the nation holds
-//   space_convoy  a Hauler that has delivered a trade's cargo to a market on
-//                 another body (its haul RETURNING from a destination market)
+//   space_convoy  a rocket that has landed cargo at a market on another body
+//                 (the cargo stands there as an arrived space convoy)
 //
 // TIES: two nations meeting one first in the same pass (the same day) — the
 // lowest nation id takes it (ERAS.md § Firsts). A deed met later is not a first.

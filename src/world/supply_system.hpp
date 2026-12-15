@@ -168,7 +168,7 @@ float dispatch_absorbable(const world& w, const recipe_registry& reg, entity_id 
                           std::size_t r, float landed_cost);
 
 /// Supply already on its way into `dest`'s next clear: EVERY owner's cargo
-/// bound there (held convoys included) plus this tick's landings on it.
+/// bound there (held convoys and rockets in flight included) plus this tick's landings on it.
 float trade_pending(const world& w, entity_id dest, std::size_t r);
 
 /// max(0, absorbable - pending): what one more shipment into `dest` may carry
@@ -203,22 +203,15 @@ logistics_nodes collect_logistics_nodes(const world& w);
 /// econ ticks.
 struct convoy_leg
 {
-    /// False when the lane cannot be run at all — no reachable path, no
-    /// launchpad on the source body, no propellant on its shelf to launch with,
-    /// or a cost that is not a finite number. Nothing was mutated.
+    /// False when the lane cannot be run at all — no reachable path, two markets on
+    /// different bodies, or a cost that is not a finite number. Nothing was mutated.
     bool        viable       = false;
     convoy_mode mode         = convoy_mode::land;
-    /// BL-1596 (SPACE_FLEETS.md § Space convoys): a space leg flown by a Hauler — the
-    /// trader is a nation holding a live Hauler design. Its cost is the physical
-    /// space side (the hull readied, the cargo's lift and descent propellant) per
-    /// unit of the cargo the Hauler can carry, and `commit_trade_shipment` charges it
-    /// as bought rather than as `cost`.
-    bool        hauler       = false;
     float       cost         = 0.0f; ///< Total credits the haul costs (already node-discounted).
     int         travel_ticks = 1;    ///< Econ ticks the leg takes; convoy speed is 1/this.
     /// BL-1195: the route's waypoints, copied onto the convoy at commit so its lane
     /// follows the legs priced here (convoy_component::origin_tile / port_a / port_b).
-    /// All null on a space lane; the ports null on a single overland leg.
+    /// The ports null on a single overland leg.
     entity_id   origin_tile  = null_entity;
     entity_id   port_a       = null_entity;
     entity_id   port_b       = null_entity;
@@ -231,12 +224,8 @@ struct convoy_leg
 /// why `w` is non-const. Same body: `price_market_leg`'s route, centre to
 /// centre, its haul part scaled by @p corp_id's home nation's held-node
 /// logistics_cost modifiers (BL-1274; identity for a nation holding none) —
-/// port handling never. Between bodies (TRADE.md § A trade, "Between
-/// bodies"): the space lane, viable only when @p corp_id holds a Launchpad on
-/// the source body, its home nation holds Rocketry's `space_dispatch` mechanic
-/// (Ben, 2026-10-10), AND the trader's staffed pad there holds the launch's boost
-/// (`lane_launch_boost`, BL-1637); its whole cost is
-/// haul and takes the same modifiers. Never viable for a
+/// port handling never. NEVER VIABLE BETWEEN BODIES (BL-1923): rockets carry that
+/// (rocket_flights.hpp). Nor for a
 /// grid good (BL-708), a market to itself, an unknown market or corp, or a
 /// non-finite / non-positive @p qty.
 ///
@@ -282,41 +271,19 @@ convoy_leg price_market_leg(world& w, const recipe_registry& reg,
 bool front_closes_lane(world& w, const recipe_registry& reg, const logistics_nodes& nodes,
                        entity_id owner, entity_id src_market, entity_id dest_market);
 
-/// True if `owner` — a corporation or a nation (BL-1402, `assets_of`) — has a
-/// launchpad building whose tile is on `body`.
-bool owner_has_launchpad_on(const world& w, entity_id owner, entity_id body);
-
-/// The goods ONE space-lane launch burns (BL-308) — per LAUNCH, not per tonne and
-/// not per AU: the pad is the thing being fuelled, so a launch costs the same
-/// whatever it carries. BL-1637 (SPACE_ASSETS.md § Boost): the launch SPENDS it off
-/// the trader's own staffed pad's boost (`lane_launch_boost`, the sum), which the
-/// pad's intake bought; nothing is bought off a shelf at the launch.
-///
-/// EXPORTED, AND AS A VECTOR, because of BL-648: `tools/verify/chain_depth.cpp`
-/// R1 resolves each consumer exemption against a registry of the passes that
-/// REALLY draw. This is THE definition: `price_trade_leg` gates on this vector
-/// and `commit_trade_shipment` buys it, so the draw and the thing the registry
-/// reads are one object.
-const std::array<float, resource_count>& launch_draw_per_convoy();
-
-/// BL-1637: the boost a straight-line space lane's launch spends - the sum of
-/// `launch_draw_per_convoy()`.
-float lane_launch_boost();
-
 struct economy_report; // economy_system.hpp: the tick's want and fill registers
 struct lp_tick;        // logistic_points.hpp: this tick's resolved pools (BL-1361)
 
 /// Commit a priced trade shipment (TRADE.md § A trade, steps 1-2): BUY up to
 /// @p qty of good @p ri off @p src_market's shelf at its posted price, under the
 /// fair-price ceiling (into `report.purchases`, billed by the clear, and
-/// `report.wants`, so the buying reads to the price as any bid does); on a space
-/// leg also buy the launch's propellant there; PAY THE HAUL from the trader's
-/// balance; and append the convoy carrying the cargo to @p dest_market_id, where
-/// it lands and is sold on arrival (`credit_arrived_convoys`). The ONE place a
-/// `convoy_component` is created.
+/// `report.wants`, so the buying reads to the price as any bid does); PAY THE HAUL
+/// from the trader's balance; and append the convoy carrying the cargo to
+/// @p dest_market_id, where it lands and is sold on arrival (`credit_arrived_convoys`).
+/// The one place a TRAVELLING convoy is created: a rocket's landing appends one already
+/// arrived (rocket_flights.cpp).
 ///
-/// THE SEND is the least of @p qty and the shelf (less the launch's own propellant
-/// when the cargo is that good). A trimmed cargo pays its share of the leg's cost
+/// THE SEND is the least of @p qty and the shelf. A trimmed cargo pays its share of the leg's cost
 /// (cost is linear in quantity).
 ///
 /// THE LOGISTIC POINT DRAW (BL-1361; LOGISTICS.md § How a tile's points get to it,
@@ -324,7 +291,7 @@ struct lp_tick;        // logistic_points.hpp: this tick's resolved pools (BL-13
 /// its anchor (the source market's centre) from what the march and production left in
 /// that ground's nation's pool (`report.logistic_points`; resolved first if nobody
 /// has). The cargo is TRIMMED to what the anchor admits (`lp_trade_admit`), never
-/// refused whole while any is admitted. Space legs draw nothing. Trade points (the
+/// refused whole while any is admitted. Trade points (the
 /// owner's capacity, TRADE.md) are the other capacity a shipment passes.
 ///
 /// All-or-nothing on refusal: returns false, having mutated nothing, when the

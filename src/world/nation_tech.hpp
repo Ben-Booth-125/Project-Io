@@ -121,7 +121,7 @@ struct research_params
     /// space to be met — "the minimum propellant quantity required for an initial
     /// launch ... a Lua balance value" (economy.research.space_gate_min_propellant).
     /// No such value existed before this dial; 1.0 is one launch's draw
-    /// (`launch_draw_per_convoy`, supply_system.cpp), the least a launch buys.
+    /// when the dial was set; a rocket's boost is its own sum now (rocket_flights.hpp).
     float space_gate_min_propellant = 1.0f;
 
     /// BL-1606 (ERAS.md § Firsts): the one-time research grant, in RP, the first
@@ -361,9 +361,7 @@ bool node_has_mechanic(int node, std::string_view key);
 
 /// Whether @p nation may use the mechanic @p key: true when no node carries a
 /// read `mechanic` effect with that key, else true only once the nation holds
-/// one that does. `space_dispatch` (Rocketry, Ben 2026-10-10): an inter-body
-/// convoy dispatches only for a corp whose home nation holds it — read in
-/// price_convoy_leg's inter-body branch, beside the launchpad check.
+/// one that does.
 bool nation_mechanic(const world& w, entity_id nation, std::string_view key);
 
 /// BL-1592: whether @p nation holds a node carrying the read `mechanic` key

@@ -83,6 +83,9 @@ struct rocket_order
     entity_id     to_pad   = null_entity;
     resource_type resource = resource_type::iron_ore;
     float         qty      = 0.0f; ///< Units a month, > 0.
+    /// Units of it flown since the last monthly pass began (rocket_flights.hpp), so the
+    /// leaving pad's own rockets and the ones coming home share one month's quantity.
+    float         sent     = 0.0f;
 };
 
 /// The dials. First cut, in-band; not a Lua key (as the sibling space dials).
@@ -156,7 +159,9 @@ bool set_pad_arrivals(world& w, entity_id nation, entity_id pad, bool one_way);
 /// THE FLIGHT DAY, once a world day after the space units' own (`run_space_day`): every
 /// flight, ascending id, moves on, is met, waits, or lands (rocket_flights.cpp; TRADE.md
 /// § In flight). A Lander that reaches its body is handed to `land_rocket_lander`.
-void run_rocket_day(world& w, const recipe_registry& reg);
+/// @p out: what the day did (rocket_flights.hpp).
+struct rocket_day_report;
+void run_rocket_day(world& w, const recipe_registry& reg, rocket_day_report* out = nullptr);
 
 /// A Lander flight has come down at `f.to_body`: found its base there (offworld_base.cpp;
 /// NATIONS.md § Off-world bases). The flight day erases the flight after this returns.

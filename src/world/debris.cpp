@@ -2,7 +2,6 @@
 
 #include "orbital_graph.hpp"
 #include "space_battle.hpp"
-#include "space_convoy.hpp" // prune_space_hauls
 #include "space_units.hpp"
 #include "stations.hpp"     // lose_station_asset
 #include "world.hpp"
@@ -155,8 +154,6 @@ void run_space_debris_day(world& w, const space_debris_params& dp, const space_u
             r.crew_lost += std::max(0, u.crew);
             it = w.space_units.erase(it);
         }
-        if (r.units_lost > 0)
-            prune_space_hauls(w); // a hauler lost takes its cargo (and any trade riding it) with it
         // 4. Their wrecks, after the pass.
         for (const auto& [node, mass] : wrecks)
             r.deposited += add_space_debris(w, dp, node, mass);
