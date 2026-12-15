@@ -7,11 +7,13 @@
 #include "foldout_column.hpp"
 #include "format.hpp"
 #include "hover_card.hpp"
+#include "market_ledger.hpp" // market_city_name
 #include "nav_pane.hpp" // close_all_panels
 #include "presentation.hpp"
 #include "style.hpp"
 #include "text_fit.hpp"
 #include "world/early_space_tree_data.hpp" // the node that opens a boost method
+#include "world/market_clearing.hpp" // market_for_tile
 #include "world/nation_tech.hpp"
 #include "world/space_command.hpp"
 #include "world/space_tech_keys.hpp"
@@ -139,12 +141,28 @@ std::string method_line(const world& w, const recipe_registry& reg, entity_id pa
 
 /// Quotes walk the orbital graph and every good, so they are kept and refreshed a few
 /// times a second, or at once when what they read has moved.
+bool trades_between(const world& w, entity_id nation, entity_id a, entity_id b)
+{
+    return rocket_pad_body(w, nation, a) != rocket_pad_body(w, nation, b);
+}
+
+/// A pad by its body, and by its market's city too where the nation has two pads there.
+std::string pad_name(const world& w, entity_id nation, const std::vector<entity_id>& pads, entity_id pad)
+{
+    const entity_id body = rocket_pad_body(w, nation, pad);
+    const auto same = std::count_if(pads.begin(), pads.end(),
+                                    [&](entity_id p) { return rocket_pad_body(w, nation, p) == body; });
+    if (same < 2)
+        return body_name(w, body);
+    return body_name(w, body) + " (" + market_city_name(w, market_for_tile(w, w.buildings.at(pad).tile)) + ")";
+}
+
 struct quote_cache
 {
     std::string                    key;
     int                            frame = -1000;
     std::vector<entity_id>         pads;
-    std::vector<rocket_trip_quote> quotes; ///< Every ordered pair, by `pads` order.
+    std::vector<rocket_trip_quote> quotes; ///< Every ordered pair on two bodies, by `pads` order.
 };
 quote_cache g_quotes;
 
@@ -170,7 +188,7 @@ const quote_cache& quotes_for(const world& w, const recipe_registry& reg, entity
         g_quotes.quotes.clear();
         for (const entity_id a : pads)
             for (const entity_id b : pads)
-                if (a != b)
+                if (trades_between(w, nation, a, b))
                     g_quotes.quotes.push_back(quote_rocket_trip(w, reg, nation, a, b));
     }
     return g_quotes;
@@ -456,6 +474,16 @@ void draw_pad_card_section(const world& w, const recipe_registry& reg, ui_state&
     out     = {};
     out.pad = pad;
 
+    // A refused press on this card is said here: no other surface repeats it.
+    if (const std::string& msg = ui.space.message;
+        (msg.rfind("Arriving rockets", 0) == 0 || msg.rfind("Boost method", 0) == 0)
+        && msg.find("refused") != std::string::npos)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, ink(palette::negative));
+        wrap_text(text_box::foldout_column, "selection.pad.refused", msg.c_str(), ImGui::GetContentRegionAvail().x);
+        ImGui::PopStyleColor();
+    }
+
     char buf[128];
     std::snprintf(buf, sizeof buf, "Rockets %.1f / %.0f", static_cast<double>(b.rockets),
                   static_cast<double>(reg.rockets().pad_storage));
@@ -538,7 +566,7 @@ void draw_rocket_trade_tab(const world& w, const recipe_registry& reg, ui_state&
     {
         ui::foldout_scroll_child("##rockets_scroll");
         const float avail = ImGui::GetContentRegionAvail().x;
-        if (c.pads.size() < 2)
+        if (c.quotes.empty())
         {
             const std::string have = c.pads.empty()
                 ? std::string("You hold none.")
@@ -547,7 +575,7 @@ void draw_rocket_trade_tab(const world& w, const recipe_registry& reg, ui_state&
             const std::string next = !nation_has_mechanic(w, nation, space_keys::dispatch)
                 ? "Research Rocketry first."
                 : c.pads.empty() ? "Build a Launchpad."
-                                 : "Found a base on another body with a Lander, then build a Launchpad there.";
+                                 : "Found a base on another body with a Lander. It opens with a Launchpad.";
             out.empty = need + " " + next;
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
             wrap_text(text_box::foldout_column, "market.rocket.empty", need.c_str(), avail);
@@ -559,7 +587,7 @@ void draw_rocket_trade_tab(const world& w, const recipe_registry& reg, ui_state&
         for (std::size_t i = 0; i < c.pads.size(); ++i)
             for (std::size_t j = 0; j < c.pads.size(); ++j)
             {
-                if (i == j)
+                if (!trades_between(w, nation, c.pads[i], c.pads[j]))
                     continue;
                 const rocket_trip_quote& q = c.quotes[n++];
                 const entity_id from = c.pads[i], to = c.pads[j];
@@ -567,8 +595,7 @@ void draw_rocket_trade_tab(const world& w, const recipe_registry& reg, ui_state&
                 ui_state::rocket_pair_drawn row;
                 row.from    = from;
                 row.to      = to;
-                row.head    = body_name(w, rocket_pad_body(w, nation, from)) + " > "
-                            + body_name(w, rocket_pad_body(w, nation, to));
+                row.head    = pad_name(w, nation, c.pads, from) + " > " + pad_name(w, nation, c.pads, to);
                 row.flies   = q.flies();
                 row.verdict = verdict_text(q);
                 ImGui::PushID(key);
@@ -656,9 +683,22 @@ space_journey_row rocket_journey(const world& w, uint32_t id)
 
 std::vector<space_journey_row> rocket_journeys(const world& w, entity_id nation)
 {
-    std::vector<space_journey_row> out;
+    // Each row walks the orbital graph hop by hop, so the rows are kept as the quotes are.
+    static std::string key;
+    static int         drawn = -1000;
+    static std::vector<space_journey_row> out;
     if (nation == null_entity)
+        return {};
+    std::string now = std::to_string(nation) + "/" + std::to_string(w.current_day_tick);
+    for (const auto& [id, f] : w.rocket_flights)
+        if (f.nation == nation)
+            now += "/" + std::to_string(id) + ":" + std::to_string(f.hop_days);
+    const int frame = ImGui::GetFrameCount();
+    if (now == key && frame >= drawn && frame - drawn < 30)
         return out;
+    key   = std::move(now);
+    drawn = frame;
+    out.clear();
     for (const auto& [id, f] : w.rocket_flights)
         if (f.nation == nation)
             out.push_back(rocket_journey(w, id));

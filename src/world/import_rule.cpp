@@ -41,8 +41,9 @@ bool operating(const building_component& b)
 /// tick runs no other - handing @p emit each (body, good) it makes; @p emit returning
 /// true ends the walk. @p only: the one good asked about, or `resource_count` for all.
 /// A mine's answer needs its whole stack's draw, so mines are handed on last.
-template <class Emit>
-void walk_makers(const world& w, const recipe_registry& reg, std::size_t only, Emit&& emit)
+/// @p wanted: is this body asked about? One that is not costs a lookup and no more.
+template <class Wanted, class Emit>
+void walk_makers(const world& w, const recipe_registry& reg, std::size_t only, Wanted&& wanted, Emit&& emit)
 {
     std::vector<deposit_site> mines;
     for (const entity_id owner : economic_owner_ids(w))
@@ -64,7 +65,7 @@ void walk_makers(const world& w, const recipe_registry& reg, std::size_t only, E
                 if (only < resource_count && !(rc->outputs[only] > 0.0f))
                     continue;
                 const entity_id body = body_of(w, b);
-                if (body == null_entity)
+                if (body == null_entity || !wanted(body))
                     continue;
                 for (std::size_t r = 0; r < resource_count; ++r)
                     if (rc->outputs[r] > 0.0f && (only >= resource_count || r == only) && emit(body, r))
@@ -76,7 +77,7 @@ void walk_makers(const world& w, const recipe_registry& reg, std::size_t only, E
                 if (r >= resource_count || (only < resource_count && r != only) || !operating(b))
                     continue;
                 const entity_id body = body_of(w, b);
-                if (body == null_entity)
+                if (body == null_entity || !wanted(body))
                     continue;
                 // Short of its upkeep or bombed is a slow mine, not an absent one.
                 building_component whole      = b;
@@ -126,25 +127,36 @@ bool body_makes_now(const world& w, const recipe_registry& reg, entity_id body, 
     if (body == null_entity || r >= resource_count)
         return false;
     bool found = false;
-    walk_makers(w, reg, r, [&](entity_id b, std::size_t) { return found = found || b == body; });
+    walk_makers(w, reg, r, [&](entity_id b) { return b == body; },
+                [&](entity_id, std::size_t) { return found = true; });
     return found;
 }
 
 } // namespace
 
-import_makers find_import_makers(const world& w, const recipe_registry& reg)
+namespace
+{
+template <class Wanted>
+import_makers makers_on(const world& w, const recipe_registry& reg, Wanted&& wanted)
 {
     import_makers out;
-    walk_makers(w, reg, resource_count, [&](entity_id body, std::size_t r) {
+    walk_makers(w, reg, resource_count, wanted, [&](entity_id body, std::size_t r) {
         out.made[body][r] = true; // a first touch value-initialises the row to false
         return false;
     });
     return out;
 }
+} // namespace
+
+import_makers find_import_makers(const world& w, const recipe_registry& reg)
+{
+    return makers_on(w, reg, [](entity_id) { return true; });
+}
 
 bool body_makes(const world& w, const recipe_registry& reg, entity_id body, std::size_t r)
 {
-    if (w.import_makers_slot.p != nullptr)
+    // A scope leaves out a body the rule does not hold.
+    if (w.import_makers_slot.p != nullptr && needs_a_maker(w, reg, body))
         return w.import_makers_slot.p->makes(body, r);
     return body_makes_now(w, reg, body, r);
 }
@@ -166,7 +178,8 @@ bool shelf_imports_now(const world& w, const recipe_registry& reg, const market_
 import_makers_scope::import_makers_scope(const world& w, const recipe_registry& reg)
     : m_world(w), m_outer(std::move(w.import_makers_slot.p))
 {
-    w.import_makers_slot.p = std::make_shared<import_makers>(find_import_makers(w, reg));
+    w.import_makers_slot.p = std::make_shared<import_makers>(
+        makers_on(w, reg, [&](entity_id body) { return needs_a_maker(w, reg, body); }));
 }
 
 import_makers_scope::~import_makers_scope()

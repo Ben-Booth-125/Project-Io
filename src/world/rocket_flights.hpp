@@ -178,7 +178,8 @@ int rocket_flight_days_left(const world& w, const rocket_flight& f);
 // ---- BL-1925: what a surface reads of the pads and the flights. All pure. ----
 
 /// @p nation's pads as its rockets use them: every running pad, and on a body with none
-/// running the lowest-id pad standing or building there. Ascending id.
+/// running the lowest-id pad standing or building there, and any pad a standing order
+/// names. Ascending id.
 std::vector<entity_id> rocket_trade_pads(const world& w, entity_id nation);
 
 /// What one unit of boost costs at @p pad by method @p method (`boost_method_at`), at the

@@ -326,6 +326,22 @@ bool lander_offered(const world& w, entity_id body)
         && body != w.home_body && body != space_home_body_of(w, me);
 }
 
+const std::vector<offworld_base_site>& lander_sites(const world& w, entity_id nation, entity_id body)
+{
+    static int       frame = -1;
+    static entity_id of_nation = null_entity, of_body = null_entity;
+    static std::vector<offworld_base_site> sites;
+    const int now = ImGui::GetFrameCount();
+    if (now != frame || nation != of_nation || body != of_body)
+    {
+        frame     = now;
+        of_nation = nation;
+        of_body   = body;
+        sites     = offworld_base_candidates(w, nation, body);
+    }
+    return sites;
+}
+
 void sync_lander_pick(ui_state& ui)
 {
     if (ui.fleet.found_armed && ui.selected_entity != ui.fleet.found_body)
@@ -345,7 +361,7 @@ void draw_lander_orders(const world& w, const recipe_registry& reg, ui_state& ui
     space_fleet_ui_state&                 f     = ui.fleet;
     const entity_id                       me    = viewing_nation(w);
     const std::vector<entity_id>          pads  = pads_off(w, me, body);
-    const std::vector<offworld_base_site> sites = offworld_base_candidates(w, me, body);
+    const std::vector<offworld_base_site>& sites = lander_sites(w, me, body);
     const std::string missing = ui.spectating ? std::string("Spectating: no orders.")
                                               : lander_missing(w, me, body, pads, sites);
     if (!missing.empty())
@@ -440,7 +456,7 @@ void draw_lander_price(const world& w, const recipe_registry& reg, ui_state& ui,
 {
     space_fleet_ui_state&                 f     = ui.fleet;
     const entity_id                       me    = viewing_nation(w);
-    const std::vector<offworld_base_site> sites = offworld_base_candidates(w, me, body);
+    const std::vector<offworld_base_site>& sites = lander_sites(w, me, body);
     const lander_quote q = quote_lander(w, reg, me, f.lander_pad, quote_site(w, ui, me, sites));
 
     const bool        picked  = f.found_tile != null_entity;

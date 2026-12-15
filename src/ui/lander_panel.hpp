@@ -8,6 +8,9 @@
 /// `space_verb::launch_lander` on `ui.space.pending`, the one near-space seam.
 
 #include "world/entity.hpp"
+#include "world/offworld_base.hpp"
+
+#include <vector>
 
 struct world;
 struct ui_state;
@@ -22,6 +25,9 @@ bool lander_offered(const world& w, entity_id body);
 /// Drop the landing-site pick when the selection has left the body it is for. Run once a
 /// frame before the element draws: the pick owns the map's presses while it is lit.
 void sync_lander_pick(ui_state& ui);
+
+/// `offworld_base_candidates`, walked once a frame however many surfaces ask.
+const std::vector<offworld_base_site>& lander_sites(const world& w, entity_id nation, entity_id body);
 
 /// Clear the presses and site rows this element publishes (`ui.fleet`).
 void clear_lander_rows(ui_state& ui);

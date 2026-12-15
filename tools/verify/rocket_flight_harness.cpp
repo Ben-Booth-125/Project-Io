@@ -877,6 +877,23 @@ void hazard_rows(const recipe_registry& reg)
         check(over && back.home == 1 && near_to(w.buildings.at(f.home_pad).rockets, 1.0f - p.wear, 1e-5), "H5",
               "its home pad gone, it waits in orbit over home");
     }
+    { // T9 what the Rockets tab lists, with two pads on one body
+        fixture f;
+        ready(f, 1.0f, 1000.0f);
+        world& w = f.w;
+        const entity_id second = w.create_entity();
+        building_component b2 = w.buildings.at(f.home_pad);
+        b2.workforce_assigned = 0.0f; // built, and not running
+        w.buildings.emplace(second, b2);
+        w.nations.at(f.a).state_assets.push_back(second);
+        const auto listed = [&] {
+            const std::vector<entity_id> pads = rocket_trade_pads(w, f.a);
+            return std::count(pads.begin(), pads.end(), second) == 1;
+        };
+        const bool before = listed();
+        set_rocket_order(w, f.a, second, f.moon_pad, rt::silica, 5.0f);
+        check(!before && listed(), "T9", "an idle second pad is listed while a standing order names it");
+    }
     { // H6 a pad rebuilt under a new id
         fixture f;
         ready(f, 1.0f, 1000.0f);

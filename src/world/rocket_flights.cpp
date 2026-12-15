@@ -343,7 +343,14 @@ std::vector<entity_id> rocket_trade_pads(const world& w, entity_id nation)
             by_body.emplace(body, id); // a lower id already stands
     for (const auto& [body, pad] : by_body)
         out.push_back(pad);
+    // A pad a standing order names is listed whatever its state, so the order can be read and cleared.
+    for (const auto& [id, o] : w.rocket_orders)
+        if (o.nation == nation)
+            for (const entity_id pad : {o.from_pad, o.to_pad})
+                if (rocket_pad_body(w, nation, pad) != null_entity)
+                    out.push_back(pad);
     std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
     return out;
 }
 

@@ -20,6 +20,7 @@
 #include "icons.hpp"
 #include "haul_bill_view.hpp"  // BL-1843: the bill's cover, the one UI reader the cards share
 #include "tile_inspector.hpp"   // history_view_tectonics (BL-660 routing)
+#include "lander_panel.hpp"   // BL-1926: lander_sites
 #include "market_ledger.hpp" // market_city_name (Market lens catchment key, BL-015)
 #include "nav_pane.hpp"
 #include "player_side.hpp"     // is_player_side / owner_display_name (BL-1443 right-click orders)
@@ -3370,7 +3371,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     state.fleet.candidate_tiles_drawn     = 0;
     if (state.fleet.found_armed && state.active_body == state.fleet.found_body)
     {
-        for (const offworld_base_site& s : offworld_base_candidates(w, viewing_nation(w), state.active_body))
+        for (const offworld_base_site& s : lander_sites(w, viewing_nation(w), state.active_body))
         {
             found_sites[s.province] = s.tile;
             if (s.tile == state.fleet.found_tile)

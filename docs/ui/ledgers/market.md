@@ -227,6 +227,9 @@ flies. It opens in place, or on the canvas (`../DRILL_THROUGH.md`), onto:
 A refused trip shows the figures its quote reached and no others. Every figure is the simulation's own
 quote (`quote_rocket_trip`), the one the month's launch executes: the tab works out nothing.
 
+Two pads on one body trade with no pad between them, and each is then named by its market's city too.
+A pad a standing order names is listed even while it stands idle, so the order can be cleared.
+
 **With Launchpads on fewer than two bodies** there is no pair, and the tab says what is needed: the
 technology, the first pad, or a base on another body.
 
