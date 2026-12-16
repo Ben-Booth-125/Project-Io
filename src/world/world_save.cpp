@@ -3177,6 +3177,24 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
                 w_u16(out, n);
         }
     // ===== END NR-1412 =====
+
+    // ===== BEGIN BL-1885 (v121): THE QUALIFICATION SCORE, the last section =====
+    if (world_stream_has_qualification_score(version))
+    {
+        std::vector<entity_id> nids;
+        nids.reserve(w.nations.size());
+        for (const auto& [nid, nc] : w.nations)
+            nids.push_back(nid);
+        std::sort(nids.begin(), nids.end());
+        w_u32(out, static_cast<uint32_t>(nids.size()));
+        for (const entity_id nid : nids)
+        {
+            w_id(out, nid);
+            w_f32(out, w.nations.at(nid).qualification_score);
+            w_f32(out, w.nations.at(nid).qualification_base);
+        }
+    }
+    // ===== END BL-1885 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3474,7 +3492,7 @@ void write_world_snapshot_pre_late_chain(const world& w, std::ostream& out)
 
 void write_world_snapshot_pre_engines(const world& w, std::ostream& out)
 {
-    // VERIFICATION ONLY (BL-1867): the v120 stream shape - arrays 66 wide, nothing else.
+    // VERIFICATION ONLY (BL-1867): the v121 stream shape - arrays 66 wide, nothing else.
     write_world_snapshot_at(w, out, k_world_save_version_pre_engines);
 }
 
@@ -3494,6 +3512,17 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1841): the v111 stream shape - no carve pricing section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_carve_pricing);
+}
+
+void write_world_snapshot_pre_qualification_score(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1885): the v120 stream shape - no qualification score section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_qualification_score);
+}
+
+std::size_t world_save_qualification_score_section_bytes(const world& w)
+{
+    return 4 + 12 * w.nations.size();
 }
 
 void write_world_snapshot_pre_seats(const world& w, std::ostream& out)
@@ -3569,7 +3598,8 @@ std::size_t world_save_era_goods_bytes(const world& w)
     // The v117..v120 seat sections are in the wide stream and not the narrow one;
     // they are counted by their own helpers, so they are taken out here.
     return wide.str().size() - narrow.str().size() - carve - world_save_seats_section_bytes(w)
-         - world_save_rival_held_section_bytes(w) - world_save_held_research_section_bytes(w);
+         - world_save_rival_held_section_bytes(w) - world_save_held_research_section_bytes(w)
+         - world_save_qualification_score_section_bytes(w); // BL-1885 (v121)
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4409,6 +4439,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_rival_held, world_save_rival_held_section_bytes }, // v115
         // NR-1412: after the rival-held seats in writer order.
         { 2 * k_space_key + k_world_save_version_held_research, world_save_held_research_section_bytes }, // v116
+        // BL-1885: after the held seats' research queues in writer order.
+        { 2 * k_space_key + k_world_save_version_qualification_score, world_save_qualification_score_section_bytes }, // v121
     };
     // BL-1891: v113 adds no section either (it widens the arrays: world_save_era_goods_bytes).
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
@@ -4428,14 +4460,16 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1840: v111 the migration carry. BL-1841: v112 the carve pricing.
     // BL-1891: v113 widens the arrays and adds no section.
     // BL-1892: v114 widens them again (the era goods, intelligence), no section.
+    // BL-1885: v121 the qualification score, appended after v120.
     // BL-1893: v115 widens them again (the late Early Space chain), no section.
     // BL-1894: v116 widens them again (antimatter), no section.
     // BL-1899: v117 the seat set. BL-1882: v118 adds no section (the seat set grows each
     // seat's views, counted in world_save_seats_section_bytes). BL-1880: v119 the seats
     // held by the rival layer. NR-1412: v120 the held seats' research queues.
-    // BL-1867: v122 widens the arrays (engines, automobiles), no section; v121 is another branch's.
+    // BL-1867: v122 widens the arrays (engines, automobiles), no section.
     static_assert(world_save_version == k_world_save_version_engines
-                      && k_world_save_version_engines == k_world_save_version_held_research + 2
+                      && k_world_save_version_engines == k_world_save_version_qualification_score + 1
+                      && k_world_save_version_qualification_score == k_world_save_version_held_research + 1
                       && k_world_save_version_held_research == k_world_save_version_rival_held + 1
                       && k_world_save_version_rival_held == k_world_save_version_seat_views + 1
                       && k_world_save_version_seat_views == k_world_save_version_seats + 1
@@ -4569,8 +4603,9 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_space_raises // BL-1828: v109, nothing under construction
             && version != k_world_save_version_pre_migration_carry // BL-1840: v110, every migration carry 0
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
+            && version != k_world_save_version_pre_qualification_score // BL-1885: v120, every score unseeded
             && version != k_world_save_version_pre_era_goods // BL-1891: v112, arrays 56 wide
-            && version != k_world_save_version_pre_engines // BL-1867: v120, arrays 66 wide
+            && version != k_world_save_version_pre_engines // BL-1867: v121, arrays 66 wide
             && version != k_world_save_version_pre_antimatter // BL-1894: v115, arrays 65 wide
             && version != k_world_save_version_pre_late_chain // BL-1893: v114, arrays 59 wide
             && version != k_world_save_version_pre_intelligence // BL-1892: v113, arrays 58 wide
@@ -8520,6 +8555,35 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         for (const entity_id seat : s.rival_held_seats)
             s.rival_held_research.emplace(seat, world::held_research{});
     // ===== END NR-1412 =====
+    // ===== BEGIN BL-1885 (v121): the qualification score. Untrusted, refused whole on any
+    // breach of world_save.hpp's v121 paragraph. A v120 (and older) stream ends before it:
+    // every score stays unseeded, and the next economy step seeds it. =====
+    if (world_stream_has_qualification_score(version))
+    {
+        uint32_t n = 0;
+        if (!r_u32(in, n) || n > s.nations.size())
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id nid = null_entity;
+            float     score = 0.0f;
+            float     base  = 0.0f;
+            if (!r_id(in, nid) || !r_f32(in, score) || !r_f32(in, base))
+                return false;
+            if ((k > 0 && nid <= prev) || !std::isfinite(score)
+                || !(score >= 0.0f || score == k_qualification_score_unseeded)
+                || !std::isfinite(base) || base < 0.0f)
+                return false;
+            const auto nit = s.nations.find(nid);
+            if (nit == s.nations.end())
+                return false;
+            nit->second.qualification_score = score;
+            nit->second.qualification_base  = base;
+            prev = nid;
+        }
+    }
+    // ===== END BL-1885 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

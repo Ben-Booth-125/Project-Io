@@ -147,19 +147,30 @@ struct recipe
     /// research-opened list): a recipe that names a key stays offered to every nation
     /// and runs only on the ground of one that holds it.
     std::string mechanic;
-    /// BL-613 (qualification fraction; docs/economy/POPULATION.md
+    /// BL-613 / BL-1885 (qualification ladder; docs/economy/POPULATION.md
     /// § Qualification): the fraction of this recipe's labour that must be
-    /// QUALIFIED, in [0, 1]. 0 (the default, and the value for every
-    /// hand-built harness recipe) means the recipe runs on ordinary labour
-    /// alone and the qualified pool never gates it. Above 0, a building
-    /// running this recipe throttles against its host nation's qualified pool
-    /// (nation_component::qualification × the nation's share of the body's
-    /// labour supply) exactly like the ordinary contention scalar — a factor,
-    /// not a new shape (economy_system.cpp's workforce pass). Authored as
-    /// `qualified_workforce = ...` in recipes.lua on the deepest / latest
-    /// methods only; validated at load as a finite rate in [0, 1] and
-    /// REJECTED otherwise, never clamped.
+    /// qualified at the TECHNICAL tier, in [0, 1]. 0 (the default, and the value
+    /// for every hand-built harness recipe) means no technical heads. Authored as
+    /// `qualified_workforce = ...` in recipes.lua; validated at load as a finite
+    /// rate in [0, 1] and REJECTED otherwise, never clamped.
     float qualified_workforce = 0.0f;
+    /// BL-1885: the fraction qualified at the ADVANCED tier (`advanced_workforce`).
+    float advanced_workforce = 0.0f;
+    /// BL-1885: the fraction qualified at the EXPERT tier (`expert_workforce`).
+    /// The three fractions together are at most 1, refused at load otherwise.
+    float expert_workforce = 0.0f;
+
+    /// BL-1885: the fraction of this recipe's labour qualified at tier @p t.
+    float tier_workforce(int t) const
+    {
+        return t == 0 ? qualified_workforce : t == 1 ? advanced_workforce : expert_workforce;
+    }
+    /// BL-1885: what one unit of this recipe's labour draws from the score a
+    /// month — each tier's fraction times its weight (1, 2, 3). 0 = no draw.
+    float qualification_draw() const
+    {
+        return qualified_workforce + 2.0f * advanced_workforce + 3.0f * expert_workforce;
+    }
     /// A RETIRED SLOT (Ben, 2026-10-27, BL-1438 retire construction capacity).
     /// A recipe's id is its index in the registry and that id is STORED in
     /// building_component.recipe, so a recipe the design retires cannot be

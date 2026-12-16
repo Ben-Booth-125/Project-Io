@@ -20,6 +20,10 @@ sessions can be scoped and paced with less waste.
 - Method hovers draw goods in and out as glyphs. A first cut sat on top of the list it described; it now stands beside it.
 - Cold review found nine defects, all fixed. The worst: each toggle held another month of inputs against the treasury, so a free switch ended by being refused. The harness had only compared the cash, never the uncommitted part.
 - `air_gate.lua` fails six rows here and on main's own app alike: it predates the Electrolysis Plant's technology.
+- Main merged into the branch (the qualification ladder, its tip 03eb5c1c1). World save v122 now stacks on main's v121: the score's section, then the wider arrays; v121 and v120 both read. A save written by the branch before this merge also said v122, lacks the score, and is refused.
+- World digests against main's tip, not re-pinned: seedA/on C70C3277C15EE862 to 1716C17AD7731542, seedB/on ED2C83BA939022F7 to 5303B13789464B77, seedA/off F6898CC70D93686D to 73F51D94C14BA1ED.
+- Red on main's tip and here alike: econ_harness 7 rows (QF.R3, the ladder's own, among them), base_harness R1b, save_continuity K2 (98 of 426 profit readings differ after a load).
+- Rival census after the free step, 20 years: seed 0 has 116 of 1,221 sites mechanised in 14 of 25 nations; seed 28 has 16 of 442 in 3 of 12, its fill down to 0.69. No Engine Works on either.
 
 ---
 

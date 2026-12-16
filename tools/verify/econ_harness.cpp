@@ -487,8 +487,9 @@ int main()
     // --- Qualified pool (BL-613): a deep method throttles against the host
     // nation's qualification, and unthrottles when the nation has the heads.
     // One Town (scale 3 -> 10 labour units) carries the body's whole pool; the
-    // recipe wants half its labour qualified. qualification 0 -> the qualified
-    // pool is empty and the method IDLES; qualification 1 -> ample, full run.
+    // recipe wants half its labour qualified. A nation whose score is 0 (staged:
+    // generation always opens at least a twentieth of the ceiling, Ben 2026-12-13) has no
+    // qualified heads and the method IDLES; qualification 1 -> ample, full run.
     // (POPULATION.md § Qualification; the R2 row of the BL-613 group.)
     {
         recipe deep;
@@ -497,13 +498,24 @@ int main()
         deep.outputs[ri(resource_type::steel)]   = 1.0f;
         deep.qualified_workforce = 0.5f;
         const uint16_t deep_id = reg.add_recipe(deep);
+        // BL-1885 (qualification ladder): the same method with its qualified half
+        // at the EXPERT tier — it occupies three times the score.
+        recipe expert = deep;
+        expert.name = "expert_steel";
+        expert.qualified_workforce = 0.0f;
+        expert.expert_workforce    = 0.5f;
+        const uint16_t expert_id = reg.add_recipe(expert);
 
-        auto run_with_qualification = [&](float qual) -> std::pair<float, float> {
+        struct qual_run { float out, scalar, seed, score_after, occupied, tech, exp, produced1, expired1, workforce1, base; };
+        // score0 >= 0 stages an already-seeded nation with that score and opening base0.
+        auto run_ladder = [&](float qual, uint16_t rid, int months,
+                              float score0 = k_qualification_score_unseeded, float base0 = 0.0f) -> qual_run {
             world qw;
             const entity_id qb = qw.create_entity();
             qw.bodies[qb] = body_component{};
             const entity_id nid = qw.create_entity();
             nation_component nc; nc.name = "Qualland"; nc.qualification = qual;
+            nc.qualification_score = score0; nc.qualification_base = base0;
             qw.nations[nid] = nc;
             const entity_id t_centre = qw.create_entity();
             { tile_component tc{}; tc.body = qb; qw.tiles[t_centre] = tc; }
@@ -518,7 +530,7 @@ int main()
             const entity_id eb = qw.create_entity();
             building_component b{}; b.tile = t_bld;
             b.type = building_type::processing_facility;
-            b.workforce_assigned = 0.5f; b.recipe = deep_id;
+            b.workforce_assigned = 0.5f; b.recipe = rid;
             qw.buildings[eb] = b;
             const entity_id ec = qw.create_entity();
             nation_component cc{}; cc.treasury = 1000.0f;            cc.state_assets.push_back(eb);
@@ -528,21 +540,70 @@ int main()
             { market_component qmc{}; qmc.body = qb;
               qmc.base_price[ri(resource_type::iron_ore)] = 2.5f; qmc.price = qmc.base_price;
               qmc.inventory[ri(resource_type::iron_ore)]  = 100.0f; qw.markets[qm] = qmc; }
-            economy_report r = run_economy_step(qw, reg);
-            float out = -1.0f;
-            for (const auto& br : r.buildings)
-                if (br.building == eb) out = br.output_quantity;
-            const auto qc = r.qualified_contention.find({nid, qb});
-            const float scalar = (qc != r.qualified_contention.end()) ? qc->second : 1.0f;
-            return { out, scalar };
+            qual_run res{};
+            for (int m = 0; m < months; ++m)
+            {
+                economy_report r = run_economy_step(qw, reg);
+                res.out = -1.0f;
+                for (const auto& br : r.buildings)
+                    if (br.building == eb) res.out = br.output_quantity;
+                const auto qc = r.qualified_contention.find(nid);
+                res.scalar = (qc != r.qualified_contention.end()) ? qc->second : 1.0f;
+                const qualification_ladder_row row = r.qualification_ladder.at(nid);
+                if (m == 0)
+                {
+                    res.seed       = row.available; // the score after the first month's expiry and refill
+                    res.produced1  = row.produced;
+                    res.expired1   = row.expired;
+                    res.workforce1 = row.workforce;
+                }
+                res.occupied = row.occupied;
+                res.tech  = row.heads[0];
+                res.exp   = row.heads[2];
+            }
+            res.score_after = qw.nations.at(nid).qualification_score;
+            res.base        = qw.nations.at(nid).qualification_base;
+            return res;
         };
-
-        const auto [out0, sc0] = run_with_qualification(0.0f);
-        check(near(out0, 0.0f), "QF.R1 (BL-613) a deep method IDLES in a zero-qualification nation", out0, 0.0f);
+        const qual_run q0 = run_ladder(0.0f, deep_id, 1, 0.0f, 0.0f);
+        const float out0 = q0.out, sc0 = q0.scalar;
+        const qual_run q1 = run_ladder(1.0f, deep_id, 1);
+        const float out1 = q1.out, sc1 = q1.scalar;
+        check(near(out0, 0.0f), "QF.R1 (BL-613) a deep method IDLES in a nation with no qualification score", out0, 0.0f);
         check(near(sc0, 0.0f),  "QF.R2 (BL-613) the qualified pool reports zero grant (contention 0)", sc0, 0.0f);
-        const auto [out1, sc1] = run_with_qualification(1.0f);
         check(out1 > 0.0f, "QF.R3 (BL-613) the same method RUNS when the nation is qualified", out1, 0.0f);
         check(near(sc1, 1.0f), "QF.R4 (BL-613) ample qualified pool grants in full (contention 1)", sc1, 1.0f);
+
+        // BL-1885 (qualification ladder; POPULATION.md § Qualification, "One national score").
+        const qual_run t1 = run_ladder(1.0f, deep_id, 1);
+        const qual_run e1 = run_ladder(1.0f, expert_id, 1);
+        // Ben, 2026-12-13: a job HOLDS its qualified workers; it does not spend them.
+        const qual_run t24 = run_ladder(1.0f, deep_id, 24);
+        check(t1.occupied > 0.0f && near(t1.score_after, t1.base) && near(t24.score_after, t24.base)
+                  && near(t24.occupied, t1.occupied),
+              "QL.R1 (BL-1885) a running job occupies the score and never spends it: with no schooling it holds the opening level",
+              t24.score_after, t24.base);
+        check(near(e1.occupied, 3.0f * t1.occupied),
+              "QL.R2 (BL-1885) an expert head occupies three times a technical head", e1.occupied, 3.0f * t1.occupied);
+        check(near(t1.tech, t1.occupied) && near(e1.exp, t1.tech) && near(e1.tech, 0.0f),
+              "QL.R3 (BL-1885) heads are reported at the tier the recipe names", e1.exp, t1.tech);
+        // The opening starts relatively high and scales with history: (0.05 + 0.6 x
+        // fraction) x 3 x workforce.
+        const qual_run raw = run_ladder(0.0f, deep_id, 1);
+        check(raw.workforce1 > 0.0f && near(raw.base, 0.05f * 3.0f * raw.workforce1)
+                  && near(t1.base, 0.65f * 3.0f * t1.workforce1),
+              "QL.R4 (BL-1885) the opening score is (0.05 + 0.6 x history fraction) x 3 x workforce", raw.base,
+              0.05f * 3.0f * raw.workforce1);
+        // A qualification lasts a working life: 1/480 of the score expires a month,
+        // and the people replace 1/480 of the opening score. A score staged above its
+        // opening level drifts down toward it, slowly.
+        const qual_run hi1  = run_ladder(0.0f, deep_id, 1, 20.0f, 5.0f);
+        const qual_run hi24 = run_ladder(0.0f, deep_id, 24, 20.0f, 5.0f);
+        check(near(hi1.expired1, 20.0f / 480.0f) && near(hi1.produced1, 5.0f / 480.0f)
+                  && near(hi1.score_after, 20.0f - 15.0f / 480.0f)
+                  && hi24.score_after < hi1.score_after && hi24.score_after > 19.0f,
+              "QL.R5 (BL-1885) 1/480 expires a month and the people replace 1/480 of the opening: a high score drifts slowly down",
+              hi24.score_after, 20.0f);
     }
 
     std::printf("\n%s  (%d failure%s)\n", g_failures == 0 ? "ALL PASS" : "FAILURES", g_failures, g_failures == 1 ? "" : "s");

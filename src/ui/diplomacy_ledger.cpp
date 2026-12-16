@@ -156,6 +156,17 @@ void refresh_gdp(const world& w, const recipe_registry& reg, const economy_repor
         return;
     d.gdp_tick = w.current_econ_tick;
     d.gdp_year.clear();
+    // BL-1885: the qualification ladder is public beside GDP, cached on the same tick.
+    d.ladder.clear();
+    for (const auto& [nid, row] : rep.qualification_ladder)
+    {
+        diplomacy_ledger_state::ladder_read lr;
+        lr.workforce = row.workforce;
+        lr.spare     = row.spare;
+        for (int t = 0; t < 3; ++t)
+            lr.heads[t] = row.heads[t];
+        d.ladder[nid] = lr;
+    }
     for (const auto& [bid, b] : w.buildings)
     {
         const auto n = w.tile_to_nation.find(b.tile);
@@ -958,6 +969,32 @@ void draw_expanded(const world& w, const recipe_registry& reg, const std::vector
     ImGui::Text("  GDP %s / %s a year",
                 g_them == d.gdp_year.end() ? "-" : fmt::credits(g_them->second).c_str(),
                 g_me == d.gdp_year.end() ? "-" : fmt::credits(g_me->second).c_str());
+    // BL-1885 (qualification ladder): the share of each workforce employed qualified,
+    // public as GDP is; the hover splits it by tier.
+    {
+        const auto l_them = d.ladder.find(them), l_me = d.ladder.find(me);
+        const auto employed = [](const diplomacy_ledger_state::ladder_read& l) {
+            return l.workforce > 0.0f ? (l.heads[0] + l.heads[1] + l.heads[2]) / l.workforce : 0.0f;
+        };
+        ImGui::Text("  Qualified %s / %s of the workforce",
+                    l_them == d.ladder.end() ? "-" : fmt::percent(employed(l_them->second), 1).c_str(),
+                    l_me == d.ladder.end() ? "-" : fmt::percent(employed(l_me->second), 1).c_str());
+        if (ImGui::IsItemHovered())
+        {
+            std::string tip = "Workers employed at each qualified tier, them / you.";
+            const char* names[3] = {"Technical", "Advanced", "Expert"};
+            for (int t = 0; t < 3; ++t)
+            {
+                tip += "\n";
+                tip += names[t];
+                tip += "  ";
+                tip += l_them == d.ladder.end() ? std::string("-") : fmt::abbreviate(1000.0 * l_them->second.heads[t]);
+                tip += " / ";
+                tip += l_me == d.ladder.end() ? std::string("-") : fmt::abbreviate(1000.0 * l_me->second.heads[t]);
+            }
+            ImGui::SetTooltip("%s", tip.c_str());
+        }
+    }
     // Fronts and unit positions move at most once a day: recompute per day, per
     // row, not per frame (`current_fronts` re-derives when its cache is stale).
     front_read& fr = g_fronts;

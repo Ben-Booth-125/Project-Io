@@ -1098,28 +1098,44 @@ inline constexpr uint32_t k_world_save_version_pre_seat_views = k_world_save_ver
 /// most its tree's `node_count`, each index below it. Refused whole otherwise. v119 is a
 /// STRICT PREFIX of v120 and is read too (`k_world_save_version_pre_held_research`): each
 /// held seat then keeps an empty queue, so its rejoin drops everything the layer queued.
-///
-/// **122 (BL-1867, PRODUCTION.md § Extraction methods) - ENGINES AND AUTOMOBILES.**
-/// `resource_type` gains two values at the enum's tail, so `resource_count` moves 66 -> 68 and
-/// every per-resource array grows. No section is added: an extraction site's method is the
-/// `recipe` field every building record already carries, `no_recipe` being a hand-dug site,
-/// which is what every older site stores. **121 is skipped**: another branch holds it, so a v121
-/// stream is refused here. v120 is read too (`k_world_save_version_pre_engines`), every
-/// per-resource array 66 wide (`k_resource_count_pre_engines`), the two new goods zero and
-/// repriced from the authored table as the kit goods are.
-inline constexpr uint32_t world_save_version = 122;
-
-/// BL-1867: the first version whose per-resource arrays are 68 wide.
-inline constexpr uint32_t k_world_save_version_engines = 122;
-
-/// BL-1867: v120, every per-resource array 66 wide; otherwise the v122 layout.
-inline constexpr uint32_t k_world_save_version_pre_engines = 120;
 
 /// NR-1412: the first version carrying the held seats' research queues (see above).
 inline constexpr uint32_t k_world_save_version_held_research = 120;
 
 /// NR-1412: v119, a strict prefix of v120.
 inline constexpr uint32_t k_world_save_version_pre_held_research = k_world_save_version_held_research - 1;
+
+/// **121 (Ben, 2026-12-12; BL-1885 (qualification ladder); POPULATION.md § Qualification) -
+/// THE QUALIFICATION SCORE.** Appended last, after v120's held research queues: a u32 count, then
+/// per nation in ascending id, (id, f32 `nation_component::qualification_score`, f32
+/// `qualification_base`). Untrusted: ids strictly ascending, each a nation of the stream,
+/// the count at most the stream's nations; each score either the unseeded sentinel (-1) or
+/// finite and >= 0; each base finite and >= 0.
+/// Refused whole otherwise. v120 is a STRICT PREFIX of v121 and is read too
+/// (`k_world_save_version_pre_qualification_score`), as a world whose every score is
+/// unseeded: the next economy step seeds it from the nation's qualification fraction
+/// (v119 and older as well).
+///
+/// **122 (BL-1867, PRODUCTION.md § Extraction methods) - ENGINES AND AUTOMOBILES.**
+/// `resource_type` gains two values at the enum's tail, so `resource_count` moves 66 -> 68 and
+/// every per-resource array grows. No section is added: an extraction site's method is the
+/// `recipe` field every building record already carries, `no_recipe` being a hand-dug site,
+/// which is what every older site stores. v121 is read too (`k_world_save_version_pre_engines`),
+/// every per-resource array 66 wide (`k_resource_count_pre_engines`), the two new goods zero and
+/// repriced from the authored table as the kit goods are.
+inline constexpr uint32_t world_save_version = 122;
+
+/// BL-1867: the first version whose per-resource arrays are 68 wide.
+inline constexpr uint32_t k_world_save_version_engines = 122;
+
+/// BL-1867: v121, every per-resource array 66 wide; otherwise the v122 layout.
+inline constexpr uint32_t k_world_save_version_pre_engines = k_world_save_version_engines - 1;
+
+/// BL-1885: the first version carrying the qualification score section (see above).
+inline constexpr uint32_t k_world_save_version_qualification_score = 121;
+
+/// BL-1885: v120, a strict prefix of v121.
+inline constexpr uint32_t k_world_save_version_pre_qualification_score = k_world_save_version_qualification_score - 1;
 
 /// BL-1880: the first version carrying the rival-held seats section (see above).
 inline constexpr uint32_t k_world_save_version_rival_held = 119;
@@ -1608,6 +1624,9 @@ inline constexpr bool world_stream_has_space_raises(uint32_t v) { return v >= k_
 inline constexpr bool world_stream_has_migration_carry(uint32_t v) { return v >= k_world_save_version_migration_carry && !world_stream_is_space_line(v); }
 /// BL-1841: the carve pricing section.
 inline constexpr bool world_stream_has_carve_pricing(uint32_t v) { return v >= k_world_save_version_carve_pricing && !world_stream_is_space_line(v); }
+/// BL-1885: the qualification score section.
+inline constexpr bool world_stream_has_qualification_score(uint32_t v) { return v >= k_world_save_version_qualification_score && !world_stream_is_space_line(v); }
+
 /// BL-1899: the seat set section.
 inline constexpr bool world_stream_has_seats(uint32_t v) { return v >= k_world_save_version_seats && !world_stream_is_space_line(v); }
 /// BL-1882: the seat set section carries each seat's views.
@@ -1700,7 +1719,7 @@ inline constexpr std::size_t world_stream_resource_width(uint32_t version)
          : version < k_world_save_version_intelligence ? k_resource_count_pre_intelligence // v113: 58
          : version < k_world_save_version_late_chain ? k_resource_count_pre_late_chain // v114: 59
          : version < k_world_save_version_antimatter ? k_resource_count_pre_antimatter // v115: 65
-         : version < k_world_save_version_engines ? k_resource_count_pre_engines // v116..v120: 66
+         : version < k_world_save_version_engines ? k_resource_count_pre_engines // v116..v121: 66
                                                     : resource_count; // BL-1867: v122 on, 68
 }
 
@@ -2020,6 +2039,12 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out);
 /// endemic good + 8).
 std::size_t world_save_carve_pricing_section_bytes(const world& w);
 
+/// BL-1885, VERIFICATION ONLY: the v120 stream shape - no qualification score section.
+void write_world_snapshot_pre_qualification_score(const world& w, std::ostream& out);
+
+/// BL-1885: the v121 section's bytes (4 + 12 per nation).
+std::size_t world_save_qualification_score_section_bytes(const world& w);
+
 /// BL-1899, VERIFICATION ONLY: the v116 stream shape - no seat set section.
 void write_world_snapshot_pre_seats(const world& w, std::ostream& out);
 
@@ -2280,11 +2305,11 @@ void write_world_snapshot_pre_era_goods(const world& w, std::ostream& out);
 /// against today's adds it (world_save_ship_hulls_bytes, sizing v83 and older, already does).
 std::size_t world_save_era_goods_bytes(const world& w);
 
-/// BL-1867, VERIFICATION ONLY: the v120 stream shape - every per-resource array 66 wide.
+/// BL-1867, VERIFICATION ONLY: the v121 stream shape - every per-resource array 66 wide.
 void write_world_snapshot_pre_engines(const world& w, std::ostream& out);
 
 /// BL-1867, VERIFICATION ONLY: the bytes v122's two new per-resource columns add to @p w's
-/// stream over a 66-wide one, so a size check against a v115..v120 prefix can add them.
+/// stream over a 66-wide one, so a size check against a v116..v121 prefix can add them.
 std::size_t world_save_engines_bytes(const world& w);
 
 /// BL-1894, VERIFICATION ONLY: the v115 stream shape - every per-resource array 65 wide.

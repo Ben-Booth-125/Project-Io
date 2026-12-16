@@ -1899,6 +1899,37 @@
    "design": "Ben, 2026-12-15: 'Yes, treat missing power as a shortage'. quote_site tested recipe inputs and never power, so a building on a dark grid was forecast at a full run. make_site_quote_context now pools each grid's shelf stock and ask as the tick's Pass 4c does, and quote_site applies t_full / t_idle: starved short of power below t_idle, the run scaled between. Quote readers are UI only, so no world moves; the rival scorer is untouched. Measured by tools/verify/power_quote_harness.cpp (seeds 0, 28, 46, three months each): 3,010 forecasts, every one agreeing with the next month on who is short of power, 47 of them short. CLOSED 2026-12-15: Ben checked it live."
   },
   {
+   "status": "complete",
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-12",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-12, proposal 3 of three); filed by Claude",
+   "requires": [],
+   "category": "Economy",
+   "priority": "B",
+   "difficulty": 4,
+   "id": "BL-1885",
+   "short_name": "QUALIFICATION_LADDER",
+   "authority_doc": "docs/economy/POPULATION.md",
+   "files": [
+    "src/world/components.hpp",
+    "src/world/economy_system.cpp",
+    "src/world/economy_system.hpp",
+    "src/world/recipe_registry.hpp",
+    "src/world/recipe_registry.cpp",
+    "src/world/world_save.cpp",
+    "src/world/finish_campaign_world.cpp",
+    "scripts/recipes.lua",
+    "src/ui/corporation_dashboard.cpp",
+    "src/ui/diplomacy_ledger.cpp"
+   ],
+   "title": "The qualification ladder: one national score drained by tier-weighted claims, shown as heads per tier",
+   "design": "Ben, 2026-12-12 (forms), revised 2026-12-13 and 2026-12-14: POPULATION.md § Qualification. One national score, a persistent stock of trained people in technical-worker equivalents; a technical head occupies 1, advanced 2, expert 3, and a job holds its share without spending it. 1/480 expires a month (a 40-year working life); the people replace 1/480 of the opening score; schools and universities raise it; ceiling 3 x workforce. The opening scales with history: (0.05 + 0.6 x fraction) x 3 x workforce (NR-1391). Recipes name per-tier fractions and may mix tiers; the ladder follows chain depth. The fraction is (employed qualified heads + unoccupied score) / workforce. Public per-nation heads per tier plus spare score beside GDP. Save v121. Digests move; reported, not re-pinned."
+  },
+  {
    "status": "open",
    "glyph": "○",
    "sprint": null,
