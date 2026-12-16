@@ -1140,7 +1140,7 @@ Over 20 years on seeds 0 and 28 no nation built one; every engine is imported. T
 - B) A building may carry its own build time; a small works that stands in two months is forecast over three months, not seven (new data key, untested)
 - C) The glut forecast compares a month of output with a month of demand, for every building (moves every world; an AI-reading change; tested, results above)
 
-> **Recommendation:** A for this merge. C does get works built, but not as it stands: it overbuilds past what inputs and power can carry. It is an economy-wide change and wants its own item, with the 16-seed gate, not this branch. The earlier advice to shrink the batch alone was wrong.
+> **Recommendation:** A for this merge. C does get works built, but not as it stands: it overbuilds past what inputs and power can carry. It is an economy-wide change and has its own item, BL-1930 (month-for-month glut forecast; Ben, 2026-12-16: 'Yes, save it'), not this branch. The earlier advice to shrink the batch alone was wrong.
 
 ### NR-1418 — Cars have almost no buyers
 *decision taken on your behalf · raised 2026-12-15 · from BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
