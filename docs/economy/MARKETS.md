@@ -613,12 +613,13 @@ and nor does a unit's upkeep.
 - **A body other than the home world imports only what it makes (Ben, 2026-12-15).** A good imports
   there only while some building on that body, of any nation, is producing it. So an import
   bridges a shelf that has run dry, and never stands in for an industry the body does not have:
-  that good must be made there, or landed. *Producing* reads what the building is, not what it sold last month: complete, staffed, funded, not idled, on a recipe or a deposit
-  that yields the good. A maker that is itself short of an input still counts, so two plants that
-  feed each other can restart each other; a spent mine does not.
+  that good must be made there, or landed. *Producing* reads what the building is, not
+  what it sold last month: complete, staffed, funded, not idled, on a recipe or a deposit that
+  yields the good. A maker that is itself short of an input still counts, so two plants that feed
+  each other can restart each other; a spent mine does not.
 - **The home world imports freely (Ben, 2026-12-16).** Home can open with no quarry and no timber
-  camp, and each costs the other's good to build. Held to the rule, its upkeep and construction would stall
-  (`price_band.imports_need_a_maker_at_home`, false).
+  camp, and each costs the other's good to build. Held to the rule, its upkeep
+  and construction would stall (`price_band.imports_need_a_maker_at_home`, false).
 - **Of those, every priced good imports, except power and the space ores.** Power is the grid's
   (`LOGISTICS.md` § 3a). Iron-nickel ore, platinum-group metals and regolith are space's to
   supply (`RESOURCES.md`, the era split), so a ground plant that eats them waits for space (Ben,

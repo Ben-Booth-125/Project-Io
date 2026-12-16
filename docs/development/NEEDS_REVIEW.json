@@ -4171,7 +4171,8 @@
    "title": "Verify reads for the rocket and Lander surfaces",
    "raised": "2026-12-15",
    "kind": "decision",
-   "status": "open",
+   "status": "resolved",
+   "resolved": "2026-12-16",
    "source": "BL-1925, BL-1926 (rocket trade UI, Launch Lander)",
    "what": "New verify-only calls, each reporting what a surface draws or staging a fixture. Reads: verify.rocket_pad, rocket_trade, rocket_marks; cargo / wait / lands on convoy_journeys; topup on tile_card; Launch Lander's presses and site rows on fleet_card and base_card. Staging: rocket_trade_fixture, rocket_far_staffed, stage_rocket_loss, and the rocket flag on seed_convoy. Scroll and fold names market_rockets, building_money, rocket_trip.",
    "why_it_matters": "Standing rules: a verify read outside the dated grants is raised, never assumed.",
@@ -4184,7 +4185,7 @@
     "src/core/verify_api.cpp",
     ".claude/rules/io-standing-rules.md"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-12-16: A - approved. Written as the fifteenth grant in .claude/rules/io-standing-rules.md."
   }
  ]
 }

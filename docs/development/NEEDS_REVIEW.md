@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*247 entries — 98 open, 149 resolved.*
+*247 entries — 97 open, 150 resolved.*
 
 ---
 
@@ -1115,20 +1115,6 @@ The 16 shipped digests (player_seed_sweep --digest-check) fail on all four diges
 - C) Hold the re-pin to sprint close, after the era-goods and qualification-ladder branches land (they move the world again)
 
 > **Recommendation:** A, folded into C: the two branches in flight will move the digests again, so one re-pin at sprint close covers everything; find the stone/timber cause before then.
-
-### NR-1433 — Verify reads for the rocket and Lander surfaces
-*decision · raised 2026-12-15 · from BL-1925, BL-1926 (rocket trade UI, Launch Lander)*
-
-New verify-only calls, each reporting what a surface draws or staging a fixture. Reads: verify.rocket_pad, rocket_trade, rocket_marks; cargo / wait / lands on convoy_journeys; topup on tile_card; Launch Lander's presses and site rows on fleet_card and base_card. Staging: rocket_trade_fixture, rocket_far_staffed, stage_rocket_loss, and the rocket flag on seed_convoy. Scroll and fold names market_rockets, building_money, rocket_trip.
-
-**Why it matters.** Standing rules: a verify read outside the dated grants is raised, never assumed.
-
-- A) Grant the set
-- B) Name any to remove
-
-> **Recommendation:** A.
-
-*Files: `src/core/verify_api.cpp`, `.claude/rules/io-standing-rules.md`*
 
 ---
 
@@ -3096,4 +3082,20 @@ The grant of 2026-12-15 keeps standing orders for the player. Trade rockets carr
 > **RESOLVED.** Ben, 2026-12-15: A - yes, food and water. Granted in AI_OPPONENT.md § 11 and built as BL-1929 (rival base supply). A dropped human's orders are left as they stand.
 
 *Files: `src/world/nation_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
+
+### NR-1433 — Verify reads for the rocket and Lander surfaces
+*decision · raised 2026-12-15 · from BL-1925, BL-1926 (rocket trade UI, Launch Lander)*
+
+New verify-only calls, each reporting what a surface draws or staging a fixture. Reads: verify.rocket_pad, rocket_trade, rocket_marks; cargo / wait / lands on convoy_journeys; topup on tile_card; Launch Lander's presses and site rows on fleet_card and base_card. Staging: rocket_trade_fixture, rocket_far_staffed, stage_rocket_loss, and the rocket flag on seed_convoy. Scroll and fold names market_rockets, building_money, rocket_trip.
+
+**Why it matters.** Standing rules: a verify read outside the dated grants is raised, never assumed.
+
+- A) Grant the set
+- B) Name any to remove
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Ben, 2026-12-16: A - approved. Written as the fifteenth grant in .claude/rules/io-standing-rules.md.
+
+*Files: `src/core/verify_api.cpp`, `.claude/rules/io-standing-rules.md`*
 

@@ -111,6 +111,17 @@ rule has a fuller authority, it is cited — this file does not redefine it.
   card draws. A rival nation's allocation stays private: its province shows the supplied bar and
   "Allocation private.", and the read reports no more. Reason: `province_labour.lua` cannot aim at
   a segment it cannot find. Verify-only, behind `--verify`.
+  **Fifteenth (Ben, 2026-12-16, NR-1433):** the rocket and Lander surfaces' reads report what the
+  screen draws, screen positions included, and nothing else: `verify.rocket_pad`,
+  `verify.rocket_trade`, `verify.rocket_marks`, the `cargo`, `wait` and `lands` fields on
+  `verify.convoy_journeys`, `topup` on `verify.tile_card`, and Launch Lander's presses and site rows
+  on `verify.fleet_card` and `verify.base_card` (a site row gives the grid position its label already
+  prints). The STAGING calls `verify.rocket_trade_fixture`, `verify.rocket_far_staffed`,
+  `verify.stage_rocket_loss` and the rocket flag on `verify.seed_convoy` may write what they name for
+  a fixture; the first and third return only whether they staged, the others nothing. The scroll
+  names `market_rockets` and `building_money` and the fold name `rocket_trip` may be driven.
+  Reason: a check cannot press a pad setting, an order row or a rocket it cannot find. Verify-only,
+  behind `--verify`.
 - Do **not** use unprotected sol2 calls where errors can occur.
 - Do **not** add SQLite — flat binary serialisation is correct for the prototype.
 - Do **not** build AI faction behaviour beyond the data-model minimum stub. A **register of
