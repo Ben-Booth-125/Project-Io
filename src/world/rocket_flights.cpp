@@ -128,11 +128,15 @@ rocket_load build_load(const world& w, const recipe_registry& reg, const load_re
     {
         const float unit = rocket_cargo_weight(r, 1.0f);
         const float pa   = posted_price(src, r);
-        if (!(unit > 0.0f) || !(pa > 0.0f) || !(src.inventory[r] - aboard[r] - kept[r] > k_dust))
+        if (!(unit > 0.0f) || !(pa > 0.0f) || !(src.inventory[r] - aboard[r] > k_dust))
             continue;
         const float m = dispatch_market_price(dst, r) - pa;
-        if (m > 0.0f && m > q.margin * pa && std::isfinite(m))
+        if (!(m > 0.0f && m > q.margin * pa && std::isfinite(m)))
+            continue;
+        if (src.inventory[r] - aboard[r] - kept[r] > k_dust)
             offers.push_back({m / unit, r});
+        else
+            out.kept_back = true;
     }
     std::sort(offers.begin(), offers.end(), [](const offer& a, const offer& b) {
         return a.score != b.score ? a.score > b.score : a.r < b.r;
@@ -330,6 +334,7 @@ const char* rocket_trip_block_text(rocket_trip_block b)
     case rocket_trip_block::boost_short:      return "Not enough boost at the pad";
     case rocket_trip_block::nothing_to_carry: return "Nothing there is worth carrying";
     case rocket_trip_block::does_not_pay:     return "The trip would not pay";
+    case rocket_trip_block::feeds_base:       return "What it could carry feeds your own base";
     }
     return "";
 }
@@ -534,7 +539,9 @@ rocket_trip_quote quote_rocket_trip(const world& w, const recipe_registry& reg, 
     if (!rocket_pad_has_rocket(w, from_pad))
         return no(rocket_trip_block::no_rocket);
     if (q.load.goods.empty())
-        return no(cap > 0.0f ? rocket_trip_block::nothing_to_carry : rocket_trip_block::boost_short);
+        return no(!(cap > 0.0f)      ? rocket_trip_block::boost_short
+                  : q.load.kept_back ? rocket_trip_block::feeds_base
+                                     : rocket_trip_block::nothing_to_carry);
     if (!(q.boost() <= q.boost_held))
         return no(rocket_trip_block::boost_short);
     if (q.load.orders.empty()

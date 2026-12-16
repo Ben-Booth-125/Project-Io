@@ -10388,7 +10388,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             return d;
         };
         int designs = 0;
-        for (auto& [hull_u8, d] : m_world.space_unit_designs[pn])
+        // Found, never created: an empty design list is one the save reader refuses.
+        std::map<uint8_t, space_design> no_designs;
+        const auto dit = m_world.space_unit_designs.find(pn);
+        for (auto& [hull_u8, d] : dit != m_world.space_unit_designs.end() ? dit->second : no_designs)
         {
             const space_design nd = refit(static_cast<space_hull>(hull_u8), d);
             if (evaluate_space_design(static_cast<space_hull>(hull_u8), nd).valid)

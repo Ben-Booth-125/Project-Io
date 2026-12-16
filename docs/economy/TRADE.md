@@ -181,8 +181,9 @@ wear, with the auto trade margin over.
 sells for more at home than it costs where it stands, up to its payload. If nothing does, it goes
 empty.
 
-**The paying mix never strips a base.** Where a market feeds the nation's own off-world bases, the mix
-leaves a year of their water and rations on its shelf. A standing order may still take it.
+**The paying mix never strips the nation's own bases.** Where a market feeds them, the mix leaves a
+year of their water and rations on its shelf, and a trip held back by this says so. A standing order
+may still take it, and another nation's rocket is not bound by it.
 
 ### In flight
 

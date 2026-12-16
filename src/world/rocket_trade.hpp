@@ -89,7 +89,7 @@ struct rocket_loss
     int32_t             colonists = 0;    ///< Thousands aboard (a Lander).
 };
 
-/// A player's standing order: good, pad to pad, units a month. SERIALISED (v121).
+/// A nation's standing order: good, pad to pad, units a month. SERIALISED (v121).
 struct rocket_order
 {
     uint32_t      id       = 0; ///< The map's key; from `world::next_rocket_id`.

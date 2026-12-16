@@ -2450,8 +2450,10 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   as they were left. Pure, deterministic, replayable, legal verbs only, never a planner.
   *The rule:* each month, when either good on the base's shelf and in flight to it would run out within
   a few months of a rocket's arrival, at what everyone buying there takes and what rots, it orders
-  enough of both to last most of a year, cut to what its rockets lift. Once that is there or on its way,
-  it clears the orders. They fly by the player's rule.
+  enough of both to last most of a year. The order is cut to the rockets its own bases' month needs,
+  never more for another nation's. It waits until a home shelf can sell a few months of the short good,
+  so no rocket flies near empty. Once that is there or on its way, it clears the orders. They fly by
+  the player's rule.
 
   **A rival keeps its off-world base garrisoned — granted (Ben, 2026-11-10, NR-1206).** The land
   scorer's keep-home rule, which holds a capital province's units at home, also holds the units in a

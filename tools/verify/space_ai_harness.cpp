@@ -1121,6 +1121,8 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
                     if (c.arrived && c.dest_market == mm)
                         w.markets.at(mm).inventory[ix(c.cargo_resource)] += c.cargo_qty;
                 w.convoys.clear();
+                for (const std::size_t r : {WA, FR}) // the clear's step: a month's rot
+                    w.markets.at(mm).inventory[r] *= 1.0f - reg.shelf_spoilage()[r];
                 if (ordered)
                     supply(w);
                 offworld_base_quarter_report q;
@@ -1134,6 +1136,86 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
         check(fed == 10 && u1 == 0 && r1 >= 3 && r1 <= 12, "R7",
               fmt("three years on orders: %d of 10 thousand live, %d months unfed, %d rockets", fed, u1, r1));
         check(starved < fed && u0 > 0, "R7", fmt("the same three years without: %d of 10 thousand, %d months unfed", starved, u0));
+    }
+    {
+        // What home can sell: one good missing must not fly a near-empty rocket month after month.
+        far_fixture f;
+        const entity_id mm = based(f);
+        world& w = f.w;
+        market_component& h = w.markets.at(f.market);
+        market_component& m = w.markets.at(mm);
+        m.inventory[WA] = 1000.0f; // water is well; rations are the short good
+        const float food = h.inventory[FR];
+        h.inventory[FR] = 0.0f;
+        const bool none = supply(w).empty();
+        h.inventory[FR] = 1.0f; // a trickle, far under a few months
+        const bool trickle = supply(w).empty();
+        h.inventory[FR] = std::max(food, 1000.0f);
+        const bool back = supply(w).size() == 1 && w.rocket_orders.begin()->second.resource == resource_type::food_rations;
+        check(none && trickle && back, "R7",
+              fmt("rations short and home's shelf bare: no order %d, nor for a trickle %d; restocked, it orders %d", none, trickle, back));
+    }
+    {
+        // Two pads at home: the one that can fly is the one that orders.
+        far_fixture f;
+        based(f);
+        world& w = f.w;
+        const entity_id first = pad_on(w, f.a, f.home);
+        const entity_id tile  = w.buildings.at(first).tile;
+        space_fixture::add_pad(w, f.a, tile, 1.0f, reg.space_assets().boost_cap);
+        entity_id second = null_entity;
+        for (const entity_id x : launch_pads_of(w, f.a))
+            if (x != first && rocket_pad_body(w, f.a, x) == f.home)
+                second = x;
+        const auto from = [&]() {
+            supply(w);
+            return w.rocket_orders.size() == 2 && w.rocket_orders.begin()->second.from_pad
+                                                       == w.rocket_orders.rbegin()->second.from_pad
+                 ? w.rocket_orders.begin()->second.from_pad : null_entity;
+        };
+        for (const entity_id x : {first, second})
+        {
+            w.buildings.at(x).rockets = 2.0f;
+            w.buildings.at(x).boost   = reg.space_assets().boost_cap;
+        }
+        const bool tie = from() == first;
+        w.buildings.at(first).rockets = 0.0f;
+        const bool moved = from() == second;
+        check(second != null_entity && tie && moved, "R7",
+              "of two home pads the first orders, and once it has no rocket both orders move to the other");
+    }
+    {
+        // Its own sales are not hunger, and nobody else's hunger buys it a second rocket.
+        far_fixture f;
+        const entity_id mm = based(f);
+        world& w = f.w;
+        market_component& m = w.markets.at(mm);
+        const float need = offworld_life_support_at(w, f.a, mm)[WA];
+        m.inventory[WA] = m.inventory[FR] = 12.0f * need;
+        const bool full = supply(w).empty();
+        m.demand[WA] = 40.0f;
+        const bool hungry = !supply(w).empty();
+        for (const auto& k : std::map<uint32_t, rocket_order>(w.rocket_orders))
+            w.rocket_orders.erase(k.first);
+        rocket_flight fl;
+        fl.nation = f.a;
+        fl.from_pad = pad_on(w, f.a, f.moon);
+        fl.to_pad   = pad_on(w, f.a, f.home);
+        fl.from_body = f.moon;
+        fl.to_body   = f.home;
+        fl.cargo = {rocket_cargo{resource_type::water, 40.0f, mm, 0.0f}};
+        w.rocket_flights.emplace(w.next_rocket_id++, fl);
+        const bool sold = supply(w).empty();
+        check(full && hungry && sold, "R7", "40 units asked there are provided for, unless they are what its own rocket took away");
+        w.rocket_flights.clear();
+        m.inventory[WA] = m.inventory[FR] = 0.0f;
+        m.demand[WA] = m.demand[FR] = 500.0f;
+        supply(w);
+        float weight = 0.0f;
+        for (const auto& [id, o] : w.rocket_orders)
+            weight += rocket_cargo_weight(ix(o.resource), o.qty);
+        check(weight > 0.0f && weight <= load * 1.0001f, "R7",
+              fmt("a thousand units a month wanted by others: still one rocket a month (%.1f of %.0f)", weight, load));
     }
     {
         // The way home: dear water at home, a year of the base's own on its shelf, then more.
@@ -1151,6 +1233,15 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
         const float year = offworld_life_support_at(w, f.a, mm)[WA] * reg.rockets().base_keep_months;
         check(year > 0.0f && back(year) == 0.0f && back(year + 10.0f) > 0.0f, "R7",
               fmt("a rocket going home leaves the base its year of water (%.0f units) and takes what is over it", year));
+        building_component& mp = w.buildings.at(pad_on(w, f.a, f.moon));
+        mp.rockets = 2.0f;
+        mp.boost   = reg.space_assets().boost_cap;
+        const auto why = [&](float shelf) {
+            w.markets.at(mm).inventory[WA] = shelf;
+            return quote_rocket_trip(w, reg, f.a, pad_on(w, f.a, f.moon), pad_on(w, f.a, f.home)).block;
+        };
+        check(why(year) == rocket_trip_block::feeds_base && why(0.0f) == rocket_trip_block::nothing_to_carry, "R7",
+              "a trip held back by the base's year says so, and an empty shelf does not");
     }
     {
         // Whose hands: a seat's, a dropped seat's, the settle's, and a base that is another's.
@@ -1189,7 +1280,12 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
         far_fixture f;
         const entity_id mm = based(f, mass);
         f.w.markets.at(mm).price[RO] = 0.5f * base[RO];
-        const bool one_way = moon_one_way(f);
+        f.w.extra_seats.push_back(f.a); // a human's nation, its human dropped
+        f.w.rival_held_seats.push_back(f.a);
+        const bool dropped = !moon_one_way(f);
+        f.w.extra_seats.clear();
+        f.w.rival_held_seats.clear();
+        const bool one_way = dropped && moon_one_way(f);
         supply(f.w);
         economy_report rep;
         std::map<entity_id, float> committed;
@@ -1197,7 +1293,7 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
         for (auto& [cid, b] : f.w.offworld_bases)
             f.w.population_centres.at(cid).razed = true;
         check(mass > 0.0f && one_way && flew == 1 && !moon_one_way(f), "R7",
-              "out of round-trip range its base's pad takes one-way trips and is supplied; with no base to feed, it goes back");
+              "out of round-trip range its base's pad takes one-way trips and is supplied; with no base to feed, or on a dropped human's nation, it does not");
     }
 }
 

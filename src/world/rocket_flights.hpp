@@ -78,6 +78,7 @@ enum class rocket_trip_block : uint8_t
     boost_short,    ///< The pad's boost cannot lift the load.
     nothing_to_carry,
     does_not_pay,   ///< The whole trip earns less than its costs and the margin.
+    feeds_base,     ///< All that would pay is what the nation's own bases there live on.
 };
 
 /// One reason in a few words, for a surface. "" for `none`.
@@ -93,6 +94,7 @@ struct rocket_load
     float order_weight = 0.0f; ///< The part of `weight` the orders loaded.
     float cost         = 0.0f; ///< What the goods cost at the source's posted prices.
     float value        = 0.0f; ///< What they fetch at the far market's price today.
+    bool  kept_back    = false; ///< A paying good stayed: the nation's own bases there live on it.
     float profit() const { return value - cost; }
 };
 

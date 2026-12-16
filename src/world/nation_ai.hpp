@@ -724,10 +724,13 @@ int run_nation_pad_ai(world& w, const recipe_registry& reg, std::vector<pad_sett
 //
 //   SHORT   the shelf there and the cargo flying to it, of water or of food rations, last
 //           less than `far_space_base_low_months` plus the flight's own months at what that
-//           shelf loses a month: every base's life support off it, every other buyer's bids, and rot.
-//   ORDER   then both, from its lowest running home pad, each up to `far_space_base_fill_months`
+//           shelf loses a month: every base's life support off it, every other buyer's bids
+//           (never the cargo rockets took away), and the rot of what stands on it. And a home
+//           shelf can sell the short good's batch, the months between the two dials.
+//   ORDER   then both, from the lowest running home pad that can load that batch (one with a
+//           rocket and boost ready first), each up to `far_space_base_fill_months`
 //           plus the flight. Both are cut by one share to the fewest whole payloads that
-//           carry a month's need, so the first rocket cannot fly all water and no food.
+//           carry its OWN bases' month, so the first rocket cannot fly all water and no food.
 //   CLEAR   any water or food order of its own that is not wanted now.
 //
 // Water and food rations only, its own bases only, through `apply_space_command`. The orders

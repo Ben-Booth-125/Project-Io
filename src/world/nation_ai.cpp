@@ -2582,7 +2582,8 @@ std::vector<pad_setting_pick> choose_pad_settings(const world& w, const recipe_r
                     one_way = back < boost_home * (1.0f + favour);
                 }
             }
-            if (!one_way && dv_out <= rs.range_dv && !(dv_out + dv_back <= rs.range_dv)) // BL-1929
+            // BL-1929, for a rival's own bases: never on a dropped human's nation, which gets no orders.
+            if (!one_way && !holds_seat(w, nation) && dv_out <= rs.range_dv && !(dv_out + dv_back <= rs.range_dv))
             {
                 const entity_id mid = space_market_on_body(w, b.tile, body);
                 const std::array<float, resource_count> need = offworld_life_support_at(w, nation, mid);
@@ -2634,21 +2635,22 @@ std::vector<base_supply_pick> choose_base_supply_orders(const world& w, const re
         return out;
 
     // ---- What is wanted now, by receiving pad then good.
-    std::map<std::pair<entity_id, std::size_t>, float> want;
-    entity_id home_pad = null_entity;
+    struct wanted { entity_id from; float qty; };
+    std::map<std::pair<entity_id, std::size_t>, wanted> want;
     if (!w.offworld_bases.empty() && nation_has_mechanic(w, nation, space_keys::dispatch))
     {
         const std::vector<entity_id> pads = launch_pads_of(w, nation); // ascending
         const entity_id    home = space_home_body_of(w, nation);
         const rocket_stats rs   = rocket_stats_of(w, nation, reg.rockets());
+        std::vector<entity_id> home_pads; // ascending
         for (const entity_id pad : pads)
-            if (home_pad == null_entity && rocket_pad_body(w, nation, pad) == home)
-                home_pad = pad;
+            if (rocket_pad_body(w, nation, pad) == home)
+                home_pads.push_back(pad);
         std::set<entity_id> served; // two pads on one market: the first serves it
         for (const entity_id pad : pads)
         {
             const entity_id body = rocket_pad_body(w, nation, pad);
-            if (home_pad == null_entity || body == home)
+            if (home_pads.empty() || body == home)
                 continue;
             const entity_id mid = space_market_on_body(w, w.buildings.at(pad).tile, body);
             const auto mit = w.markets.find(mid);
@@ -2661,43 +2663,85 @@ std::vector<base_supply_pick> choose_base_supply_orders(const world& w, const re
             for (const resource_type g : k_base_supplies)
             {
                 const std::size_t r = static_cast<std::size_t>(g);
-                const float asked   = mit->second.demand[r];
-                drain[r] = need[r] > 0.0f ? drain[r] + (std::isfinite(asked) ? std::max(0.0f, asked) : 0.0f) : 0.0f;
+                // Less what rockets took away from here: a launch bids for its cargo, and that
+                // is a sale, not something the shelf must go on feeding.
+                float asked = std::isfinite(mit->second.demand[r]) ? mit->second.demand[r] : 0.0f;
+                for (const auto& [fid, f] : w.rocket_flights) // ascending id
+                    if (f.phase == rocket_flight_phase::outbound)
+                        for (const rocket_cargo& c : f.cargo)
+                            if (c.src_market == mid && c.resource == g)
+                                asked -= c.qty;
+                drain[r] = need[r] > 0.0f ? drain[r] + std::max(0.0f, asked) : 0.0f;
             }
             const orbital_path_result path = orbital_path(w, orbital_graph_params{}, {home, orbital_node_kind::surface},
                                                           {body, orbital_node_kind::surface});
             if (!path.ok || !std::isfinite(path.days))
                 continue;
             const float flight = static_cast<float>(std::ceil(std::max(0.0, path.days) / k_econ_tick_days));
-            // The shelf that feeds @p drain a month for @p months, after what rots on it.
+            // The shelf that feeds @p drain a month for @p months, after what rots on it, and what
+            // is eaten while a rocket flies. Cargo aboard does not rot, so the flight adds no rot.
             const auto stock_for = [&](std::size_t r, float months) {
                 const double keep = 1.0 - std::clamp(static_cast<double>(reg.shelf_spoilage()[r]), 0.0, 0.5);
                 double s = 0.0;
                 for (int m = 0; m < static_cast<int>(months); ++m)
                     s = s / keep + drain[r];
-                return static_cast<float>(s);
+                return static_cast<float>(s + static_cast<double>(flight) * drain[r]);
             };
-            const float low    = flight + static_cast<float>(std::max(0, p.far_space_base_low_months));
-            const float fill   = std::max(low, flight + static_cast<float>(p.far_space_base_fill_months));
-            bool  is_short = false;
+            const float low    = static_cast<float>(std::max(0, p.far_space_base_low_months));
+            const float fill   = std::max(low, static_cast<float>(p.far_space_base_fill_months));
+            // What each short good must find on home's shelf before a rocket is spent on it: the
+            // months between the two dials, or a whole rocket of it. 0 = not short.
+            std::array<float, k_base_supplies.size()> batch{};
             float weight = 0.0f, month = 0.0f;
             std::array<float, k_base_supplies.size()> lack{};
             for (std::size_t i = 0; i < k_base_supplies.size(); ++i)
             {
                 const std::size_t r = static_cast<std::size_t>(k_base_supplies[i]);
                 const float held = mit->second.inventory[r] + trade_pending(w, mid, r); // flying, or landed and unsold
-                is_short = is_short || held < stock_for(r, low);
                 lack[i]  = std::max(0.0f, stock_for(r, fill) - held);
+                if (held < stock_for(r, low))
+                    batch[i] = std::min({lack[i], std::max(drain[r], stock_for(r, fill) - stock_for(r, low)),
+                                         rs.payload / std::max(1.0e-6f, rocket_cargo_weight(r, 1.0f))});
                 weight  += rocket_cargo_weight(r, lack[i]);
-                month   += rocket_cargo_weight(r, drain[r]);
+                month   += rocket_cargo_weight(r, need[r]); // its own base's: never a rocket for another's
             }
-            if (!is_short || !(weight > 0.0f) || !(rs.payload > 0.0f) || !std::isfinite(weight))
+            if (!(weight > 0.0f) || !(rs.payload > 0.0f) || !std::isfinite(weight))
+                continue;
+
+            // The home pad: the first that can load a batch of a short good, one with a rocket and
+            // the boost ready before one without. None can: no order, so no near-empty rocket.
+            entity_id from = null_entity;
+            bool      from_ready = false;
+            for (const entity_id hp : home_pads) // ascending
+            {
+                const building_component& hb = w.buildings.at(hp);
+                const auto hit = w.markets.find(space_market_on_body(w, hb.tile, home));
+                if (hit == w.markets.end())
+                    continue;
+                bool stocked = false;
+                for (std::size_t i = 0; i < k_base_supplies.size(); ++i)
+                {
+                    const std::size_t r = static_cast<std::size_t>(k_base_supplies[i]);
+                    const float price   = posted_price(hit->second, r);
+                    stocked = stocked || (batch[i] > 0.0f && hit->second.inventory[r] >= batch[i] && price > 0.0f
+                                          && std::isfinite(price)
+                                          && shelf_admits(hit->second, r, reg.price_band().reservation_mult, true));
+                }
+                const bool ready = rocket_pad_has_rocket(w, hp)
+                                && hb.boost >= rocket_leg_boost(reg.rockets(), rs, path.dv, std::min(weight, rs.payload));
+                if (stocked && (from == null_entity || (ready && !from_ready)))
+                {
+                    from       = hp;
+                    from_ready = ready;
+                }
+            }
+            if (from == null_entity)
                 continue;
             const float lift  = rs.payload * std::max(1.0f, std::ceil(month / rs.payload));
             const float share = std::min(1.0f, lift / weight);
             for (std::size_t i = 0; i < k_base_supplies.size(); ++i)
                 if (lack[i] * share > 0.0f)
-                    want[{pad, static_cast<std::size_t>(k_base_supplies[i])}] = lack[i] * share;
+                    want[{pad, static_cast<std::size_t>(k_base_supplies[i])}] = {from, lack[i] * share};
         }
     }
 
@@ -2708,18 +2752,18 @@ std::vector<base_supply_pick> choose_base_supply_orders(const world& w, const re
             || std::find(k_base_supplies.begin(), k_base_supplies.end(), o.resource) == k_base_supplies.end())
             continue;
         const auto it = want.find({o.to_pad, static_cast<std::size_t>(o.resource)});
-        const bool keep = it != want.end() && o.from_pad == home_pad;
+        const bool keep = it != want.end() && o.from_pad == it->second.from;
         if (!keep)
             out.push_back({nation, o.from_pad, o.to_pad, o.resource, 0.0f, id});
         else
         {
-            if (it->second != o.qty)
-                out.push_back({nation, o.from_pad, o.to_pad, o.resource, it->second, id});
+            if (it->second.qty != o.qty)
+                out.push_back({nation, o.from_pad, o.to_pad, o.resource, it->second.qty, id});
             want.erase(it);
         }
     }
-    for (const auto& [key, qty] : want)
-        out.push_back({nation, home_pad, key.first, static_cast<resource_type>(key.second), qty, 0});
+    for (const auto& [key, v] : want)
+        out.push_back({nation, v.from, key.first, static_cast<resource_type>(key.second), v.qty, 0});
     return out;
 }
 
