@@ -3997,7 +3997,7 @@ void app::render()
     {
         entity_id     sw_building = null_entity;
         std::uint16_t sw_recipe   = no_recipe;
-        if (ui::take_method_switch(sw_building, sw_recipe))
+        while (ui::take_method_switch(sw_building, sw_recipe)) // a whole-type choice queues one a stack
         {
             if (m_net)
             {

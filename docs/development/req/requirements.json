@@ -10045,10 +10045,10 @@
     },
     {
      "id": "R3",
-     "text": "The step is one way, paid per site and moves the whole stack; the command seam and the build door refuse a method on a works and a works recipe on a site, mutating nothing.",
+     "text": "The step moves the whole stack, costs nothing, sets no lock and goes both ways (Ben, 2026-12-16; it was one way and paid per site); the command seam and the build door refuse a method on a works and a works recipe on a site, mutating nothing.",
      "kind": "headless",
      "status": "complete",
-     "evidence": "tools/verify/extraction_methods M6. The build door row was added after cold review found it open."
+     "evidence": "tools/verify/extraction_methods M6, rewritten to the new ruling: 0 failures. recipe_switch_harness 0 failures (a works' upgrade keeps its price and its one way)."
     },
     {
      "id": "R4",
@@ -10087,10 +10087,24 @@
     },
     {
      "id": "R9",
-     "text": "An extraction site card offers the method, names the technology it waits for, shows the cost and lists the inputs.",
+     "text": "An extraction site card offers the method, names the technology it waits for and lists the inputs.",
      "kind": "visual",
      "status": "pending",
-     "evidence": "scripts/verify/extraction_method_card.lua: 0 failures, four captures inspected. The live click is Ben's and is owed."
+     "evidence": "scripts/verify/extraction_method_card.lua: 0 failures, captures inspected. Ben live-clicked the first build on 2026-12-16 and asked for R10 and R11; the click on those is owed."
+    },
+    {
+     "id": "R10",
+     "text": "The Construction ledger's Buildings view changes a building's method from its own row, and a whole type's from one row above, both ways.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "scripts/verify/extraction_method_card.lua E5, E6: 0 failures. Pressed on Ben's own save: one copper mine, then all six, then all back. Ben's live click is owed."
+    },
+    {
+     "id": "R11",
+     "text": "Every method hover draws the method's inputs and outputs as item glyph, good and figure, with no descriptive sentence, and never covers the list it describes.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Captures inspected: the card's locked list, the ledger row, the All list, a steel mill's list. Ben's live click is owed."
     }
    ]
   }

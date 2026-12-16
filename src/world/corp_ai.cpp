@@ -7036,13 +7036,17 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             // it as it stands, each input judged by the supply clause and costed at what it
             // lands or posts at. Never on the player's nation, spectated or seated. The
             // extra output meets the build candidates' own glut forecast, because a method
-            // adds supply exactly as a new site does.
+            // adds supply exactly as a new site does. FORWARD ONLY: the step is free and goes
+            // both ways for the player (Ben, 2026-12-16), but the grant was given when there was
+            // no way back, so a rival's step back is asked of Ben (NR-1434), never assumed.
             if (b.type == building_type::extraction_site && !actor.is_player)
             {
                 const uint16_t now_id = reg.extraction_method_id(b.recipe);
+                const recipe*  now_r  = reg.get_recipe(now_id);
                 std::vector<uint16_t> steps; // the legal, researched steps: none is the common case
                 for (const uint16_t rid : reg.extraction_methods())
-                    if (reg.method_step_between(now_id, rid) == method_step::upgrade
+                    if (now_r != nullptr && reg.method_step_between(now_id, rid) != method_step::none
+                        && reg.get_recipe(rid)->output_multiplier > now_r->output_multiplier
                         && recipe_unlocked(w, reg, corp, rid))
                         steps.push_back(rid);
                 if (steps.empty())
@@ -7117,7 +7121,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         c.cmd.tick = tick; c.cmd.corp = corp; c.cmd.as_nation = dial_nation;
                         c.cmd.verb = corp_verb::set_recipe; c.cmd.subject = bid;
                         c.cmd.recipe = best_id;
-                        c.spend  = static_cast<float>(st.billed) * reg.recipe_switch().upgrade_cost;
+                        c.spend  = static_cast<float>(st.billed)
+                                 * reg.method_step_cost(reg.method_step_between(now_id, best_id), best_id);
                         c.score  = best_gain * jitter;
                         c.reason = corp_decision_reason::dial_recipe;
                         c.bucket = bucket_for_reason(c.reason);
@@ -7266,9 +7271,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         // the upgrade's, as try_switch_recipe charges it.
                         if (dial_nation != null_entity)
                             c.spend = static_cast<float>(stack_billed)
-                                    * (reg.method_step_between(b.recipe, best_id) == method_step::upgrade
-                                           ? reg.recipe_switch().upgrade_cost
-                                           : reg.recipe_switch().switch_cost);
+                                    * reg.method_step_cost(reg.method_step_between(b.recipe, best_id), best_id);
                         c.score = gain * jitter;
                         c.reason = corp_decision_reason::dial_recipe;
                         c.bucket = bucket_for_reason(c.reason);

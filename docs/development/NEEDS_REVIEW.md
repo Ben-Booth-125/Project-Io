@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*249 entries — 102 open, 147 resolved.*
+*251 entries — 104 open, 147 resolved.*
 
 ---
 
@@ -1178,6 +1178,30 @@ Method inputs follow the import rule a works' inputs follow. Without it no mine 
 - B) Dearer, so only rich ores step
 
 > **Recommendation:** A.
+
+### NR-1434 — May a rival step a mine back to Hand
+*question · raised 2026-12-16 · from BL-1867, 2026-12-16 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
+
+The extraction step is now free and goes both ways. The 2026-12-11 grant lets a rival take a legal step on its own sites, but it was given when the only step was forward. Built: rivals step forward free, never back.
+
+**Why it matters.** A rival whose engines turn dear keeps paying for them. The loss is bounded, because a site never falls below its hand rate, but its inputs can cost more than they add.
+
+- A) Allow the step back, priced the same way: when the hand method earns more
+- B) Keep rivals forward only
+
+> **Recommendation:** A, with a margin between the two so a mine does not flip each month.
+
+### NR-1435 — Should a works' upgrades be free and reversible too
+*question · raised 2026-12-16 · from BL-1867, 2026-12-16 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
+
+Your change was read as the extraction methods you had just tried. A works' upgrade (Bessemer Converter, Computerised Mill) still costs 16.67 a building, locks for a month and does not go back. Variants still cost 4.
+
+**Why it matters.** The two kinds of method now sit in the same dropdown under different rules. Freeing the works too also moves every rival's retooling.
+
+- A) Keep the works' price and one way
+- B) Free and reversible everywhere
+
+> **Recommendation:** A: a works' deeper method is a real investment, and the label shows the price before the press.
 
 ---
 

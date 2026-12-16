@@ -10,6 +10,19 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-16 — Methods change from the ledger, free at a mine
+
+**Runtime:** short; the same side session on claude/extraction-methods-b67cf9, unmerged.
+
+- Ben's live click on BL-1867 (engines and extraction methods): the two works look good, three changes asked and built.
+- An extraction method costs nothing, sets no lock and goes both ways. A works' upgrade keeps its price and its one way (NR-1435). Rivals still only step forward (NR-1434).
+- One method dropdown now serves the card, each building's row in the Buildings view, and an All row that changes a whole type.
+- Method hovers draw goods in and out as glyphs. A first cut sat on top of the list it described; it now stands beside it.
+- Cold review found nine defects, all fixed. The worst: each toggle held another month of inputs against the treasury, so a free switch ended by being refused. The harness had only compared the cash, never the uncommitted part.
+- `air_gate.lua` fails six rows here and on main's own app alike: it predates the Electrolysis Plant's technology.
+
+---
+
 ## 2026-12-15 — Mines run methods that burn engines and fuel
 
 **Runtime:** one long day; Full (a side session on claude/extraction-methods-b67cf9, unmerged).

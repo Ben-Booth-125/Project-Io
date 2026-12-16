@@ -11,8 +11,8 @@
 //                     that cannot serve it leaves it at the hand rate, never below and never
 //                     idle; an empty shelf imports, as a processor's input does.
 //   M5 demand         a site posts its method's want, supplied or not.
-//   M6 one way        the step moves the whole stack at the upgrade cost per site; the way back,
-//                     a works' recipe on a site and a method on a works are all refused whole.
+//   M6 both ways      the step moves the whole stack, costs nothing, sets no lock and goes back;
+//                     a works' recipe on a site and a method on a works are refused whole.
 //   M7 the gate       Mechanised is refused until the nation holds Offshore Drilling; no other
 //                     era's method is ever offered; construction joins a stack's method.
 //   M8 forecast       the quote and the prospective estimate read next month's revenue and
@@ -284,14 +284,60 @@ void run_rules(recipe_registry& reg, const world_gen_config& cfg)
     check(press(d.site, reg.recipe_id("steel")) != recipe_switch_result::applied
               && d.w.buildings.at(d.site).recipe == no_recipe, "M6 a works' recipe is refused on a site");
     check(press(d.site, mech) == recipe_switch_result::applied, "M6 with it the step applies");
-    bool all = true; int members = 0;
-    for (const auto& [id, b] : d.w.buildings) { (void)id; ++members; all = all && b.recipe == mech && b.recipe_switch_cooldown > 0; }
-    check(all && members == 3, "M6 the whole stack steps together");
-    check(near(purse - d.w.nations.at(d.nation).treasury, 3.0 * reg.recipe_switch().upgrade_cost, 1e-2),
-          "M6 at the upgrade cost per site", purse - d.w.nations.at(d.nation).treasury, 3.0 * reg.recipe_switch().upgrade_cost);
-    for (auto& [id, b] : d.w.buildings) { (void)id; b.recipe_switch_cooldown = 0; }
-    check(press(d.site, reg.extraction_root_id()) == recipe_switch_result::one_way
-              && d.w.buildings.at(d.site).recipe == mech, "M6 and it does not go back");
+    // FREE AND BOTH WAYS (Ben, 2026-12-16; PRODUCTION.md § Extraction methods).
+    const std::uint16_t hand_id = reg.extraction_root_id();
+    const auto stack_on = [&](std::uint16_t stored) {
+        int members = 0; bool all = true;
+        for (const auto& [id, b] : d.w.buildings) { (void)id; ++members; all = all && b.recipe == stored && b.recipe_switch_cooldown == 0; }
+        return all && members == 3;
+    };
+    check(stack_on(mech), "M6 the whole stack steps together, with no retool lock");
+    check(press(d.site, mech) == recipe_switch_result::invalid, "M6 the running method is no step");
+    check(press(d.site, hand_id) == recipe_switch_result::applied && stack_on(no_recipe),
+          "M6 it goes back to the hand method the same month, stored as no recipe");
+    check(press(d.site, hand_id) == recipe_switch_result::invalid && stack_on(no_recipe), "M6 a hand-dug site pressed to Hand is no step");
+    check(press(d.site, mech) == recipe_switch_result::applied && stack_on(mech), "M6 and forward again");
+    check(d.w.nations.at(d.nation).treasury == purse, "M6 and none of it costs anything",
+          purse - d.w.nations.at(d.nation).treasury, 0.0);
+    {
+        // Toggling ties up no money: a treasury that can pay for one month of the method's
+        // inputs can be asked any number of times, and each way back returns what was held.
+        fixture t = d;
+        building_component& b = t.w.buildings.at(t.site);
+        (void)try_switch_recipe(t.w, reg, t.nation, b, hand_id);
+        t.w.state_ledger[t.nation].committed = 0.0f;
+        const float free0 = state_uncommitted_treasury(t.w, t.nation);
+        check(try_switch_recipe(t.w, reg, t.nation, b, mech) == recipe_switch_result::applied, "M6 the step forward applies");
+        const float held = free0 - state_uncommitted_treasury(t.w, t.nation);
+        check(held > 0.0f, "M6 and holds a month of the new inputs", held, 0.0);
+        check(try_switch_recipe(t.w, reg, t.nation, b, hand_id) == recipe_switch_result::applied
+                  && near(state_uncommitted_treasury(t.w, t.nation), free0, 1e-4), "M6 the step back returns it");
+        t.w.nations.at(t.nation).treasury = held * 1.5f;
+        bool ok = true;
+        for (int i = 0; i < 20; ++i)
+            ok = ok && try_switch_recipe(t.w, reg, t.nation, b, mech) == recipe_switch_result::applied
+                 && try_switch_recipe(t.w, reg, t.nation, b, hand_id) == recipe_switch_result::applied;
+        check(ok, "M6 so twenty toggles in a month are as good as one");
+    }
+    {
+        // A spent treasury cannot hold a nation to a method it can no longer feed.
+        fixture broke = d;
+        broke.w.nations.at(broke.nation).treasury = 0.0f;
+        building_component& b = broke.w.buildings.at(broke.site);
+        check(try_switch_recipe(broke.w, reg, broke.nation, b, hand_id) == recipe_switch_result::applied && b.recipe == no_recipe,
+              "M6 the way back is open to an empty treasury");
+        // The command seam says the same of both presses, and a hand-dug site makes its hand rate again.
+        fixture c2 = d;
+        corp_command c;
+        c.corp = c2.nation; c.verb = corp_verb::set_recipe; c.subject = c2.site; c.recipe = hand_id;
+        check(apply_corp_command(c2.w, reg, c) == corp_command_result::applied && c2.w.buildings.at(c2.site).recipe == no_recipe,
+              "M6 the command seam steps back");
+        check(apply_corp_command(c2.w, reg, c) == corp_command_result::rejected_state, "M6 and refuses the method it runs");
+        fixture never = stage(reg, cfg, 3);
+        const month back = run(c2.w, reg, c2), hand3 = run(never.w, reg, never);
+        check(near(back.row.output_quantity, hand3.row.output_quantity, 1e-3) && back.row.output_quantity > 0.0f,
+              "M6 a site back on Hand digs as one that never left it", back.row.output_quantity, hand3.row.output_quantity);
+    }
     {
         corp_command c;
         c.corp = d.nation; c.verb = corp_verb::set_recipe; c.subject = d.site;
@@ -480,10 +526,11 @@ void run_rules(recipe_registry& reg, const world_gen_config& cfg)
     ta.w.markets.at(ta.market).inventory[ri(resource_type::tools)] = 1.0e4f;
     const float before = ta.w.nations.at(ta.nation).treasury;
     const recipe_switch_result tr = try_switch_recipe(ta.w, reg, ta.nation, ta.w.buildings.at(ta.site), tooled);
+    const float paid_after = ta.w.nations.at(ta.nation).treasury;
     const month t1 = run(ta.w, reg, ta);
-    check(tr == recipe_switch_result::applied && before > ta.w.nations.at(ta.nation).treasury
+    check(tr == recipe_switch_result::applied && before == paid_after
               && t0.row.output_quantity > 0.0f && near(t1.row.output_quantity, 1.5 * t0.row.output_quantity),
-          "M1 the ancient band: Tooled opens with no technology and makes x1.5", t1.row.output_quantity, 1.5 * t0.row.output_quantity);
+          "M1 the ancient band: Tooled opens free, with no technology, and makes x1.5", t1.row.output_quantity, 1.5 * t0.row.output_quantity);
     reg.set_era(era_band::industrial);
 }
 

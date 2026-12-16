@@ -20,7 +20,8 @@
 -- method of ("Steel Mill", "Power Plant", ...). One building per product (Ben,
 -- 2026-11-11): every recipe of a group makes the same primary output, and the
 -- loader refuses a group that makes two. A group's methods are tagged:
---   upgrade_of = "<recipe>"  the deeper method of that base, a step one way;
+--   upgrade_of = "<recipe>"  the deeper method of that base, a step one way (an extraction
+--                            method's goes both ways and costs nothing: Ben, 2026-12-16);
 --   variant_of = "<recipe>"  the same product from other raws, both ways;
 --   neither                  the group's root method.
 -- See docs/economy/PRODUCTION.md § The product buildings and § Upgrades and variants.

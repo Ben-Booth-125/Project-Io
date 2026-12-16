@@ -65,15 +65,18 @@ shared across the whole stack rather than computed per site.
 draws nothing. A deeper method draws a bought input and yields **more of the same good with the
 same labour**. Ben: extraction should produce more with tools or engines.
 
-| Band | Root | Upgrade | Draws | Output |
+| Band | Root | Deeper method | Draws | Output |
 |---|---|---|---|---|
 | Ancient | Hand | Tooled | tools, per unit of output | ×1.5 the root |
 | Industrial | Hand | Mechanised | engines and refined fuel, per unit of output | ×2.0 the root |
 
 * **The method is the stack's.** Every site of a stack runs one method, and a step moves the whole
-  stack, at the upgrade cost per site (§ One method per stack, § Switching a method).
-* **An upgrade is one way** (§ Upgrades and variants). The tags follow the same mechanical test:
-  the upgrade's required chain depth exceeds the root's.
+  stack (§ One method per stack).
+* **A step is free and goes both ways (Ben, 2026-12-16).** *"We should change the recipe so it's not
+  an upgrade (doesn't have a cost), and we allow toggling back to the prior setting."* No credit
+  cost and no retool lock: the method's price is the goods it draws. The way back to Hand is open
+  even to an empty treasury. A step forward still asks that the treasury can meet the month's new
+  inputs, and holds that much until the month closes; the step back returns it. A works' upgrade keeps its price and its one way (§ Upgrades and variants).
 * **More output draws more reserve.** A mechanised site extracts twice as fast and drains its
   deposit twice as fast, exactly as a deeper stack does (§ Building stacks). It buys throughput
   now with the tile's life.
@@ -92,7 +95,7 @@ same labour**. Ben: extraction should produce more with tools or engines.
 * **The inputs are sized so an importing mine can still gain.** Fed only by imports, a step costs
   half of what it adds on coal, the cheapest fuel ore, at base prices. Dearer ores gain more, and an
   Engine Works on the same market cuts the bill to about a third.
-* **A site joining a worked stack runs the stack's method**, at no upgrade cost.
+* **A site joining a worked stack runs the stack's method.**
 
 Why: a mine was the one building no industry sold to. Methods give engines, fuel and tools a
 buyer at the bottom of the chain, so an industrial nation's mines are its customers.
@@ -1737,16 +1740,20 @@ id, every stage counted as the placement caps count it). It runs **one** method:
 
 ### The method control
 
-The player's own processing building's card carries one press per legal step from the stack's
-method, labelled with what it is and what it costs the whole stack ("Upgrade to Bessemer Converter
-- 100 cr for the 2 buildings here, one way"). It is the ledger grid's own press
-(`method_grid_press`), so the card and the Construction ledger's Buildings view cannot disagree, and
-a refusal is said beneath it. The ledger grid offers the same steps and nothing else: no other
-building's method, and no step back down an upgrade.
+One **dropdown** (`draw_method_combo`) lists the stack's method and each legal step from it, a step
+that costs money labelled with what it is and its price for the whole stack ("Upgrade to Bessemer
+Converter - 100 cr for the 2 buildings here, one way"), a free one by its name alone. It stands in
+three places (Ben, 2026-12-16): the building's own card; **beside each building in the Construction
+ledger's Buildings view**; and above a type's buildings there, where one choice steps **every stack
+of the type** that can take it (`../ui/ledgers/construction.md` § The method column). All three, and
+the ledger's profit grid, end in one press (`method_grid_press`), so no two can disagree, and a
+refusal is said beneath the control. None offers another building's method, nor a step back down a
+works' upgrade. Its hover is the method's goods in and out (`../ui/TOOLTIP.md` § The method card).
 
 ## Switching a method
 
-**Switching costs something.** A step through the *player-grade* seam — the card's control, the
+**Switching costs something, except at an extraction site** (§ Extraction methods: free, both ways,
+no cooldown). A step through the *player-grade* seam — the card's control, the
 ledger grid, or `corp_command`'s `set_recipe` verb (which the AI's `dial_recipe` also goes through,
 so it pays the same price) — debits a one-off credit cost per building of the stack and starts a
 cooldown on each, authored in `economy.recipe_switch` (`scripts/economy.lua`; `switch_cost` for a

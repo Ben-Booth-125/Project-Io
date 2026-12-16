@@ -665,7 +665,8 @@ corp_command_result apply_state_command(world& w, const recipe_registry& reg,
             if (const recipe* to = reg.get_recipe(cmd.recipe);
                 to == nullptr || to->extraction != (b.type == building_type::extraction_site))
                 return corp_command_result::rejected_invalid;
-            if (b.recipe == cmd.recipe)
+            if ((b.type == building_type::extraction_site ? reg.extraction_method_id(b.recipe) : b.recipe)
+                == cmd.recipe)
                 return corp_command_result::rejected_state;
             // The shared retool gate, with the NATION as the payer (cost from
             // the treasury's uncommitted part; the recipe must stay strategic).

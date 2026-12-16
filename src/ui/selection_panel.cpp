@@ -1184,7 +1184,7 @@ struct method_step_offer
 };
 
 static method_step_offer method_step_offer_for(const world& w, const recipe_registry& reg,
-                                               entity_id id, std::uint16_t to)
+                                               entity_id id, std::uint16_t to, int stack = 0)
 {
     method_step_offer o;
     const auto bit = w.buildings.find(id);
@@ -1194,10 +1194,14 @@ static method_step_offer method_step_offer_for(const world& w, const recipe_regi
     const building_component& b = bit->second;
     o.kind = reg.method_step_between(b.type == building_type::extraction_site
                                          ? reg.extraction_method_id(b.recipe) : b.recipe, to);
-    o.stack = std::max<int>(1, static_cast<int>(method_stack_members(w, reg, b).size()));
-    const float per = (o.kind == method_step::upgrade) ? reg.recipe_switch().upgrade_cost
-                                                       : reg.recipe_switch().switch_cost;
-    o.total = per * static_cast<float>(o.stack);
+    // @p stack: its size where the caller has counted it; 0 counts it here.
+    o.stack = std::max<int>(1, stack > 0 ? stack : static_cast<int>(method_stack_members(w, reg, b).size()));
+    o.total = reg.method_step_cost(o.kind, to) * static_cast<float>(o.stack);
+    if (!(o.total > 0.0f) && o.kind != method_step::upgrade)
+    {
+        o.label = nr->display_name; // free and both ways (Ben, 2026-12-16): the name is the whole offer
+        return o;
+    }
     char buf[160];
     const char* verb = (o.kind == method_step::upgrade) ? "Upgrade to" : "Switch to";
     const char* note = (o.kind == method_step::upgrade) ? ", one way" : "";
@@ -1220,28 +1224,32 @@ recipe_switch_result method_grid_press(world& w, const recipe_registry& reg, ent
     // BL-1406: the player acts as its nation once folded (try_switch_recipe
     // takes a nation switching one of its own buildings).
     const recipe_switch_result r = try_switch_recipe(w, reg, viewing_seat(w), bit->second, recipe);
-    s_switch_refused_building = (r == recipe_switch_result::applied) ? null_entity : id;
-    s_switch_refused_result   = r;
+    if (r != recipe_switch_result::applied)
+    {
+        s_switch_refused_building = id;
+        s_switch_refused_result   = r;
+    }
+    else if (s_switch_refused_building == id)
+        s_switch_refused_building = null_entity;
     return r;
 }
 
-static entity_id     s_pending_switch_building = null_entity;
-static std::uint16_t s_pending_switch_recipe   = no_recipe;
+// The frame's presses, oldest first: the Buildings view's whole-type choice queues one a stack.
+static std::vector<std::pair<entity_id, std::uint16_t>> s_pending_switches;
 
 void queue_method_switch(entity_id id, std::uint16_t recipe)
 {
-    s_pending_switch_building = id;
-    s_pending_switch_recipe   = recipe;
+    s_switch_refused_building = null_entity; // a verdict for the press before this one
+    s_pending_switches.emplace_back(id, recipe);
 }
 
 bool take_method_switch(entity_id& id, std::uint16_t& recipe)
 {
-    if (s_pending_switch_building == null_entity)
+    if (s_pending_switches.empty())
         return false;
-    id     = s_pending_switch_building;
-    recipe = s_pending_switch_recipe;
-    s_pending_switch_building = null_entity;
-    s_pending_switch_recipe   = no_recipe;
+    id     = s_pending_switches.front().first;
+    recipe = s_pending_switches.front().second;
+    s_pending_switches.erase(s_pending_switches.begin());
     return true;
 }
 
@@ -1259,7 +1267,7 @@ const char* method_grid_status(entity_id id)
         return "";
     switch (s_switch_refused_result)
     {
-        case recipe_switch_result::insufficient_funds: return "Switch refused: not enough funds.";
+        case recipe_switch_result::insufficient_funds: return "Switch refused: not enough funds for it and its inputs.";
         case recipe_switch_result::tech_locked:        return "Switch refused: not researched yet.";
         case recipe_switch_result::on_cooldown:        return "Switch refused: still locked from the last switch.";
         case recipe_switch_result::wrong_air:          return "Switch refused: that method cannot run on this body's air.";
@@ -1268,6 +1276,363 @@ const char* method_grid_status(entity_id id)
         default: break;
     }
     return "Switch refused.";
+}
+
+// What @p b would run with method @p to: the same building, its recipe replaced (a site on the
+// root stores none).
+static building_component on_method(const recipe_registry& reg, const building_component& b, std::uint16_t to)
+{
+    building_component after = b;
+    after.recipe = (b.type == building_type::extraction_site && to == reg.extraction_root_id()) ? no_recipe : to;
+    return after;
+}
+
+std::uint16_t building_method_id(const recipe_registry& reg, const building_component& b)
+{
+    return b.type == building_type::extraction_site ? reg.extraction_method_id(b.recipe) : b.recipe;
+}
+
+void draw_method_card(const world& w, const recipe_registry& reg, const std::vector<entity_id>& ids,
+                      std::uint16_t to, const std::string& note)
+{
+    const recipe* m = reg.get_recipe(to);
+    if (m == nullptr)
+        return;
+    // A month at full supply, summed over @p ids: a site's hand rate (what its deposit has left
+    // counted, as the tick tapers it) times the method's yield; a works' batches as judged.
+    // Where none of them is working - being built, mothballed - they are read as if they were,
+    // since the card says what the method is.
+    const auto working = [](const building_component& b) { return !b.decommissioned && b.ticks_remaining <= 0; };
+    const bool any_working = std::any_of(ids.begin(), ids.end(), [&](entity_id id) {
+        const auto it = w.buildings.find(id);
+        return it != w.buildings.end() && working(it->second);
+    });
+    std::array<float, resource_count> in{}, out{};
+    std::map<std::pair<entity_id, resource_type>, float> dug; // per deposit, at the hand rate
+    int counted = 0;
+    for (const entity_id id : ids)
+    {
+        const auto bit = w.buildings.find(id);
+        if (bit == w.buildings.end() || (any_working && !working(bit->second)))
+            continue;
+        ++counted;
+        building_component b = on_method(reg, bit->second, to);
+        b.decommissioned  = false;
+        b.ticks_remaining = 0;
+        if (m->extraction && (b.workforce_assigned <= 0.0f || b.workforce_target <= 0))
+        {
+            b.workforce_assigned = 0.5f; // the staffing a placed building is authored with, as
+            b.workforce_target   = 100;  // judged_batches reads an unstaffed works
+        }
+        in[static_cast<std::size_t>(resource_type::power)] += std::max(0.0f, building_power_need(reg, b, 1.0f));
+        if (m->extraction)
+        {
+            dug[{b.tile, b.target_resource}] += std::max(0.0f, extraction_nominal(w, reg, b, 1.0f, viewing_seat(w)));
+            continue;
+        }
+        const float batches = std::max(0.0f, judged_batches(reg, b));
+        for (std::size_t r = 0; r < resource_count; ++r)
+        {
+            in[r]  += std::max(0.0f, m->inputs[r]) * batches;
+            if (m->outputs[r] > 0.0f)
+                out[r] += std::max(0.0f, processing_output_at(w, reg, viewing_seat(w), *m, r,
+                                                              m->outputs[r] * batches, b.tile));
+        }
+    }
+    for (const auto& [at, hand] : dug)
+    {
+        const std::size_t g    = static_cast<std::size_t>(at.second);
+        const auto        tit  = w.tiles.find(at.first);
+        const bool        endless = tit == w.tiles.end()
+                                 || placement_rules::is_depositless_site(w, at.first, at.second);
+        // The tick's own curve: nothing below the floor.
+        const auto taper_at = [&](float rate) {
+            if (endless || !(rate > 0.0f))
+                return 1.0f;
+            const float t = std::clamp(tit->second.resource_remaining[g] / (deposit_taper_ticks * rate), 0.0f, 1.0f);
+            return t < deposit_min_taper ? 0.0f : t;
+        };
+        const float taper = taper_at(hand * m->output_multiplier);
+        if (!(taper > 0.0f)) // too nearly spent for the method: dug by hand to its end, buying nothing
+        {
+            out[g] += hand * taper_at(hand);
+            continue;
+        }
+        out[g] += hand * m->output_multiplier * taper;
+        for (std::size_t r = 0; r < resource_count; ++r)
+            in[r] += extraction_method_need(*m, r, hand * taper);
+    }
+
+    // Beside the window that asked, level with the row: at the pointer it would lie over the
+    // list the player is choosing from.
+    {
+        const ImGuiViewport* vp    = ImGui::GetMainViewport();
+        const ImVec2         wp    = ImGui::GetWindowPos();
+        const float          beside = wp.x + ImGui::GetWindowWidth() + ui::px(6.0f);
+        const bool  left = beside + ui::px(190.0f) > vp->Pos.x + vp->Size.x;
+        const bool  up   = ImGui::GetItemRectMin().y > vp->Pos.y + vp->Size.y * 0.7f;
+        ImGui::SetNextWindowPos({left ? wp.x - ui::px(6.0f) : beside,
+                                 up ? ImGui::GetItemRectMax().y : ImGui::GetItemRectMin().y},
+                                ImGuiCond_Always, {left ? 1.0f : 0.0f, up ? 1.0f : 0.0f});
+    }
+    if (!ImGui::BeginTooltip())
+        return;
+    const float line = ImGui::GetTextLineHeight();
+    const float gap  = ui::px(6.0f);
+    const auto  text = [](float v, bool input) {
+        char buf[32];
+        std::snprintf(buf, sizeof buf, v < 1.0f ? "%s%.2f" : "%s%.1f", input ? "-" : "+", static_cast<double>(v));
+        return std::string(buf);
+    };
+    // One figure column for both lists, so inputs and outputs read down one edge.
+    float name_w = 0.0f, fig_w = 0.0f;
+    for (std::size_t r = 0; r < resource_count; ++r)
+        for (const bool input : {true, false})
+            if (const float v = input ? in[r] : out[r]; v > 0.0f)
+            {
+                name_w = std::max(name_w, ImGui::CalcTextSize(resource_name(static_cast<resource_type>(r))).x);
+                fig_w  = std::max(fig_w, ImGui::CalcTextSize(text(v, input).c_str()).x);
+            }
+    const float right = line + gap + name_w + gap * 2.0f + fig_w;
+    const float x0    = ImGui::GetCursorPosX();
+    const auto  at_right = [&](const std::string& s) {
+        ImGui::SameLine(x0 + right - ImGui::CalcTextSize(s.c_str()).x);
+    };
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "%s", m->display_name.c_str());
+    if (counted > 1) // the figures are the whole stack's, or the whole type's
+    {
+        ImGui::SameLine();
+        ImGui::TextDisabled("\xc3\x97%d", counted);
+    }
+    ImGui::Dummy({right, 0.0f});
+    bool       unit_said = false;
+    const auto list = [&](const char* head, const std::array<float, resource_count>& goods, bool input) {
+        bool any = false;
+        for (std::size_t r = 0; r < resource_count; ++r)
+        {
+            if (!(goods[r] > 0.0f))
+                continue;
+            if (!any)
+            {
+                ImGui::TextDisabled("%s", head);
+                if (!unit_said) // one unit for both lists
+                {
+                    at_right("/ mo");
+                    ImGui::TextDisabled("/ mo");
+                    unit_said = true;
+                }
+                any = true;
+            }
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            icons::item(ImGui::GetWindowDrawList(), {p.x + line * 0.5f, p.y + line * 0.5f}, line * 0.46f,
+                        static_cast<resource_type>(r));
+            ImGui::Dummy({line, line});
+            ImGui::SameLine(0.0f, gap);
+            ImGui::TextUnformatted(resource_name(static_cast<resource_type>(r)));
+            const std::string v = text(goods[r], input);
+            at_right(v);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(input ? palette::negative : palette::positive),
+                               "%s", v.c_str());
+        }
+    };
+    list("In", in, true);
+    list("Out", out, false);
+    if (!note.empty())
+        ImGui::TextDisabled("%s", note.c_str());
+    ImGui::EndTooltip();
+}
+
+bool building_has_methods(const world& w, const recipe_registry& reg, const building_component& b)
+{
+    if (b.ticks_remaining > 0)
+        return false; // no method to change until it stands, as the card and the levers have it
+    if (b.type == building_type::extraction_site)
+        return reg.extraction_methods().size() > 1;
+    return b.type == building_type::processing_facility && method_grid_candidates(w, reg, b).size() > 1;
+}
+
+// One stack a method dropdown may step: every building of it, and its longest retool lock.
+struct method_stack
+{
+    entity_id              rep = null_entity; ///< The building the choice names it by.
+    std::vector<entity_id> members;
+    int                    cooldown = 0;
+};
+
+// The stacks @p ids stand in, in the order given. One pass over the buildings, however many
+// stacks: the whole-type list is open for many frames.
+static std::vector<method_stack> method_stacks(const world& w, const recipe_registry& reg,
+                                               const std::vector<entity_id>& ids)
+{
+    using stack_key = std::tuple<entity_id, int, int, std::string>;
+    const auto key_of = [&](const building_component& b) {
+        const bool    site = b.type == building_type::extraction_site;
+        const recipe* rc   = site ? nullptr : reg.get_recipe(b.recipe);
+        return stack_key{b.tile, static_cast<int>(b.type), site ? static_cast<int>(b.target_resource) : -1,
+                         rc != nullptr ? rc->group : std::string()};
+    };
+    std::vector<method_stack>        stacks;
+    std::map<stack_key, std::size_t> at;
+    std::set<entity_id>              tiles;
+    for (const entity_id id : ids)
+        if (const auto it = w.buildings.find(id); it != w.buildings.end()
+            && at.emplace(key_of(it->second), stacks.size()).second)
+        {
+            stacks.push_back({id, {}, 0});
+            tiles.insert(it->second.tile);
+        }
+    for (const auto& [id, b] : w.buildings)
+    {
+        if (tiles.count(b.tile) == 0)
+            continue;
+        const auto it = at.find(key_of(b));
+        if (it == at.end())
+            continue;
+        stacks[it->second].members.push_back(id);
+        stacks[it->second].cooldown = std::max(stacks[it->second].cooldown, b.recipe_switch_cooldown);
+    }
+    return stacks;
+}
+
+// One row of a method dropdown's list: a method some stack of the choice runs or may step to.
+struct method_option
+{
+    std::uint16_t          to = no_recipe;
+    std::string            label;
+    std::string            note;           ///< The hover's closing line: why it is closed; "" when it is not.
+    bool                   running = true; ///< Every stack runs it.
+    std::vector<entity_id> moves;   ///< One building of each stack the choice would step.
+    std::vector<entity_id> subject; ///< What the hover counts: the buildings it would move, or all where it moves none.
+};
+
+// The list for @p stacks. One stack keeps its step's own label (method_step_offer_for);
+// several say the sum.
+static std::vector<method_option> method_options(const world& w, const recipe_registry& reg,
+                                                 const std::vector<method_stack>& stacks)
+{
+    std::vector<std::uint16_t> methods;
+    const auto add = [&](std::uint16_t m) {
+        if (m != no_recipe && std::find(methods.begin(), methods.end(), m) == methods.end())
+            methods.push_back(m);
+    };
+    for (const method_stack& st : stacks)
+    {
+        const building_component& b = w.buildings.at(st.rep);
+        if (b.type == building_type::extraction_site)
+            for (const std::uint16_t m : reg.extraction_methods())
+                add(m);
+        else if (b.type == building_type::processing_facility)
+            for (const int i : method_grid_candidates(w, reg, b))
+                add(reg.recipe_id(reg.play_recipe_at(b.type, i).name));
+    }
+
+    std::vector<method_option> out;
+    for (const std::uint16_t to : methods)
+    {
+        const recipe& m = *reg.get_recipe(to);
+        method_option o;
+        o.to = to;
+        float total = 0.0f;
+        int   buildings = 0;
+        bool  one_way = false, offered = true, retooling = false;
+        for (const method_stack& st : stacks)
+        {
+            const building_component& b = w.buildings.at(st.rep);
+            if (building_method_id(reg, b) == to)
+                continue;
+            o.running = false;
+            const method_step_offer offer = method_step_offer_for(w, reg, st.rep, to, static_cast<int>(st.members.size()));
+            if (offer.kind == method_step::none || (!m.extraction && !recipe_runs_at_tile(w, m, b.tile)))
+                continue;
+            if (!recipe_offered(w, reg, viewing_seat(w), to))
+            {
+                offered = false;
+                continue;
+            }
+            if (st.cooldown > 0)
+            {
+                retooling = true;
+                continue;
+            }
+            o.moves.push_back(st.rep);
+            o.subject.insert(o.subject.end(), st.members.begin(), st.members.end());
+            o.label = offer.label;
+            total     += offer.total;
+            buildings += offer.stack;
+            one_way    = one_way || offer.kind == method_step::upgrade;
+        }
+        if (o.moves.empty())
+            for (const method_stack& st : stacks)
+                o.subject.insert(o.subject.end(), st.members.begin(), st.members.end());
+        if (o.moves.empty() || (o.moves.size() > 1 && !(total > 0.0f)))
+            o.label = m.display_name;
+        else if (o.moves.size() > 1)
+        {
+            char buf[160];
+            std::snprintf(buf, sizeof buf, "%s - %.0f cr for %d buildings%s", m.display_name.c_str(),
+                          static_cast<double>(total), buildings, one_way ? ", one way" : "");
+            o.label = buf;
+        }
+        if (!o.running && !offered)
+        {
+            std::string needs(recipe_unlock_node_name(m.name));
+            if (needs.empty())
+                needs = "further research";
+            o.label += " - needs " + needs;
+            o.note   = "Needs: " + needs;
+        }
+        else if (!o.running && o.moves.empty() && retooling)
+            o.note = "Retooling this month.";
+        out.push_back(std::move(o));
+    }
+    return out;
+}
+
+void draw_method_combo(const world& w, const recipe_registry& reg, const std::vector<entity_id>& ids,
+                       const char* imgui_id, const char* face, float width,
+                       std::vector<std::string>* steps_out)
+{
+    if (ids.empty())
+        return;
+    const auto bit = w.buildings.find(ids.front());
+    if (bit == w.buildings.end())
+        return;
+    const bool one    = ids.size() == 1;
+    // A site is never retooling; a works is while any building of its stack is.
+    const bool locked = one && bit->second.type == building_type::processing_facility
+                        && stack_switch_cooldown(w, reg, bit->second) > 0;
+    bool       closed = locked;
+    if (steps_out != nullptr) // the card publishes its steps, list open or shut
+    {
+        steps_out->clear();
+        for (const method_option& o : method_options(w, reg, method_stacks(w, reg, ids)))
+            if (!o.running)
+                steps_out->push_back(o.label);
+        closed = closed || steps_out->empty();
+    }
+    ImGui::SetNextItemWidth(width);
+    ImGui::BeginDisabled(closed);
+    const bool open = ImGui::BeginCombo(imgui_id, face, ImGuiComboFlags_HeightLargest);
+    if (open)
+    {
+        for (const method_option& o : method_options(w, reg, method_stacks(w, reg, ids)))
+        {
+            ImGui::PushID(static_cast<int>(o.to));
+            if (ImGui::Selectable(o.label.c_str(), o.running,
+                                  o.running || !o.moves.empty() ? ImGuiSelectableFlags_None
+                                                                : ImGuiSelectableFlags_Disabled))
+                for (const entity_id id : o.moves)
+                    queue_method_switch(id, o.to); // BL-1879: applied by app::render
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                draw_method_card(w, reg, o.subject, o.to, o.note);
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    if (!open && one && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        draw_method_card(w, reg, method_stack_members(w, reg, bit->second), building_method_id(reg, bit->second),
+                         locked ? "Retooling this month." : "");
 }
 
 void draw_production_method_section(world& w, const recipe_registry& reg,
@@ -1486,27 +1851,28 @@ void draw_production_method_section(world& w, const recipe_registry& reg,
             // result is no longer discarded.
             const std::uint16_t row_id = reg.recipe_id(ri.name);
 
-            char tip[160];
-            const method_step_offer offer = method_step_offer_for(w, reg, id, row_id);
-            if (on_cooldown)
-                std::snprintf(tip, sizeof tip, "Locked %d more tick%s", stack_cooldown,
-                             stack_cooldown == 1 ? "" : "s");
-            else
-                std::snprintf(tip, sizeof tip, "%s", offer.label.c_str());
-
             // Selection tone, a shade darker than palette::hover's accent blue —
             // Ben's playtest call: the Switch glyph should read as an interactive
             // accent, not the same neutral grey every other glyph button uses.
             constexpr ImU32 switch_glyph_col = IM_COL32(90, 150, 210, 255);
             ImGui::SetCursorPos({row_w - glyph_w, 0.0f});
             if (tile_icon_button("##switch", {glyph_w, row_h}, !on_cooldown,
-                                 tip, glyph_swap, switch_glyph_col))
+                                 nullptr, glyph_swap, switch_glyph_col)) // the row's method card says what it is
             {
                 queue_method_switch(id, row_id); // BL-1879: applied by app::render
             }
         }
 
         ImGui::EndChild();
+        // The hover is the method itself, and under it what the press costs (Ben, 2026-12-16).
+        if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) && ImGui::IsMouseHoveringRect(p0, p1))
+        {
+            const std::uint16_t row_id = reg.recipe_id(ri.name);
+            draw_method_card(w, reg, method_stack_members(w, reg, b), row_id,
+                             active               ? std::string()
+                             : stack_cooldown > 0 ? std::string("Retooling this month.")
+                                                  : method_step_offer_for(w, reg, id, row_id).label);
+        }
         ImGui::PopID();
     }
 
@@ -4134,111 +4500,17 @@ void draw_building_recipe_rows(const world& w, const recipe_registry& reg, const
 
 /// THE METHOD CONTROL (Ben, 2026-11-11; PRODUCTION.md § One building per product;
 /// SELECTION.md § A selected building): the one control the card carries - since Ben,
-/// 2026-12-08, a DROPDOWN above the status line. Its face is the method the stack runs;
-/// its list holds that method and each legal step from it - a variant, or its upgrade -
-/// labelled with what it is and what it costs the whole stack. Choosing a step is the
-/// ledger grid's own press (`method_grid_press`, try_switch_recipe for the player), so the
-/// two surfaces cannot disagree; a refusal is said beneath. With no step to take the
-/// dropdown is drawn closed, its hover saying why.
+/// 2026-12-08, a DROPDOWN above the status line. Its face is the method the stack runs; its
+/// list is `draw_method_combo`'s, the same control the Construction ledger draws beside each
+/// building (Ben, 2026-12-16), so the two surfaces cannot disagree. A refusal is said beneath.
 void draw_card_method_steps(world& w, const recipe_registry& reg, ui_state& ui, entity_id bid,
                             const std::string& method)
 {
     ui.tile_card.method_steps.clear();
-    const auto bit = w.buildings.find(bid);
-    if (bit == w.buildings.end())
+    if (w.buildings.count(bid) == 0)
         return;
-    const building_component& b = bit->second;
-    // Locked while ANY member of the stack is retooling, as the seam refuses it.
-    const bool locked = stack_switch_cooldown(w, reg, b) > 0;
-    // @p needs: the technology a step waits on; empty once it may be pressed.
-    struct step { std::uint16_t to; method_step_offer offer; std::string needs; std::string draws; };
-    std::vector<step> steps;
-    if (b.type == building_type::extraction_site)
-    {
-        // PRODUCTION.md § Extraction methods (BL-1867): every step the era authors, a locked
-        // one listed with the technology that opens it, and what the stack would draw.
-        float root = 0.0f;
-        for (const entity_id m : method_stack_members(w, reg, b))
-            if (const auto it = w.buildings.find(m); it != w.buildings.end()
-                && !it->second.decommissioned && it->second.ticks_remaining <= 0)
-                root += std::max(0.0f, extraction_nominal(w, reg, it->second, 1.0f, viewing_seat(w)));
-        for (const std::uint16_t to : reg.extraction_methods())
-        {
-            method_step_offer offer = method_step_offer_for(w, reg, bid, to);
-            if (offer.kind == method_step::none)
-                continue;
-            const recipe& m = *reg.get_recipe(to);
-            std::string needs;
-            if (!recipe_offered(w, reg, viewing_seat(w), to))
-            {
-                needs = std::string(recipe_unlock_node_name(m.name));
-                if (needs.empty())
-                    needs = "further research";
-                offer.label += ". Needs " + needs;
-            }
-            std::string draws;
-            for (std::size_t r = 0; r < resource_count; ++r)
-            {
-                const float want = extraction_method_need(m, r, root);
-                if (!(want > 0.0f))
-                    continue;
-                char one[96];
-                std::snprintf(one, sizeof one, want < 1.0f ? "%s%.2f %s" : "%s%.1f %s", draws.empty() ? "" : " and ",
-                              static_cast<double>(want), resource_name(static_cast<resource_type>(r)));
-                draws += one;
-            }
-            char made[200];
-            std::snprintf(made, sizeof made, "%.1fx the output with the same workforce, for up to %s a month.",
-                          static_cast<double>(m.output_multiplier), draws.c_str());
-            steps.push_back({to, offer, needs, made});
-            ui.tile_card.method_steps.push_back(offer.label);
-        }
-    }
-    else
-        for (const int idx : method_grid_candidates(w, reg, b))
-        {
-            const recipe&       ri = reg.play_recipe_at(b.type, idx);
-            const std::uint16_t to = reg.recipe_id(ri.name);
-            if (to == b.recipe)
-                continue;
-            const method_step_offer offer = method_step_offer_for(w, reg, bid, to);
-            if (offer.kind == method_step::none)
-                continue;
-            steps.push_back({to, offer, {}, {}});
-            ui.tile_card.method_steps.push_back(offer.label);
-        }
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    ImGui::BeginDisabled(locked || steps.empty());
-    if (ImGui::BeginCombo("##card_method", method.c_str()))
-    {
-        ImGui::Selectable(method.c_str(), true);
-        for (const step& st : steps)
-        {
-            ImGui::PushID(static_cast<int>(st.to));
-            if (ImGui::Selectable(st.offer.label.c_str(), false,
-                                  st.needs.empty() ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled))
-                queue_method_switch(bid, st.to); // BL-1879: applied by app::render
-            if (!st.draws.empty())
-            {
-                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                    ImGui::SetTooltip("%s\nShort of either, it works between the hand rate and this one.%s%s%s",
-                                      st.draws.c_str(), st.needs.empty() ? "" : "\nLocked until your nation holds ",
-                                      st.needs.c_str(), st.needs.empty() ? "" : ".");
-            }
-            else if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("%s", st.offer.kind == method_step::upgrade
-                    ? "The deeper method: paid in place, kept on this tile and stack, and it does not go back."
-                    : "Another way to make the same product from different raws. It switches back at the same cost.");
-            ImGui::PopID();
-        }
-        ImGui::EndCombo();
-    }
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("%s", locked          ? "Retooling: the stack changed method last month."
-                                : steps.empty() ? "This building has only the one method."
-                                                : "The method this stack runs. Choose another to switch or upgrade.");
-    if (!steps.empty())
+    draw_method_combo(w, reg, {bid}, "##card_method", method.c_str(), -FLT_MIN, &ui.tile_card.method_steps);
+    if (!ui.tile_card.method_steps.empty())
         if (const char* why = method_grid_status(bid); why[0] != '\0')
             ImGui::TextDisabled("%s", why);
 }

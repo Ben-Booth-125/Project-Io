@@ -2728,7 +2728,9 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   the verb the player's card press uses, where the level's priced gain beats a new building's, within
   its research cap and paid from its treasury. **Not admitted:** stepping or levelling the player's
   nation's buildings, spectated or seated; another nation's buildings; a sequence of levels planned
-  ahead. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.
+  ahead. Pure, seeded, deterministic, replayable, legal verbs only, never a planner. The extraction
+  step became free and reversible for the player afterwards (Ben, 2026-12-16): a rival takes it free
+  too, and **forward only**, because the grant was given when no way back existed.
   **A dropped human's nation is run by the rival layer — granted (Ben, 2026-12-11;
   `../multiplayer/MULTIPLAYER_PRINCIPLES.md` § A dropped seat).** A new subject: a nation a human
   holds, where every grant before it acted only on nations no human held. Raised with the

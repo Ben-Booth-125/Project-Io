@@ -279,7 +279,7 @@ void construction_grid_bar(ImDrawList* dl, ImVec2 mn, ImVec2 mx, float frac, ImU
 
 bool construction_row_hovered(ImVec2 mn, ImVec2 mx)
 {
-    return ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows)
+    return ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_NoPopupHierarchy) // not through an open list
         && ImGui::IsMouseHoveringRect(mn, mx, /*clip=*/false);
 }
 
@@ -977,8 +977,28 @@ void draw_queue_section(const world& w, const recipe_registry& reg, ui_state& ui
 // this view's empty state can be better than the Construction view's: listing the
 // buildings behind a count the header has already asserted is NAVIGATION, and decides
 // nothing. Ranking tiles the player could build on would have been the other thing.
+//
+// THE METHOD STANDS BESIDE IT (Ben, 2026-12-16: "production methods appear next to each
+// building, changeable from there not just in the selection element"): between the name and
+// the net, the card's own dropdown (`draw_method_combo`), @p method_w wide; 0 for a type
+// with no method to choose, whose rows keep the width for the name.
+std::string method_face(const recipe_registry& reg, const building_component& b)
+{
+    const recipe* m = reg.get_recipe(building_method_id(reg, b));
+    return m != nullptr ? m->display_name : std::string("-");
+}
+
+// A dropdown on a one-line row: no padding above or below, so it is a text line tall.
+void draw_row_method(const world& w, const recipe_registry& reg, const std::vector<entity_id>& ids,
+                     const char* imgui_id, const std::string& face, float width)
+{
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ui::px(4.0f), 0.0f});
+    draw_method_combo(w, reg, ids, imgui_id, face.c_str(), width);
+    ImGui::PopStyleVar();
+}
+
 bool draw_group_member_row(const world& w, const recipe_registry& reg, entity_id id, float net, bool known,
-                           bool selected, float name_w)
+                           bool selected, float name_w, float method_w)
 {
     const auto bit = w.buildings.find(id);
     if (bit == w.buildings.end())
@@ -986,14 +1006,27 @@ bool draw_group_member_row(const world& w, const recipe_registry& reg, entity_id
 
     // BL-1708 (Ben, 2026-11-19): a building is named by its province, not its grid
     // position - "Velka Copper Mine II".
-    const std::string label = building_place_name(w, reg, id) + "###m" + std::to_string(static_cast<unsigned>(id));
+    const std::string name  = building_place_name(w, reg, id);
+    const float       gap   = ImGui::GetStyle().ItemSpacing.x;
+    const float       own_w = method_w > 0.0f ? std::max(ui::px(40.0f), name_w - method_w - gap) : name_w;
+    const float       x0    = ImGui::GetCursorPosX();
+    const std::string label = fitted(name.c_str(), own_w) + "###m" + std::to_string(static_cast<unsigned>(id));
 
-    const bool pressed = ImGui::Selectable(label.c_str(), selected, 0, {name_w, 0.0f});
+    const bool pressed = ImGui::Selectable(label.c_str(), selected, 0, {own_w, 0.0f});
+    if (ImGui::CalcTextSize(name.c_str()).x > own_w && ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", name.c_str()); // the row cut it
+    if (method_w > 0.0f && building_has_methods(w, reg, bit->second))
+    {
+        ImGui::SameLine(x0 + own_w + gap);
+        ImGui::PushID(static_cast<int>(id));
+        draw_row_method(w, reg, {id}, "##row_method", method_face(reg, bit->second), method_w);
+        ImGui::PopID();
+    }
 
     // The member's own net, right-aligned against the group total above it: the
     // column exists so the header's total is VISIBLY the sum of these, not a figure
     // the player has to take on trust.
-    ImGui::SameLine();
+    ImGui::SameLine(x0 + name_w + gap);
     if (known)
     {
         const auto sg = fmt::sign_of(static_cast<double>(net));
@@ -1004,6 +1037,11 @@ bool draw_group_member_row(const world& w, const recipe_registry& reg, entity_id
         ImGui::TextDisabled("building");
     else
         ImGui::TextDisabled("-");
+
+    // A choice the seam refused is said under the row it was made on.
+    if (method_w > 0.0f)
+        if (const char* why = method_grid_status(id); why[0] != '\0')
+            ImGui::TextDisabled("%s", why);
 
     return pressed;
 }
@@ -1244,6 +1282,37 @@ void draw_buildings_view(world& w, const recipe_registry& reg,
             }
             ui.construction_ui.location_headers = static_cast<int>(by_pid.size()); // provinces the type spans
             const float member_w = std::max(ui::px(40.0f), name_w - ImGui::GetStyle().IndentSpacing);
+
+            // The method column: as wide as the widest method this type runs, never more than
+            // half the row. Above the rows, the whole type's choice (Ben, 2026-12-16: "improve
+            // the QOL for changing many production methods at the same time"): one press steps
+            // every stack of the type that can step, and leaves the rest as they stand.
+            float                  method_w = 0.0f;
+            std::vector<entity_id> choosers;  // the type's buildings with a method to choose
+            std::string            face;      // what they all run, or "Mixed"
+            for (const entity_id id : g.members)
+            {
+                const auto bit = w.buildings.find(id);
+                if (bit == w.buildings.end() || !building_has_methods(w, reg, bit->second))
+                    continue;
+                const std::string f = method_face(reg, bit->second);
+                face     = choosers.empty() ? f : (face == f ? face : std::string("Mixed"));
+                method_w = std::max(method_w, ImGui::CalcTextSize(f.c_str()).x);
+                choosers.push_back(id);
+            }
+            if (!choosers.empty())
+            {
+                method_w = std::max(method_w, ImGui::CalcTextSize("Mechanised").x)
+                         + ImGui::GetTextLineHeight() + ui::px(14.0f); // the arrow and the padding
+                method_w = std::min(method_w, member_w * 0.5f);
+            }
+            if (choosers.size() > 1)
+            {
+                const float x0 = ImGui::GetCursorPosX();
+                ImGui::TextDisabled("All");
+                ImGui::SameLine(x0 + member_w - method_w);
+                draw_row_method(w, reg, choosers, "##all_methods", face, method_w);
+            }
             bool published_member = false;
             for (const auto& [pid, ids] : by_pid)
                 for (const entity_id id : ids)
@@ -1252,10 +1321,10 @@ void draw_buildings_view(world& w, const recipe_registry& reg,
                     const ImVec2 mp = ImGui::GetCursorScreenPos();
                     const bool pressed = draw_group_member_row(
                         w, reg, id, p.has_data ? p.net() : 0.0f, p.has_data,
-                        ui.selected_entity == id, member_w);
+                        ui.selected_entity == id, member_w, method_w);
                     // A hovered row rings its tile on the map (Ben, 2026-11-19); the
                     // canvas reads and clears this. Tested on the row's own rect.
-                    if (ImGui::IsMouseHoveringRect(mp, {mp.x + member_w, mp.y + ImGui::GetTextLineHeight()}))
+                    if (construction_row_hovered(mp, {mp.x + member_w, mp.y + ImGui::GetTextLineHeight()}))
                         if (const auto bit = w.buildings.find(id); bit != w.buildings.end())
                             ui.construction_ui.row_hover_tile = bit->second.tile;
                     if (!published_member)

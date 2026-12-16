@@ -619,6 +619,12 @@ float processing_output(const world& w, entity_id corp, const recipe& rcp, std::
 
 } // namespace
 
+float processing_output_at(const world& w, const recipe_registry& reg, entity_id corp,
+                           const recipe& rcp, std::size_t r, float outq, entity_id tile)
+{
+    return processing_output(w, corp, rcp, r, outq, discontent_output_scalar(w, tile, reg.tax()));
+}
+
 // Exported (BL-1274): declared in economy_system.hpp so nation_tech_harness can
 // measure a processing_yield node at the one place output accrues. The
 // anonymous namespace re-opens below.
@@ -2069,8 +2075,9 @@ recipe_switch_result try_switch_recipe(world& w, const recipe_registry& reg,
 {
     if (reg.get_recipe(new_recipe_id) == nullptr)
         return recipe_switch_result::invalid;
-    if (b.recipe == new_recipe_id)
-        return recipe_switch_result::invalid; // no-op
+    const bool site = b.type == building_type::extraction_site;
+    if ((site ? reg.extraction_method_id(b.recipe) : b.recipe) == new_recipe_id)
+        return recipe_switch_result::invalid; // no-op (a hand-dug site stores no recipe)
 
     // BL-1296: @p corp may name a NATION switching one of its own buildings
     // (NATIONS.md § What a nation owns). Then the cost comes out of the
@@ -2096,8 +2103,8 @@ recipe_switch_result try_switch_recipe(world& w, const recipe_registry& reg,
     //
     // AN EXTRACTION SITE'S METHOD (BL-1867; PRODUCTION.md § Extraction methods) takes the same
     // door: its stack is the tile's sites on the same deposit, its root is Hand (stored as
-    // no recipe at all), and its only step is the upgrade its era authors.
-    const bool    site  = b.type == building_type::extraction_site;
+    // no recipe at all). Its steps are its era's methods, both ways, and they cost nothing
+    // and set no retool lock (Ben, 2026-12-16).
     const recipe* old_r = reg.get_recipe(site ? reg.extraction_method_id(b.recipe) : b.recipe);
     const recipe* new_r = reg.get_recipe(new_recipe_id);
     if (new_r->extraction != site)
@@ -2108,7 +2115,7 @@ recipe_switch_result try_switch_recipe(world& w, const recipe_registry& reg,
     if (site)
     {
         step = reg.method_step_between(reg.extraction_method_id(b.recipe), new_recipe_id);
-        if (step != method_step::upgrade)
+        if (step == method_step::none)
             return recipe_switch_result::one_way;
     }
     else if (old_r != nullptr)
@@ -2148,39 +2155,51 @@ recipe_switch_result try_switch_recipe(world& w, const recipe_registry& reg,
     if (!recipe_runs_at_tile(w, *new_r, b.tile))
         return recipe_switch_result::wrong_air;
 
-    const float per_building = (step == method_step::upgrade) ? sw.upgrade_cost : sw.switch_cost;
+    const std::uint16_t stored       = site && new_recipe_id == reg.extraction_root_id() ? no_recipe : new_recipe_id;
+    const float         per_building = reg.method_step_cost(step, new_recipe_id);
     const float cost         = per_building * static_cast<float>(stack.size());
     // BL-1296 fix round: a state retool must also fund what the NEW recipe's
     // inputs add to this tick's bill (the gate priced the old recipe), so the
     // switch cost and that increase both come out of the uncommitted treasury,
     // and the increase is committed when the retool applies - for every member.
     float bill_rise = 0.0f;
+    float bill_fall = 0.0f;
     for (const building_component* m : stack)
     {
         if (m->state_idle)
             continue;
         building_component after = *m;
-        after.recipe = new_recipe_id;
-        bill_rise += std::max(0.0f, (state_building_cost_bound(w, reg, after)
-                                     - state_building_cost_bound(w, reg, *m)) * 1.0005f);
+        after.recipe = stored;
+        const float change = (state_building_cost_bound(w, reg, after)
+                              - state_building_cost_bound(w, reg, *m)) * 1.0005f;
+        bill_rise += std::max(0.0f, change);
+        bill_fall += std::max(0.0f, -change);
     }
-    if (!std::isfinite(bill_rise))
+    if (!std::isfinite(bill_rise) || !std::isfinite(bill_fall))
         return recipe_switch_result::insufficient_funds;
+    // A step that asks for no money is never refused for the want of it: the way back to the
+    // hand method stays open to a nation whose treasury is spent.
     const float funds = state_uncommitted_treasury(w, corp) - bill_rise;
-    if (funds < cost)
+    if (cost + bill_rise > 0.0f && funds < cost)
         return recipe_switch_result::insufficient_funds;
     if (bill_rise > 0.0f)
         w.state_ledger[corp].committed += bill_rise;
+    // An extraction method goes back as freely as it came (Ben, 2026-12-16), so the step back
+    // returns what the step forward committed: toggling ties up no money. A works' switch
+    // releases nothing, as before.
+    if (site && bill_fall > 0.0f)
+        if (const auto lit = w.state_ledger.find(corp); lit != w.state_ledger.end())
+            lit->second.committed = std::max(0.0f, lit->second.committed - bill_fall);
 
     nit->second.treasury -= cost; // a one-off retool, paid from the treasury
 
     for (building_component* m : stack)
     {
-        m->recipe                 = new_recipe_id;
+        m->recipe                 = stored;
         if (!site)
             m->active_recipe_index = static_cast<int>(new_recipe_id); // registry index == id (recipe_at)
         m->loss_streak            = 0;                                // give the new recipe a chance
-        m->recipe_switch_cooldown = sw.cooldown_ticks;
+        m->recipe_switch_cooldown = site ? 0 : sw.cooldown_ticks;
     }
     return recipe_switch_result::applied;
 }

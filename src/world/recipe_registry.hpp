@@ -201,7 +201,8 @@ inline float extraction_method_scalar(const recipe& m, float fill)
 enum class method_step : uint8_t
 {
     none,    ///< Not a legal step: another product, the way back down, or no change.
-    variant, ///< Different raws at the same depth: both ways, at the switch cost.
+    variant, ///< Different raws at the same depth: both ways, at the switch cost. Two extraction
+             ///< methods too, both ways and free (Ben, 2026-12-16; `method_step_cost`).
     upgrade, ///< The deeper route needing a good the other does not: one way, paid in place.
 };
 
@@ -1252,6 +1253,10 @@ public:
     /// and industrial roots of one building: `steel_bloomery` / `steel`,
     /// `ordnance_from_blooms` / `ordnance`) are `none` too: no campaign runs both, so
     /// they are not a step anyone takes. Pure data.
+    ///
+    /// EXTRACTION METHODS GO BOTH WAYS (Ben, 2026-12-16; PRODUCTION.md § Extraction methods):
+    /// any two of one era are a `variant` of each other, though a deeper one is still tagged
+    /// `upgrade_of` the root - that tag is how the registry tells the root from the rest.
     method_step method_step_between(uint16_t from, uint16_t to) const
     {
         const recipe* a = get_recipe(from);
@@ -1259,6 +1264,9 @@ public:
         if (a == nullptr || b == nullptr || from == to || a->retired || b->retired
             || a->group != b->group)
             return method_step::none;
+        if (a->extraction && b->extraction)
+            return a->era == era_band::any || b->era == era_band::any || a->era == b->era
+                       ? method_step::variant : method_step::none;
         if (!b->upgrade_of.empty())
             return b->upgrade_of == a->name ? method_step::upgrade : method_step::none;
         if (!a->upgrade_of.empty())
@@ -1554,6 +1562,17 @@ public:
 
     /// BL-430 player-facing recipe-switch cost/cooldown (economy.recipe_switch in Lua).
     const recipe_switch_params& recipe_switch() const { return m_recipe_switch; }
+
+    /// What a step onto method @p to costs each building of the stack: an upgrade's price, a
+    /// variant's, and nothing for an extraction method (Ben, 2026-12-16). The one price the
+    /// seam charges, the player is quoted and a rival's scorer spends.
+    float method_step_cost(method_step step, uint16_t to) const
+    {
+        const recipe* r = get_recipe(to);
+        if (r != nullptr && r->extraction)
+            return 0.0f;
+        return step == method_step::upgrade ? m_recipe_switch.upgrade_cost : m_recipe_switch.switch_cost;
+    }
 
     /// Base logistics cost per unit distance per unit cargo for the given convoy mode.
     float logistics_cost(convoy_mode m) const

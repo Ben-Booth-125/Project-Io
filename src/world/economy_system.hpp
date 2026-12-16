@@ -1202,7 +1202,7 @@ enum class recipe_switch_result : uint8_t
     applied,              ///< b.recipe changed; cost debited, cooldown started.
     invalid,              ///< Unknown recipe id, or already the active recipe.
     on_cooldown,          ///< b.recipe_switch_cooldown has not reached 0 yet.
-    insufficient_funds,   ///< The owning corp cannot cover recipe_switch().switch_cost.
+    insufficient_funds,   ///< The owner cannot cover the step's price and the rise in its month's bill.
     cross_group,          ///< BL-434 retraction: new recipe is a DIFFERENT `group` — refused
                           ///< outright, not priced. See try_switch_recipe's comment.
     // BL-692 removed `depth_locked` (BL-428): chain depth no longer gates a
@@ -1233,6 +1233,10 @@ enum class recipe_switch_result : uint8_t
 /// product): the switch applies to the WHOLE product stack on `b`'s tile, priced per
 /// building — `switch_cost` for a variant, `upgrade_cost` for the upgrade of the
 /// running method — and refused as `one_way` for the step back down an upgrade.
+///
+/// AN EXTRACTION SITE'S METHOD IS FREE AND GOES BOTH WAYS (Ben, 2026-12-16; PRODUCTION.md
+/// § Extraction methods): no cost and no cooldown, the technology still asked. A step back to
+/// the hand method stores `no_recipe`, as a site that never left it does.
 ///
 /// BL-434 retraction (2026-08-16, same session BL-434 landed): a switch to a
 /// recipe in a DIFFERENT `group` than `b`'s current recipe is REFUSED outright
@@ -1362,6 +1366,12 @@ inline int step_workforce_target(int current, int best)
 float credit_processing_outputs(world& w, const recipe_registry& reg, entity_id corp,
                                 entity_id market, const recipe& rcp, float batches,
                                 entity_id ground_tile = null_entity);
+
+/// What @p outq units of good @p r, as recipe @p rcp states them, come to for owner @p corp on
+/// @p tile: its nation's processing_yield modifiers and the ground's Discontent, the scaling
+/// `credit_processing_outputs` lands. A pure read, for a surface that says what a works makes.
+float processing_output_at(const world& w, const recipe_registry& reg, entity_id corp,
+                           const recipe& rcp, std::size_t r, float outq, entity_id tile);
 
 /// The BL-181 per-building workforce-dial solver: the workforce target (0–200,
 /// step 25) that maximises this building's estimated net this tick against the

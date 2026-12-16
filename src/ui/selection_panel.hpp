@@ -144,12 +144,35 @@ std::vector<int> method_grid_candidates(const world& w, const recipe_registry& r
 recipe_switch_result method_grid_press(world& w, const recipe_registry& reg, entity_id id,
                                        std::uint16_t recipe);
 
-/// BL-1879 (review 2): a Switch press from the grid or the card's method combo is
-/// QUEUED here, not applied in the draw; app::render takes it (`take_method_switch`)
-/// and sends it through the session in a networked game (`corp_verb::set_recipe`),
-/// or runs `method_grid_press` in single player. One press per frame; a later one wins.
+/// BL-1879 (review 2): a Switch press from the grid or a method dropdown is QUEUED here,
+/// not applied in the draw; app::render takes each (`take_method_switch`, until it answers
+/// false) and sends it through the session in a networked game (`corp_verb::set_recipe`),
+/// or runs `method_grid_press` in single player. A whole-type choice queues one a stack.
 void queue_method_switch(entity_id id, std::uint16_t recipe);
 bool take_method_switch(entity_id& id, std::uint16_t& recipe);
+
+/// The method @p b runs, as a registry id: a hand-dug site's is the root's, though it stores none.
+std::uint16_t building_method_id(const recipe_registry& reg, const building_component& b);
+
+/// Whether @p b has a method to choose: more than one its era authors (a site), or more than
+/// one the grid would list (a works).
+bool building_has_methods(const world& w, const recipe_registry& reg, const building_component& b);
+
+/// THE METHOD CARD (Ben, 2026-12-16; TOOLTIP.md § The method card): the hover every method
+/// control shares. The method's name, then its inputs and its outputs as item glyph, good and
+/// figure a month at full supply, summed over @p ids. @p note is one closing line ("" for none):
+/// the technology it waits on, or the price.
+void draw_method_card(const world& w, const recipe_registry& reg, const std::vector<entity_id>& ids,
+                      std::uint16_t to, const std::string& note);
+
+/// THE METHOD DROPDOWN (Ben, 2026-12-16), one function for the building card, a building's row
+/// in the Construction ledger and that ledger's whole-type row: the methods of the stacks
+/// @p ids stand in, a choice queued (`queue_method_switch`) once for each stack that would
+/// step, a locked method listed with its technology. @p steps_out, when given, receives the
+/// labels of the methods not running.
+void draw_method_combo(const world& w, const recipe_registry& reg, const std::vector<entity_id>& ids,
+                       const char* imgui_id, const char* face, float width,
+                       std::vector<std::string>* steps_out = nullptr);
 
 /// The status line the grid draws under building @p id's rows after a refused
 /// press, or "" when there is none.

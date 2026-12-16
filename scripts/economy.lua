@@ -1809,7 +1809,8 @@ economy = {
     -- PER BUILDING: a step moves every building of the product on the tile at
     -- once (one method per stack). Another building's method is refused outright
     -- by try_switch_recipe (economy_system.cpp); a different product is a
-    -- different building, dismantled and rebuilt.
+    -- different building, dismantled and rebuilt. An extraction site's method reads none of
+    -- this table: free, both ways, no cooldown (Ben, 2026-12-16).
     recipe_switch = {
         switch_cost    = 4.0,
         -- An upgrade is a quarter of the processing building's 200-credit build
