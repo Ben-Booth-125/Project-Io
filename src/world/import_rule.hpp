@@ -2,8 +2,9 @@
 
 // A BODY IMPORTS ONLY WHAT IT MAKES (BL-1921; docs/economy/MARKETS.md § An empty shelf
 // imports, Ben 2026-12-15). An empty shelf's draw may arrive from outside the world only
-// while some building on that body, of any nation, is producing the good; every body
-// keeps the rule, the home world included.
+// while some building on that body, of any nation, is producing the good. Every body but
+// the home world keeps the rule; home imports freely (Ben, 2026-12-16), behind the dial
+// `price_band_params::imports_need_a_maker_at_home`.
 //
 // THE ONE ANSWER. `shelf_imports` is the whole rule, and every site that draws, bills,
 // quotes or scores an import asks it. The shelf's half alone is `shelf_may_import`

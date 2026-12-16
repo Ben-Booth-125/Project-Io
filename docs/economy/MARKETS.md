@@ -604,18 +604,21 @@ and nor does a unit's upkeep.
   goes short. Imports begin when that shelf runs dry.
 - **A site is never stuck between the two (Ben, 2026-12-10).** A material its body makes is always
   obtainable: from the shelf at its posted price while it holds any, imported once it holds
-  none. A build never deadlocks on dear goods; it does wait for a good nobody on its body makes.
+  none. A build never deadlocks on dear goods; away from home, it does wait for a good nobody on
+  its body makes.
 - **The money leaves the world.** The buyer pays the import price, and no one is paid.
 - **The want is still posted.** An importing draw still bids for the good, so an empty market's
   price still rises. The rising price is the signal a maker answers, and the import only bridges
   the gap until one does.
-- **A body imports only what it makes (Ben, 2026-12-15).** A good imports on a body only while some
-  building on that body, of any nation, is producing it; every body keeps this rule, the home world
-  included. So an import bridges a shelf that has run dry, and never stands in for an industry the
-  body does not have: that good must be made there, or landed. *Producing* reads what the building
-  is, not what it sold last month: complete, staffed, funded, not idled, on a recipe or a deposit
+- **A body other than the home world imports only what it makes (Ben, 2026-12-15).** A good imports
+  there only while some building on that body, of any nation, is producing it. So an import
+  bridges a shelf that has run dry, and never stands in for an industry the body does not have:
+  that good must be made there, or landed. *Producing* reads what the building is, not what it sold last month: complete, staffed, funded, not idled, on a recipe or a deposit
   that yields the good. A maker that is itself short of an input still counts, so two plants that
   feed each other can restart each other; a spent mine does not.
+- **The home world imports freely (Ben, 2026-12-16).** Home can open with no quarry and no timber
+  camp, and each costs the other's good to build. Held to the rule, its upkeep and construction would stall
+  (`price_band.imports_need_a_maker_at_home`, false).
 - **Of those, every priced good imports, except power and the space ores.** Power is the grid's
   (`LOGISTICS.md` § 3a). Iron-nickel ore, platinum-group metals and regolith are space's to
   supply (`RESOURCES.md`, the era split), so a ground plant that eats them waits for space (Ben,

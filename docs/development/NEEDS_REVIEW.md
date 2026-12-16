@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*247 entries — 99 open, 148 resolved.*
+*247 entries — 98 open, 149 resolved.*
 
 ---
 
@@ -1115,20 +1115,6 @@ The 16 shipped digests (player_seed_sweep --digest-check) fail on all four diges
 - C) Hold the re-pin to sprint close, after the era-goods and qualification-ladder branches land (they move the world again)
 
 > **Recommendation:** A, folded into C: the two branches in flight will move the digests again, so one re-pin at sprint close covers everything; find the stone/timber cause before then.
-
-### NR-1431 — The home world under the import rule: nobody makes stone or timber
-*decision · raised 2026-12-15 · from BL-1921 (real off-world demand)*
-
-Ben ruled that every body, home included, imports only goods being made on it. In the home world traced, no quarry and no timber camp stands: both goods come only from imports. A quarry costs timber and a timber camp costs stone, so with imports gone neither can be built, ports and Marketplaces fall short of upkeep, and no trade ran in play ticks 1-50 on all four seeds read (0, 28, 46, 12). Processors running at handoff fell from 91.3% to 73.9%. The rule ships for every body but home, behind a dial, until this is answered.
-
-**Why it matters.** The ruled design is not fully in force until the home world can stand on its own makers.
-
-- A) Generation founds quarries and timber camps on the home world, so the rule can cover it
-- B) Leave home imports as they are and keep the rule for other bodies
-
-> **Recommendation:** A, once the trial's reading is in.
-
-*Files: `src/world/import_rule.cpp`, `docs/economy/MARKETS.md`*
 
 ### NR-1433 — Verify reads for the rocket and Lander surfaces
 *decision · raised 2026-12-15 · from BL-1925, BL-1926 (rocket trade UI, Launch Lander)*
@@ -3078,6 +3064,22 @@ The Antimatter Works names `antimatter_containment`; no node of either tree carr
 > **Recommendation:** A.
 
 > **RESOLVED.** Ben (2026-12-13, era goods call form): option A, as built.
+
+### NR-1431 — The home world under the import rule: nobody makes stone or timber
+*decision · raised 2026-12-15 · from BL-1921 (real off-world demand)*
+
+Ben ruled that every body, home included, imports only goods being made on it. In the home world traced, no quarry and no timber camp stands: both goods come only from imports. A quarry costs timber and a timber camp costs stone, so with imports gone neither can be built, ports and Marketplaces fall short of upkeep, and no trade ran in play ticks 1-50 on all four seeds read (0, 28, 46, 12). Processors running at handoff fell from 91.3% to 73.9%. The rule ships for every body but home, behind a dial, until this is answered.
+
+**Why it matters.** The ruled design is not fully in force until the home world can stand on its own makers.
+
+- A) Generation founds quarries and timber camps on the home world, so the rule can cover it
+- B) Leave home imports as they are and keep the rule for other bodies
+
+> **Recommendation:** A, once the trial's reading is in.
+
+> **RESOLVED.** Ben, 2026-12-16: B for now - leave home imports as they are. The rule covers every other body. Founding home quarries and timber camps in generation was offered as the larger fix and not taken; the trial branch rocket/home-makers-trial is not for merge.
+
+*Files: `src/world/import_rule.cpp`, `docs/economy/MARKETS.md`*
 
 ### NR-1432 — May rivals order food and water to their own off-world bases?
 *decision · raised 2026-12-15 · from BL-1927 (rivals use rockets)*

@@ -20,7 +20,7 @@
 //      asks for plenty; with a plant on it, its demand is exactly what that plant's owner
 //      bid there; and it imports an input only once a maker stands on that body.
 //   D  THE HOME DIAL (`price_band.imports_need_a_maker_at_home`). Every row above runs with
-//      it TRUE, the ruled design. FALSE, as shipped: home imports with no maker standing,
+//      it TRUE, so the rule is read on a full economy. FALSE, as shipped and ruled: home imports with no maker standing,
 //      the draw, the site, the forecast and the scorer agreeing; an outpost is unmoved.
 //
 // The world is the app's campaign start, settled (harness_params.hpp), so the goods, the

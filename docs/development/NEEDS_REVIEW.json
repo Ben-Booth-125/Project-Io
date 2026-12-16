@@ -4129,7 +4129,8 @@
    "title": "The home world under the import rule: nobody makes stone or timber",
    "raised": "2026-12-15",
    "kind": "decision",
-   "status": "open",
+   "status": "resolved",
+   "resolved": "2026-12-16",
    "source": "BL-1921 (real off-world demand)",
    "what": "Ben ruled that every body, home included, imports only goods being made on it. In the home world traced, no quarry and no timber camp stands: both goods come only from imports. A quarry costs timber and a timber camp costs stone, so with imports gone neither can be built, ports and Marketplaces fall short of upkeep, and no trade ran in play ticks 1-50 on all four seeds read (0, 28, 46, 12). Processors running at handoff fell from 91.3% to 73.9%. The rule ships for every body but home, behind a dial, until this is answered.",
    "why_it_matters": "The ruled design is not fully in force until the home world can stand on its own makers.",
@@ -4142,7 +4143,7 @@
     "src/world/import_rule.cpp",
     "docs/economy/MARKETS.md"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-12-16: B for now - leave home imports as they are. The rule covers every other body. Founding home quarries and timber camps in generation was offered as the larger fix and not taken; the trial branch rocket/home-makers-trial is not for merge."
   },
   {
    "id": "NR-1432",

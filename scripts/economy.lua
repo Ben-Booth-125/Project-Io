@@ -2202,10 +2202,10 @@ economy = {
         reservation_mult = 0.0,
         import_mult      = 2.0,  -- an import's unit price, x base (MARKETS.md § An empty shelf imports)
         -- BL-1921: does the HOME WORLD, like every other body, import only what some
-        -- building on it makes? Ben has ruled that it does (2026-12-15; MARKETS.md
-        -- states the rule). FALSE holds that half back ONLY until he answers the stone
-        -- and timber question: no home building makes either, every industrial building's
-        -- upkeep draws both, and a quarry costs timber while a timber camp costs stone.
+        -- building on it makes? FALSE: home imports freely (Ben, 2026-12-16, NR-1431;
+        -- MARKETS.md § An empty shelf imports). No home building makes stone or timber,
+        -- every industrial building's upkeep draws both, and a quarry costs timber while
+        -- a timber camp costs stone, so TRUE stalls the home economy.
         -- Every other body keeps the rule at either value.
         imports_need_a_maker_at_home = false,
         -- BL-1172 (Ben, 2026-10-03, MARKETS.md § Price resolution): the shelf

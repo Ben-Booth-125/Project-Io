@@ -1916,8 +1916,8 @@
    "design": "TRADE.md § Trade between bodies: rockets. The shared types every sibling item builds on: resource_type::rockets, building_component's stored rockets / arrival setting / boost method, world::rocket_flights, world::rocket_orders, rocket_params, the Lander payload on a flight, one save version for all of it, and the two commands that write them. BUILT 2026-12-15 on claude/interplanetary-trade-55559e."
   },
   {
-   "status": "open",
-   "glyph": "○",
+   "status": "complete",
+   "glyph": "✓",
    "sprint": null,
    "version_goal": "v0.5.0",
    "written": "2026-12-15",
@@ -1938,7 +1938,7 @@
     "src/world/building_profit.cpp"
    ],
    "title": "Off-world markets bid only for real wants; a body imports only what it makes",
-   "design": "MARKETS.md § Spontaneous market emergence (What clears there) and § An empty shelf imports. Removes inject_interbody_demand; gates every import on a producer of the good on that body, home included. Moves the home economy: measure market_viability before and after. BUILT 2026-12-15 for every body but home; home waits behind `imports_need_a_maker_at_home` (false) on NR-1431. Trial: rocket/home-makers-trial."
+   "design": "MARKETS.md § Spontaneous market emergence (What clears there) and § An empty shelf imports. Removes inject_interbody_demand; gates every import on a producer of the good on that body, the home world excepted. Moves the home economy: measure market_viability before and after. BUILT 2026-12-15 for every body but home. Home imports freely (Ben, 2026-12-16, NR-1431): `imports_need_a_maker_at_home` stays false."
   },
   {
    "status": "complete",
