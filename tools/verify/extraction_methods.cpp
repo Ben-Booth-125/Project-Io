@@ -420,6 +420,34 @@ void run_rules(recipe_registry& reg, const world_gen_config& cfg)
               est_rev, made * mk.price[iron]);
     }
 
+    // M10 again: the row's bill is what its inputs cost, on a shelf the draw empties (which read
+    // afterwards looks like an import at three times the price).
+    for (const bool empty : {false, true})
+    {
+        fixture s3 = stage(reg, cfg, 3);
+        for (auto& [id, b] : s3.w.buildings) { (void)id; b.recipe = mech; }
+        market_component& mk = s3.w.markets.at(s3.market);
+        mk.inventory[EN] = empty ? 0.0f : 0.5f * 3.0f * M.inputs[EN] * 2.0f * root;
+        mk.inventory[RF] = empty ? 0.0f : 0.5f * 3.0f * M.inputs[RF] * 2.0f * root;
+        const economy_report rep = run_economy_step(s3.w, reg);
+        double rows = 0, cards = 0, cost = 0;
+        for (const building_report& r : rep.buildings)
+        {
+            rows += r.method_bill;
+            const building_profit e = estimate_building_profit(s3.w, reg, rep, r.building);
+            cards += e.input_cost - e.power_cost;
+        }
+        const std::pair<entity_id, entity_id> key{s3.nation, s3.market};
+        for (const std::size_t r : {EN, RF})
+        {
+            if (const auto it = rep.purchases.find(key); it != rep.purchases.end()) cost += it->second[r] * posted_price(mk, r);
+            if (const auto it = rep.imports.find(key); it != rep.imports.end())
+                cost += it->second[r] * import_price(mk, r, reg.price_band().import_mult, reg.price_band().ceil_mult);
+        }
+        check(cost > 0.0 && near(rows, cost, 1e-3) && near(cards, cost, 1e-3),
+              std::string("M10 the rows and the cards bill what was drawn, ") + (empty ? "imported" : "off a shelf it emptied"), rows, cost);
+    }
+
     // M11: one shelf of refined fuel, a site and a works that wants far more of it.
     {
         // The era's first works recipe burning refined fuel beside another bought good, which is
@@ -491,10 +519,13 @@ void run_rules(recipe_registry& reg, const world_gen_config& cfg)
 
     // M12: the rival layer's step.
     {
-        const auto after = [&](bool seated, bool spectating, float steep) {
+        int steps = 0; // how often the last run changed method
+        const auto after = [&](bool seated, bool spectating, float steep, std::uint16_t start = no_recipe,
+                               float dear = 1.0f) {
             fixture r = full;
             world&  w = r.w;
-            w.buildings.at(r.site).recipe = no_recipe;
+            steps = 0;
+            w.buildings.at(r.site).recipe = start;
             for (auto& [id, bc] : w.bodies) { (void)id; bc.survey.phase = survey_phase::surveyed; }
             if (ex_a >= 0) w.nation_tech[r.nation].held.set(static_cast<std::size_t>(ex_a));
             if (seated) w.player_entity = r.nation;
@@ -502,21 +533,94 @@ void run_rules(recipe_registry& reg, const world_gen_config& cfg)
             mk.demand[iron] = 1.0e4f; // a market that takes all it is sent
             mk.inventory[EN] = mk.inventory[RF] = 0.0f; // imported: the first mine's case
             mk.price[iron] = mk.base_price[iron] *= steep;
+            for (const std::size_t in : {EN, RF}) mk.price[in] = mk.base_price[in] *= dear;
             corp_ai_params p{};
             p.spectating = spectating;
             for (int t = 1; t <= 12; ++t)
             {
                 w.current_econ_tick = t;
+                const std::uint16_t was = w.buildings.at(r.site).recipe; // the economy step runs the rival layer too
                 economy_report rep = run_economy_step(w, reg);
                 w.markets.at(r.market).demand[iron] = 1.0e4f;
                 run_corp_strategic_step(w, reg, rep, t, p);
+                if (w.buildings.count(r.site) == 0) return false;
+                steps += w.buildings.at(r.site).recipe != was;
             }
-            return w.buildings.count(r.site) != 0 && w.buildings.at(r.site).recipe == mech;
+            return w.buildings.at(r.site).recipe == mech;
         };
         check(after(false, false, 10.0f), "M12 a rival nation mechanises its own site");
         check(!after(true, false, 10.0f), "M12 the player's seated nation is never stepped");
         check(!after(true, true, 10.0f), "M12 nor the player's nation under spectate");
         check(!after(false, false, 0.02f), "M12 a rival leaves a site by hand where the ore will not pay for the inputs");
+        // The way back (Ben, 2026-12-17, NR-1434), and the margin between the two steps.
+        // Dear inputs, at a mine that pays by hand: where the ore is the cheap part the mine loses
+        // either way, and staffing it down is the better move.
+        bool on = after(false, false, 2.0f, mech, 20.0f);
+        check(!on && steps == 1, "M12 and steps a mechanised one back there, once", steps, 1);
+        on = after(false, false, 10.0f, mech);
+        check(on && steps == 0, "M12 but keeps the method where it pays", steps, 0);
+        on = after(true, false, 2.0f, mech, 20.0f) && steps == 0 && after(true, true, 2.0f, mech, 20.0f);
+        check(on && steps == 0, "M12 the player's nation is never stepped back, seated or spectated", steps, 0);
+        int both = 0, held = 0, flips = 0, backs = 0; // by input price: what a hand-dug and a mechanised mine end on
+        for (float dear = 1.0f; dear < 40.0f; dear *= 1.08f)
+        {
+            const bool up = after(false, false, 2.0f, no_recipe, dear); flips += steps > 1;
+            const bool still = after(false, false, 2.0f, mech, dear);   flips += steps > 1;
+            held += !up && still; // the dead band: each stays as it was
+            both += up && !still;
+            backs += !still;
+        }
+        check(flips == 0 && both == 0 && backs > 0, "M12 no input price makes a mine flip", flips + both, 0);
+        check(held > 0, "M12 and between the steps each mine stays as it is", held, 1);
+
+        // A stack of three, the months' input prices and shelf set by @p month. Returns the months
+        // it changed method in; `split` where its members ever disagree.
+        bool split = false;
+        const auto stack_run = [&](std::uint16_t start, float steep, const auto& month) {
+            fixture r = stage(reg, cfg, 3);
+            world&  w = r.w;
+            for (auto& [id, b] : w.buildings) { (void)id; b.recipe = start; }
+            for (auto& [id, bc] : w.bodies) { (void)id; bc.survey.phase = survey_phase::surveyed; }
+            if (ex_a >= 0) w.nation_tech[r.nation].held.set(static_cast<std::size_t>(ex_a));
+            market_component& mk = w.markets.at(r.market);
+            mk.price[iron] = mk.base_price[iron] *= steep;
+            const std::array<float, resource_count> base = mk.base_price;
+            std::vector<int> when;
+            std::uint16_t was = start;
+            for (int t = 1; t <= 30; ++t)
+            {
+                w.current_econ_tick = t;
+                mk.demand[iron] = 1.0e4f;
+                month(t, mk, base);
+                (void)run_economy_step(w, reg);
+                for (const auto& [id, b] : w.buildings)
+                    if (b.type == building_type::extraction_site && b.target_resource == resource_type::iron_ore
+                        && b.recipe != w.buildings.at(r.site).recipe) split = true;
+                if (w.buildings.at(r.site).recipe != was) { was = w.buildings.at(r.site).recipe; when.push_back(t); }
+            }
+            return when;
+        };
+        // Prices that swing between the two answers every month: the stack is held between steps.
+        const std::vector<int> swung = stack_run(no_recipe, 2.0f, [&](int t, market_component& mk, const auto& base) {
+            mk.inventory[EN] = mk.inventory[RF] = 0.0f;
+            for (const std::size_t in : {EN, RF}) mk.price[in] = mk.base_price[in] = base[in] * (t % 2 ? 1.0f : 20.0f);
+        });
+        int gap = 1000;
+        for (std::size_t i = 1; i < swung.size(); ++i) gap = std::min(gap, swung[i] - swung[i - 1]);
+        check(swung.size() >= 2 && gap >= corp_ai_params{}.cooldown_evals && !split,
+              "M12 a stack in a swinging market rests between steps, and moves as one", gap, corp_ai_params{}.cooldown_evals);
+        // A shelf that feeds it part of its need, bought at a price the method earns at.
+        // Several shares: whether the draw leaves nothing or a rounding's trace varies by it.
+        int priced_out = 0;
+        for (const float share : {0.2f, 0.25f, 0.3f, 0.4f, 0.5f, 0.6f, 0.75f, 0.8f})
+            priced_out += !stack_run(mech, 1.6f, [&](int, market_component& mk, const auto& base) {
+                for (const std::size_t in : {EN, RF})
+                {
+                    mk.price[in] = mk.base_price[in] = base[in] * 6.0f;
+                    mk.inventory[in] = share * 3.0f * M.inputs[in] * 2.0f * root;
+                }
+            }).empty();
+        check(priced_out == 0, "M12 a short shelf the stack draws out is not priced as imports", priced_out, 0);
     }
 
     // Tooled, in its own band.
@@ -543,6 +647,8 @@ void census(const recipe_registry& reg, world& w, int years, int step_years)
     std::map<std::string, double> err; // forecast audit
     double q_rev = 0, m_rev = 0, q_in = 0, m_in = 0, abs_err = 0; int audited = 0;
     std::map<std::string, double> miss; std::map<std::string, int> missed;
+    std::map<entity_id, std::uint16_t> on_was; std::map<entity_id, int> stepped_at; // steps taken, and taken back within a year
+    int fwd = 0, back = 0, quick = 0;
     double h_q = 0, h_m = 0, h_abs = 0; int h_n = 0; // the control: hand-dug sites, the same forecast
     economy_report last;
     for (int k = 1; k <= years * k_econ_ticks_per_year; ++k)
@@ -602,6 +708,15 @@ void census(const recipe_registry& reg, world& w, int years, int step_years)
             }
         }
         last = std::move(t.report);
+        for (const auto& [id, b] : w.buildings)
+            if (b.type == building_type::extraction_site)
+            {
+                const auto [it, fresh] = on_was.emplace(id, b.recipe);
+                if (fresh || it->second == b.recipe) continue;
+                it->second = b.recipe;
+                ++(b.recipe == mech ? fwd : back);
+                if (const auto [s, first] = stepped_at.emplace(id, k); !first) { quick += k - s->second <= 12; s->second = k; }
+            }
         if (k % (step_years * k_econ_ticks_per_year) != 0) continue;
         int sites = 0, on = 0, ew = 0, aw = 0, held = 0, fed = 0; std::set<entity_id> nat, all_nat;
         std::map<std::size_t, std::pair<int, int>> pays; // good -> (pays, asked)
@@ -647,6 +762,8 @@ void census(const recipe_registry& reg, world& w, int years, int step_years)
                     "engine price x%.2f base, cars x%.2f | the step pays at %d of %d sites | deposit life by hand %.0f y, mechanised %.0f y (medians); spent %d\n",
                     k / k_econ_ticks_per_year, sites, on, fed, on ? fill / on : 0.0, nat.size(), all_nat.size(), held, ew, aw,
                     yr_en / (step_years * 12), yr_drawn / (step_years * 12), full_want / (step_years * 12), stock_en, yr_au / (step_years * 12), med(pe), med(pa), paying, asked, med(life_h), med(life_m), spent);
+        std::printf("         steps: %d forward, %d back; %d within a year of the site's last\n", fwd, back, quick);
+        fwd = back = quick = 0;
         if (k == years * k_econ_ticks_per_year)
             for (const auto& [g, p] : pays)
                 std::printf("    %-22s the step pays at %d of %d sites\n", resource_names::name_of(static_cast<resource_type>(g)).c_str(), p.first, p.second);

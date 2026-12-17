@@ -13,7 +13,8 @@ twice as fast. Mechanised waits for Offshore Drilling. Requirements: engines-ext
 - [x] The extraction step free and both ways; harness M6 rewritten to the ruling.
 - [x] The method dropdown on each Buildings-ledger row, and an All row for the type.
 - [x] The method card: goods in and out as glyphs, on every method hover.
-- [x] Ben's live click on those three (2026-12-16: "Looks good"). Calls NR-1434 and NR-1435 stay open.
+- [x] Ben's live click on those three (2026-12-16: "Looks good"). Call NR-1435 stays open.
+- [x] Rivals step a mine back, with a margin (NR-1434, Ben 2026-12-17); cold review, three faults fixed.
 - [ ] At the merge: re-pin the digest movers; renumber the saves and review ids if taken.
 
 ## Sprint 76 (the distributed economy, v0.5.0) — opened 2026-12-06

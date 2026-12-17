@@ -3469,6 +3469,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
         float         fill    = 0.0f;
         float         scalar  = 1.0f;
         float         units   = 0.0f; // the units of output its drawn inputs were for
+        float         bill    = 0.0f; // what those inputs cost
         std::size_t   row     = static_cast<std::size_t>(-1); // its report row
         building_report wants;        // what it bid (wanted / suppressed), for its report row
     };
@@ -3765,12 +3766,17 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
         auto& bought = report.purchases[key];
         for (std::size_t r = 0; r < resource_count; ++r)
             if (c.need[r] > 0.0f && !c.gates[r])
-                report.imports[key][r] += c.need[r] * ran * fill * k_import_quantity_mult;
+            {
+                const float got = c.need[r] * ran * fill * k_import_quantity_mult;
+                report.imports[key][r] += got;
+                ms.bill += got * import_price(mc, r, reg.price_band().import_mult, reg.price_band().ceil_mult);
+            }
             else if (c.need[r] > 0.0f)
             {
                 const float take = std::min(std::max(0.0f, mc.inventory[r]), c.need[r] * ran * fill);
                 mc.inventory[r]  = std::max(0.0f, mc.inventory[r] - take);
                 bought[r] += take;
+                ms.bill += take * posted_price(mc, r);
             }
     }
     if (!method_sites.empty())
@@ -3843,6 +3849,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                         row.method_fill      = ms->second.fill;
                         row.method_scalar    = ms->second.scalar;
                         row.method_units     = ms->second.units;
+                        row.method_bill      = ms->second.bill;
                         row.wanted           = ms->second.wants.wanted;
                         row.suppressed       = ms->second.wants.suppressed;
                         if (ms->second.fill < 1.0f && ms->second.claim != static_cast<std::size_t>(-1))
@@ -3945,11 +3952,14 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 if (!c.gates[r])
                 {
                     report.imports[key][r] += need * k_import_quantity_mult;
+                    ms.bill += need * k_import_quantity_mult
+                             * import_price(mc, r, reg.price_band().import_mult, reg.price_band().ceil_mult);
                     continue;
                 }
                 const float take = std::min(std::max(0.0f, mc.inventory[r]), need);
                 mc.inventory[r]  = std::max(0.0f, mc.inventory[r] - take);
                 report.purchases[key][r] += take;
+                ms.bill += take * posted_price(mc, r);
             }
             w.land_goods(ms.owner, ms.market, static_cast<std::size_t>(b.target_resource), extra);
             ms.fill += more;
@@ -3959,6 +3969,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             row.method_fill   = ms.fill;
             row.method_scalar = ms.scalar;
             row.method_units  = ms.units;
+            row.method_bill   = ms.bill;
             if (!(ms.fill < 1.0f - 1e-5f))
                 row.has_limiting = false;
             return true;

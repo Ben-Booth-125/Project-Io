@@ -4244,7 +4244,7 @@
    "title": "May a rival step a mine back to Hand",
    "raised": "2026-12-16",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "BL-1867, 2026-12-16 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)",
    "what": "The extraction step is now free and goes both ways. The 2026-12-11 grant lets a rival take a legal step on its own sites, but it was given when the only step was forward. Built: rivals step forward free, never back.",
    "why_it_matters": "A rival whose engines turn dear keeps paying for them. The loss is bounded, because a site never falls below its hand rate, but its inputs can cost more than they add.",
@@ -4252,7 +4252,9 @@
     "A) Allow the step back, priced the same way: when the hand method earns more",
     "B) Keep rivals forward only"
    ],
-   "recommendation": "A, with a margin between the two so a mine does not flip each month."
+   "recommendation": "A, with a margin between the two so a mine does not flip each month.",
+   "resolved": "2026-12-17",
+   "resolution": "Ben: \"Yes, with a margin\" (option A). Written into AI_OPPONENT.md section 11."
   },
   {
    "id": "NR-1435",

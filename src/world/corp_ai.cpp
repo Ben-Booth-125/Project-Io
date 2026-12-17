@@ -7039,20 +7039,28 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             // it as it stands, each input judged by the supply clause and costed at what it
             // lands or posts at. Never on the player's nation, spectated or seated. The
             // extra output meets the build candidates' own glut forecast, because a method
-            // adds supply exactly as a new site does. FORWARD ONLY: the step is free and goes
-            // both ways for the player (Ben, 2026-12-16), but the grant was given when there was
-            // no way back, so a rival's step back is asked of Ben (NR-1434), never assumed.
+            // adds supply exactly as a new site does. The way BACK to the hand rate (Ben,
+            // 2026-12-17, NR-1434: "Yes, with a margin") is judged on the month just run, not
+            // on a forecast: what the method drew, against the ore it added. Either way the
+            // gain must clear `theta` of the stack's own net, and the whole stack is then held
+            // for the cooldown, so between the two steps a stack stays as it is.
             if (b.type == building_type::extraction_site && !actor.is_player)
             {
                 const uint16_t now_id = reg.extraction_method_id(b.recipe);
                 const recipe*  now_r  = reg.get_recipe(now_id);
-                std::vector<uint16_t> steps; // the legal, researched steps: none is the common case
+                std::vector<uint16_t> steps; // the legal, researched steps forward: none is the common case
+                uint16_t hand_id = no_recipe; // the way back, where the stack is on a method
                 for (const uint16_t rid : reg.extraction_methods())
-                    if (now_r != nullptr && reg.method_step_between(now_id, rid) != method_step::none
-                        && reg.get_recipe(rid)->output_multiplier > now_r->output_multiplier
-                        && recipe_unlocked(w, reg, corp, rid))
+                {
+                    if (now_r == nullptr || reg.method_step_between(now_id, rid) == method_step::none)
+                        continue;
+                    const recipe& m = *reg.get_recipe(rid);
+                    if (m.output_multiplier > now_r->output_multiplier && recipe_unlocked(w, reg, corp, rid))
                         steps.push_back(rid);
-                if (steps.empty())
+                    else if (m.upgrade_of.empty())
+                        hand_id = rid;
+                }
+                if (steps.empty() && hand_id == no_recipe)
                     continue;
                 const product_stack_retool st = product_stack_retool_speaker(w, reg, bid, dial_set);
                 const auto site_tile = w.tiles.find(b.tile);
@@ -7062,18 +7070,34 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 {
                     const std::size_t ri = static_cast<std::size_t>(b.target_resource);
                     // The stack's hand rate at full labour, and what the reserve lets it run at.
-                    float stack_root = 0.0f;
+                    // Beside it, the month just run: the hand rate it was staffed for, what it
+                    // dug, the units its method drew inputs for, and what those cost.
+                    float stack_root = 0.0f, ran_root = 0.0f, ran_made = 0.0f, ran_bill = 0.0f, ran_units = 0.0f, ran_scaled = 0.0f;
+                    float stack_net = 0.0f; // the margin is the stack's, as the gain is
                     for (const entity_id m : placement_rules::stack_members(w, b.tile, b.type, b.target_resource))
                     {
                         const building_component& mb = w.buildings.at(m);
                         if (mb.ticks_remaining > 0 || mb.decommissioned || mb.state_idle)
                             continue;
                         stack_root += std::max(0.0f, extraction_nominal(w, reg, mb, 1.0f, act_nation));
+                        if (const building_profit mp = estimate_building_profit(w, reg, report, m); mp.has_data)
+                            stack_net += std::fabs(mp.net());
+                        const auto row = report.building_row.find(m);
+                        if (hand_id == no_recipe || row == report.building_row.end() || !(mb.workforce_assigned > 0.0f))
+                            continue;
+                        const building_report& br = report.buildings[row->second];
+                        const float root = std::max(0.0f, extraction_nominal(
+                            w, reg, mb, br.effective_workforce / mb.workforce_assigned, act_nation));
+                        ran_root   += root;
+                        ran_scaled += root * br.method_scalar;
+                        ran_made   += br.output_quantity;
+                        ran_units  += br.method_units;
+                        ran_bill   += br.method_bill;
                     }
+                    const float stack_gate = p.theta * std::max(1.0f, stack_net);
                     const bool  well      = placement_rules::is_depositless_site(w, b.tile, b.target_resource);
                     const float remaining = site_tile->second.resource_remaining[ri];
-                    const auto  yield_at  = [&](float mult) {
-                        const float draw = stack_root * mult;
+                    const auto  taper_at  = [&](float draw) { // what a deposit this deep yields of a draw
                         const float t = well ? 1.0f : std::clamp(remaining / (deposit_taper_ticks * draw), 0.0f, 1.0f);
                         return t < deposit_min_taper ? 0.0f : draw * t;
                     };
@@ -7087,8 +7111,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         for (const uint16_t rid : steps)
                         {
                             const recipe& m = *reg.get_recipe(rid);
-                            const float made  = yield_at(m.output_multiplier);
-                            const float extra = made - yield_at(1.0f);
+                            const float made  = taper_at(stack_root * m.output_multiplier);
+                            const float extra = made - taper_at(stack_root);
                             if (!(extra > 0.0f))
                                 continue;
                             float cost   = 0.0f;
@@ -7118,7 +7142,23 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                                              - lp_bill_for(haul, weight);
                             if (gain > best_gain) { best_gain = gain; best_id = rid; }
                         }
-                    if (best_id != now_id && best_gain > margin_gate)
+                    if (hand_id != no_recipe && ran_root > 0.0f)
+                    {
+                        // The ore the method added, off what it dug: a deposit running out yields
+                        // the hand rate nearly as much, so there the method adds little, and one
+                        // it has stopped (deposit_min_taper) may still be dug by hand.
+                        const float planned = taper_at(ran_scaled);
+                        const float lost    = planned > 0.0f
+                            ? ran_made * (1.0f - taper_at(ran_root) / planned) : -taper_at(ran_root);
+                        float saved = ran_bill, weight = lost * lp_haul_weight(b.target_resource);
+                        for (std::size_t r = 0; r < resource_count; ++r)
+                            weight += now_r->inputs[r] * ran_units * lp_haul_weight(static_cast<resource_type>(r));
+                        if (haul.reachable)
+                            saved += lp_bill_for(haul, weight);
+                        const float gain = saved - lost * local_price(w, b.tile, ri);
+                        if (gain > best_gain) { best_gain = gain; best_id = hand_id; }
+                    }
+                    if (best_id != now_id && best_gain > stack_gate)
                     {
                         candidate c;
                         c.cmd.tick = tick; c.cmd.corp = corp; c.cmd.as_nation = dial_nation;
@@ -8261,7 +8301,15 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             {
                 const entity_id touched = is_build ? built : c.cmd.subject;
                 if (const auto tb = w.buildings.find(touched); tb != w.buildings.end())
+                {
                     tb->second.ai_cooldown = p.cooldown_evals;
+                    // An extraction step moves the whole stack, so the whole stack is held: else
+                    // the next member off cooldown would speak for it and step it back (BL-1867).
+                    if (c.cmd.verb == corp_verb::set_recipe && tb->second.type == building_type::extraction_site)
+                        for (const entity_id m : placement_rules::stack_members(
+                                 w, tb->second.tile, tb->second.type, tb->second.target_resource))
+                            w.buildings.at(m).ai_cooldown = p.cooldown_evals;
+                }
                 touched_this_eval.push_back(touched);
             }
 

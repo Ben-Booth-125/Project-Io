@@ -2729,8 +2729,14 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   its research cap and paid from its treasury. **Not admitted:** stepping or levelling the player's
   nation's buildings, spectated or seated; another nation's buildings; a sequence of levels planned
   ahead. Pure, seeded, deterministic, replayable, legal verbs only, never a planner. The extraction
-  step became free and reversible for the player afterwards (Ben, 2026-12-16): a rival takes it free
-  too, and **forward only**, because the grant was given when no way back existed.
+  step became free and reversible for the player afterwards (Ben, 2026-12-16), and a rival takes it
+  free too.
+  **Widened: a rival may step a mine back to Hand — granted (Ben, 2026-12-17; NR-1434).** A new
+  action: the grant above was given when no way back existed. Raised and granted: *"Yes, with a
+  margin."* The step back is judged on the month just run: what the method's inputs cost against what
+  its extra ore sold for, hauls included. A step either way must beat `theta` of the stack's own net,
+  and the whole stack then rests for the cooldown, so it does not flip month by month. **Not admitted:** the
+  step back down a works' upgrade, which no nation has; everything the grant above refuses.
   **A dropped human's nation is run by the rival layer — granted (Ben, 2026-12-11;
   `../multiplayer/MULTIPLAYER_PRINCIPLES.md` § A dropped seat).** A new subject: a nation a human
   holds, where every grant before it acted only on nations no human held. Raised with the

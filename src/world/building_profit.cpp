@@ -88,7 +88,8 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
         if (const recipe* m = reg.extraction_method(b.recipe); m != nullptr && br->method_units > 0.0f)
         {
             out.method_units = br->method_units;
-            for (std::size_t ri = 0; ri < resource_count; ++ri)
+            out.input_cost += br->method_bill; // what the tick drew them at
+            for (std::size_t ri = 0; ri < resource_count && !(br->method_bill > 0.0f); ++ri) // a loaded report
                 if (m->inputs[ri] > 0.0f)
                     out.input_cost += m->inputs[ri] * br->method_units
                                     * (mkt != nullptr ? method_input_unit_cost(reg, *mkt, ri) : 0.0f);

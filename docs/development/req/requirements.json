@@ -10066,7 +10066,7 @@
     },
     {
      "id": "R6",
-     "text": "A rival steps its own extraction stacks inside the 2026-12-11 grant; the player nation, seated or spectated, is never stepped.",
+     "text": "A rival steps its own extraction stacks, forward and back, inside the 2026-12-11 and 2026-12-17 grants, beating a margin either way; the player nation, seated or spectated, is never stepped.",
      "kind": "headless",
      "status": "complete",
      "evidence": "tools/verify/extraction_methods M12, and --census on seeds 0 and 28."

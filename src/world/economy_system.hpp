@@ -110,6 +110,11 @@ struct building_report
     float method_scalar = 1.0f;
     /// The units of output its drawn inputs were for: it drew `inputs[r] * method_units`.
     float method_units  = 0.0f;
+    /// What those inputs cost at the prices the tick draws them at: the posted price off the
+    /// shelf, the import's where the shelf opened empty. Kept because the draw itself empties
+    /// a short shelf, so a later look at it reads an import nobody paid for. NOT saved: a
+    /// loaded game's card prices off the shelf (`estimate_building_profit`) until the next tick.
+    float method_bill   = 0.0f;
 
     /// Processing: what this draw filed with the market this tick, per good, split as
     /// `run_processing` split it: `wanted` bid on the price, `suppressed` was silenced

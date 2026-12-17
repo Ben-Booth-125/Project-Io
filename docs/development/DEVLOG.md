@@ -25,6 +25,9 @@ sessions can be scoped and paced with less waste.
 - Red on main's tip and here alike: econ_harness 7 rows (QF.R3, the ladder's own, among them), base_harness R1b, save_continuity K2 (98 of 426 profit readings differ after a load).
 - market_viability, 16 seeds, passes every row here and on main's tip. Here: G1 81.6, G1t50 82.4, G1b 2.9, G2 166.4, G3 99.7. Main: 81.8, 81.7, 2.9, 165.1, 99.7.
 - Speed, seed 28, builds timed side by side on a busy machine. The rivals' site scorer scanned every building twice per candidate; it now scans once, digest unchanged. Over 50 months the economy step went from 23% to 11% slower than main. Over the 400-month gate run the fix does not show (403 s before, 407 s after, main 355 s), so about 14% remains, cause not found.
+- Rivals may now step a mine back to Hand (Ben, 2026-12-17, NR-1434: "Yes, with a margin"). Judged on the month just run, beaten by 15% of the stack's net, then the whole stack rests for the cooldown.
+- Cold review of that found three faults, all fixed: inputs off a shelf the draw emptied were priced as imports, only one mine of a stack rested, and the margin was one mine's. The first also skewed the card's profit. Each has a test that fails with the fix removed.
+- Census with it, 20 years: seed 0 took 76 steps forward and 41 back, 10 within a year of the last, and ends with 46 of 1,191 sites mechanised, all fully fed. Seed 28 ends with 9 of 400.
 - Rival census after the free step, 20 years: seed 0 has 116 of 1,221 sites mechanised in 14 of 25 nations; seed 28 has 16 of 442 in 3 of 12, its fill down to 0.69. No Engine Works on either.
 
 ---
