@@ -1315,7 +1315,7 @@ struct world
     std::map<entity_id, space_haul> space_hauls;
     /// BL-1920 - every rocket in flight and every standing rocket order, keyed by an id
     /// drawn from `next_rocket_id` (rocket_trade.hpp; TRADE.md § Trade between bodies:
-    /// rockets). SERIALISED (v121), hashed when non-empty.
+    /// rockets). SERIALISED (v122), hashed when non-empty.
     std::map<uint32_t, rocket_flight> rocket_flights;
     std::map<uint32_t, rocket_order>  rocket_orders;
     /// BL-1926 - how each Lander's flight ended, oldest first (rocket_trade.hpp

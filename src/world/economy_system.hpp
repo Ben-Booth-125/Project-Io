@@ -349,6 +349,35 @@ struct shelf_phase_audit
 /// Result of one economy step: the per-building reports plus the auto-bought
 /// input shortfalls per (corp, body), which become market demand and corporate
 /// expenditure downstream (market_clearing.hpp / budget_system.hpp).
+/// BL-1885 (qualification ladder; POPULATION.md § Qualification): what one
+/// completed schooling building adds to its nation's score each month, in labour
+/// units (1 = a thousand technical workers). A tuning dial; the score persists, so
+/// one school's share settles at 480 × this over a working life.
+inline constexpr float k_score_per_school_month = 0.25f;
+/// BL-1885: the same for a university (City+ only; it also makes research points).
+inline constexpr float k_score_per_university_month = 0.5f;
+/// BL-1885 (Ben, 2026-12-13): a qualification lasts a 40-year working life; each
+/// month 1/480 of the score expires and the people replace 1/480 of the opening score.
+inline constexpr float k_qualification_life_months = 480.0f;
+/// BL-1885 (Ben, 2026-12-13, "start relatively high, scaled by history"; floor lowered 2026-12-14): the opening
+/// score is (floor + history × fraction) × the 3 × workforce ceiling. Tuning dials.
+inline constexpr float k_qualification_open_floor   = 0.05f;
+inline constexpr float k_qualification_open_history = 0.6f;
+
+/// BL-1885 (qualification ladder): one nation's month of the qualification
+/// score (economy_report::qualification_ladder). Labour units throughout.
+struct qualification_ladder_row
+{
+    float workforce = 0.0f; ///< the nation's centres' labour, every body
+    float expired   = 0.0f; ///< the score that expired this month (1/480 of the stock)
+    float produced  = 0.0f; ///< what the people's replacement, schooling and universities added
+    float available = 0.0f; ///< the score this month: stock - expired + produced, capped at 3 x workforce
+    float claimed   = 0.0f; ///< tier-weighted claims its buildings made
+    float occupied  = 0.0f; ///< what the granted claims occupy (<= available; not spent)
+    float spare     = 0.0f; ///< available - occupied: the unoccupied score
+    float heads[k_qualification_tier_count] = {}; ///< heads employed per tier (technical, advanced, expert)
+};
+
 struct economy_report
 {
     std::vector<building_report> buildings;
@@ -538,19 +567,19 @@ struct economy_report
     /// estimate_building_profit; absent keys read as the (corp, body) aggregate.
     std::map<entity_id, float> building_labour;
 
-    /// BL-613 (qualification fraction): per (NATION, body), the qualified-labour
-    /// contention scalar applied this tick — `min(1, qualified supply / qualified
-    /// demand)`, where qualified supply is `nation_component::qualification` × the
-    /// labour the nation's population centres contribute on that body, and
-    /// qualified demand sums `workforce_assigned × recipe.qualified_workforce`
-    /// over the buildings running qualified methods on the nation's tiles there.
-    /// A building running such a method is throttled by this factor BESIDE the
-    /// ordinary (corp, body) scalar above — a second factor, same shape
-    /// (docs/economy/POPULATION.md § Qualification). Keyed by nation, not corp:
-    /// the qualified pool is national, so every corp drawing deep labour inside
-    /// one nation contends for the same heads. Empty when no authored recipe
-    /// carries a `qualified_workforce` requirement (every hand-built harness).
-    std::map<std::pair<entity_id, entity_id>, float> qualified_contention;
+    /// BL-613 / BL-1885 (qualification ladder): per NATION, the qualified grant
+    /// applied this tick — `min(1, score available / tier-weighted claims)`. A
+    /// building running a qualified method is throttled by its own grant BESIDE
+    /// the ordinary pool's (docs/economy/POPULATION.md § Qualification). Present
+    /// only for a nation with at least one qualified claim this tick.
+    std::map<entity_id, float> qualified_contention;
+
+    /// BL-1885 (qualification ladder; POPULATION.md § Qualification): per NATION,
+    /// the month's score ledger and the heads it employed per tier — the public
+    /// complexity reading (§ "The ladder is public"). Every figure in labour
+    /// units (a thousand workers, or a thousand technical worker-months of
+    /// score). One row for every live nation, each tick. Derived, never saved.
+    std::map<entity_id, qualification_ladder_row> qualification_ladder;
 
     /// Per-body mean habitability aggregate (BL-048): weighted average of all
     /// population-centre tiles on the body. 0.0 = uninhabitable, 1.0 = full.

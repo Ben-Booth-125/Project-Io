@@ -3861,9 +3861,9 @@ std::string building_method_line(const world& w, const recipe_registry& reg,
         case building_type::research_institute:
             return "Makes research points for its nation";
         case building_type::schooling:
-            return "Raises its nation's qualification";
+            return "Adds to its nation's qualification score";
         case building_type::university:
-            return "Makes research points and raises its nation's qualification";
+            return "Makes research points and adds to its nation's qualification score";
         default:
             return building_type_name(b.type);
     }
@@ -7286,9 +7286,9 @@ std::string candidate_effect_line(const recipe_registry& reg, building_type type
         case building_type::research_institute:
             return "Makes research points for its nation";
         case building_type::schooling:
-            return "Raises its nation's qualification";
+            return "Adds to its nation's qualification score";
         case building_type::university:
-            return "Makes research points and raises its nation's qualification";
+            return "Makes research points and adds to its nation's qualification score";
         default:
             return building_type_name(type);
     }

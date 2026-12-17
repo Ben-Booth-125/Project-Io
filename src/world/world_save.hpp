@@ -1098,10 +1098,33 @@ inline constexpr uint32_t k_world_save_version_pre_seat_views = k_world_save_ver
 /// most its tree's `node_count`, each index below it. Refused whole otherwise. v119 is a
 /// STRICT PREFIX of v120 and is read too (`k_world_save_version_pre_held_research`): each
 /// held seat then keeps an empty queue, so its rejoin drops everything the layer queued.
-///
-/// **121 (BL-1920, Ben 2026-12-15; TRADE.md § Trade between bodies: rockets) - ROCKETS.**
+
+/// NR-1412: the first version carrying the held seats' research queues (see above).
+inline constexpr uint32_t k_world_save_version_held_research = 120;
+
+/// NR-1412: v119, a strict prefix of v120.
+inline constexpr uint32_t k_world_save_version_pre_held_research = k_world_save_version_held_research - 1;
+
+/// **121 (Ben, 2026-12-12; BL-1885 (qualification ladder); POPULATION.md § Qualification) -
+/// THE QUALIFICATION SCORE.** Appended last, after v120's held research queues: a u32 count, then
+/// per nation in ascending id, (id, f32 `nation_component::qualification_score`, f32
+/// `qualification_base`). Untrusted: ids strictly ascending, each a nation of the stream,
+/// the count at most the stream's nations; each score either the unseeded sentinel (-1) or
+/// finite and >= 0; each base finite and >= 0.
+/// Refused whole otherwise. v120 is a STRICT PREFIX of v121 and is read too
+/// (`k_world_save_version_pre_qualification_score`), as a world whose every score is
+/// unseeded: the next economy step seeds it from the nation's qualification fraction
+/// (v119 and older as well).
+
+/// BL-1885: the first version carrying the qualification score section (see above).
+inline constexpr uint32_t k_world_save_version_qualification_score = 121;
+
+/// BL-1885: v120, a strict prefix of v121.
+inline constexpr uint32_t k_world_save_version_pre_qualification_score = k_world_save_version_qualification_score - 1;
+
+/// **122 (BL-1920, Ben 2026-12-15; TRADE.md § Trade between bodies: rockets) - ROCKETS.**
 /// `resource_type` gains rockets at the enum's tail, so `resource_count` moves 66 -> 67 and every
-/// per-resource array grows. Appended last, after v120's section:
+/// per-resource array grows. Appended last, after v121's section:
 ///   - a u32 count of Launchpads with a rocket field off its default, ascending id, each
 ///     (id, f32 rockets, u8 one way 0/1, u8 boost method);
 ///   - u32 `next_rocket_id`;
@@ -1115,25 +1138,19 @@ inline constexpr uint32_t k_world_save_version_pre_seat_views = k_world_save_ver
 /// nonzero, strictly ascending and below the next id, none held by both maps; nations and bodies
 /// the stream's; a named pad may since be gone, so only null is refused where one is required;
 /// quantities finite, positive, at most `k_rocket_qty_max`; cargo goods distinct. Refused whole
-/// otherwise. v120 is read too (`k_world_save_version_pre_rockets`): arrays 66 wide, no rocket.
-/// BL-1924: the Hauler and Lander hulls retire at this version. A stream older than v121 is
+/// otherwise. v121 is read too (`k_world_save_version_pre_rockets`): arrays 66 wide, no rocket.
+/// BL-1924: the Hauler and Lander hulls retire at this version. A stream older than v122 is
 /// converted once it has read whole (`retire_carrier_hulls`, offworld_base.hpp): colonists
 /// aboard go to their nation's most populous home centre, the crews of those hulls (flying or
 /// under construction) rejoin its astronaut pool, cargo aboard goes back on its source shelf,
 /// and the designs, labels, units and raise orders of those hulls are dropped.
-inline constexpr uint32_t world_save_version = 121;
+inline constexpr uint32_t world_save_version = 122;
 
 /// BL-1920: the first version carrying rockets (see above), 67 wide.
-inline constexpr uint32_t k_world_save_version_rockets = 121;
+inline constexpr uint32_t k_world_save_version_rockets = 122;
 
-/// BL-1920: v120, 66 wide, no rocket section.
+/// BL-1920: v121, 66 wide, no rocket section.
 inline constexpr uint32_t k_world_save_version_pre_rockets = k_world_save_version_rockets - 1;
-
-/// NR-1412: the first version carrying the held seats' research queues (see above).
-inline constexpr uint32_t k_world_save_version_held_research = 120;
-
-/// NR-1412: v119, a strict prefix of v120.
-inline constexpr uint32_t k_world_save_version_pre_held_research = k_world_save_version_held_research - 1;
 
 /// BL-1880: the first version carrying the rival-held seats section (see above).
 inline constexpr uint32_t k_world_save_version_rival_held = 119;
@@ -1437,7 +1454,7 @@ inline constexpr uint32_t k_world_save_version_pre_prospecting = k_world_save_ve
 /// that market and named by no other record, target and home both low orbits.
 /// RETURNING: a Hauler with no cargo, convoy 0, a live destination market, target ==
 /// home, a low orbit. Refused whole otherwise. (Cargo with no record is inert mass, as
-/// a v86 stream's staged cargo reads.) BL-1923: from v121 the count is always 0, and every
+/// a v86 stream's staged cargo reads.) BL-1923: from v122 the count is always 0, and every
 /// record read is DROPPED: an outbound record's convoy lands at its destination market at once,
 /// and the unit stays with nothing aboard. v86 is a STRICT PREFIX of v87 and is read too
 /// (`k_world_save_version_pre_space_convoys`), as a world with nothing aboard.
@@ -1505,9 +1522,9 @@ inline constexpr uint32_t k_world_save_version_pre_space_bombard = k_world_save_
 /// (unit, i32 colonists) — 8 bytes. A base names a live population centre on a
 /// tile of a non-star body other than the home world; founded_tick >= 0;
 /// unfed_quarters in [0, k_offworld_unfed_max]. A colonist entry names a live
-/// Lander, carrying 1 .. its design's passenger berths. Refused whole otherwise. From v121
+/// Lander, carrying 1 .. its design's passenger berths. Refused whole otherwise. From v122
 /// the colonist count is always 0 (BL-1924: nobody rides aboard a unit) and any other is
-/// refused; an older stream's colonists are put home on load (the v121 paragraph).
+/// refused; an older stream's colonists are put home on load (the v122 paragraph).
 /// Everything else a base is — its ground, its centre, its market, its provinces —
 /// rides the stores that already carry them. v89 is a STRICT PREFIX of v90 and is
 /// read too (`k_world_save_version_pre_offworld_bases`), as a world with no base and
@@ -1626,6 +1643,9 @@ inline constexpr bool world_stream_has_space_raises(uint32_t v) { return v >= k_
 inline constexpr bool world_stream_has_migration_carry(uint32_t v) { return v >= k_world_save_version_migration_carry && !world_stream_is_space_line(v); }
 /// BL-1841: the carve pricing section.
 inline constexpr bool world_stream_has_carve_pricing(uint32_t v) { return v >= k_world_save_version_carve_pricing && !world_stream_is_space_line(v); }
+/// BL-1885: the qualification score section.
+inline constexpr bool world_stream_has_qualification_score(uint32_t v) { return v >= k_world_save_version_qualification_score && !world_stream_is_space_line(v); }
+
 /// BL-1899: the seat set section.
 inline constexpr bool world_stream_has_seats(uint32_t v) { return v >= k_world_save_version_seats && !world_stream_is_space_line(v); }
 /// BL-1882: the seat set section carries each seat's views.
@@ -1720,8 +1740,8 @@ inline constexpr std::size_t world_stream_resource_width(uint32_t version)
          : version < k_world_save_version_intelligence ? k_resource_count_pre_intelligence // v113: 58
          : version < k_world_save_version_late_chain ? k_resource_count_pre_late_chain // v114: 59
          : version < k_world_save_version_antimatter ? k_resource_count_pre_antimatter // v115: 65
-         : version < k_world_save_version_rockets ? k_resource_count_pre_rockets // v116..v120: 66
-                                                    : resource_count; // BL-1920: v121 on, 67
+         : version < k_world_save_version_rockets ? k_resource_count_pre_rockets // v116..v121: 66
+                                                    : resource_count; // BL-1920: v122 on, 67
 }
 
 /// BL-1480: the first version carrying the peace-refusals section (see above).
@@ -2040,6 +2060,12 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out);
 /// endemic good + 8).
 std::size_t world_save_carve_pricing_section_bytes(const world& w);
 
+/// BL-1885, VERIFICATION ONLY: the v120 stream shape - no qualification score section.
+void write_world_snapshot_pre_qualification_score(const world& w, std::ostream& out);
+
+/// BL-1885: the v121 section's bytes (4 + 12 per nation).
+std::size_t world_save_qualification_score_section_bytes(const world& w);
+
 /// BL-1899, VERIFICATION ONLY: the v116 stream shape - no seat set section.
 void write_world_snapshot_pre_seats(const world& w, std::ostream& out);
 
@@ -2062,10 +2088,10 @@ void write_world_snapshot_pre_held_research(const world& w, std::ostream& out);
 /// NR-1412: the v120 section's bytes (per held seat, 8 + 2 per queued entry).
 std::size_t world_save_held_research_section_bytes(const world& w);
 
-/// BL-1920, VERIFICATION ONLY: the v120 stream shape - arrays 66 wide, no rockets section.
+/// BL-1920, VERIFICATION ONLY: the v121 stream shape - arrays 66 wide, no rockets section.
 void write_world_snapshot_pre_rockets(const world& w, std::ostream& out);
 
-/// BL-1920: the v121 trailing section's bytes.
+/// BL-1920: the v122 trailing section's bytes.
 std::size_t world_save_rockets_section_bytes(const world& w);
 
 /// BL-1920: what widening the arrays 66 -> 67 adds to today's stream, the section apart.

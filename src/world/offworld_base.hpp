@@ -88,8 +88,8 @@ class recipe_registry;
 // is float arithmetic over static inputs. No RNG, no clock.
 //
 // SAVED: world::offworld_bases — the BL-1601 trailing section (world_save.hpp), hashed
-// when non-empty; a Lander in flight is a `world::rocket_flights` row (v121). Streams
-// older than v121 also hold colonists aboard units, and Hauler and Lander designs, units
+// when non-empty; a Lander in flight is a `world::rocket_flights` row (v122). Streams
+// older than v122 also hold colonists aboard units, and Hauler and Lander designs, units
 // and raise orders: `retire_carrier_hulls` converts them on load.
 // ---------------------------------------------------------------------------
 
@@ -292,7 +292,7 @@ lander_launch launch_lander(world& w, const recipe_registry& reg, entity_id nati
 offworld_base_op found_offworld_base(world& w, const recipe_registry& reg, entity_id nation, entity_id tile,
                                      int32_t colonists);
 
-/// BL-1924, THE OLD STREAM'S CONVERSION (world_save.cpp, streams older than v121): the
+/// BL-1924, THE OLD STREAM'S CONVERSION (world_save.cpp, streams older than v122): the
 /// Hauler and Lander hulls are retired. @p colonists (unit id -> thousands aboard) go back
 /// to their nation's most populous home centre; the crews of those hulls, flying or under
 /// construction, rejoin the astronaut pool (the save's reader has already set their cargo

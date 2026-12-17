@@ -2714,7 +2714,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     }
     // ===== END BL-1600 =====
     // ===== BEGIN BL-1596 (v87): THE CARGO ABOARD, the last section =====
-    // From v121 always empty (BL-1923: the Hauler's cargo store is retired). An older
+    // From v122 always empty (BL-1923: the Hauler's cargo store is retired). An older
     // stream shape, written only for verification, still carries what a harness staged.
     if (world_stream_has_space_convoys(version) && world_stream_has_rockets(version))
         w_u32(out, 0);
@@ -3157,7 +3157,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     }
     // ===== END BL-1880 =====
 
-    // ===== BEGIN NR-1412 (v120): THE HELD SEATS' RESEARCH QUEUES, the last section =====
+    // ===== BEGIN NR-1412 (v120): THE HELD SEATS' RESEARCH QUEUES =====
     if (world_stream_has_held_research(version))
         for (const entity_id s : w.rival_held_seats)
         {
@@ -3173,7 +3173,24 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     // ===== END NR-1412 =====
 
-    // ===== BEGIN BL-1920 (v121): ROCKETS, the last section =====
+    // ===== BEGIN BL-1885 (v121): THE QUALIFICATION SCORE =====
+    if (world_stream_has_qualification_score(version))
+    {
+        std::vector<entity_id> nids;
+        nids.reserve(w.nations.size());
+        for (const auto& [nid, nc] : w.nations)
+            nids.push_back(nid);
+        std::sort(nids.begin(), nids.end());
+        w_u32(out, static_cast<uint32_t>(nids.size()));
+        for (const entity_id nid : nids)
+        {
+            w_id(out, nid);
+            w_f32(out, w.nations.at(nid).qualification_score);
+            w_f32(out, w.nations.at(nid).qualification_base);
+        }
+    }
+    // ===== END BL-1885 =====
+    // ===== BEGIN BL-1920 (v122): ROCKETS, the last section =====
     if (world_stream_has_rockets(version))
     {
         std::vector<entity_id> pads;
@@ -3545,6 +3562,17 @@ void write_world_snapshot_pre_carve_pricing(const world& w, std::ostream& out)
     write_world_snapshot_at(w, out, k_world_save_version_pre_carve_pricing);
 }
 
+void write_world_snapshot_pre_qualification_score(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1885): the v120 stream shape - no qualification score section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_qualification_score);
+}
+
+std::size_t world_save_qualification_score_section_bytes(const world& w)
+{
+    return 4 + 12 * w.nations.size();
+}
+
 void write_world_snapshot_pre_seats(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1899): the v116 stream shape - no seat set section.
@@ -3600,7 +3628,7 @@ std::size_t world_save_held_research_section_bytes(const world& w)
 
 void write_world_snapshot_pre_rockets(const world& w, std::ostream& out)
 {
-    // VERIFICATION ONLY (BL-1920): the v120 stream shape - 66 wide, no rockets section.
+    // VERIFICATION ONLY (BL-1920): the v121 stream shape - 66 wide, no rockets section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_rockets);
 }
 
@@ -3636,7 +3664,8 @@ std::size_t world_save_era_goods_bytes(const world& w)
     // they are counted by their own helpers, so they are taken out here.
     return wide.str().size() - narrow.str().size() - carve - world_save_seats_section_bytes(w)
          - world_save_rival_held_section_bytes(w) - world_save_held_research_section_bytes(w)
-         - world_save_rockets_section_bytes(w); // BL-1920 (v121)
+         - world_save_qualification_score_section_bytes(w) // BL-1885 (v121)
+         - world_save_rockets_section_bytes(w); // BL-1920 (v122)
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4474,8 +4503,10 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_rival_held, world_save_rival_held_section_bytes }, // v115
         // NR-1412: after the rival-held seats in writer order.
         { 2 * k_space_key + k_world_save_version_held_research, world_save_held_research_section_bytes }, // v120
-        // BL-1920: after the kept queues in writer order.
-        { 2 * k_space_key + k_world_save_version_rockets, world_save_rockets_section_bytes }, // v121
+        // BL-1885: after the held seats' research queues in writer order.
+        { 2 * k_space_key + k_world_save_version_qualification_score, world_save_qualification_score_section_bytes }, // v121
+        // BL-1920: after the qualification score in writer order.
+        { 2 * k_space_key + k_world_save_version_rockets, world_save_rockets_section_bytes }, // v122
     };
     // BL-1891: v113 adds no section either (it widens the arrays: world_save_era_goods_bytes).
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
@@ -4500,9 +4531,11 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1899: v117 the seat set. BL-1882: v118 adds no section (the seat set grows each
     // seat's views, counted in world_save_seats_section_bytes). BL-1880: v119 the seats
     // held by the rival layer. NR-1412: v120 the held seats' research queues.
-    // BL-1920: v121 the rockets, and widens the arrays (world_save_rocket_width_bytes).
+    // BL-1885: v121 the qualification score.
+    // BL-1920: v122 the rockets, and widens the arrays (world_save_rocket_width_bytes).
     static_assert(world_save_version == k_world_save_version_rockets
-                      && k_world_save_version_rockets == k_world_save_version_held_research + 1
+                      && k_world_save_version_rockets == k_world_save_version_qualification_score + 1
+                      && k_world_save_version_qualification_score == k_world_save_version_held_research + 1
                       && k_world_save_version_held_research == k_world_save_version_rival_held + 1
                       && k_world_save_version_rival_held == k_world_save_version_seat_views + 1
                       && k_world_save_version_seat_views == k_world_save_version_seats + 1
@@ -4636,6 +4669,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_space_raises // BL-1828: v109, nothing under construction
             && version != k_world_save_version_pre_migration_carry // BL-1840: v110, every migration carry 0
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
+            && version != k_world_save_version_pre_qualification_score // BL-1885: v120, every score unseeded
             && version != k_world_save_version_pre_era_goods // BL-1891: v112, arrays 56 wide
             && version != k_world_save_version_pre_antimatter // BL-1894: v115, arrays 65 wide
             && version != k_world_save_version_pre_late_chain // BL-1893: v114, arrays 59 wide
@@ -4643,7 +4677,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_seats // BL-1899: v116, one seat or none
             && version != k_world_save_version_pre_seat_views // BL-1882: v117, no seat's own views
             && version != k_world_save_version_pre_rival_held // BL-1880: v118, no seat held by the rival layer
-            && version != k_world_save_version_pre_rockets // BL-1920: v120, 66 wide, no rocket
+            && version != k_world_save_version_pre_rockets // BL-1920: v121, 66 wide, no rocket
             && version != k_world_save_version_pre_held_research // NR-1412: v119, no held seat's research queue
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
@@ -7793,7 +7827,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // ===== BEGIN BL-1601 (v90): off-world bases and colonists. Untrusted, refused
     // whole on any breach of world_save.hpp's v90 paragraph. A v89 (and older)
     // stream ends before it: no base, nobody aboard. BL-1924: the colonists aboard are kept
-    // aside and put home at the end (`retire_carrier_hulls`); from v121 nobody is aboard. =====
+    // aside and put home at the end (`retire_carrier_hulls`); from v122 nobody is aboard. =====
     std::map<entity_id, int32_t> legacy_colonists;
     if (world_stream_has_offworld_bases(version))
     {
@@ -8601,8 +8635,37 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         for (const entity_id seat : s.rival_held_seats)
             s.rival_held_research.emplace(seat, world::held_research{});
     // ===== END NR-1412 =====
-    // ===== BEGIN BL-1920 (v121): rockets. Untrusted, refused whole on any breach of
-    // world_save.hpp's v121 paragraph. A v120 (and older) stream ends before it: no pad
+    // ===== BEGIN BL-1885 (v121): the qualification score. Untrusted, refused whole on any
+    // breach of world_save.hpp's v121 paragraph. A v120 (and older) stream ends before it:
+    // every score stays unseeded, and the next economy step seeds it. =====
+    if (world_stream_has_qualification_score(version))
+    {
+        uint32_t n = 0;
+        if (!r_u32(in, n) || n > s.nations.size())
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id nid = null_entity;
+            float     score = 0.0f;
+            float     base  = 0.0f;
+            if (!r_id(in, nid) || !r_f32(in, score) || !r_f32(in, base))
+                return false;
+            if ((k > 0 && nid <= prev) || !std::isfinite(score)
+                || !(score >= 0.0f || score == k_qualification_score_unseeded)
+                || !std::isfinite(base) || base < 0.0f)
+                return false;
+            const auto nit = s.nations.find(nid);
+            if (nit == s.nations.end())
+                return false;
+            nit->second.qualification_score = score;
+            nit->second.qualification_base  = base;
+            prev = nid;
+        }
+    }
+    // ===== END BL-1885 =====
+    // ===== BEGIN BL-1920 (v122): rockets. Untrusted, refused whole on any breach of
+    // world_save.hpp's v122 paragraph. A v121 (and older) stream ends before it: no pad
     // holds a rocket, nothing is ordered and nothing flies. =====
     if (world_stream_has_rockets(version))
     {

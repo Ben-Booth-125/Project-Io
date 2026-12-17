@@ -1428,7 +1428,7 @@ int main()
                       && ee.last_corp_standings.size() == env.last_corp_standings.size(),
                   "S14e a v33 stream (65 wide, v115 world) reads whole, its report and pins too");
         }
-        // BL-1920 (rockets): v35, today's layout 66 wide carrying a v120 world, reads whole.
+        // BL-1920 (rockets): v35, today's layout 66 wide carrying a v121 world, reads whole.
         static_assert(save_game_version_pre_rockets == 35 && envelope_has_pins(35) && envelope_has_seat_draw(35),
                       "S14f pins v35 as the 66-wide layout before rockets");
         {
@@ -1439,7 +1439,7 @@ int main()
             const bool eok = read_save_game(k_path, ew, ee);
             check(eok && ee.pins == env.pins && ee.seat_draw_seed == env.seat_draw_seed
                       && ee.last_corp_standings.size() == env.last_corp_standings.size(),
-                  "S14f a v35 stream (66 wide, v120 world) reads whole, its report, pins and seat draw too");
+                  "S14f a v35 stream (66 wide, v121 world) reads whole, its report, pins and seat draw too");
         }
         // A version no build has written is refused.
         write_save_game(k_path, w, env);

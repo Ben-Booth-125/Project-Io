@@ -273,6 +273,16 @@ void recipe_registry::load_from_lua(lua_state& lua)
         // (reject, never clamp; absent means 0, ordinary labour only).
         r.qualified_workforce =
             read_unit_rate(*entry, "qualified_workforce", 0.0f, "recipe '" + r.name + "'");
+        // BL-1885 (qualification ladder): the two upper tiers, the same reader,
+        // and the three together are at most 1 (refused, never rescaled).
+        r.advanced_workforce =
+            read_unit_rate(*entry, "advanced_workforce", 0.0f, "recipe '" + r.name + "'");
+        r.expert_workforce =
+            read_unit_rate(*entry, "expert_workforce", 0.0f, "recipe '" + r.name + "'");
+        if (r.qualified_workforce + r.advanced_workforce + r.expert_workforce > 1.0f + 1e-6f)
+            throw std::runtime_error("recipe_registry: recipe '" + r.name
+                                     + "' asks for more than all of its labour qualified"
+                                       " (qualified_workforce + advanced_workforce + expert_workforce > 1)");
 
         // Propellant routes follow the body's air (Ben, 2026-10-09). Absent =
         // any; an unknown string is authored nonsense and rejected at load.

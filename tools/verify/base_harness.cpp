@@ -23,9 +23,9 @@
 //   M8  a nation gone on the way: nothing founded.
 //   M9  save and reload with a Lander in flight; both worlds land it alike.
 //   X1  the retired verbs and hulls refuse with their reason, writing nothing.
-//   O1  an old stream (v120) with colonists aboard, carriers flying and building, and
+//   O1  an old stream (v121) with colonists aboard, carriers flying and building, and
 //       their designs: people home, crews pooled, cargo back, the hulls gone.
-//   O2  a v121 stream naming a colonist aboard a unit is refused whole.
+//   O2  a v122 stream naming a colonist aboard a unit is refused whole.
 //   F1  founding's own ground checks: each refusal writes nothing.
 //   F2  a founding: a population centre with every colonist on the tile, the tile
 //       and its whole province the nation's (province holder too), the moon
@@ -848,7 +848,7 @@ std::size_t tail_after_bases(const world& x)
          + world_save_province_prospects_section_bytes(x) + world_save_design_labels_section_bytes(x)
          + world_save_space_raises_section_bytes(x) + world_save_migration_carry_section_bytes(x)
          + world_save_carve_pricing_section_bytes(x) + world_save_seats_section_bytes(x)
-         + world_save_rival_held_section_bytes(x);
+         + world_save_rival_held_section_bytes(x) + world_save_qualification_score_section_bytes(x) /* BL-1885 (v121) */;
 }
 
 void rows_old_stream()
@@ -883,7 +883,7 @@ void rows_old_stream()
     const int32_t crew = w.space_units.at(passenger).crew + w.space_units.at(carrier).crew + ro.unit.crew;
     const float machinery = w.markets.at(f.home_mkt).inventory[ri(resource_type::machinery)];
 
-    // Today's writer names nobody aboard a unit, so the passengers are put into the v120
+    // Today's writer names nobody aboard a unit, so the passengers are put into the v121
     // bytes by hand: the colonist count closes the base section.
     std::ostringstream os(std::ios::binary);
     write_world_snapshot_pre_rockets(w, os);
@@ -915,7 +915,7 @@ void rows_old_stream()
         const std::string again = to_bytes(r);
         world r2;
         check(from_bytes(again, r2) && to_bytes(r2) == again && r2.state_hash(0) == r.state_hash(0), "O1c",
-              "the converted world saves as a v121 stream and reads back byte-identical");
+              "the converted world saves as a v122 stream and reads back byte-identical");
     }
     // O2: the same row in today's stream.
     std::string now = to_bytes(w);
@@ -923,7 +923,7 @@ void rows_old_stream()
     now.replace(at2, 4, std::string(reinterpret_cast<const char*>(row), sizeof row));
     world bad, good;
     check(!from_bytes(now, bad) && from_bytes(to_bytes(w), good), "O2",
-          "a v121 stream naming colonists aboard a unit is refused whole; the same stream without them reads");
+          "a v122 stream naming colonists aboard a unit is refused whole; the same stream without them reads");
 }
 
 void rows_found()
@@ -1157,8 +1157,8 @@ void rows_determinism_and_save()
               "S1c", "a base-free world's v89 stream reads, with no base");
     }
 
-    // Tampers. Section: u32 n, (centre, i32 founded, i32 unfed, i32 carry), u32 0 (colonists aboard: none from v121).
-    const std::size_t s0 = b.size() - sec - (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(x.w) + (world_save_migration_carry_section_bytes(x.w) + (world_save_carve_pricing_section_bytes(x.w) + (world_save_seats_section_bytes(x.w) + (world_save_rival_held_section_bytes(x.w) + world_save_rockets_section_bytes(x.w) /* BL-1920 (v121) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */); // BL-1606 (v91) follows
+    // Tampers. Section: u32 n, (centre, i32 founded, i32 unfed, i32 carry), u32 0 (colonists aboard: none from v122).
+    const std::size_t s0 = b.size() - sec - (world_save_space_firsts_section_bytes(x.w) + world_save_transit_origin_section_bytes(x.w) + world_save_launch_boost_section_bytes(x.w) + world_save_province_names_section_bytes(x.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(x.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(x.w) + (world_save_migration_carry_section_bytes(x.w) + (world_save_carve_pricing_section_bytes(x.w) + (world_save_seats_section_bytes(x.w) + (world_save_rival_held_section_bytes(x.w) + world_save_qualification_score_section_bytes(x.w) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(x.w) /* BL-1920 (v122) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */); // BL-1606 (v91) follows
     const std::size_t base0 = s0 + 4;
     const std::size_t col0 = s0 + 4 + 16 + 4;
     const auto refused = [&](std::string bad) {
@@ -1176,7 +1176,7 @@ void rows_determinism_and_save()
     { std::string bad = b; put_u32(bad, base0 + 8, static_cast<uint32_t>(-1)); expect(refused(bad), "unfed<0"); }
     { std::string bad = b; put_u32(bad, base0 + 12, 1000u); expect(refused(bad), "carry>=1000"); }
     { std::string bad = b; put_u32(bad, base0 + 12, static_cast<uint32_t>(-1)); expect(refused(bad), "carry<0"); }
-    { std::string bad = b; put_u32(bad, col0 - 4, 1); expect(refused(bad), "colonists aboard (v121)"); }
+    { std::string bad = b; put_u32(bad, col0 - 4, 1); expect(refused(bad), "colonists aboard (v122)"); }
     { std::string bad = b; put_u32(bad, s0, 5); expect(refused(bad), "count"); }
     expect(refused(b.substr(0, b.size() - 1)), "truncated");
     check(all, "S2", "tampered sections refused whole (ghost centre, a home-world centre, negative founded/unfed, "

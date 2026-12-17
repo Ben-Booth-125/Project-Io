@@ -608,7 +608,7 @@ void rows_verbs(app_start_world& s)
         std::istringstream i111(o111.str(), std::ios::binary);
         const bool ok111 = read_world_snapshot(*old, i111, &reg.military(), nullptr);
         check(ok111 && old->carve_pricing.body == null_entity
-                  && o111.str().size() + (world_save_carve_pricing_section_bytes(w) + world_save_era_goods_bytes(w) /* BL-1891 (v113) */ + world_save_seats_section_bytes(w) /* BL-1899 (v117) */ + (world_save_rival_held_section_bytes(w) + world_save_rockets_section_bytes(w) /* BL-1920 (v121) */) /* BL-1880 (v119) */) == bytes.size(),
+                  && o111.str().size() + (world_save_carve_pricing_section_bytes(w) + world_save_era_goods_bytes(w) /* BL-1891 (v113) */ + world_save_seats_section_bytes(w) /* BL-1899 (v117) */ + (world_save_rival_held_section_bytes(w) + world_save_qualification_score_section_bytes(w) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w) /* BL-1920 (v122) */) /* BL-1880 (v119) */) == bytes.size(),
               "R4", "a v111 stream loads, with no carve pricing (it founds no market)");
         if (ok111)
         {

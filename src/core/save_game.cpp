@@ -1430,7 +1430,7 @@ bool write_save_game_at(const std::string& path, const world& w, const save_enve
     else if (version == save_game_version_pre_era_goods)
         write_world_snapshot_pre_era_goods(w, out); // BL-1891: v30 carries a v112 world
     else if (version == save_game_version_pre_rockets)
-        write_world_snapshot_pre_rockets(w, out); // BL-1920: v35 carries a v120 world
+        write_world_snapshot_pre_rockets(w, out); // BL-1920: v35 carries a v121 world
     else if (version == save_game_version_pre_seat_draw)
         write_world_snapshot_pre_seats(w, out); // the multiplayer merge: v34 carries a v116 world
     else

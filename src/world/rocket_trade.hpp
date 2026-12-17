@@ -27,7 +27,7 @@ struct recipe;
 // Lander mission live with their own systems and read these.
 //
 // SAVED: the pads' rocket fields, `world::rocket_orders` and `world::rocket_flights`
-// (world_save.hpp's v121 block). Hashed when any is held.
+// (world_save.hpp's v122 block). Hashed when any is held.
 // ---------------------------------------------------------------------------
 
 enum class rocket_flight_kind : uint8_t
@@ -51,7 +51,7 @@ struct rocket_cargo
     float         cost       = 0.0f;        ///< What it cost there, in credits, in all.
 };
 
-/// One rocket on its way. SERIALISED (v121).
+/// One rocket on its way. SERIALISED (v122).
 struct rocket_flight
 {
     entity_id           nation = null_entity;
@@ -89,7 +89,7 @@ struct rocket_loss
     int32_t             colonists = 0;    ///< Thousands aboard (a Lander).
 };
 
-/// A nation's standing order: good, pad to pad, units a month. SERIALISED (v121).
+/// A nation's standing order: good, pad to pad, units a month. SERIALISED (v122).
 struct rocket_order
 {
     uint32_t      id       = 0; ///< The map's key; from `world::next_rocket_id`.
