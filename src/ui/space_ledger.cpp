@@ -147,6 +147,7 @@ const char* launch_refusal(space_launch_result r)
         case space_launch_result::rejected_shelf:                 return "The home market's shelf cannot fill the propellant.";
         case space_launch_result::rejected_blockaded:             return "Your home body is blockaded: no launch reaches orbit.";
         case space_launch_result::rejected_boost:                 return "Your launchpad has not banked enough boost for this launch yet; it banks some each day.";
+        case space_launch_result::rejected_no_rocket:             return "Your launchpad holds no whole rocket; it buys them off its market as a Rocket Works makes them.";
     }
     return "Refused.";
 }
@@ -174,7 +175,7 @@ const char* station_refusal(station_result r)
     return "Refused.";
 }
 
-/// BL-1610: why a founding or a boarding was refused (offworld_base.hpp).
+/// Why a Lander mission was refused (offworld_base.hpp).
 const char* base_refusal(offworld_base_result r)
 {
     switch (r)
@@ -185,19 +186,39 @@ const char* base_refusal(offworld_base_result r)
         case offworld_base_result::rejected_tech_locked:    return "Off-World Bases is not researched.";
         case offworld_base_result::rejected_unmapped:       return "that ground is not mapped.";
         case offworld_base_result::rejected_claimed:        return "that ground or its province is held.";
-        case offworld_base_result::rejected_no_colonists:   return "too few colonists landed there.";
-        case offworld_base_result::rejected_no_kit:         return "too little base kit landed there.";
-        case offworld_base_result::rejected_unknown_unit:   return "that unit is gone.";
-        case offworld_base_result::rejected_not_owner:      return "that unit is not yours.";
-        case offworld_base_result::rejected_not_lander:     return "only a Lander with passenger berths boards colonists.";
-        case offworld_base_result::rejected_wrong_node:     return "board at your home body: idle in its low orbit, or landed.";
-        case offworld_base_result::rejected_no_pad:         return "no staffed Launchpad of yours on your home body.";
-        case offworld_base_result::rejected_no_berths:      return "not enough free berths.";
-        case offworld_base_result::rejected_no_people:      return "no home centre of yours can spare them.";
+        case offworld_base_result::rejected_no_pad:         return "that is not a working Launchpad of yours.";
+        case offworld_base_result::rejected_no_people:      return "no centre of yours on the pad's body can spare the colonists.";
         case offworld_base_result::rejected_unprospected:   return "that province is not fully prospected."; // BL-1798
-        case offworld_base_result::rejected_base_limit:     return "your nation holds as many bases as its technology allows."; // BL-1817
+        case offworld_base_result::rejected_base_limit:     return "your bases and Landers in flight are as many as your technology allows."; // BL-1817
+        case offworld_base_result::rejected_retired:        return "a Lander launched from a pad founds a base.";
+        case offworld_base_result::rejected_in_flight:      return "a Lander of yours is already flying there.";
+        case offworld_base_result::rejected_same_body:      return "the pad stands on that body.";
+        case offworld_base_result::rejected_blockaded:      return "the pad's body is blockaded.";
+        case offworld_base_result::rejected_no_route:       return "no route goes there.";
+        case offworld_base_result::rejected_range:          return "it is beyond a rocket's range.";
+        case offworld_base_result::rejected_no_market:      return "no market on the pad's body sells the goods.";
+        case offworld_base_result::rejected_goods_short:    return "the pad's market cannot sell all the goods.";
+        case offworld_base_result::rejected_no_rocket:      return "the pad holds no whole rocket.";
+        case offworld_base_result::rejected_boost_short:    return "the pad holds too little boost.";
+        case offworld_base_result::rejected_treasury:       return "the treasury cannot pay for it.";
+        // Retired with the landed kit; no verb returns them.
+        case offworld_base_result::rejected_no_colonists:
+        case offworld_base_result::rejected_no_kit:
+        case offworld_base_result::rejected_unknown_unit:
+        case offworld_base_result::rejected_not_owner:
+        case offworld_base_result::rejected_not_lander:
+        case offworld_base_result::rejected_wrong_node:
+        case offworld_base_result::rejected_no_berths:      break;
     }
     return "refused.";
+}
+
+/// BL-1925: an answer to a press made on the Launchpad's card or the Rockets tab. Those
+/// surfaces say it; this ledger does not repeat it.
+bool is_pad_message(const std::string& s)
+{
+    return s.rfind("Standing order", 0) == 0 || s.rfind("Arriving rockets", 0) == 0
+        || s.rfind("Boost method", 0) == 0;
 }
 
 const char* verb_name(uint8_t v)
@@ -217,6 +238,11 @@ const char* verb_name(uint8_t v)
         case space_verb::move_satellite:   return "Move satellite";
         case space_verb::found_base:       return "Found base";       // BL-1601
         case space_verb::embark_colonists: return "Embark colonists"; // BL-1601
+        case space_verb::launch_lander:    return "Launch Lander";    // BL-1924
+        case space_verb::set_pad_arrivals:   return "Arriving rockets"; // BL-1925
+        case space_verb::set_boost_method:   return "Boost method";
+        case space_verb::set_rocket_order:   return "Standing order";
+        case space_verb::clear_rocket_order: return "Standing order cleared";
         // BL-1609 / BL-1799 / BL-1800: the space-unit verbs.
         case space_verb::set_unit_design:  return "Save design";
         case space_verb::set_design_obsolete: return "Mark obsolete"; // BL-1819
@@ -252,6 +278,7 @@ struct pad_boost
     float     held    = 0.0f;
     float     cap     = 0.0f;
     float     per_day = 0.0f;
+    const char* goods = ""; ///< BL-1922: what its boost method buys.
 };
 
 /// BL-1807: the boost of @p nation's working pad on @p body (no pad: `pad` null).
@@ -261,7 +288,15 @@ pad_boost pad_boost_on(const world& w, const space_asset_params& sp, entity_id n
     b.pad     = space_launch_pad_of(w, nation, body);
     b.held    = b.pad != null_entity ? space_pad_boost(w, b.pad) : 0.0f;
     b.cap     = std::isfinite(sp.boost_cap) ? std::max(0.0f, sp.boost_cap) : 0.0f;
-    b.per_day = std::isfinite(sp.boost_per_day) ? std::max(0.0f, sp.boost_per_day) : 0.0f;
+    uint8_t method = 0; // BL-1922: the pad's own boost method
+    if (const auto it = w.buildings.find(b.pad); it != w.buildings.end())
+        method = pad_boost_method(w, nation, it->second);
+    const boost_method made = boost_method_at(sp, method);
+    b.per_day = made.per_day;
+    b.goods   = "propellant";
+    for (const boost_good& g : made.goods)
+        if (g.resource == resource_type::spacecraft_components && g.qty > 0.0f)
+            b.goods = "spacecraft components and propellant";
     return b;
 }
 
@@ -340,9 +375,9 @@ void draw_boost_header(const pad_boost& b)
     ImGui::Text("Boost %.0f / %.0f  (+%.1f a day)", static_cast<double>(b.held), static_cast<double>(b.cap),
                 static_cast<double>(b.per_day));
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Your Launchpad banks boost each day - spacecraft components and propellant\n"
+        ImGui::SetTooltip("Your Launchpad banks boost each day - %s\n"
                           "bought off its market's shelf - up to its cap. Every launch spends it.\n"
-                          "A short shelf or treasury slows the intake below the full rate.");
+                          "A short shelf or treasury slows the intake below the full rate.", b.goods);
 }
 
 /// A station launch's boost line under its press: what it needs against what the
@@ -453,6 +488,13 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, s
     }
     const pad_boost boost = pad_boost_on(w, sp, nation, home);
     draw_boost_header(boost); // BL-1788: what the pad holds and how fast it fills
+    if (const auto pit = w.buildings.find(boost.pad); pit != w.buildings.end()) // BL-1925
+    {
+        ImGui::Text("Rockets %.1f / %.0f", static_cast<double>(pit->second.rockets),
+                    static_cast<double>(reg.rockets().pad_storage));
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Bought off the pad's market while there is room.\nEach launch takes one whole rocket.");
+    }
 
     // The class picker: a SELECTOR — re-pressing the active class does nothing.
     // The buttons wrap to a second line rather than run off the column.
@@ -557,7 +599,8 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, s
     ImGui::SameLine();
     const bool priced = m.launch_node_set
         && (q.result == space_launch_result::launched || q.result == space_launch_result::rejected_insufficient_treasury
-            || q.result == space_launch_result::rejected_boost || q.cost > 0.0f);
+            || q.result == space_launch_result::rejected_boost
+            || q.result == space_launch_result::rejected_no_rocket || q.cost > 0.0f);
     if (!m.launch_node_set)
         ImGui::TextDisabled("Choose a destination.");
     else if (priced)
@@ -1170,7 +1213,7 @@ void draw_station_budgets(const world& w, const recipe_registry& reg, entity_id 
         ImGui::TextDisabled("a truss launch, %s", fmt::credits(q.cost).c_str());
         draw_boost_need(boost, q); // BL-1788
     }
-    if (levers && !m.message.empty())
+    if (levers && !m.message.empty() && !is_pad_message(m.message))
         ImGui::TextWrapped("%s", m.message.c_str());
 }
 
@@ -1579,7 +1622,7 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
     {
         survey_province_tally pt;
         body_survey_knowledge k; // a copy: an unmapped body has no stored entry
-        int landers = 0, rovers = 0, satellites = 0, rate = 0;
+        int rovers = 0, satellites = 0, rate = 0;
     };
     std::vector<body_read> reads;
     const space_effects_params sep{};
@@ -1602,13 +1645,12 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
         else
             br.k.regions_total = survey_region_count(bit->second.grid_width, bit->second.grid_height);
         const body_survey_knowledge& k = br.k;
-        // What prospects there now: the nation's landed Landers and active rovers - the
+        // What prospects there now: the nation's active rovers - the
         // prospectors run_space_effects walks (space_effects.cpp, step 6).
         // BL-1815 / BL-1820: the count and the rate are the rule's own read
         // (space_prospect_rate: prospectors plus the body's Survey satellites, a month),
         // never a number written into the row.
         const space_prospect_rate_info pri = space_prospect_rate(w, nation, body, sep);
-        br.landers = pri.landers;
         br.rovers = pri.rovers;
         br.satellites = pri.satellites;
         br.rate = pri.rate;
@@ -1621,7 +1663,6 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
         row.mapped     = k.regions_mapped;
         row.regions    = k.regions_total;
         row.rovers     = br.rovers;
-        row.landers    = br.landers;
         row.rate       = br.rate;
         m.prospect_rows.push_back(std::move(row));
         reads.push_back(br);
@@ -1693,8 +1734,7 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
     for (std::size_t r = 0; r < resource_count; ++r)
         if (found[r])
             goods += std::string(goods.empty() ? "" : ", ") + presentation_of(static_cast<resource_type>(r)).name;
-    const int landers = br.landers, rovers = br.rovers;
-    const int ground = landers + rovers;
+    const int rovers = br.rovers;
     const int rate = br.rate;
     const int sites = static_cast<int>(offworld_base_candidates(w, nation, body).size());
     row.goods = goods;
@@ -1713,39 +1753,35 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
         row.state_text = "Every province prospected.";
     else
     {
-        if (ground > 0)
+        if (rovers > 0)
         {
             char who[200];
             const std::string sats = br.satellites > 0 && per_sat > 0
                 ? std::string(", ") + std::to_string(br.satellites)
                       + (br.satellites == 1 ? " Survey satellite" : " Survey satellites")
                 : std::string();
-            std::snprintf(who, sizeof who, "Prospecting: %s%s%s%s - %d province%s a month",
-                          rovers > 0 ? (std::to_string(rovers) + (rovers == 1 ? " rover" : " rovers")).c_str() : "",
-                          rovers > 0 && landers > 0 ? ", " : "",
-                          landers > 0 ? (std::to_string(landers) + (landers == 1 ? " Lander" : " Landers")).c_str() : "",
+            std::snprintf(who, sizeof who, "Prospecting: %s%s - %d province%s a month",
+                          (std::to_string(rovers) + (rovers == 1 ? " rover" : " rovers")).c_str(),
                           sats.c_str(), rate, rate == 1 ? "" : "s");
             row.state_text = who;
         }
         else
         {
             row.state_text = "Nothing prospects here.";
-            row.action_text = "Send a rover: Launch view, class Rover, to this body's surface. "
-                              "Or land a Lander: raise one at a Launchpad (Military ledger, Recruit, Space), "
-                              "then move it to this surface.";
+            row.action_text = "Send a rover: Launch view, class Rover, to this body's surface.";
         }
         if (pt.total > 0 && pt.prospected >= pt.mapped)
             row.wait_text = "Prospecting waits for mapping: a Survey satellite at this body, "
                             "or an Observatory with it in coverage, maps more.";
     }
     // Wrapped: the ledger is narrow, and the rate is the half of the line that matters.
-    ImGui::PushStyleColor(ImGuiCol_Text, (done || ground > 0)
+    ImGui::PushStyleColor(ImGuiCol_Text, (done || rovers > 0)
         ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)
         : ImGui::ColorConvertU32ToFloat4(palette::station_idle));
     ImGui::TextWrapped("%s", row.state_text.c_str());
     ImGui::PopStyleColor();
-    if (ground > 0 && ImGui::IsItemHovered())
-        ImGui::SetTooltip("Each active rover and each landed Lander prospects %d province%s a month;\n"
+    if (rovers > 0 && ImGui::IsItemHovered())
+        ImGui::SetTooltip("Each active rover prospects %d province%s a month;\n"
                           "each Survey satellite at this body adds %d a month while one is on the ground.\n"
                           "Each province is drawn at random from the mapped ground.",
                           per_prospector, per_prospector == 1 ? "" : "s", per_sat);
@@ -1773,6 +1809,8 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
 }
 
 } // namespace
+
+const char* lander_refusal_text(offworld_base_result r) { return base_refusal(r); }
 
 std::string space_outcome_text(const space_command& c, const space_command_outcome& o)
 {
@@ -1805,8 +1843,25 @@ std::string space_outcome_text(const space_command& c, const space_command_outco
         return std::string(what) + ": refused.";
     if (space_verb_is_unit(v) && o.unit != 0xFF) // BL-1800: a space-unit verb's own refusal
         return std::string(what) + ": refused - " + space_unit_refusal_text(o.unit);
-    if (v == space_verb::found_base || v == space_verb::embark_colonists) // BL-1610
+    if (v == space_verb::found_base || v == space_verb::embark_colonists || v == space_verb::launch_lander)
         return std::string(what) + ": refused - " + base_refusal(o.base);
+    if (v == space_verb::set_pad_arrivals)
+        return std::string(what) + ": refused.";
+    if (v == space_verb::set_boost_method)
+        return std::string(what) + ": refused - its technology is not held.";
+    if (v == space_verb::set_rocket_order || v == space_verb::clear_rocket_order)
+    {
+        const char* why = "";
+        switch (static_cast<rocket_order_result>(o.rocket))
+        {
+            case rocket_order_result::rejected_invalid: why = " - that good or amount cannot fly"; break;
+            case rocket_order_result::rejected_pad:     why = " - it needs your Launchpads on two bodies"; break;
+            case rocket_order_result::rejected_limit:   why = " - you hold the most orders allowed"; break;
+            case rocket_order_result::rejected_unknown: why = " - that order is gone"; break;
+            default: break;
+        }
+        return std::string(what) + ": refused" + why + ".";
+    }
     if (o.station == station_result::rejected_launch)
         return std::string(what) + ": refused - " + launch_refusal(o.launch);
     return std::string(what) + ": refused - " + station_refusal(o.station);
@@ -2026,7 +2081,7 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
         m.view = 0;
 
     const entity_id nation = viewing_nation(w);
-    if (!m.message.empty())
+    if (!m.message.empty() && !is_pad_message(m.message))
         ImGui::TextWrapped("%s", m.message.c_str());
     ImGui::Separator();
     ImGui::Spacing();

@@ -165,6 +165,9 @@ attention, and **each alert clicks through** to the surface that answers it. It 
 - **Units low on supplies** (Ben, 2026-12-10) — the player's standing units whose food, or fuel
   where the unit carries it, is under 667 per mille: the break-even cover, so the stock is
   draining (`../military/MILITARY.md` § Carried supplies). Opens the Military ledger.
+- **Rocket lost** — one of the player's cargo rockets destroyed on its way. Opens the Convoys
+  ledger, whose **Lost** heading says where. It is an event, not a standing condition, so it leaves
+  once that ledger has shown it.
 
 It says only what is true now: an alert leaves when its cause does and cannot be dismissed, and the
 strip draws nothing with nothing to say. One press stands for each kind, its count in its words, so
@@ -182,6 +185,12 @@ to the Wars tab. A war already standing on a new or loaded world raises no notic
 A nation's end raises the same notice when the player's nation took part in its last war (Ben,
 2026-11-09). When the ended nation is the player's own, the notice says the campaign is lost and
 offers to spectate or return to the menu.
+
+A Lander of the player's raises the same notice when its flight ends (Ben, 2026-12-15;
+`../politics/NATIONS.md` § Off-world bases). Landed, it names the base it founded, says so when it came
+down in another province than the one it was sent to, and offers **Go to base**. Lost, it says whether a
+hostile armed ship destroyed it or no province was left to land in, and how many people were aboard.
+A flight that ended before the world was opened or loaded raises none.
 
 ---
 

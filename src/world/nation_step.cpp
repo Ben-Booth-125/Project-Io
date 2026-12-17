@@ -1,5 +1,6 @@
 #include "nation_step.hpp"
 
+#include "building_profit.hpp" // BL-1922: book_rocket_topups
 #include "components.hpp"
 #include "condition_set.hpp" // BL-573: evaluate_condition, the contract predicate
 #include "economy_system.hpp"
@@ -54,6 +55,10 @@ void record_market_wants(world& w, const std::vector<market_want>& wants)
 void run_nation_step(world& w, const recipe_registry& reg, economy_report& report,
                      int econ_tick, bool spectating)
 {
+    // BL-1922 (TRADE.md § The rocket is a good): the month's Rocket Works top-ups, booked on
+    // the prices that cleared and the pads as this month's buying left them.
+    book_rocket_topups(w, reg, report);
+
     // ---- 0. Tax and Discontent (BL-1335, NATIONS.md § Taxes and Discontent):
     // the tax was taken in apply_budget (before the returns were filed), so it
     // is already in the treasury this quarter's budget spends; here it is
@@ -219,6 +224,12 @@ void run_nation_step(world& w, const recipe_registry& reg, economy_report& repor
     // launched this quarter is already the world it reads. Never the player's.
     // BL-1642: one a quarter, on the quarter's last month, as the near pick.
     run_nation_far_space_ai(w, reg, &report.far_space_picks); // Ben, 2026-11-14: monthly
+    // ---- 6a''. The pad settings (BL-1927) — each rival pad's boost method and arrivals
+    // setting, for the month of rocket trade that follows. Never a seated nation's.
+    run_nation_pad_ai(w, reg, &report.pad_setting_picks);
+    // ---- 6a'''. Food and water for a rival's own bases (BL-1929): standing orders, flown
+    // by the next month's rockets. Never a seat's, held or not.
+    run_nation_base_supply_ai(w, reg, &report.base_supply_picks);
 
     // ---- 7. Space assets (BL-1327, SPACE_ASSETS.md) — arrivals, then each
     // placed asset's quarterly upkeep paid whole from its owner's treasury or

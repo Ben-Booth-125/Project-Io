@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**113 surfaces** — 6 settled, 107 awaiting Ben's wording.
+**116 surfaces** — 6 settled, 110 awaiting Ben's wording.
 
 ---
 
@@ -32,7 +32,7 @@ alphabetical order.
 
 **Answers:** What wants my attention right now?
 
-**Because:** The conditions that need acting on were each true somewhere, in a ledger a player had to think to open: an empty research queue, a stalled site, a spent deposit. A player in a 16x campaign finds out from the damage. The strip earns the top centre because it is the one surface that names a problem before the player asks, and it stays honest about its size: it draws nothing with nothing to say, so it costs no canvas in a healthy nation. Each alert is a press to the surface that answers it, because knowing a thing is wrong and being one click from why are the same need; and it never acts, because the player decides (CONCEPT.md § Player identity). The list is seven, each a cause with an answer on the rail: research not set, idle buildings, wars, low runway, construction stalled, deposit exhausted, trades exceeding trade points. Offers were left off (Ben, 2026-11-05). It is not dismissable, because it says only what is true now and leaves when the cause does; a dismissed alert would be a true thing the screen had stopped saying.
+**Because:** The conditions that need acting on were each true somewhere, in a ledger a player had to think to open: an empty research queue, a stalled site, a spent deposit. A player in a 16x campaign finds out from the damage. The strip earns the top centre because it is the one surface that names a problem before the player asks, and it stays honest about its size: it draws nothing with nothing to say, so it costs no canvas in a healthy nation. Each alert is a press to the surface that answers it, because knowing a thing is wrong and being one click from why are the same need; and it never acts, because the player decides (CONCEPT.md § Player identity). The list is seven, each a cause with an answer on the rail: research not set, idle buildings, wars, low runway, construction stalled, deposit exhausted, trades exceeding trade points. Offers were left off (Ben, 2026-11-05). It is not dismissable, because it says only what is true now and leaves when the cause does; a dismissed alert would be a true thing the screen had stopped saying. A lost rocket or Lander joins it (BL-1925): the flight is gone from every list the moment it is destroyed, so without a word the player would only notice goods that never came. It is an event and not a standing condition, so it leaves once the Convoys ledger has shown it.
 
 *Demanded by BL-1515 · `src/ui/alerts.cpp`, `src/ui/header_panel.cpp`, `src/ui/market_ledger.cpp`, `src/core/app.cpp` · id `alert_strip`*
 
@@ -75,6 +75,14 @@ alphabetical order.
 **Because:** Ben, 2026-11-25: battles take one to two months, and a unit is ten sub-units of 100 men whose line wears down sub-unit by sub-unit as the enemy's fire is drawn onto them (Ben, 2026-11-27; MILITARY.md § Battles, Sub-units). The battle card answers whether to stay; its per-unit bars cannot show which formations still hold the line, which have fallen back and which are gone, or how both sides wore down over weeks. The viewer draws the player's units on the left and the opponent's on the right, each unit a block of its ten sub-units in three states (in line, fallen back, destroyed), live only (Ben, 2026-11-27), under a timeline of both sides' readiness curves over the whole fight with the dug-in days shaded. Hits are implied by what changes on the sub-units, never drawn as lines (Ben's call on the mockup). It reads the battle's own day record and never simulates, so it cannot disagree with the fight. It carries no press: a unit leaves a fight by marching away (Ben, 2026-11-27). It opens only for the player's own fights, so a rival's composition stays as private as the card keeps it (BL-068).
 
 *Demanded by BL-1750, BL-1749 · `src/ui/battle_viewer.cpp`, `src/ui/battle_viewer.hpp`, `src/ui/body_surface_canvas.cpp`, `src/world/battle_system.hpp` · id `battle_viewer`*
+
+### Launch Lander on a body's Selection element, beside its survey section: the press with the one line saying what is missing; unfolded, the Launchpad dropdown, the landing-site list and the whole price against what is held, with Launch; folded, a line for each Lander on its way there.
+
+**Answers:** Can I put a base on this body, what is stopping me, what would it cost me from which Launchpad, and when does it arrive?
+
+**Because:** Ben, 2026-12-15: a Lander is unlocked beside the exploration options, by clicking the body, with a dropdown of Launchpads and a cost in credits and goods, rockets and boost among them. The body is where the wish to found a base starts, and it already says how far the survey has got, so the next step reads in the same place. One missing thing at a time, because a list of five locks is a wall and the first is the only one worth acting on. The price is the simulation's own quote, so the press never promises what the order would refuse.
+
+*Demanded by BL-1926 · `src/ui/lander_panel.cpp`, `src/ui/selection_panel.cpp`, `src/ui/alerts.cpp`, `src/ui/ui_state.hpp` · id `body_launch_lander`*
 
 ### Capital star (Planetary canvas: every nation's capital tile, on the plain canvas and most lenses)
 
@@ -174,11 +182,11 @@ alphabetical order.
 
 ### Convoys ledger - space journey rows
 
-**Answers:** Where is my rover on its way to another body, and how many days until it lands?
+**Answers:** Where are my rockets, Landers and rovers on their way to another body, what do they carry, and on what day does each land - or why is it waiting?
 
-**Because:** Ben, 2026-12-03 (space playtest round four): 'show the progress of the journey for rovers day by day in the supply routes ledger, the same as cargo later on.' A rover's launch to another body takes months, and nothing listed it while it travelled: the Space ledger's Assets view and the canvases show where it is going, not how far along it is. A player waiting on a rover to start prospecting needs the day it lands to plan around. The row is the general space journey form - from, to, share, days left, cost - so space cargo reuses it rather than earning a second surface.
+**Because:** Ben, 2026-12-03 (space playtest round four): 'show the progress of the journey for rovers day by day in the supply routes ledger, the same as cargo later on.' A rover's launch to another body takes months, and nothing listed it while it travelled: the Space ledger's Assets view and the canvases show where it is going, not how far along it is. A player waiting on a rover to start prospecting needs the day it lands to plan around. The row is the general space journey form - from, to, share, days left, cost - so space cargo reuses it rather than earning a second surface. Rockets and Landers head the rows: each adds its cargo and the day it lands, and one held off its body says why, because a blockade or a stopped pad is something the player can act on.
 
-*Demanded by BL-1830 (rover journey progress) · `src/ui/convoys_ledger.cpp`, `src/ui/space_journey.cpp` · id `convoys_space_journeys`*
+*Demanded by BL-1830 (rover journey progress), BL-1925 (rocket trade UI) · `src/ui/convoys_ledger.cpp`, `src/ui/space_journey.cpp`, `src/ui/rocket_panel.cpp` · id `convoys_space_journeys`*
 
 ### AI decision feed
 
@@ -332,6 +340,14 @@ alphabetical order.
 
 *Demanded by BL-688, BL-1317, BL-1700 · `src/ui/market_ledger.cpp` · id `market_ledger_nation_row`*
 
+### Market Ledger - Rockets tab (and the Launchpad card's 'Rocket trade' door onto it)
+
+**Answers:** What would a rocket between my Launchpads carry and earn, what stops it, and what do I want carried every month?
+
+**Because:** Trade between bodies flies by itself when it pays (TRADE.md § Trade between bodies: rockets), so a player whose rocket stays on the pad needs the one reason it stayed: no rocket, too little boost, no market, a blockade, or a trip that would not pay. The row is the simulation's own quote, the one the month's launch executes, so the screen cannot promise a trip the month refuses. The standing orders sit inside the pair they belong to because an order is for one pair; it is the only lever here, and it is how a base is supplied with what it needs rather than what pays. It is a tab of the Market ledger because it is where the player already manages trade between markets; it reads the whole nation, since a pad pair is not a question about one market.
+
+*Demanded by BL-1925 (rocket trade UI) · `src/ui/rocket_panel.cpp`, `src/ui/market_ledger.cpp` · id `market_ledger_rockets`*
+
 ### Market Ledger - Trades tab (and the market Selection card's 'Trades' door onto it)
 
 **Answers:** What am I moving in and out of this market, how much of my trade capacity do I steer, and what could I be moving?
@@ -470,7 +486,7 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 **Answers:** What ground on this body do I know the terrain of, which of it have I actually prospected, and how far along is it?
 
-**Because:** Off the home world a survey reveals in two steps (DISCOVERY.md § Mapping, then prospecting): orbit maps terrain, the ground reads deposits. A deposit drawn before it is prospected would tell the player what the system says they cannot yet know, and would hide why a Lander on the surface matters. The wash marks where the next landing earns its keep, and the counts say when the body will be read.
+**Because:** Off the home world a survey reveals in two steps (DISCOVERY.md § Mapping, then prospecting): orbit maps terrain, the ground reads deposits. A deposit drawn before it is prospected would tell the player what the system says they cannot yet know, and would hide why a rover on the surface matters. The wash marks where the next landing earns its keep, and the counts say when the body will be read.
 
 *Demanded by BL-1610 · `src/ui/prospect_view.hpp`, `src/ui/body_surface_canvas.cpp`, `src/ui/hover_content.cpp`, `src/ui/entity_summary.cpp`, `src/ui/selection_panel.cpp`, `src/ui/presentation.hpp` · id `planetary_prospect_mask`*
 
@@ -546,6 +562,14 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 *Demanded by BL-683, BL-682, BL-431, BL-430, BL-074, BL-1312, BL-1514, BL-1641, BL-1857, BL-1867 · `src/ui/selection_panel.cpp`, `src/ui/selection_panel.hpp`, `src/ui/ui_state.hpp`, `src/ui/building_state.cpp` · id `selection_building_card`*
 
+### Selection band - the Launchpad's card: the building card's left column on a pad of the player's
+
+**Answers:** What can this pad launch now, what happens to a rocket that lands here, and how does it make its boost?
+
+**Because:** A pad's two stores, whole rockets and boost, decide every launch from it, and neither stood on the building that holds them. The two settings belong to the pad and to nothing else: whether a rocket landing here flies home or stays decides the boost the other pad spends, and the method decides what this pad's boost costs. A shut method is listed with the technology that opens it, so the player learns there is a cheaper way before holding it. The column takes the width the money table does not need on a building that sells nothing.
+
+*Demanded by BL-1925 (rocket trade UI) · `src/ui/rocket_panel.cpp`, `src/ui/selection_panel.cpp` · id `selection_launchpad_card`*
+
 ### Bottom-left locator - the zoomed ground under the selection
 
 **Answers:** Where on the map is the thing I selected, and what does the ground around it look like?
@@ -618,7 +642,7 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 *Demanded by BL-1534, BL-1531, BL-1527 · `src/ui/ship_card.cpp`, `src/ui/ship_card.hpp`, `src/ui/selection_panel.cpp`, `src/ui/ui_state.hpp`, `src/ui/stat_grid.cpp`, `src/ui/stat_grid.hpp` · id `ship_card`*
 
-### The selected ship or fleet drawn in the locator tile as small turning 3D models of its hulls: a fleet's first three ships in formation, a ship's own card its one ship; each hull its own model (Hauler, Lander, Tug, Frigate, Cruiser) marked in the owner colour, its drive lit
+### The selected ship or fleet drawn in the locator tile as small turning 3D models of its hulls: a fleet's first three ships in formation, a ship's own card its one ship; each hull its own model (Tug, Frigate, Cruiser) marked in the owner colour, its drive lit
 
 **Answers:** What is the thing I have selected in space - what kind of ship, and how many of them?
 
@@ -638,13 +662,13 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 **Answers:** What does my nation have in space, and what can it launch next?
 
-**Because:** Near space became a system with launches, slots, roles, stations, crew and signal delay, and every one of its verbs lived only on the command seam: a player could not launch, see what was up there, or fit a station. It is a broad ledger - every asset, every station, the whole pool - which is MENU.md's test for a rail slot, and Space is a curated system, so it is inserted after Diplomacy rather than appended below the developer tail. Launch is the act the ledger exists for, so it opens there: the class and role picked first, the destination list showing only nodes with a slot free and the path's thrust cost, and the quote with the seam's own refusal, so a refused launch says why before the press. Assets is the inventory - class, role, node, state, upkeep, coverage - because coverage decides what an Observatory maps and where a Comms satellite lifts the fog. Stations is the inventory of the player's stations, and a row selects one: the station is managed in the Selection element, where the grid, its budgets and its module list sit together (Ben, 2026-12-02; the station element). Crew is its own view because the pool gates every crewed launch and its cap is set on the ground. Boost heads the Launch view and stands beside every launch the ledger quotes, with the wait when short (BL-1788): in the 2026-12-02 playtest every launch read 'not enough boost' and nothing said the pad banks it a little each day, so a wait read as a wall. Prospecting is its own view (BL-1798 (prospecting rework), Ben 2026-12-02): founding comes after prospecting, so the player needs one place that says, per body, how many provinces are prospected of how many, what they hold, and how many are open to a base - the question that decides where a Lander goes next. The canvas draws the nodes; the ledger is the list, not a second card (docs/ui/ledgers/space.md). The pad selector (BL-1807 (pad selector), Ben 2026-12-03): pads stand on several bodies and each banks its own boost, so one figure read from the home pad no longer says what the nation can reach; a row per working pad with its body and boost banked / cap answers 'which pad do I launch from?', and the boost line, the destinations' paths and the quote follow it. One pad needs no choice, so a lone pad draws no selector. Each Prospecting row says how to prospect (BL-1815 (prospecting tab actions), Ben 2026-12-03: 'it's not clear how to prospect from this ledger'): it names the rovers and landed Landers prospecting that body and their rate, read from the rule, and a body with none says what to send and where it comes from - so the row that shows a gap also shows the move that closes it. The Prospecting view is one body at a time (BL-1836 (prospecting body map), Ben 2026-12-04: 'show a dropdown of each body that can be prospected, and when selected, bring up a 2D map of that body, with prospected areas only'): a body combo chooses it, and a flat map of the body draws its prospected provinces in their terrain colours with the rest dark - which provinces are known is a spatial question, and a count alone cannot say where the known ground lies or how much of the surface is still blank; the prospectors and the sites read under the map.
+**Because:** Near space became a system with launches, slots, roles, stations, crew and signal delay, and every one of its verbs lived only on the command seam: a player could not launch, see what was up there, or fit a station. It is a broad ledger - every asset, every station, the whole pool - which is MENU.md's test for a rail slot, and Space is a curated system, so it is inserted after Diplomacy rather than appended below the developer tail. Launch is the act the ledger exists for, so it opens there: the class and role picked first, the destination list showing only nodes with a slot free and the path's thrust cost, and the quote with the seam's own refusal, so a refused launch says why before the press. Assets is the inventory - class, role, node, state, upkeep, coverage - because coverage decides what an Observatory maps and where a Comms satellite lifts the fog. Stations is the inventory of the player's stations, and a row selects one: the station is managed in the Selection element, where the grid, its budgets and its module list sit together (Ben, 2026-12-02; the station element). Crew is its own view because the pool gates every crewed launch and its cap is set on the ground. Boost heads the Launch view and stands beside every launch the ledger quotes, with the wait when short (BL-1788): in the 2026-12-02 playtest every launch read 'not enough boost' and nothing said the pad banks it a little each day, so a wait read as a wall. Prospecting is its own view (BL-1798 (prospecting rework), Ben 2026-12-02): founding comes after prospecting, so the player needs one place that says, per body, how many provinces are prospected of how many, what they hold, and how many are open to a base - the question that decides where a Lander lands next. The canvas draws the nodes; the ledger is the list, not a second card (docs/ui/ledgers/space.md). The pad selector (BL-1807 (pad selector), Ben 2026-12-03): pads stand on several bodies and each banks its own boost, so one figure read from the home pad no longer says what the nation can reach; a row per working pad with its body and boost banked / cap answers 'which pad do I launch from?', and the boost line, the destinations' paths and the quote follow it. One pad needs no choice, so a lone pad draws no selector. Each Prospecting row says how to prospect (BL-1815 (prospecting tab actions), Ben 2026-12-03: 'it's not clear how to prospect from this ledger'): it names the rovers prospecting that body and their rate, read from the rule, and a body with none says what to send and where it comes from - so the row that shows a gap also shows the move that closes it. The Prospecting view is one body at a time (BL-1836 (prospecting body map), Ben 2026-12-04: 'show a dropdown of each body that can be prospected, and when selected, bring up a 2D map of that body, with prospected areas only'): a body combo chooses it, and a flat map of the body draws its prospected provinces in their terrain colours with the rest dark - which provinces are known is a spatial question, and a count alone cannot say where the known ground lies or how much of the surface is still blank; the prospectors and the sites read under the map.
 
 *Demanded by BL-1591, BL-1788, BL-1792, BL-1798, BL-1807, BL-1815, BL-1836 · `src/ui/space_ledger.cpp`, `src/ui/nav_pane.cpp`, `src/ui/icons.cpp` · id `space_ledger`*
 
-### The space rungs' lens answers (Circumplanetary and Solar canvases): Supply routes - the space-convoy lanes and ringed Haulers, the convoys between bodies and the standing lanes weighted by convoys on Solar - and Survey's mapped and prospected wash per body, each named by a caption at the canvas's left edge
+### The space rungs' lens answers (Circumplanetary and Solar canvases): Supply routes - the rocket lanes and the rockets on them, each mark opening a card on hover, and the standing lanes weighted by convoys on Solar - and Survey's mapped and prospected wash per body, each named by a caption at the canvas's left edge
 
-**Answers:** Above the surface, where are my space convoys flying and which standing lanes carry my trade - and what do I know of each body's ground?
+**Answers:** Above the surface, where are my rockets flying and which standing lanes carry my trade - and what do I know of each body's ground?
 
 **Because:** Ben, 2026-12-02: 'Map lenses need a rework, I can't see any noticeable change clicking on them.' Each space lens is drawn where its answer lives - on the bodies and nodes themselves - so a press changes the canvas at a glance, and a caption names what is drawn or says honestly that there is nothing yet. Ben, 2026-12-03 (BL-1808, space lens roster): 'currently I don't think markets and market scarcity make sense in space. Supply routes could be good, to save from keeping convoys always-on. Reach is interesting but we don't do anything with that mechanic yet.' So the strips carry two: Supply routes, which is now the only place space traffic draws (the Solar corridors and convoy lines are off the plain canvas), and Survey. A lens with no answer on a rung leaves that rung's strip, so the strip only offers presses that do something (LENSES.md § The space rungs' answers).
 
@@ -654,17 +678,17 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 **Answers:** Which bodies here do I actually know, and where is everything in space relative to everything else?
 
-**Because:** Brightness is the one channel a body can carry at a glance without a badge: a dim world is ground the player has not prospected, so the space rungs say where the next survey or Lander is worth sending before any card is opened. The tilt that follows zoom gives depth only where the player has closed in on one place (as Planetary does), keeping the wide views legible as maps; the turning, lit globes make the system read as worlds the player can descend to rather than dots, which is what makes the space rungs feel like the same game as the 3D ground (Ben, space playtest round three).
+**Because:** Brightness is the one channel a body can carry at a glance without a badge: a dim world is ground the player has not prospected, so the space rungs say where the next satellite or rover is worth sending before any card is opened. The tilt that follows zoom gives depth only where the player has closed in on one place (as Planetary does), keeping the wide views legible as maps; the turning, lit globes make the system read as worlds the player can descend to rather than dots, which is what makes the space rungs feel like the same game as the 3D ground (Ben, space playtest round three).
 
 *Demanded by BL-1809 · `src/ui/space_camera.hpp`, `src/ui/space_camera.cpp`, `src/ui/space_globe.hpp`, `src/ui/space_globe.cpp`, `src/ui/circumplanetary_canvas.cpp`, `src/ui/solar_system_canvas.cpp` · id `space_rungs_depth`*
 
-### A Lander's base orders on the space-unit Selection element: Embark colonists (a toggle: the count in thousands, a berth each, and Confirm embark; greyed with its reason away from the home body, without a staffed Launchpad, or with no free berth) and Found base (a toggle on a Lander landed on another body: the colonists and base kit landed there against what a founding needs, a site list of one row per province with mapped, unclaimed land - its most habitable tile, its habitability, whether its deposits are prospected - and Confirm found base, greyed with the shortfall). The summary reads the colonists aboard against the berths.
+### The landing-site pick on the Planetary canvas: while Launch Lander is lit for the body, every province a base could be founded in is washed, its site tile outlined and the chosen one brighter; a press in a candidate province picks its site.
 
-**Answers:** Can I found a base here yet, where should it stand, and what is still missing?
+**Answers:** Where on this body can a base stand, and which of those places do I want?
 
-**Because:** A base is the only way a nation holds ground on another body (NATIONS.md § Off-world bases), and the founding is refused whole unless colonists, the kit, the research and mapped, unclaimed ground all line up across several Landers. Reading each requirement against what is landed turns a silent refusal into a checklist. A Lander lands at a body's surface, not a tile, so the player must choose the site; a row per province - the founding claims the whole province - with its habitability and prospecting state is that choice at the grain it is made.
+**Because:** A base is the only way a nation holds ground on another body (NATIONS.md § Off-world bases), and it claims the whole province it lands in, so the province is the grain of the choice. Only fully prospected, unheld provinces qualify; drawn on the ground itself, beside the deposits prospecting has revealed, they are compared where what decides between them can be seen.
 
-*Demanded by BL-1610 · `src/ui/circum_units.cpp`, `src/ui/ui_state.hpp`, `src/ui/space_ledger.cpp` · id `space_unit_base_orders`*
+*Demanded by BL-1610, BL-1926 · `src/ui/body_surface_canvas.cpp`, `src/ui/lander_panel.cpp`, `src/ui/ui_state.hpp` · id `space_unit_base_orders`*
 
 ### The space-unit Selection element: the shared space-unit summary (owner, hull, design, node or transit, propellant against its tank, docking, standing bombard order) and, for the player's own unit, its orders - Move (a toggle opening the reachable destinations, each with its delta-v against the propellant held, an unaffordable one disabled; a chosen destination previews 'Move costs delta-v x of y' and a Confirm), Dock (only where a player station stands), Undock, Refuel, and Bombard (a toggle listing the provinces on the body that hold a target, or lifting a standing order). A fleet of more than one draws as the army group element's frame with an orders column (BL-1794): a header (lead hull, owner, ship count, node or transit, go to), the fleet mark drawn large, the fleet's stat grid (each stat its mean, its range beneath), one row per ship with a tick box, its delta-v as a bar against a full tank, propellant, hull points and cargo - a row's name opening that ship's own card, which leads back - and the orders column, applied to the ticked ships or the whole fleet when none is ticked. A single ship's card takes the same frame (BL-1811): its header with its state, its mark drawn large, its own stat grid, its row, the modules it is fitted with and the kit each is raised from (an armament's ordnance among them), and its orders column
 
@@ -700,9 +724,9 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 ### Survey lens (Circumplanetary and Solar strips): each body with ground washed grey unmapped, teal for its mapped share of regions, gold for its prospected share of provinces, tagged 'N% mapped, p/P prospected', and a caption counting the bodies mapped and prospected
 
-**Answers:** What do I know of each body's ground - where does a Survey satellite still have regions to map, and where does a Lander or rover have mapped ground left to prospect?
+**Answers:** What do I know of each body's ground - where does a Survey satellite still have regions to map, and where does a rover have mapped ground left to prospect?
 
-**Because:** Off the home world ground is mapped and then prospected (DISCOVERY.md § Mapping, then prospecting), and the only place either share showed was the Planetary survey mask of one body at a time - so judging where to send the next satellite or Lander meant descending to every body in turn. The lens puts every body's two shares on the rung where those orders are given. Ben ruled it onto the space strips on 2026-12-03 (BL-1808, space lens roster) in place of Market, Scarcity and Reach. It earns a strip slot rather than always-on chrome because the wash would compete with the fleets and node marks that the plain canvas exists to show.
+**Because:** Off the home world ground is mapped and then prospected (DISCOVERY.md § Mapping, then prospecting), and the only place either share showed was the Planetary survey mask of one body at a time - so judging where to send the next satellite or rover meant descending to every body in turn. The lens puts every body's two shares on the rung where those orders are given. Ben ruled it onto the space strips on 2026-12-03 (BL-1808, space lens roster) in place of Market, Scarcity and Reach. It earns a strip slot rather than always-on chrome because the wash would compete with the fleets and node marks that the plain canvas exists to show.
 
 *Demanded by BL-1808 (space lens roster) · `src/ui/space_lenses.cpp`, `src/ui/overlay.cpp`, `src/ui/icons.cpp` · id `survey_lens`*
 
@@ -778,11 +802,11 @@ THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (bo
 
 *Demanded by BL-1443 · `src/ui/body_surface_canvas.cpp`, `src/ui/ui_state.hpp`, `src/ui/presentation.hpp`, `src/core/app.cpp` · id `unit_right_click_orders`*
 
-### War notice: top centre of the canvas area, below the alert strip; one per war the player's nation has become party to, and one per nation ended by a war the player fought (the player's own end reads 'The campaign is lost', with Spectate and Return to menu)
+### War notice: top centre of the canvas area, below the alert strip; one per war the player's nation has become party to, and one per nation ended by a war the player fought (the player's own end reads 'The campaign is lost', with Spectate and Return to menu); and one per Lander of the player's that landed or was lost
 
-**Answers:** Has a war just started that involves me, and with whom? Has a war I fought ended a nation, and is it mine?
+**Answers:** Has a war just started that involves me, and with whom? Has a war I fought ended a nation, and is it mine? Did my Lander arrive, and if not, why?
 
-**Because:** Ben, 2026-11-09: a rival declared on him and he could not tell why his front read Not hostile. The alert strip names nobody and the chat line scrolls away at speed, so the one moment that changes what his fronts may do passed unmarked. The notice earns canvas space because it names both parties, waits to be dismissed, and is the door to the free answer. It is announced only for a war that opens in play, and it pauses nothing. A nation's end (NATIONS.md § Elimination) is the largest thing a war can do, and the player's own end is the campaign's end: it has to be said where he is looking, with the two ways on.
+**Because:** Ben, 2026-11-09: a rival declared on him and he could not tell why his front read Not hostile. The alert strip names nobody and the chat line scrolls away at speed, so the one moment that changes what his fronts may do passed unmarked. The notice earns canvas space because it names both parties, waits to be dismissed, and is the door to the free answer. It is announced only for a war that opens in play, and it pauses nothing. A nation's end (NATIONS.md § Elimination) is the largest thing a war can do, and the player's own end is the campaign's end: it has to be said where he is looking, with the two ways on. A Lander (BL-1926) ends its flight days after the press, off screen, with a base or a loss: the player is told once, with the door to the base or the reason it was lost.
 
 *Demanded by Ben's 2026-11-09 playtest; BL-1562 (war both hostile, elimination) · `src/ui/alerts.cpp`, `src/ui/ui_state.hpp`, `src/core/app.cpp` · id `war_notice`*
 

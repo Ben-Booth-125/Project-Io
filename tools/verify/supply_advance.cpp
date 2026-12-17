@@ -1,5 +1,5 @@
 // Headless harness for the supply layer (BL-039 / BL-038 / BL-045 / BL-354).
-// Verifies requirements R1, R4, R5, R6, R7, R8 and econ-tick orbital purity
+// Verifies requirements R1, R4, R6, R7, R8 and econ-tick orbital purity
 // without SDL / Lua / ImGui.
 //
 // Build (from repo root, after sourcing vcvars64):
@@ -16,11 +16,7 @@
 #include "world/recipe_registry.hpp"
 #include "world/economy_system.hpp" // economy_report (the trade pass's registers)
 #include "world/supply_system.hpp"
-#include "world/trade.hpp"
 #include "world/world.hpp"
-
-#include <map>
-#include <vector>
 
 #include <cmath>
 #include <cstdio>
@@ -96,15 +92,13 @@ static void test_logistics_constants()
 }
 
 // ---------------------------------------------------------------------------
-// R5: a trade shipment debits the trader's balance by logistics_cost × distance
-//     × qty (BL-1266: the dispatcher retired; every convoy is a trade's
-//     shipment — `price_trade_leg` + `commit_trade_shipment`)
-// R6: space-mode requires a launchpad on the source body AND the launch's
-//     propellant on the source shelf (gate check)
+// R6: trade points carry nothing between bodies (BL-1923). A convoy between bodies
+//     once left a Launchpad on a straight lane, debited by rate x distance x qty; a
+//     rocket carries that cargo now (rocket_flight_harness), and no leg is priced.
 // ---------------------------------------------------------------------------
 static void test_dispatch_and_gate()
 {
-    std::printf("--- R5 + R6: a trade shipment between bodies ---\n");
+    std::printf("--- R6: no trade leg between bodies ---\n");
     world w;
     recipe_registry reg;
 
@@ -181,10 +175,10 @@ static void test_dispatch_and_gate()
     };
 
     // --- Test gate: NO launchpad on source body → no convoy ---
-    check(!ship50(), "R6: the space lane is refused without a launchpad");
-    check(w.convoys.empty(), "R6: no convoy without launchpad");
+    check(!ship50(), "R6: no leg between bodies");
+    check(w.convoys.empty(), "R6: no convoy");
     const float balance_before_gate = w.nations.at(corp_id).treasury;
-    check(near(balance_before_gate, 500.0f), "R6: balance unchanged without launchpad",
+    check(near(balance_before_gate, 500.0f), "R6: balance unchanged",
           balance_before_gate, 500.0f);
 
     // --- Add launchpad building on source body ---
@@ -197,47 +191,13 @@ static void test_dispatch_and_gate()
     }
     w.nations[corp_id].state_assets.push_back(asset_id);
 
-    // --- BL-308 gate: a pad with NO propellant is as shut as no pad at all ---
-    check(!ship50(), "R6: no convoy from an UNFUELLED launchpad (BL-308)");
-    check(w.convoys.empty(), "R6: ... and no convoy appended");
-    check(near(w.nations.at(corp_id).treasury, 500.0f),
-          "R6: balance unchanged without propellant",
-          w.nations.at(corp_id).treasury, 500.0f);
-
-    // Fuel the pad: 3 units of propellant on the source SHELF; a launch burns 1,
-    // which the trader buys there (BL-1265).
-    w.markets.at(src_mkt).inventory[ri(resource_type::propellant)] = 3.0f;
-
-    check(ship50(), "R5: the shipment commits with a fuelled launchpad");
-    check(!w.convoys.empty(), "R5: convoy dispatched with launchpad");
-
-    if (!w.convoys.empty())
-    {
-        const convoy_component& conv = w.convoys[0];
-        check(conv.cargo_resource == resource_type::iron_ore, "cargo resource = iron_ore");
-        check(near(conv.cargo_qty, 50.0f), "cargo qty = the shipment (50)",
-              conv.cargo_qty, 50.0f);
-        check(conv.mode == convoy_mode::space, "mode = space");
-
-        // cost = space_rate × distance × qty = 1.0 × 1.0 × 50 = 50. The haul is
-        // paid now; the purchase is billed at the clear (not run here).
-        const float expected_cost = 1.0f * 1.0f * 50.0f;
-        const float balance_after = w.nations.at(corp_id).treasury;
-        check(near(balance_after, 500.0f - expected_cost),
-              "R5: corp balance debited by logistics cost",
-              balance_after, 500.0f - expected_cost);
-
-        // Source shelf debited.
-        const float src_qty = w.markets.at(src_mkt).inventory[ri(resource_type::iron_ore)];
-        check(near(src_qty, 100.0f - 50.0f), "R5: source shelf debited",
-              src_qty, 100.0f - 50.0f);
-
-        // BL-308: the launch burned exactly one unit of propellant — per LAUNCH,
-        // not per unit of cargo and not per AU.
-        const float prop_left = w.markets.at(src_mkt).inventory[ri(resource_type::propellant)];
-        check(near(prop_left, 3.0f - 1.0f), "R6: one launch burns one propellant (BL-308)",
-              prop_left, 2.0f);
-    }
+    // --- With a running pad holding boost and the shelf stocked: still none ---
+    w.buildings.at(asset_id).workforce_assigned = 1.0f;
+    w.buildings.at(asset_id).boost = 1000.0f;
+    check(!ship50(), "R6: nor with a staffed launchpad holding boost");
+    check(w.convoys.empty() && near(w.nations.at(corp_id).treasury, 500.0f)
+              && near(w.markets.at(src_mkt).inventory[ri(resource_type::iron_ore)], 100.0f),
+          "R6: ... and no convoy, no debit, no draw");
 }
 
 // ---------------------------------------------------------------------------
@@ -396,165 +356,10 @@ static void test_price_convergence()
 }
 
 // ---------------------------------------------------------------------------
-// BL-354: econ-tick orbital purity — the trade pass is a pure function of tick.
-//
-// Two candidate source bodies on moving orbits compete to fill a shortfall on a
-// third. Run the same authored world twice over three econ ticks; in run B,
-// scribble garbage into every body's live orbital_angle_rad before each trade
-// pass (simulating arbitrary frame-rate drift). Source choice, haul cost,
-// convoy speed and arrival step count must be identical — the trade pass may
-// read only the tick-pure orbital_angle_at_tick.
-//
-// BL-1266: the dispatcher retired; the competition is AUTO TRADE (run_trades),
-// on a corporation holding a Port (a trade building: flat trade points) on
-// every body, so all three markets are in its trade's reach.
+// BL-354: econ-tick orbital purity. The angle a sim pass reads is a function of the
+// tick alone. (That the trade between bodies reads only that angle is
+// rocket_flight_harness's D2: its path is the one thing that still reads an orbit.)
 // ---------------------------------------------------------------------------
-
-struct purity_trace
-{
-    std::vector<float>     costs;         ///< Balance debited per pass (the haul).
-    std::vector<float>     speeds;        ///< Convoy speed (1 / distance AU).
-    std::vector<float>     qtys;          ///< Cargo quantity per pass.
-    std::vector<entity_id> sources;       ///< Chosen source market per pass.
-    std::vector<int>       arrival_steps; ///< advance_convoys calls until arrival.
-};
-
-static purity_trace run_purity_world(bool perturb_angles)
-{
-    world w;
-    recipe_registry reg;
-    {
-        trade_params tp;
-        // Three Ports make three points; one tick's whole capacity is ~50 units,
-        // which the best route takes, so exactly one convoy leaves per tick.
-        tp.capacity[ri(resource_type::iron_ore)] = 50.0f / 3.0f;
-        tp.port_points = 1.0f;
-        reg.set_trade(tp);
-    }
-
-    entity_id corp_id = w.create_entity();
-    entity_id src_a   = w.create_entity();
-    entity_id src_b   = w.create_entity();
-    entity_id dest    = w.create_entity();
-
-    auto author_body = [&](entity_id id, const char* name, float radius,
-                           float epoch, float omega) {
-        body_component bc{};
-        bc.name = name;
-        bc.type = body_type::planet;
-        bc.orbital_radius_au                    = radius;
-        bc.orbital_angle_rad                    = epoch;
-        bc.orbital_epoch_angle_rad              = epoch;
-        bc.orbital_angular_velocity_rad_per_day = omega;
-        bc.grid_width = bc.grid_height = 4;
-        w.bodies[id] = bc;
-    };
-    author_body(src_a, "SrcA", 1.0f, 0.3f, 0.05f);
-    author_body(src_b, "SrcB", 3.0f, 4.0f, 0.02f);
-    author_body(dest,  "Dest", 2.0f, 1.0f, 0.01f);
-
-    nation_component corp{};
-    corp.treasury = 100000.0f;
-    w.nations[corp_id] = corp;
-
-    // A tile, a market and a Port on every body; a launchpad on each source.
-    // Every market prices iron (a source must price what it sells), the
-    // destination well above any space haul in this fixture, so every tick has
-    // one margin to chase; the better route spends the corporation's one trade
-    // point (50 units), so exactly one convoy leaves per tick.
-    entity_id dest_mkt = null_entity;
-    std::map<entity_id, entity_id> mkt_of;
-    for (entity_id body : { src_a, src_b, dest })
-    {
-        entity_id tile = w.create_entity();
-        {
-            tile_component tc{};
-            tc.body = body;
-            w.tiles[tile] = tc;
-        }
-        entity_id mkt = w.create_entity();
-        market_component mc{};
-        mc.body = body;
-        mc.centre_tile = tile;
-        mc.base_price[ri(resource_type::iron_ore)]   = (body == dest) ? 50.0f : 1.0f;
-        mc.base_price[ri(resource_type::propellant)] = 1.0f;
-        mc.price = mc.base_price;
-        w.markets[mkt] = mc;
-        mkt_of[body] = mkt;
-        if (body == dest)
-            dest_mkt = mkt;
-        entity_id port = w.create_entity();
-        {
-            building_component bc{};
-            bc.tile = tile;
-            bc.type = building_type::port;
-            w.buildings[port] = bc;
-        }
-        w.nations[corp_id].state_assets.push_back(port);
-        if (body != dest)
-        {
-            entity_id pad = w.create_entity();
-            building_component bc{};
-            bc.tile = tile;
-            bc.type = building_type::launchpad;
-            w.buildings[pad] = bc;
-            w.nations[corp_id].state_assets.push_back(pad);
-        }
-    }
-
-    purity_trace trace;
-    for (const int tick : { 90, 180, 270 })
-    {
-        // Fresh shortfall + source shelves each econ tick.
-        w.markets.at(dest_mkt).demand[ri(resource_type::iron_ore)] = 50.0f;
-        // Last tick's delivery would have sold at the destination's clear (this
-        // loop runs no clear), so it is not still pending there.
-        w.landed_this_tick.clear();
-        w.markets.at(dest_mkt).supply[ri(resource_type::iron_ore)] = 0.0f;
-        for (entity_id body : { src_a, src_b })
-        {
-            w.markets.at(mkt_of[body]).inventory[ri(resource_type::iron_ore)]   = 100.0f;
-            w.markets.at(mkt_of[body]).inventory[ri(resource_type::propellant)] = 5.0f;
-        }
-
-        w.current_day_tick  = tick;
-        w.current_econ_tick = tick;
-
-        // Run B: the live angles carry arbitrary frame-drift garbage. The trade
-        // pass must not notice.
-        if (perturb_angles)
-            for (auto& [id, body] : w.bodies)
-                body.orbital_angle_rad = 5.777f + 0.13f * static_cast<float>(id + tick);
-
-        const float balance_before = w.nations.at(corp_id).treasury;
-        economy_report rep;
-        run_trades(w, reg, rep);
-
-        trace.costs.push_back(balance_before - w.nations.at(corp_id).treasury);
-        if (w.convoys.size() == 1)
-        {
-            trace.speeds.push_back(w.convoys[0].speed);
-            trace.qtys.push_back(w.convoys[0].cargo_qty);
-            trace.sources.push_back(w.convoys[0].source_market);
-        }
-        else
-        {
-            trace.speeds.push_back(-1.0f);
-            trace.qtys.push_back(-1.0f);
-            trace.sources.push_back(null_entity);
-        }
-
-        int steps = 0;
-        while (!w.convoys.empty() && !w.convoys[0].arrived && steps < 10000)
-        {
-            advance_convoys(w);
-            ++steps;
-        }
-        trace.arrival_steps.push_back(steps);
-        credit_arrived_convoys(w, tick);
-    }
-    return trace;
-}
 static void test_orbital_purity()
 {
     std::printf("--- BL-354: econ-tick orbital purity ---\n");
@@ -577,39 +382,6 @@ static void test_orbital_purity()
         check(orbital_angle_at_tick(bc, 501) != before,
               "orbital_angle_at_tick advances with the tick",
               orbital_angle_at_tick(bc, 501), before);
-    }
-
-    const purity_trace clean     = run_purity_world(false);
-    const purity_trace perturbed = run_purity_world(true);
-
-    bool convoys_each_tick = true;
-    for (const float s : clean.speeds)
-        if (s <= 0.0f)
-            convoys_each_tick = false;
-    check(convoys_each_tick, "one convoy shipped by the trade pass every econ tick");
-
-    for (std::size_t i = 0; i < clean.costs.size(); ++i)
-    {
-        std::printf("  INFO  tick %zu: cost=%.4f speed=%.4f steps=%d src=%u\n",
-                    i, clean.costs[i], clean.speeds[i], clean.arrival_steps[i],
-                    clean.sources[i]);
-        check(clean.costs[i] == perturbed.costs[i],
-              "dispatch cost identical under angle perturbation",
-              perturbed.costs[i], clean.costs[i]);
-        check(clean.speeds[i] == perturbed.speeds[i],
-              "convoy speed identical under angle perturbation",
-              perturbed.speeds[i], clean.speeds[i]);
-        check(clean.qtys[i] == perturbed.qtys[i],
-              "cargo qty identical under angle perturbation",
-              perturbed.qtys[i], clean.qtys[i]);
-        check(clean.sources[i] == perturbed.sources[i],
-              "source choice identical under angle perturbation",
-              static_cast<float>(perturbed.sources[i]),
-              static_cast<float>(clean.sources[i]));
-        check(clean.arrival_steps[i] == perturbed.arrival_steps[i],
-              "arrival step count identical under angle perturbation",
-              static_cast<float>(perturbed.arrival_steps[i]),
-              static_cast<float>(clean.arrival_steps[i]));
     }
 }
 

@@ -98,6 +98,7 @@ constexpr std::array<float, resource_count> k_haul_weight = [] {
     set(resource_type::quantum_processors, 0.1f); // BL-1893
     set(resource_type::fusion_cells, 0.1f); // BL-1893
     set(resource_type::antimatter, 0.1f); // BL-1894
+    set(resource_type::rockets, 10.0f); // BL-1920: one whole rocket, its own dry weight
     set(resource_type::engines, 0.25f);     // BL-1867: as machinery
     set(resource_type::automobiles, 0.3f);  // BL-1867: as armoured vehicles
     // Never cargo

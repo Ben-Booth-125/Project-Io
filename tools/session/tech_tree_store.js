@@ -69,7 +69,8 @@ const SUBJECTS = new Set(['extraction_rate', 'processing_yield', 'unit_upkeep', 
                           'wage_floor', 'collapse_strain', 'national_research',
                           'alarm_toward', 'alarm_tell', 'alarm_decay', // modifier_set.hpp (BL-1432)
                           'province_ceiling', 'province_ceiling_infrastructure', // BL-1733
-                          'offworld_base_limit']); // BL-1817
+                          'offworld_base_limit', // BL-1817
+                          'rocket_payload', 'rocket_range', 'rocket_wear', 'flight_boost']); // BL-1920
 // Added in points, not percent: the subject and the word its prose names the figure after.
 const POINT_SUBJECTS = new Map([['alarm_tell', 'Alarm'],                   // BL-1432
                                 ['offworld_base_limit', 'base limit']]);   // BL-1817, a count of bases

@@ -111,14 +111,14 @@ Each kind routes its 'go to' to the right place:
 | Selection kind | Action (hero) | Facts (muted) | 'Go to' target |
 |---|---|---|---|
 | **Tile** | Dedicated four-column band, no header row — § The tile element's layout. | | None on the band (no header row). A double-click or a pin's go-to centres the canvas on the tile (`focus_on_tile`). |
-| **Body** (planet/moon/asteroid/station/star) | Unsurveyed → its **Survey section** (how it is mapped, then mapping and prospecting progress; no press). Surveyed → **Go to surface** (descends via `focus_on_entity`). The star carries neither. | **Commercial activity** pulse (activity fog) — see below. | Canvas: `focus_on_surface` — descend to the body's **Planetary tile surface**, the most informative rung. (Not `focus_on_body` / the orbital framing: landing on a sparse circumplanetary view reads as "nothing happened".) |
+| **Body** (planet/moon/asteroid/station/star) | Unsurveyed → its **Survey section** (how it is mapped, then mapping and prospecting progress; no press). Surveyed → **Go to surface** (descends via `focus_on_entity`). Beside either, **Launch Lander** on any body but the home world (§ The body element's order is Launch Lander). The star carries none of them. | **Commercial activity** pulse (activity fog) — see below. | Canvas: `focus_on_surface` — descend to the body's **Planetary tile surface**, the most informative rung. (Not `focus_on_body` / the orbital framing: landing on a sparse circumplanetary view reads as "nothing happened".) |
 | **Building** (any) | The host tile's card with this stack expanded in place, no header row — § The building element's layout. Player-owned and rival buildings alike. | | None: the tile element draws no go-to. |
 | **Unit** | Dedicated three-column band — § The unit element's layout. | | Canvas: entity's position. |
 | **Front** (non-entity) | Its own card — § The front element. | | None: a front is selected from its line on the canvas. |
 | **Market** | § The market element. | | Canvas: `focus_on_tile` on the market's **capital** — the population centre it is named for (Ben, 2026-11-20), not its clearing `centre_tile`, which is a trade site near the city. A market no centre names lands on its centre tile; an unanchored one frames its body's surface. |
 | **Nation** | § The nation element. | | Canvas: `focus_on_tile` on the nation's **capital** (`nation_component::capital_tile`; Ben, 2026-11-20). |
 | **Space asset** (a satellite or a station) | The player's own station: § The station element, where it is managed. A rival's station or satellite: that element's incognito version. | The player's own satellite: the shared space-asset summary, the same the hover card draws: owner, role, node, state. | None: it is pressed on the Circumplanetary rung it is drawn on. A station is selected by its core's id; its modules are not selectable on their own. |
-| **Space unit** (a ship; its fleet) | The player's own: **Move**, **Dock** / **Undock**, **Refuel**, **Bombard**; a Lander's **Embark colonists** and **Found base** — § The space-unit element. A rival's: none. | The fleet card's frame, for a fleet or for one ship: hull, owner, node or transit, the stat grid (hull points, Δv budget, propellant, firepower, armour, cargo), the ship rows, and on a ship's own card its fitted modules. The hover card draws the shared space-unit summary. | None: it is pressed on the Circumplanetary or Solar rung it is drawn on. |
+| **Space unit** (a ship; its fleet) | The player's own: **Move**, **Dock** / **Undock**, **Refuel**, **Bombard** — § The space-unit element. A rival's: none. | The fleet card's frame, for a fleet or for one ship: hull, owner, node or transit, the stat grid (hull points, Δv budget, propellant, firepower, armour, cargo), the ship rows, and on a ship's own card its fitted modules. The hover card draws the shared space-unit summary. | None: it is pressed on the Circumplanetary or Solar rung it is drawn on. |
 
 So 'go to' is itself polymorphic over the canvas rung: most kinds land on a tile, a body
 frames its surface.
@@ -495,6 +495,10 @@ it frees, laid out as **two columns**, each answering one question:
 height, the table scrolls within its own column, under its fixed column heads and the two Net
 rows; the production column, the province card and the action rail stand still.
 
+**A Rocket Works carries one row more: Rocket top-up**, what its nation pays to cover the works' loss
+while one of its running Launchpads has room for a rocket (`../economy/TRADE.md` § The rocket is a good). It stands last, at nothing in a month that pays, its
+hover saying it stops at break-even; Net counts it, and Net's hover names it.
+
 There is no Route column (Ben, 2026-12-08): the route to the market centre rides on the Haul
 row's hover, below.
 
@@ -609,6 +613,23 @@ the header, owner name and the `private` row, in the first column alone.
    rival. **Open in ledger is ABSENT on a rival's card**, not merely disabled: the Buildings view
    is the player's estate, so a rival building has no row for the button to aim at. Its cell
    falls back to `glyph_reserved`, so the rail keeps its three cells and nothing reflows.
+
+### The Launchpad's card
+
+The player's own Launchpad is the building card with its left column given to the pad, and wider, since
+its money table is short. The status and the workforce share the first line; then:
+
+- **Rockets** held of what the pad stores, and the **Rocket trade** door, which opens the Market
+  ledger on its Rockets tab (`ledgers/market.md` § 2c) and closes it again;
+- **Boost** held of its cap, and the most it makes a day;
+- **Rockets landing here** — **Round trip only** or **One way trip** (`../economy/TRADE.md` § The
+  receiving pad's setting). The lit one holds; pressing a lit *One way trip* undoes it, back to the
+  resting setting. Each hover says what happens to the rocket and what boost its launch spends;
+- **the boost method**, a list: each method's goods for one boost and their price at this market, and
+  its most boost a day. One whose technology is not held is shut and names it
+  (`../economy/SPACE_ASSETS.md` § Boost).
+
+A rival's Launchpad shows none of it.
 
 ### The unit element's layout
 
@@ -863,14 +884,13 @@ NR-1282; BL-1794 (fleet selection element)). § The army group element is its mo
    the fleet's mean with its range beneath.
 3. **One row per ship**, each with a tick box, its hull, its Δv budget as a bar against a full tank,
    its propellant, hull points and cargo. A row's name is the door to that ship's card.
-4. **The orders column** on the right — Move, Dock or Undock, Refuel, Bombard, and on a Lander
-   Embark colonists and Found base. An order applies to the ticked ships, or to the whole fleet when
+4. **The orders column** on the right — Move, Dock or Undock, Refuel, Bombard. An order applies to the ticked ships, or to the whole fleet when
    none is ticked.
 
 **A single ship's card takes the same frame** (Ben, 2026-12-03, BL-1811 (ship card like fleet)), so
 a ship reads like the fleet it came from. A ship opened from its fleet's row, or a fleet of one:
 
-1. **Header** — its hull, its owner, the node and its state (idle in orbit, docked, landed) or the
+1. **Header** — its hull, its owner, the node and its state (idle in orbit, docked) or the
    transit, then 'go to'; a ship opened from a fleet carries **'< Fleet'** back to it.
 2. **The counter column and its stat grid** — its mark drawn large, then its own figures.
 3. **Its row** — the fleet card's columns for its one ship, with no tick box: it is the only ship
@@ -894,19 +914,6 @@ band's height rather than what the rows leave below it.
 - **Bombard** is a toggle, open only to a unit with an orbital-missile armament in a low orbit. Lit,
   it lists the hostile ground below; a row sets the standing order. While an order stands the
   button stays lit, and pressing it lifts the order.
-- **Embark colonists** is a toggle on a Lander with passenger berths (`../politics/NATIONS.md`
-  § Off-world bases). It is open at the unit's home body — idle in its low orbit, or landed — with a
-  staffed Launchpad of the nation's there, and a free berth; otherwise it is greyed with the reason.
-  Lit, it shows the count, a thousand to a berth and every free berth by default, and **Confirm
-  embark** boards them from the most populous home centre. The summary reads the colonists aboard
-  against the berths.
-- **Found base** is a toggle on a Lander landed on another body's surface, open once the nation
-  holds Off-World Bases. A Lander lands at a body's surface, not on a tile, so the player picks the
-  site. Lit, it reads the colonists and the base kit aboard every Lander of the nation landed there
-  against what a founding needs, and opens the body's surface canvas with the candidate sites drawn
-  on it (`../politics/NATIONS.md` § Off-world bases; Ben, 2026-12-02). Only fully prospected
-  provinces are candidates. Picking a site (a toggle) shows **Confirm found base**, greyed with the
-  reason while the colonists or the kit fall short.
 
 A refused order answers on the card's message line with the seam's reason.
 
@@ -1238,12 +1245,44 @@ See [DISCOVERY.md](DISCOVERY.md) for the model authority (the geographic fog thi
 - **`scanning`** — the player's nation maps it from orbit and prospects it on the ground
   (DISCOVERY.md § Mapping, then prospecting); it reads the two steps:
   `Mapped <k>/<N> from orbit`, `Prospected <p>/<N> on the ground` (provinces), then what prospects
-  it — the player's landed Landers and active rovers there — or that prospecting
+  it — the player's active rovers there — or that prospecting
   waits for mapping, or that nothing on the ground is prospecting yet.
 - **`surveyed`** — the hero action switches to **"Go to surface"**, which descends via
   `focus_on_entity` — surveying is done, the move now is to look.
 
 The star carries neither the survey action nor the go-to-surface action.
+
+### The body element's order is Launch Lander (Ben, 2026-12-15)
+
+Beside the Survey section, any body but the star and the home world offers **Launch Lander**, the
+mission that founds a base (`../politics/NATIONS.md` § Off-world bases, which owns its rules and its
+price). The element draws the simulation's own quote and its own candidate list, and decides nothing.
+
+**While it cannot be used the press is off and one plain line says what is missing**, the first of:
+the Off-World Bases technology; this body mapped from orbit; a province prospected here, and that a
+rover does that; a Launchpad of the player's on another body; the base limit, with the count held and
+the Landers on the way. A body with no ground says only that.
+
+**Pressed, it unfolds in place** (a toggle: a second press folds it) and opens the body's surface
+canvas. The order takes the room of the Commercial activity fact until it is folded:
+
+- **From** — a dropdown of every Launchpad of the player's on another body, by body and place. A
+  selector, so the lit row stays lit. A pad that cannot launch stays listed with its reason under it.
+- **Land in** — a row for each province a base could stand in, the most habitable first: its name, its
+  landing tile, and the goods in its ground (three by name, the rest counted; the row's hover lists
+  them all with the habitability). A press picks the province and frames it on the map; pressing the
+  chosen row un-picks it. A press on the washed ground picks it too (`PLANETARY.md`, Base candidate
+  sites), and the list scrolls to it. A province a Lander is already flying to is listed, greyed.
+- **Launch** — off with the quote's one reason until everything is held and a site is picked. Beside it,
+  where the Lander goes and the days it flies; under it, one sentence says what the base opens with.
+  The price follows, each cost against what is held and the short ones red: credits, one rocket, the
+  boost, the people and the city they leave, and each good on that pad's market.
+
+Before a site is picked the price is already shown: it does not depend on which province is chosen.
+
+**Launched, the order folds**, and a line says a Lander is on its way, to which province, and the day
+it is due. Its landing and its loss each raise a notice (`LAYOUT.md` § War notice). Esc folds the order,
+as it disarms any armed map press, and so does selecting anything else.
 
 ### The body element's fact is its commercial activity pulse
 

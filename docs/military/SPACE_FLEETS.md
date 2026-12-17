@@ -12,7 +12,7 @@
 A **space unit** is a nation's ship: an owned object that sits at an orbital node or travels the
 links between nodes (`../economy/SPACE_ASSETS.md` § The orbital graph). A **fleet** is the space
 units of one nation at one node, under one order. Space units are the far-space half of the game:
-they carry cargo, crew and colonists between bodies, and they fight.
+they escort the rockets that carry goods between bodies, clear debris, and fight.
 
 ## A space unit is raised to a design (Ben, 2026-11-10)
 
@@ -27,15 +27,12 @@ nation's own and saved with its designs.
 
 | Hull class | Role | Launch from a surface |
 |---|---|---|
-| **Hauler** | Carries cargo — the space convoy. | Yes |
-| **Lander** | Carries cargo, crew or colonists down to a surface and back up. | Yes |
 | **Tug** | Clears debris; moves an unpowered asset. | Yes |
 | **Frigate** | Escort and interception. | Yes |
 | **Cruiser** | The capital ship. | No — built at a Shipyard only |
 
 **The slots.** Every hull has a **drive**, **tanks** and a class-dependent set of **payload** slots:
-armament and armour on the warships, a cargo or passenger bay on the hauler and lander, a debris arm
-on the tug. A design's stats are its class's plus its items': mass, Δv capacity, cargo, crew,
+armament and armour on the warships, a debris arm on the tug. A design's stats are its class's plus its items': mass, Δv capacity, cargo, crew,
 firepower, armour, hull points.
 
 **Kit is goods.** Raising a space unit buys its hull's and items' goods off the shelf, as a land hire
@@ -52,7 +49,7 @@ A move along a path costs the path's Δv (`../economy/SPACE_ASSETS.md` § The or
 move the budget cannot pay is refused**, so how far a ship can go is a number the player reads before
 ordering it.
 
-**Loaded is heavier.** Cargo and passengers add mass, so a laden hauler's budget goes less far.
+**Loaded is heavier.** Cargo adds mass, so a laden ship's budget goes less far.
 
 **Refuelling restores the budget**, by buying propellant at the unit's node:
 
@@ -83,7 +80,6 @@ A space unit is in one of four states:
   owner's units, and an ally's** (`../politics/RELATIONS.md`).
 - **In transit** — between two nodes on a link, arriving after the link's days. It cannot be ordered
   until it arrives.
-- **Landed** — a lander at a surface node.
 
 ## Raising and launching (Ben, 2026-11-10)
 
@@ -107,14 +103,12 @@ places it: in the body's low orbit (a pad) or docked at the station (a Shipyard)
 
 | Hull | Build days |
 |---|---|
-| Hauler | 90 |
-| Lander | 135 |
 | Tug | 90 |
 | Frigate | 180 |
 | Cruiser | 360 |
 
-The figures sit on land's muster rungs (90, 135, 180 days) and the capital ship's 360 at sea: the
-light hulls are quickest, the crewed Lander a rung longer, a warship longer still.
+The figures sit on land's muster rungs (90 and 180 days) and the capital ship's 360 at sea: the Tug is
+quickest, a warship longer.
 
 - **A lost site drops the hull.** A pad demolished or decommissioned, or a station lost or no
   longer the nation's, before the hull joins: the hull is dropped and its crew return to the
@@ -123,57 +117,30 @@ light hulls are quickest, the crewed Lander a rung longer, a warship longer stil
   the day it would join waits, built, until the orbit opens (§ Blockade).
 - **Rivals raise the same way.** A rival's raise is the same verb and takes the same days, and a
   hull under construction counts as held when it sizes its fleet, as a hire still mustering does.
-- **A trade's Hauler is readied, not raised by order.** The trade system's Hauler (§ Space convoys)
-  is part of the trade's own cost and joins at once.
+- **A raise at a pad uses one rocket up**, as every launch does (`../economy/TRADE.md` § The rocket is a
+  good; Ben, 2026-12-15).
 
 **The climb is what makes a body cheap or dear.** A launch's boost scales with the
 surface-to-low-orbit link's Δv, which grows with the body's mass and its atmosphere. **A launch from
 a moon or an asteroid costs a fraction of a launch from the home world**, which is why the moons
 become the yards of a mature space power.
 
-## Space convoys (Ben, 2026-11-10)
+## Space convoys (Ben, 2026-11-10; by rocket, 2026-12-15)
 
-**A space convoy is a Hauler.** A trade between markets on different bodies (`../economy/TRADE.md`)
-ships as a Hauler that is raised for it, loaded at the source body's low orbit, flown along the
-cheapest path, and unloaded at the destination's low orbit or Dock, after which it returns. The
-trade system dispatches it; the player may also order a Hauler by hand.
+**A space convoy is a rocket in flight.** Cargo, and the Lander that founds a base, cross between
+bodies aboard rockets (`../economy/TRADE.md` § Trade between bodies: rockets; `../politics/NATIONS.md`
+§ Off-world bases). A rocket is a good, not a space unit: it takes no design, no order and no place in
+a fleet, and it may not be docked or armed.
 
-**A convoy is interdicted where it travels.** A hostile armed fleet at a node on a convoy's path
-stops it there: the convoy fights or is lost with its cargo (§ Battles). Escort is a Frigate fleet
-ordered to travel with a convoy.
+**A flight goes node by node** along the cheapest path, standing at every node of it, so every node of
+the path is a place it can be met.
 
-**Orbit to ground is a landing.** Cargo between a low orbit and a surface market moves by the body's
-Launchpad (up) and by a Lander or the Launchpad (down), at that body's climb cost.
+**A convoy is interdicted where it travels.** At a node holding an armed unit of a nation at war with
+its owner, a flight with no armed unit of its owner there is **lost with its cargo**. With an escort
+there it **waits** at that node until the battle is decided (§ Battles), then flies on. Escort is a
+Frigate fleet standing at the node.
 
-**Loading and unloading.** A carrier — a Hauler or a Lander — idle in a body's low orbit **loads**
-goods off that body's shelf through its owner's staffed Launchpad there, buying the goods and
-spending the pad's boost for the lift: the climb's Δv × the launch rate × the cargo's mass (Ben,
-2026-11-14). It **unloads** its whole cargo down through a staffed Launchpad on the body below,
-**burning the descent from its own tank** at the same rate (Ben, 2026-11-14): nothing is bought at
-the far end, and a tank too low for the descent cannot unload. Unloaded cargo **lands** on that market and is sold there, as any convoy's
-cargo is (`../economy/SUPPLY.md` § A shipment). A carrier holds one good at a time. Neither happens
-while a hostile armed unit stands at the node.
-
-**How a trade's Hauler runs** (the first cut; the dials are the space-unit dials):
-
-- **The hull.** An idle, empty Hauler of the trading nation already in the source's low orbit
-  takes the trade, refuelled over the source's Launchpad; with none, one is raised at that pad.
-  So a nation's yard of Haulers grows only as fast as its trade outruns them.
-- **The cap.** A Hauler carries no more than lets its laden outbound trip, the descent **and** its
-  empty return all fit one tank, and no more than its pad's boost can lift. How much a trade can carry between two bodies is a number the player
-  reads off the design, not a guess.
-- **The flight.** It flies the cheapest path **hop by hop**, standing at every node of it, so
-  every node of the path is a place it can be met.
-- **The cost.** The trade pays the space side as it is bought — the hull readied, the lift spent
-  from the source pad's boost and the descent burned from the tank — rather than a priced haul. The cargo is
-  bought and sold as any trade's.
-- **Interdiction.** At a node holding an armed unit of a nation at war with its owner, a Hauler
-  with no armed unit of its own there is **lost with its cargo** (an unarmed hull has nothing to
-  fight with). With an escort there, it **waits** at that node until the battle is decided, then
-  flies on.
-- **Who ships this way.** A nation holding a live Hauler design ships every inter-body trade as a
-  Hauler. A nation holding none keeps the older straight-line space lane
-  (`../economy/SUPPLY.md` § Logistical cost).
+**A blockaded body takes no landing and lets nothing launch** (§ Blockade): a flight waits in orbit.
 
 ## Battles (Ben, 2026-11-10)
 
@@ -239,11 +206,10 @@ conflict on a body cuts off all imports and exports", made positional.
 - **No load or unload.** A carrier loads or unloads through a pad on the body only when the body is
   blockaded neither for its own nation nor for the nation whose ground the pad's market stands on. A
   blockade stops the body's trade, whoever ships.
-- **No trade between bodies.** A trade is not priced — by Hauler or by the straight-line lane — out
-  of a body blockaded for the trader, or into or out of a market whose holder is blockaded there. A
-  trade Hauler at a blockaded destination waits in orbit.
-- **The escort's meeting.** An escorted trade Hauler that meets a hostile armed unit **opens the
-  battle** there that day, and waits at the node until it is decided.
+- **No trade between bodies.** No rocket launches from a blockaded body or lands on one, on the
+  blockaded nation's account. A rocket already on its way waits in that body's low orbit.
+- **The escort's meeting.** An escorted flight that meets a hostile armed unit **opens the battle** at
+  that node and waits there until it is decided.
 
 ## Bombardment and fire at orbit (Ben, 2026-11-10)
 

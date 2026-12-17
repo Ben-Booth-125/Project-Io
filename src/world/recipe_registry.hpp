@@ -9,6 +9,7 @@
 #include "space_programme.hpp" // BL-644: space_programme_params — the tenth budget line's purchase lumps
 #include "space_assets.hpp"    // BL-1327: space_asset_params — launch, reach, travel and upkeep dials
 #include "stations.hpp"        // BL-1583/BL-1585: station_params — module roster, core, astronaut dials
+#include "rocket_trade.hpp"    // BL-1920: rocket_params - payload, range, wear, pad storage
 #include "space_units.hpp"     // BL-1594/BL-1595: space_unit_params — launch, repair, depot, upkeep-loss dials
 #include "debris.hpp"          // BL-1598: space_debris_params — debris yield, wear, drag, tugs
 #include "space_battle.hpp"    // BL-1597: space_battle_params — Defence module fire, report history
@@ -579,6 +580,12 @@ struct price_band_params
     /// `ceil_mult`.
     float import_mult = 0.0f;
 
+    /// BL-1921: does the HOME WORLD keep the import rule too (import_rule.hpp: a body
+    /// imports only what it makes)? Every other body always does. False: home
+    /// imports freely (Ben, 2026-12-16, NR-1431), because no home building makes the stone
+    /// and timber its upkeep and construction draw.
+    bool imports_need_a_maker_at_home = false;
+
     /// BL-1172 — HOW MUCH OF THE SHELF IS SUPPLY, in ticks of demand
     /// (MARKETS.md § Price resolution, Ben 2026-10-03: "the shelf's share of
     /// supply is at most what the market's demand would take off it within k
@@ -692,13 +699,10 @@ struct grid_goods_params
 };
 
 /// BL-263 spontaneous-market-emergence tunables, authored in scripts/economy.lua
-/// under `economy.market_emergence`. Two independent uses, both keyed off distance
-/// from the home body (world::home_body), the only body with a market at world
-/// generation: seeding a newly-spawned outpost market's opening prices
-/// (maybe_spawn_market), and pulling a discounted slice of a home-body
-/// COUNTERPARTY's unmet demand onto every outpost market each tick so an outpost
-/// with supply and no local population does not collapse to the price floor
-/// (inject_interbody_demand). See docs/economy/MARKETS.md § Spontaneous market
+/// under `economy.market_emergence`: the opening prices of a newly-spawned outpost
+/// market (maybe_spawn_market), by distance from the home body (world::home_body),
+/// the only body with a market at world generation. Nothing of the home body's WANT
+/// is carried out to an outpost (BL-1921, Ben 2026-12-15). See docs/economy/MARKETS.md § Spontaneous market
 /// emergence.
 struct market_emergence_params
 {
@@ -708,21 +712,6 @@ struct market_emergence_params
     /// mirroring BL-191's endemic-good distance pricing but keyed to a real
     /// per-resource base price rather than a flat source price.
     float price_distance_gain = 0.08f;
-    /// Fraction of the counterpart home-body market's unmet demand (its demand
-    /// less its PREVIOUS tick's supply, when positive) pulled onto each outpost
-    /// market per tick, before the distance falloff below. The counterpart is
-    /// chosen per resource — the home-body market wanting that resource most
-    /// (BL-406); it is not "the home market" and not a body-level aggregate.
-    ///
-    /// NOT re-tuned when BL-406/BL-404 landed (2026-08-17), though the ruling
-    /// cleared it to be: on seed 0 the corrected pull is 2.8x its old size where
-    /// it fires at all. Folded into BL-440's repricing pass — NR-277.
-    float pull_fraction = 0.50f;
-    /// Falloff denominator per AU: pulled_demand = shortfall * pull_fraction
-    /// / (1 + distance_falloff * distance_au). Further outposts feel less of the
-    /// home body's pull — plausible if a haul is expensive, and it keeps a distant
-    /// outpost's price from being yanked to Kepler's exactly.
-    float distance_falloff = 0.15f;
 };
 
 /// BL-368 population-demand model tunables, authored in scripts/economy.lua under
@@ -1542,6 +1531,9 @@ public:
     /// registry carries space_unit_params' first-cut defaults.
     const space_unit_params& space_units() const { return m_space_units; }
 
+    /// BL-1920 rocket dials (rocket_trade.hpp). No Lua key yet, as its siblings.
+    const rocket_params& rockets() const { return m_rockets; }
+
     /// BL-1597 space-battle dials (space_battle.hpp). No Lua key yet: every
     /// registry carries space_battle_params' first-cut defaults.
     const space_battle_params& space_battles() const { return m_space_battles; }
@@ -1852,6 +1844,7 @@ public:
     void set_space_assets(const space_asset_params& p) { m_space_assets = p; } // BL-1327
     void set_stations(const station_params& p) { m_stations = p; }             // BL-1583
     void set_space_units(const space_unit_params& p) { m_space_units = p; }    // BL-1594
+    void set_rockets(const rocket_params& p) { m_rockets = p; }                // BL-1920
     void set_space_battles(const space_battle_params& p) { m_space_battles = p; } // BL-1597
     void set_space_debris(const space_debris_params& p) { m_space_debris = p; }   // BL-1598
     void set_tax(const tax_params& p) { m_tax = p; } // BL-1335
@@ -2201,6 +2194,7 @@ private:
     space_asset_params m_space_assets = {}; // BL-1327
     station_params     m_stations     = {}; // BL-1583 / BL-1585
     space_unit_params  m_space_units  = {}; // BL-1594 / BL-1595
+    rocket_params       m_rockets       = {}; // BL-1920
     space_battle_params m_space_battles = {}; // BL-1597
     space_debris_params m_space_debris  = {}; // BL-1598
     tax_params m_tax = {}; // BL-1335

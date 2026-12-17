@@ -33,7 +33,7 @@ local family = {
   medical_supplies = "adv", ree_alloy = "adv", propellant = "adv",
   ordnance = "heavy", small_arms = "heavy", armoured_vehicles = "heavy", artillery_pieces = "heavy",
   guided_weapons = "heavy", drones = "heavy", airframes = "heavy", ship_hulls = "heavy",
-  spacecraft_components = "heavy",
+  spacecraft_components = "heavy", rockets = "heavy", -- rockets: BL-1922 (Ben, 2026-12-15)
   batteries = "adv", solar_panels = "adv", -- BL-1891 (Ben, 2026-12-12): the era goods
   intelligence = "adv", -- BL-1892: the Data Centre, priced as the Computer Works it draws on
   -- BL-1893: the late Early Space chain; the Helium-3 Plant sieves bulk like a refinery

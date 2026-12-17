@@ -734,7 +734,7 @@ An input *r* is **obtainable** at market *C* when any of three holds:
    building that is idled, under construction or unstaffed never counts, and a mine whose primary
    deposit is spent yields nothing at all. The asking building's own output and draw are taken
    out first.
-3. **Import (Ben, 2026-11-27).** *C*'s shelf holds none of *r*, so the draw imports it
+3. **Import (Ben, 2026-11-27).** *C*'s shelf holds none of *r* and *C*'s body makes it, so the draw imports it
    (`../economy/MARKETS.md` § An empty shelf imports). This holds for a new processor's inputs
    too, ahead of its supply, ceiling and arriving-supply tests, and for a build's materials.
 
@@ -2419,6 +2419,41 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   admitted:** any space verb for the player's nation; a sequence of launches planned ahead of the
   next one (a template is a target the scorer fills one launch at a time, not a plan it commits
   to). Pure, seeded, deterministic, replayable, legal verbs only, never a planner.
+
+  **Rivals trade and settle by rocket — granted (Ben, 2026-12-15; `../economy/TRADE.md` § Trade between
+  bodies: rockets, `../politics/NATIONS.md` § Off-world bases).** Carries the 2026-11-10 grant onto the
+  rocket model, where Haulers and Lander hulls are retired: rival nations fly rocket trade by the same
+  automatic rule, choose each pad's arrival setting and boost method, pay the automatic top-up to their
+  Rocket Works, build Launchpads on any body they hold ground on, and launch Landers. **Not admitted:**
+  a Lander, pad setting or standing order chosen for the player's nation; a sequence of missions planned
+  ahead. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.
+
+  **The rules the scorers follow under it.** Each is read afresh from the world, once a month.
+  *Base:* a nation that may found bases and has fewer than its dial wants (Landers in flight count) takes
+  the body it has mapped most of within its rockets' one-way range, then launches the one thing that body
+  lacks: a Survey satellite, a rover, or a Lander to the site with the most deposit, from the cheapest
+  pad. Every launch leaves its space reserve standing. *Rocket Works:* a nation whose running home pad has
+  room for rockets, with no works of its own and none supplying that pad's market, builds one there, and
+  the decision log says why; the general build scorer asks for a profit, which a works topped up to
+  break-even never shows. *Boost method:* the cheapest per boost at posted prices. *Arrivals:* "One way
+  trip" on a pad away from home when rockets are priced there at no less than at home, and the round trip
+  is out of range or the best return load would not pay its boost; otherwise, and always at home, "Round
+  trip only". Both settings change only when the new reading beats the standing one by a margin. A pad
+  that feeds a base and can only be reached one way takes one-way trips whatever rockets fetch there.
+
+  **A rival may order food and water to its own bases — granted (Ben, 2026-12-15, NR-1432).** A rival
+  nation may set and clear standing orders (`../economy/TRADE.md` § What flies) for **water and food
+  rations only**, from its own home Launchpad to its own pad beside its own off-world base. A trade
+  rocket carries what pays, and a small base's food seldom does, so without this a rival's base lives on
+  luck. **Not admitted:** an order for any other good; an order for anyone else's base; any order for the
+  player's nation, or for a multiplayer human's nation, connected or not — a dropped human's orders stand
+  as they were left. Pure, deterministic, replayable, legal verbs only, never a planner.
+  *The rule:* each month, when either good on the base's shelf and in flight to it would run out within
+  a few months of a rocket's arrival, at what everyone buying there takes and what rots, it orders
+  enough of both to last most of a year. The order is cut to the rockets its own bases' month needs,
+  never more for another nation's. It waits until a home shelf can sell a few months of the short good,
+  so no rocket flies near empty. Once that is there or on its way, it clears the orders. They fly by
+  the player's rule.
 
   **A rival keeps its off-world base garrisoned — granted (Ben, 2026-11-10, NR-1206).** The land
   scorer's keep-home rule, which holds a capital province's units at home, also holds the units in a

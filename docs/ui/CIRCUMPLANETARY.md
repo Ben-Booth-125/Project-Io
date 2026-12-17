@@ -120,6 +120,9 @@ of them. What is particular to this rung:
 - **Hover** a body circle: tooltip with the body's name, type, and — for a moon —
   its orbital radius measured from the anchor, not from the star (§ Visual
   elements).
+- **A selected moon or planet offers Launch Lander** on its Selection element (`SELECTION.md` § The
+  body element's order is Launch Lander). The landing site is not picked on this rung: the press
+  opens the body's surface canvas, where the ground is (`PLANETARY.md`, Base candidate sites).
 - **A press with no anchor has nothing to act on.** When `active_body` is unknown
   the canvas shows a "No body selected" notice instead of a view (§ The anchor).
 - **Default framing** fits the anchor's moons — `max_moon_au` about the anchor
@@ -204,8 +207,8 @@ station, which wins over a body.
 **Right-click to move** (Ben, 2026-12-03, BL-1813 (space right-click move)). With the player's own
 ships selected, a **right-click on a node** sends them there: the same move the card's destination
 list confirms, on the same ships — the ticked ones, else the whole fleet, or a ship's own card's
-ship — held to the same weakest budget. A right-click on a **body** means its low orbit, or its
-surface when every ship ordered is a Lander. A move the budget cannot pay, a node it is already at,
+ship — held to the same weakest budget. A right-click on a **body** means its low orbit;
+no ship goes to a surface. A move the budget cannot pay, a node it is already at,
 or a node no route reaches is refused, and the reason shows as a tooltip at the pointer until it
 moves on. With no own ship selected a right-click is no order. The right-click asks only which node
 is under the pointer, so any drawing of this rung that can name one routes it the same way.

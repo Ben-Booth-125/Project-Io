@@ -13,7 +13,22 @@ Any owned entity with economic or military value: a building, installation, unit
 Any discrete celestial object in the simulation — planet, moon, asteroid, or station. Bodies are the primary unit of territorial control and the locations where resources are extracted, colonies are built, and conflict occurs.
 
 **Survey**
-The action that reveals a body's tile surface and deposit richness bands. A body starts **unsurveyed** (`survey_phase::hidden`) — only its type, orbital position, and grid size are known. A nation reveals it in two steps: it **maps** the ground from orbit (a Survey satellite at one of the body's nodes, or a station Observatory with the body in comms coverage), one **survey band** at a time in deterministic raster order, then **prospects** it on the ground (a landed Lander or an active rover), one province at a time, until it is **surveyed**. Nothing is bought: there is no survey fee. The home planet starts surveyed. This is the **geographic fog**; contrast **Activity fog**. See `docs/SYSTEMS.md` § Exploration.
+The action that reveals a body's tile surface and deposit richness bands. A body starts **unsurveyed** (`survey_phase::hidden`) — only its type, orbital position, and grid size are known. A nation reveals it in two steps: it **maps** the ground from orbit (a Survey satellite at one of the body's nodes, or a station Observatory with the body in comms coverage), one **survey band** at a time in deterministic raster order, then **prospects** it on the ground (an active rover), one province at a time, until it is **surveyed**. Nothing is bought: there is no survey fee. The home planet starts surveyed. This is the **geographic fog**; contrast **Activity fog**. See `docs/SYSTEMS.md` § Exploration.
+
+**Rocket**
+A made good that carries cargo between bodies. A Launchpad stores rockets; each flight wears a share of one out, and every other launch uses one up (`docs/economy/TRADE.md` § Trade between bodies: rockets). Not a space unit: it has no design and no fleet. The **Hauler** hull it replaces is retired (Ben, 2026-12-15).
+
+**Flight**
+One rocket on its way between two Launchpads, with its cargo. "Convoy" stays the word for a shipment on a body.
+
+**Boost**
+Launch capacity a staffed Launchpad makes and banks. It pays for a rocket's whole trip at the pad it leaves, by distance and weight (`docs/economy/SPACE_ASSETS.md` § Boost).
+
+**Payload**
+The most weight a rocket lifts. A unit's weight is its **haul weight**, the Logistic Point bill's own table.
+
+**Lander**
+The mission that founds an off-world base: one rocket carrying colonists, a Launchpad and starter goods (`docs/politics/NATIONS.md` § Off-world bases). Not a space unit (Ben, 2026-12-15).
 
 **Activity fog (commercial sphere)**
 The second, independent fog (BL-089, commercial-sphere visibility): a body-level tier — `unknown` / `known_stale` / `known` / `visible` — derived purely from the player's own trade routes, live convoys, and building presence (`body_activity_visibility`, `src/world/world.hpp`; no stored state). Independent of the survey axis: a surveyed-but-unrouted body is still activity-unknown, an unsurveyed-but-routed one is known. See `docs/ui/DISCOVERY.md`.

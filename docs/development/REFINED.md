@@ -6,7 +6,7 @@ Ben, 2026-12-11, built 2026-12-15 on claude/extraction-methods-b67cf9: mines dra
 twice as fast. Mechanised waits for Offshore Drilling. Requirements: engines-extraction-methods. Calls NR-1416 to NR-1420.
 
 - [x] Goods, recipes, prices, weights, names, icons.
-- [x] Methods in the tick, the estimates, the bill, the reach index, the save (world v122, envelope v36).
+- [x] Methods in the tick, the estimates, the bill, the reach index, the save (world v123, envelope v37, after main's rockets took v122 and v36).
 - [x] The gate at Offshore Drilling; the rival step; the card.
 - [x] Harness extraction_methods M1-M12, --twin, --census; cold review, seven of its findings fixed and one hardened.
 - [x] Ben's live click on the card (2026-12-16): the two works look good; three changes asked.
@@ -15,7 +15,7 @@ twice as fast. Mechanised waits for Offshore Drilling. Requirements: engines-ext
 - [x] The method card: goods in and out as glyphs, on every method hover.
 - [x] Ben's live click on those three (2026-12-16: "Looks good"). Call NR-1435 stays open.
 - [x] Rivals step a mine back, with a margin (NR-1434, Ben 2026-12-17); cold review, three faults fixed.
-- [ ] At the merge: re-pin the digest movers; renumber the saves and review ids if taken.
+- [x] At the merge: digest movers listed in the devlog (nothing pins them); saves renumbered to v123 and v37.
 
 ## Sprint 76 (the distributed economy, v0.5.0) — opened 2026-12-06
 

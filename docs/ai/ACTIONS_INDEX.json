@@ -134,6 +134,10 @@
    "The Circumplanetary canvas (primary view only): the low and high orbit rings around the anchor and each moon, the L1/L2/L4/L5 diamonds of every anchor-moon pair, and the slot-pip row beside each node (CIRCUMPLANETARY.md § Orbital nodes and what sits at them)."
   ],
   [
+   "canvas.hover_rocket",
+   "The Circumplanetary and Solar canvases (primary view only), under the Supply routes lens: the player's rocket marks."
+  ],
+  [
    "canvas.space_asset_select",
    "The Circumplanetary canvas (primary view only): a satellite mark (a small round plate in its owner nation's colour, a solar wing out of each side, its role's mark on the plate) or a station mark (a larger square core on a truss between two solar panels, in its owner's colour, larger for a larger grid), drawn on the orbit of the node it occupies - its ring, or a small halo round an L-point's diamond - and advancing along it with the sim date, as a moon does (a pure function of the date: paused, it holds still). The hover and press target is wherever the mark is drawn this frame. One in transit draws at its destination at half strength, with a dashed segment back to the node it left and a solid marker at its share of the way when that node is on the rung (CIRCUMPLANETARY.md § Orbital nodes and what sits at them)."
   ],
@@ -354,6 +358,14 @@
    "Market Ledger, view tab strip at the top"
   ],
   [
+   "ledger.market_rocket_trip",
+   "The Market Ledger's 'Rockets' tab: one row for each ordered pair of the player's Launchpads on different bodies, whatever market is picked above."
+  ],
+  [
+   "ledger.selection_pad_rocket_trade",
+   "The Launchpad's card in the Selection element: select a Launchpad of your own (its tile, then its row). SELECTION.md § The Launchpad's card."
+  ],
+  [
    "ledger.market_goods_sort",
    "Market Ledger, Goods view, the table headings (Shelf, Good, Price, v.Base, Supply, Demand, 2 yr; the Shelf heading is the unlabelled one over the thin bar in column 0)"
   ],
@@ -427,7 +439,7 @@
   ],
   [
    "chrome.war_notice",
-   "War notice, top centre of the canvas area below the alert strip: one per war the player's nation has become party to, by either side's declaration, naming both parties (docs/ui/LAYOUT.md § War notice)."
+   "War notice, top centre of the canvas area below the alert strip: one per war the player's nation has become party to, by either side's declaration, naming both parties; and one per Lander of the player's that landed or was lost (docs/ui/LAYOUT.md § War notice)."
   ],
   [
    "chrome.pin_toggle",
@@ -1122,16 +1134,8 @@
    "The Space ledger (nav rail slot 9): ledger.space_retask. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
-   "gameplay.space_load_cargo",
-   "No UI surface yet (the circumplanetary canvas's fleet controls are the UI lane's). In-process: src/world/space_convoy.hpp, the space-unit seam beside order_space_unit / refuel_space_unit. Not on apply_space_command or the --serve / MCP transport yet (a SPACE line beside COMMAND is owed)."
-  ],
-  [
-   "gameplay.space_unload_cargo",
-   "No UI surface yet (the circumplanetary canvas's fleet controls are the UI lane's). In-process: src/world/space_convoy.hpp, the space-unit seam beside order_space_unit / refuel_space_unit. Not on apply_space_command or the --serve / MCP transport yet (a SPACE line beside COMMAND is owed)."
-  ],
-  [
    "gameplay.space_bombard",
-   "No UI surface yet (the circumplanetary canvas's fleet controls are the UI lane's). In-process: src/world/space_bombard.hpp, the space-unit seam beside order_space_unit / load_space_cargo. Not on apply_space_command or the --serve / MCP transport yet (a SPACE line beside COMMAND is owed)."
+   "No UI surface yet (the circumplanetary canvas's fleet controls are the UI lane's). In-process: src/world/space_bombard.hpp, the space-unit seam beside order_space_unit. Not on apply_space_command or the --serve / MCP transport yet (a SPACE line beside COMMAND is owed)."
   ],
   [
    "gameplay.queue_space_research",
@@ -1146,12 +1150,40 @@
    "The research canvas's age switch: two tabs top-right, 'Digitisation' and 'Early Space' (read 'Early Space (locked)' while the gate into space is unmet)."
   ],
   [
-   "gameplay.space_embark_colonists",
-   "The Selection band's space-unit card for the player's own Lander with passenger berths (SELECTION.md § The space-unit element): the Embark colonists press, the count slider and Confirm embark. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam; the verb is offworld_base.hpp's. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "ledger.selection_launch_lander",
+   "Selection band, a body's element, beside its Survey section: the Launch Lander press (docs/ui/SELECTION.md § The body element's order is Launch Lander)."
   ],
   [
-   "gameplay.space_found_base",
-   "The Selection band's space-unit card for the player's own Lander landed on another body's surface (SELECTION.md § The space-unit element): the Found base press, the colonists and base-kit lines, the site list and Confirm found base. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam; the verb is offworld_base.hpp's. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
+   "ledger.selection_lander_pad",
+   "The unfolded Launch Lander order: the From dropdown of the player's Launchpads on other bodies."
+  ],
+  [
+   "ledger.selection_lander_site",
+   "The unfolded Launch Lander order: the landing-site list, and the washed provinces on the body's surface canvas."
+  ],
+  [
+   "ledger.selection_lander_launch",
+   "The unfolded Launch Lander order: the Launch press above the price."
+  ],
+  [
+   "gameplay.space_launch_lander",
+   "The near-space command seam, in-process: apply_space_command (src/world/space_command.hpp); the verb is offworld_base.hpp's launch_lander, and its pure twin quote_lander prices it."
+  ],
+  [
+   "gameplay.set_pad_arrivals",
+   "The Launchpad's card in the Selection element: select a Launchpad of your own (its tile, then its row). SELECTION.md § The Launchpad's card."
+  ],
+  [
+   "gameplay.set_boost_method",
+   "The Launchpad's card in the Selection element: select a Launchpad of your own (its tile, then its row). SELECTION.md § The Launchpad's card."
+  ],
+  [
+   "gameplay.set_rocket_order",
+   "The Market Ledger's 'Rockets' tab (nav rail slot 5 -> 'Rockets', or 'Rocket trade' on a Launchpad's card), under 'Standing orders' of an opened pair of pads."
+  ],
+  [
+   "gameplay.clear_rocket_order",
+   "The Market Ledger's 'Rockets' tab, an order's row under 'Standing orders' of an opened pair of pads."
   ],
   [
    "canvas.space_fleet_select",
@@ -1175,7 +1207,7 @@
   ],
   [
    "ledger.military_space_design",
-   "Military ledger (nav rail slot 7), Design tab, Space theatre: one LINE per hull class - Hauler, Lander, Tug, Frigate, Cruiser - reading the hull and its saved design's name when it has one ('Frigate: Lancer'); a hull with no saved design is dimmed. The design's delta-v, cargo, firepower, armour and hull points (or 'No saved design', the Cruiser 'built at a Shipyard only') are the row's HOVER, not a second line (BL-1819). Under the rows, 'Obsolete designs': a checkbox per hull with a saved design, labelled with its title."
+   "Military ledger (nav rail slot 7), Design tab, Space theatre: one LINE per hull class a nation may build - Tug, Frigate, Cruiser - reading the hull and its saved design's name when it has one ('Frigate: Lancer'); a hull with no saved design is dimmed. The design's delta-v, cargo, firepower, armour and hull points (or 'No saved design', the Cruiser 'built at a Shipyard only') are the row's HOVER, not a second line (BL-1819). Under the rows, 'Obsolete designs': a checkbox per hull with a saved design, labelled with its title."
   ],
   [
    "gameplay.space_set_design_obsolete",
@@ -1183,7 +1215,7 @@
   ],
   [
    "ledger.space_design_canvas",
-   "The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Bay (Hauler, Lander), Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node."
+   "The space design canvas: a full-canvas takeover on one space hull (title 'Space design - <hull>'), opened from a Design Space row. No hull picker (BL-1819: the Design Space rows list the hulls; the title is the canvas's one header). The hull drawn with its slots on it stern to bow - Drive, Tanks, then Armour and Armament (Frigate, Cruiser) or Debris arm (Tug) - each a box naming the module fitted or '(empty)', a changed box marked; the open slot's module list at the right; a stats strip - delta-v empty and laden, mass dry and with a full tank, upkeep a month, tank, cargo, berths, crew, firepower, armour, hull points, kit goods; the design's name field (BL-1819; its hint the hull's name, holding the saved name), Save design and Revert. A hull not researched still opens, the line under its drawing naming the node."
   ],
   [
    "ledger.military_space_raise",

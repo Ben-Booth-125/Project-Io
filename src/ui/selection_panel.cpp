@@ -41,6 +41,7 @@
 #include "view_nav.hpp"
 
 #include "world/budget_system.hpp"    // compute_building_opex / body_mean_habitability (BL-162 estimate)
+#include "world/import_rule.hpp"      // import_makers_scope: what each body makes (BL-1921)
 #include "world/building_profit.hpp" // per-building profitability estimate (BL-074)
 #include "world/condition_set.hpp"   // condition_text — the contract card's predicate (BL-577)
 #include "world/corp_ai.hpp"         // corp_reserve_floor / corp_should_have_buffer — god-view corp readout (BL-408)
@@ -61,6 +62,7 @@
 #include "world/recipe_registry.hpp" // recipe/economics lookups for the building element
 #include "world/survey_system.hpp"
 #include "world/space_effects.hpp" // BL-1820: the prospecting rate
+#include "lander_panel.hpp"       // BL-1926: Launch Lander on the body element
 #include "prospect_view.hpp"      // BL-1610: deposits hidden until prospected
 #include "world/trade.hpp"           // building_trade_points — a trade building's method line (BL-1321)
 #include "player_side.hpp"          // BL-1406: is_player_side
@@ -86,6 +88,7 @@
 #include <cstddef>   // std::ptrdiff_t (nth_element iterator offset)
 #include "wing_card.hpp" // BL-1450: the wing card
 #include "ship_card.hpp" // BL-1534: the ship card
+#include "rocket_panel.hpp" // BL-1925: the Launchpad's section
 #include "station_model.hpp" // BL-1810: the station drawn in the locator
 #include "ship_model.hpp"    // BL-1825: a selected ship drawn in the locator
 #include <cstdio>    // std::snprintf (tile coord caption + chart labels)
@@ -245,7 +248,7 @@ void draw_survey_section(const world& w, entity_id body_id)
                 // The prospectors space_effects.cpp steps and their rate (BL-1820:
                 // the rule's own read, Survey satellites included).
                 const space_prospect_rate_info pri = space_prospect_rate(w, viewing_nation(w), body_id);
-                const int ground = pri.rovers + pri.landers;
+                const int ground = pri.rovers;
                 // A body not yet partitioned (pt.total 0) has nothing prospected and
                 // partitions at its first prospect; mapped ground waits on a prospector.
                 if (pt.total > 0 && prospected >= pt.mapped)
@@ -257,7 +260,7 @@ void draw_survey_section(const world& w, entity_id body_id)
                     ImGui::TextDisabled("Prospecting: %d on the ground, %d province%s a month.", ground,
                                         pri.rate, pri.rate == 1 ? "" : "s");
                 else
-                    ImGui::TextDisabled("Land a Lander or a rover here to prospect.");
+                    ImGui::TextDisabled("Land a rover here to prospect.");
                 break;
             }
         case survey_phase::hidden:
@@ -457,6 +460,7 @@ money_forecast quote_stack_forecast(world& w, const recipe_registry& reg, site_q
                                     const economy_report& report, const std::vector<entity_id>& members)
 {
     money_forecast f;
+    const import_makers_scope import_scope(w, reg); // one walk for every quote below
     for (const entity_id m : members)
     {
         const auto mit = w.buildings.find(m);
@@ -489,6 +493,7 @@ money_forecast quote_stack_forecast(world& w, const recipe_registry& reg, site_q
         f.p.maintenance += q.profit.maintenance;
         f.p.wages       += q.profit.wages;
         f.p.haul        += q.profit.haul;
+        f.p.topup       += q.profit.topup; // BL-1925: a Rocket Works' loss its nation covers
         f.p.power_qty   += q.profit.power_qty;
         f.p.power_cost  += q.profit.power_cost;
         add_upkeep_goods(f.p, q.profit);
@@ -530,7 +535,7 @@ money_forecast quote_stack_forecast(world& w, const recipe_registry& reg, site_q
                     {
                         f.in_qty[i] += m2->inputs[i] * q.profit.method_units;
                         f.in_val[i] += m2->inputs[i] * q.profit.method_units
-                                     * method_input_unit_cost(reg, kit->second, i);
+                                     * method_input_unit_cost(w, reg, kit->second, i);
                     }
         }
         else if (const recipe* rc = reg.get_recipe(mb.recipe);
@@ -629,6 +634,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     // (`estimate_building_reading`), summed. A processing building's stack is its PRODUCT's
     // (one building per product): every processor on a tile shares one building_type, so the
     // type-keyed stack would sum a Food Processor with the tile's other products.
+    const import_makers_scope import_scope(w, reg); // one walk for every reading below
     std::vector<entity_id> members;
     const auto sb = w.buildings.find(id);
     if (sb != w.buildings.end())
@@ -655,6 +661,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         p.maintenance += mp.maintenance;
         p.wages       += mp.wages;
         p.haul        += mp.haul;
+        p.topup       += mp.topup; // BL-1925
         p.power_qty   += mp.power_qty;
         p.power_cost  += mp.power_cost;
         p.method_units += mp.method_units;
@@ -715,8 +722,8 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
             for (std::size_t r = 0; r < resource_count; ++r)
                 if (m2->inputs[r] > 0.0f)
                     goods.push_back({static_cast<resource_type>(r), m2->inputs[r] * p.method_units,
-                                     mit != w.markets.end() ? method_input_unit_cost(reg, mit->second, r) : 0.0f, true,
-                                     mit != w.markets.end() && shelf_imports(mit->second, r)});
+                                     mit != w.markets.end() ? method_input_unit_cost(w, reg, mit->second, r) : 0.0f, true,
+                                     mit != w.markets.end() && shelf_imports(w, reg, mit->second, r)});
     }
     else if (const recipe* rec = reg.get_recipe(bb.recipe); rec != nullptr && bb.type == building_type::processing_facility)
     {
@@ -732,7 +739,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         {
             if (rec->inputs[r] <= 0.0f)
                 continue;
-            const bool imp = mit != w.markets.end() && shelf_imports(mit->second, r);
+            const bool imp = mit != w.markets.end() && shelf_imports(w, reg, mit->second, r);
             const float unit = imp ? import_price(mit->second, r, band.import_mult, band.ceil_mult) * k_import_quantity_mult
                                    : price_of(r);
             goods.push_back({static_cast<resource_type>(r), rec->inputs[r] * runs, unit, true, imp});
@@ -768,7 +775,7 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     std::vector<good_row> upkeep_goods;
     for (std::size_t r = 0; r < resource_count; ++r)
     {
-        const bool imp = mit != w.markets.end() && shelf_imports(mit->second, r);
+        const bool imp = mit != w.markets.end() && shelf_imports(w, reg, mit->second, r);
         if (p.upkeep_qty[r] > 0.0f)
             last_goods.push_back({static_cast<resource_type>(r), p.upkeep_qty[r],
                                   p.upkeep_val[r] / p.upkeep_qty[r], true, imp, true});
@@ -789,6 +796,8 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     // The scroll region is a child window: no second coat of the card's own ground.
     ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
     const bool table_open = ImGui::BeginTable("##building_money", 4, tf, {0.0f, table_h});
+    if (table_open)
+        foldout_scroll_child("##building_money");
     ImGui::PopStyleColor();
     if (!table_open)
         return;
@@ -847,9 +856,9 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     if (label_row("Net", net_s, ui::value_colour(static_cast<double>(net))))
     {
         ImGui::BeginTooltip();
-        ImGui::Text("%s: net profit per month across the %d building%s here: revenue %s less expenses %s.",
-                    when, n_members, n_members == 1 ? "" : "s",
-                    fmt::credits(shown.revenue).c_str(), fmt::credits(exp).c_str());
+        ImGui::Text("%s: net profit per month across the %d building%s here: revenue %s%s less expenses %s.",
+                    when, n_members, n_members == 1 ? "" : "s", fmt::credits(shown.revenue).c_str(),
+                    shown.topup > 0.0f ? (" and top-up " + cost(shown.topup)).c_str() : "", fmt::credits(exp).c_str());
         if (forecast)
         {
             ImGui::TextDisabled("The Build door's quote for each running building: its staffing, supply");
@@ -862,8 +871,9 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         if (forecast && p.has_data)
         {
             ImGui::Separator();
-            ImGui::TextDisabled("Last month: net %s - revenue %s, inputs %s, wages %s, maintenance %s and its goods %s, haul %s.",
+            ImGui::TextDisabled("Last month: net %s - revenue %s,%s inputs %s, wages %s, maintenance %s and its goods %s, haul %s.",
                                 fmt::rate(p.net(), "mo").c_str(), fmt::credits(p.revenue).c_str(),
+                                p.topup > 0.0f ? (" top-up " + cost(p.topup) + ",").c_str() : "",
                                 fmt::credits(p.input_cost).c_str(), fmt::credits(p.wages).c_str(),
                                 cost(p.maintenance).c_str(), cost(p.upkeep_cost).c_str(),
                                 cost(p.haul).c_str());
@@ -962,6 +972,23 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         {
             ImGui::BeginTooltip(); // appends to the formula's tooltip this frame
             last_line(-p.haul);
+            ImGui::EndTooltip();
+        }
+    }
+    // BL-1925 (TRADE.md § The rocket is a good): a Rocket Works' own row, the loss its
+    // nation makes good. Drawn at nothing too, so the player learns the rule before it pays.
+    const recipe* works = bb.type == building_type::processing_facility ? reg.get_recipe(bb.recipe) : nullptr;
+    if ((works != nullptr && works->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
+        || shown.topup > 0.0f || p.topup > 0.0f)
+    {
+        if (ui != nullptr)
+            ui->tile_card.topup = cost(shown.topup);
+        if (label_row("Rocket top-up", cost(shown.topup), plain))
+        {
+            ImGui::BeginTooltip();
+            ImGui::TextUnformatted("While a running Launchpad of yours has room for a rocket,\n"
+                                   "your nation covers this works' loss. It stops at break-even.");
+            last_line(p.topup);
             ImGui::EndTooltip();
         }
     }
@@ -4217,7 +4244,7 @@ std::string building_method_line(const world& w, const recipe_registry& reg,
                           static_cast<double>(reg.logistics_nodes().hub_discount * 100.0f));
             return buf;
         case building_type::launchpad:
-            return "Launches convoys into space";
+            return "Launches rockets and spacecraft";
         case building_type::military_base:
             return "Musters units";
         case building_type::airbase:
@@ -4750,8 +4777,11 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
                                    | ImGuiTableFlags_NoSavedSettings;
     if (!ImGui::BeginTable("##building_card_cols", 2, cols))
         return;
-    ImGui::TableSetupColumn("##production", ImGuiTableColumnFlags_WidthStretch, 0.85f);
-    ImGui::TableSetupColumn("##money", ImGuiTableColumnFlags_WidthStretch, 1.4f);
+    // BL-1925 (SELECTION.md § The Launchpad's card): a pad's settings need the width its
+    // four money rows do not.
+    const bool my_pad = mine && b.type == building_type::launchpad;
+    ImGui::TableSetupColumn("##production", ImGuiTableColumnFlags_WidthStretch, my_pad ? 1.35f : 0.85f);
+    ImGui::TableSetupColumn("##money", ImGuiTableColumnFlags_WidthStretch, my_pad ? 0.9f : 1.4f);
     ImGui::TableNextRow();
 
     // ── Production: what does it make, and is it running? ──
@@ -4765,7 +4795,7 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
         // An extraction site's methods (BL-1867) take the same control.
         if (mine && (b.type == building_type::processing_facility || b.type == building_type::extraction_site))
             draw_card_method_steps(w, reg, ui, bid, method);
-        else
+        else if (!my_pad) // a pad's section says what it does
         {
             fit_text(text_box::table_cell, "selection.building.method", method.c_str(),
                      std::max(ui::px(24.0f), ImGui::GetContentRegionAvail().x));
@@ -4779,7 +4809,15 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
         draw_rival_building_summary(w, reg, bid, god); // god view: the rival's rows
     // The recipe rows, then the workforce row: the player's own building only
     // (BL-1322: the game sets the workforce).
-    if (mine)
+    if (my_pad)
+    {
+        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 2.0f);
+        ImGui::TextDisabled("Workforce");
+        ImGui::SameLine();
+        ui.tile_card.workforce = draw_workforce_bar(b);
+        draw_pad_card_section(w, reg, ui, bid);
+    }
+    else if (mine)
     {
         ImGui::Spacing();
         draw_building_recipe_rows(w, reg, report, ui, bid, b);
@@ -7243,6 +7281,8 @@ void draw_selection_content(world& w, const recipe_registry& reg,
     // frame that draws the tile element.
     ui.ground_neigh_req.valid = false;
     ui.tile_card = {};
+    sync_lander_pick(ui); // BL-1926: the landing-site pick leaves with its body
+    ui.rocket.pad = {}; // BL-1925: refilled only by a frame that draws a Launchpad's card
 
     // BL-598 removed the PROVINCE branch that stood here. BL-511 gave a province
     // its own resolution ahead of `selection_kind_of` — it is not an entity, so
@@ -7463,6 +7503,36 @@ void draw_selection_content(world& w, const recipe_registry& reg,
         return;
     }
 
+    // BL-1926 (SELECTION.md § The body element): the survey section, then Launch Lander
+    // beside it, then the facts. Unfolded, the order takes the facts' room for its price.
+    if (kind == selection_kind::body)
+    {
+        clear_lander_rows(ui);
+        if (lander_offered(w, ui.selected_entity))
+        {
+            const entity_id body = ui.selected_entity;
+            const auto column = [&](const char* id, float width, auto&& draw) {
+                ImGui::BeginChild(id, {width, 0.0f}, false, ImGuiWindowFlags_NoSavedSettings);
+                ImGui::PushTextWrapPos(0.0f);
+                draw();
+                ImGui::PopTextWrapPos();
+                ImGui::EndChild();
+            };
+            const float room = bar_w - style.ItemSpacing.x * 2.0f;
+            column("##body_survey", room * 0.28f, [&] { draw_selection_action(w, reg, ui, kind); });
+            ImGui::SameLine();
+            column("##body_lander", room * 0.36f, [&] { draw_lander_orders(w, reg, ui, body); });
+            ImGui::SameLine();
+            column("##body_right", 0.0f, [&] {
+                if (ui.fleet.found_armed)
+                    draw_lander_price(w, reg, ui, body);
+                else
+                    draw_selection_facts(w, reg, report, ui, kind);
+            });
+            return;
+        }
+    }
+
     // ── Action (left, dominant) │ Facts (right, muted) ──
     const float content_w = bar_w;
     const float action_w  = (content_w - style.ItemSpacing.x) * 0.58f;
@@ -7558,7 +7628,7 @@ std::string candidate_effect_line(const recipe_registry& reg, building_type type
                           static_cast<double>(reg.logistics_nodes().hub_discount * 100.0f));
             return buf;
         case building_type::launchpad:
-            return "Launches convoys into space";
+            return "Launches rockets and spacecraft";
         case building_type::military_base:
             return "Musters units";
         case building_type::airbase:

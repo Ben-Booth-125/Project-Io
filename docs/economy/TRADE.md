@@ -2,13 +2,13 @@
 
 > **Settles:** how goods move from one market to another · the Planetary Marketplace and the
 > trade points it makes · trade capacity per resource · what a trade is, who sets it, and what it
-> earns · auto and reserved trade.
+> earns · auto and reserved trade · trade between bodies by rocket.
 > **Not here:** the shelf a trade buys from and sells onto, and its prices (MARKETS) · the
 > network a shipment travels — traversal cost, travel time, Logistic Points, interdiction
 > (LOGISTICS) · the shipment in transit — the convoy, its lane and its arrival (SUPPLY).
 > **Confused with:** SUPPLY.md, LOGISTICS.md, MARKETS.md.
 
-**Trade is the only way goods move between markets (Ben, 2026-10-10).** A market's shelf holds
+**Trade is the only way goods move between markets (Ben, 2026-10-10).** On one body it spends trade points; between bodies it flies rockets. A market's shelf holds
 what is made, bought and sold there (`MARKETS.md` § The shelf economy); nothing crosses to
 another market except by a trade. The shape is borrowed from a reference grand strategy game's
 trade capacity — a building makes points, each resource moves so many units per point — and
@@ -81,9 +81,7 @@ with P trade points*. Each tick it ships up to `P × capacity(R)` units:
 A's price, less the haul. A trade that loses money still runs until its owner changes it; auto
 trade (below) does not choose one.
 
-**Between bodies** a trade rides the space lane: the trader must hold a staffed Launchpad on the
-source body, and each launch spends that pad's boost (`SPACE_ASSETS.md` § Boost; Ben,
-2026-11-14). The network prices and times the lane as it does any leg.
+**Between bodies** goods move by rocket, not by trade points (§ Trade between bodies: rockets).
 
 ### The trade value record
 
@@ -103,6 +101,100 @@ end, so the ledger reads the **last completed month**. **It is a report, never a
 simulation step reads it, so it moves no price, decision or digest. **It is not saved**: a loaded
 game reads zero until its first month completes, which the ledger says rather than showing a
 false zero.
+
+## Trade between bodies: rockets (Ben, 2026-12-15)
+
+**Trade points move goods within one body. Rockets move goods between bodies.** No trade point,
+Logistic Point or Marketplace takes part in a trade between bodies: it needs a **rocket** and
+**boost**, and it goes directly from one Launchpad to another. There is one space model and no
+abstract lane beside it.
+
+### The rocket is a good
+
+**A rocket is a made good** (`rockets`, the Rocket Works; `PRODUCTION.md`, `RESOURCES.md`). It is
+priced, listed, traded within a body and spoiled like any good. It is never designed and never a
+space unit.
+
+**A Launchpad stores rockets and asks for more.** Each pad holds rockets up to a storage cap (data)
+and bids on its own market's shelf for the room it has left. That standing want is what calls Rocket
+Works forth. A pad with no room, no staff or no Rocketry bids for none.
+
+**A share of the rocket wears out each flight.** A rocket leaves the pad whole and comes back as one
+rocket less its wear, so regular trade keeps buying them. A pad needs one whole rocket to launch.
+Technology lowers the wear.
+
+**Every other launch uses one rocket up.** A satellite, rover, station module or core, crewed mission,
+Lander, or a space unit raised at a pad takes one whole rocket from that pad, beside its boost, and
+does not bring it back.
+
+**A nation tops its rocket makers up to break even, automatically.** In a month a Rocket Works runs
+at a loss while its nation's pads on that body still have room for rockets, the nation pays it the loss and no
+more: never a profit, and nothing once the pads are full. The building's card shows it as a row, and
+every forecast of a Rocket Works counts it. It is not a setting.
+
+### Weight
+
+**A rocket's load is limited by weight, and it may carry any mix of goods.** A unit's weight is its
+**haul weight**, the one table the Logistic Point bill already uses (`LOGISTICS.md`). A good with no
+haul weight (power, intelligence) never flies. The most a rocket lifts is its **payload**, raised by
+technology.
+
+### Boost
+
+**All the boost for a trip is spent at the pad it leaves** (`SPACE_ASSETS.md` § Boost): by the path's
+Δv, surface to surface, and the weight moved, the rocket's own and its cargo's. A round trip pays for
+both legs at the start; its return leg is paid for at a full payload, so the rocket can come home
+loaded.
+
+**Range** is the most Δv one fuelling may cover: the way out for a one-way trip, both ways for a round
+trip. So a body too far for a round trip may still be reached one way. Technology raises range and
+lowers the boost each flight costs.
+
+### The receiving pad's setting
+
+**Each Launchpad is set to "Round trip only" or "One way trip".** It governs the rockets that
+*arrive* there, and starts at **Round trip only**.
+
+- **Round trip only:** a rocket arrives with the boost to go home, and leaves again the day it lands.
+- **One way trip:** a rocket arrives with none. It joins that pad's market as a good, beside its
+  cargo, less its wear. The pad there may buy it, as any pad buys rockets, and launch it with boost of
+  its own making.
+
+### What flies
+
+**The pads are the doors.** Cargo is bought off the market the leaving pad stands in, and sold on the
+market the arriving pad stands in. Nothing crosses the ground of either body: goods reach a pad's
+market by trade on that body. Both pads must be **staffed** and **the same nation's**.
+
+**Standing orders load first.** The player may order *resource R from pad A to pad B, Q units a
+month*. An order flies whatever it loses, as a manual trade does.
+
+**The best-paying mix fills the rest.** Goods load in order of profit per unit of weight, each no
+further than the shelf holds and the far market can take before its price falls to what the unit
+cost. Cargo already flying there counts as taken.
+
+**A rocket with no order aboard launches when its whole trip pays:** the load's profit, plus what the
+return load would earn at today's prices, covers the boost at its replacement price and the rocket's
+wear, with the auto trade margin over.
+
+**The return does not wait to break even.** A round-trip rocket goes home at once, carrying whatever
+sells for more at home than it costs where it stands, up to its payload. If nothing does, it goes
+empty.
+
+**The paying mix never strips the nation's own bases.** Where a market feeds them, the mix leaves a
+year of their water and rations on its shelf, and a trip held back by this says so. A standing order
+may still take it, and another nation's rocket is not bound by it.
+
+### In flight
+
+A rocket in flight is a **flight**: it crosses the orbital graph node by node
+(`SPACE_ASSETS.md` § The orbital graph) and is drawn there. It is met as a space convoy is
+(`../military/SPACE_FLEETS.md` § Space convoys): a warship of a nation at war destroys it and its
+cargo, an escort at that node opens a battle and it waits, and a blockade of either body stops it
+launching or landing. A flight whose far pad is gone or unstaffed waits in that body's low orbit.
+
+**Rivals trade by the same rules**, with the same settings. Their standing orders carry only water and
+food rations, and only to their own bases (Ben, 2026-12-15; `../ai/AI_OPPONENT.md` § 11).
 
 ## Auto and reserved trade
 

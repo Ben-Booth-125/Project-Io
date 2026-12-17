@@ -7,7 +7,6 @@
 #include "orbital_graph.hpp"
 #include "space_battle.hpp"  // BL-1597: an engaged unit's move is a withdrawal
 #include "space_assets.hpp"    // space_home_body_of, k_space_quarters_to_loss_ceiling
-#include "space_convoy.hpp"     // BL-1596: run_space_convoy_day, prune_space_hauls
 #include "space_bombard.hpp"    // BL-1599: space_blockaded, prune_space_bombard_orders
 #include "space_tech_keys.hpp"
 #include "world.hpp"
@@ -97,7 +96,7 @@ bool in_transit(const space_unit& u) { return u.state == space_unit_state::in_tr
 /// Whether @p nation holds every key @p h and @p d need.
 bool keys_held(const world& w, entity_id nation, space_hull h, const space_design& d)
 {
-    if (!nation_has_mechanic(w, nation, k_hulls[static_cast<std::size_t>(h)].key))
+    if (space_hull_retired(h) || !nation_has_mechanic(w, nation, k_hulls[static_cast<std::size_t>(h)].key))
         return false;
     for (std::size_t s = 0; s < space_unit_slot_count; ++s)
     {
@@ -259,6 +258,12 @@ space_unit_op raise_at(world& w, const space_unit_params& p, entity_id nation, s
         op.result = space_unit_result::rejected_boost_short;
         return op;
     }
+    // BL-1922 (TRADE.md § The rocket is a good): a raise at a pad uses one whole rocket up.
+    if (pad != null_entity && !rocket_pad_has_rocket(w, pad))
+    {
+        op.result = space_unit_result::rejected_no_rocket;
+        return op;
+    }
     nation_component& nc = w.nations.at(nation);
     if (!(nc.treasury >= q.credits))
     {
@@ -275,6 +280,8 @@ space_unit_op raise_at(world& w, const space_unit_params& p, entity_id nation, s
     take_lot(w, nation, market, lot, q.credits);
     if (climb_boost > 0.0f)
         space_spend_boost(w, pad, climb_boost); // checked above
+    if (pad != null_entity)
+        rocket_pad_take(w, pad); // checked above; it does not come back
     nc.astronauts -= st.crew;
     space_unit u;
     u.id          = w.create_entity();
@@ -319,6 +326,8 @@ space_unit_result raise_gate(const world& w, entity_id nation, space_hull h)
         return space_unit_result::rejected_invalid;
     if (w.nations.find(nation) == w.nations.end())
         return space_unit_result::rejected_unknown_nation;
+    if (space_hull_retired(h))
+        return space_unit_result::rejected_retired;
     const space_design* d = space_unit_design_of(w, nation, h);
     if (d == nullptr || !evaluate_space_design(h, *d).valid)
         return space_unit_result::rejected_no_design;
@@ -488,6 +497,8 @@ space_unit_result set_space_unit_design(world& w, entity_id nation, space_hull h
         return space_unit_result::rejected_invalid;
     if (w.nations.find(nation) == w.nations.end())
         return space_unit_result::rejected_unknown_nation;
+    if (space_hull_retired(h))
+        return space_unit_result::rejected_retired;
     if (!evaluate_space_design(h, d).valid)
         return space_unit_result::rejected_invalid;
     if (!keys_held(w, nation, h, d))
@@ -1055,9 +1066,6 @@ void run_space_unit_day(world& w, const space_unit_params& p, const station_para
         u.hull_points = std::min(max_hp, u.hull_points + add);
         r.repaired += add;
     }
-    // BL-1596 (SPACE_FLEETS.md § Space convoys): the convoys fly on the same day, after
-    // the arrivals above; an empty store does nothing.
-    run_space_convoy_day(w, p, stp, &r.convoy);
     run_space_raise_day(w, r); // BL-1828: after the day's flying, so a hull joins at rest
     if (out != nullptr)
         *out = r;
@@ -1106,9 +1114,7 @@ void run_space_unit_quarter(world& w, const space_unit_params& p, const station_
         ++it;
     }
 
-    // BL-1596: a hauler lost above takes its cargo (and any trade riding it) with it.
-    prune_space_hauls(w);
-    prune_space_bombard_orders(w); // BL-1599: and its standing bombard order
+    prune_space_bombard_orders(w); // BL-1599: a lost unit takes its standing bombard order with it
 
     // 2. Depot stock: a station gone takes its stock with it.
     for (auto it = w.station_depot_stock.begin(); it != w.station_depot_stock.end();)

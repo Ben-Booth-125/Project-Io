@@ -2,63 +2,67 @@
 
 #include "components.hpp" // resource_type
 #include "entity.hpp"
+#include "rocket_trade.hpp" // rocket_flight: a Lander in flight
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <vector>
 
 struct world;
 class recipe_registry;
 
 // ---------------------------------------------------------------------------
-// Off-world bases (BL-1601) — docs/politics/NATIONS.md § Off-world bases;
-// docs/military/SPACE_FLEETS.md (the Lander); docs/ui/DISCOVERY.md § Mapping,
-// then prospecting; docs/generation/PROVINCES.md; docs/economy/POPULATION.md.
+// Off-world bases (BL-1601) and the Lander that founds them (BL-1924) —
+// docs/politics/NATIONS.md § Off-world bases; docs/military/SPACE_FLEETS.md § Space
+// convoys; docs/ui/DISCOVERY.md § Mapping, then prospecting;
+// docs/generation/PROVINCES.md; docs/economy/POPULATION.md.
 // ---------------------------------------------------------------------------
-// A BASE IS A CAPITAL ON ANOTHER BODY. A nation founds one by landing COLONISTS
-// and a BASE KIT on a mapped tile of another body's surface.
+// A BASE IS A CAPITAL ON ANOTHER BODY, and a LANDER founds it. A Lander is a MISSION:
+// one `rocket_flight` of kind lander (rocket_trade.hpp), not a trade, not a space unit.
 //
-// COLONISTS. Population drawn from one of the nation's home population centres
-// and carried in a Lander's passenger berths (`embark_colonists`). A colonist is
-// counted in the unit population is counted in — a thousand heads — so one berth
-// carries one thousand (STAND-IN: the berth's head count is not authored by any
-// doc; see `offworld_base_params::min_colonists`). They board a nation's Lander
-// standing at its home body (idle in its low orbit, or landed on its surface)
-// where the nation holds a staffed Launchpad, out of the most populous of its
-// centres there. Held per unit in `world::space_colonists`; a lost unit loses
-// them (pruned at the quarter and never written by the save).
+// THE QUOTE (`quote_lander`, pure) prices one mission from a Launchpad to a tile:
+// every cost, what is held of each, and the one reason it is refused.
+// THE VERB (`launch_lander`) executes that quote, or writes nothing. Refused unless
+//   - the nation holds `base_founding` (space_tech_keys.hpp), and its bases plus its
+//     Landers in flight are fewer than its base limit (BL-1817);
+//   - the tile is free land on a gridded body other than the star and the home worlds,
+//     MAPPED and in a FULLY PROSPECTED province no nation holds (the ground
+//     `offworld_base_candidates` lists), with no other Lander of the nation bound there;
+//   - the pad is the nation's, running, on another body, and that body is not
+//     blockaded for it; and the path's Δv, one way, is inside the rocket's range;
+//   - the goods stand on the pad's market shelf: a Launchpad's own construction
+//     basket and the starter goods (`offworld_base_params::starter`); the pad holds a
+//     whole rocket and the boost (`rocket_leg_boost` at `lander_weight`); the treasury
+//     holds the goods at the posted price and the Launchpad's flat build credits; and
+//     a centre of the nation on the pad's body can spare the colonists.
 //
-// THE BASE KIT. A held cargo of `kit_res` aboard the nation's landed Landers at
-// the target body's surface (space_convoy.hpp's hand-loaded haul), at least
-// `kit_qty` in all. A passenger bay holds no cargo, so a founding reads every
-// Lander of the nation landed there: one may carry the colonists, another the kit.
+// COLONISTS are counted in thousands of heads, as a centre's population is.
+// `lander_colonists` is how many a mission carries: the heads whose labour
+// (`centre_labour_units`) covers a Launchpad's staffing. They leave the most populous
+// of the nation's centres on the pad's body, which keeps at least a thousand.
 //
-// FOUNDING (`found_offworld_base`) — refused WHOLE, nothing written, unless:
-// the nation holds `base_founding` (space_tech_keys.hpp); it holds fewer bases in all
-// than its limit (BL-1817: 2, +1 per held node raising it; `offworld_base_limit`); the tile is LAND on a
-// gridded body other than the star and the nation's home body; the nation has
-// MAPPED it (`survey_tile_mapped`); its province is FULLY PROSPECTED by the nation
-// (BL-1798 (prospecting rework): "founding a permanent base happens after the
-// prospecting stage"; `survey_tile_id_prospected`); nobody owns it, no centre or
-// building stands on it, and no nation holds its province; and the nation's landed
-// Landers there carry at least `min_colonists` colonists and `kit_qty` of the kit.
-// The CANDIDATES (`offworld_base_candidates`) are one site per province that
-// passes the ground checks. Then:
-//   1. A body with no provinces is PARTITIONED by the generation rule for a body
-//      with no centres (`partition_body_if_unpartitioned`, province.hpp). Prospecting
-//      partitions such a body first (survey_system.hpp), and every gridded body of a
-//      generated world was partitioned at generation, so this finds provinces
-//      already drawn and does nothing; it stays as the guard.
+// THE LANDING (`land_rocket_lander`, rocket_trade.hpp; the flight day calls it when the
+// flight reaches the body's surface). On the chosen tile, or, when that ground was taken
+// on the way, at the site of the nearest province that still qualifies; with none the
+// flight is lost with all aboard. Then:
+//   1. A body with no provinces is PARTITIONED (`partition_body_if_unpartitioned`).
+//      Prospecting partitions such a body first, so this is the guard.
 //   2. The base CLAIMS ITS PROVINCE: every unowned tile of it becomes the nation's
 //      (`world::set_tile_nation`, the nation's tile list and deposit profile as
 //      `cede_provinces` moves them), and the nation holds the province.
-//   3. A POPULATION CENTRE is founded on the tile with every colonist landed there
+//   3. A POPULATION CENTRE is founded on the tile with every colonist aboard
 //      (scale 1, the tile's habitability), named after its body.
 //   4. The body's MARKET: `maybe_spawn_market` founds one centred on the tile when
-//      the body has none (the same off-world emergence a completed building
-//      triggers); a body that has one already routes the base to it.
-//   5. The colonists and the kit are spent (lowest unit id first); the Landers
-//      stay landed, empty. A `world::offworld_bases` record keyed by the centre.
+//      the body has none; a body that has one already routes the base to it.
+//   5. A Track on the base's tile, and a `world::offworld_bases` record keyed by the
+//      centre.
+//   6. The starter goods go on that market's shelf, and the LAUNCHPAD stands, complete
+//      and staffed, at Round trip only: through the ordinary build door, on the base's
+//      tile or the nearest tile of the province that door admits. A nation already
+//      holding a pad on that body may stand no second (SPACE_ASSETS.md § Launching), so
+//      its parts go on the shelf instead.
 // From then on nothing about the base is special: the nation builds on its own
 // ground there, its market clears, its logistics route — the ordinary systems.
 //
@@ -83,8 +87,10 @@ class recipe_registry;
 // DETERMINISM: std::map stores walked ascending; integer head counts; the lot
 // is float arithmetic over static inputs. No RNG, no clock.
 //
-// SAVED: world::offworld_bases and world::space_colonists — the BL-1601 trailing
-// section (world_save.hpp). Folded into state_hash when either is non-empty.
+// SAVED: world::offworld_bases — the BL-1601 trailing section (world_save.hpp), hashed
+// when non-empty; a Lander in flight is a `world::rocket_flights` row (v122). Streams
+// older than v122 also hold colonists aboard units, and Hauler and Lander designs, units
+// and raise orders: `retire_carrier_hulls` converts them on load.
 // ---------------------------------------------------------------------------
 
 /// One base: the centre it is keyed by names its tile, the tile its body and its
@@ -105,12 +111,34 @@ struct offworld_base
 inline constexpr int32_t k_offworld_loss_carry_max   = 1000;
 inline constexpr int32_t k_offworld_loss_floor_milli = 334; // a third of a head: 3 months >= 1 head
 
+/// One good a Lander carries.
+struct lander_good
+{
+    resource_type resource = resource_type::water;
+    float         qty      = 0.0f;
+};
+
 /// The dials. First cut, in-band; not a Lua key yet.
 struct offworld_base_params
 {
-    int32_t       min_colonists = 2;                      ///< Thousands of heads a founding needs.
-    resource_type kit_res       = resource_type::machinery; ///< The base kit's good.
-    float         kit_qty       = 20.0f;                  ///< Of it, aboard the landed Landers.
+    /// BL-1924: the fewest colonists (thousands) a Lander carries; `lander_colonists`
+    /// raises it to what staffs a Launchpad.
+    int32_t       min_colonists = 1;
+    /// BL-1924: the starter goods, beside the Launchpad's parts. Water and rations are
+    /// six months of life support for ten thousand colonists on an airless body (a third
+    /// of a unit per thousand a month); the machinery and propellant are the base's first
+    /// upkeep and its pad's first boost.
+    std::array<lander_good, 4> starter{{
+        { resource_type::water,        20.0f },
+        { resource_type::food_rations, 20.0f },
+        { resource_type::machinery,    10.0f },
+        { resource_type::propellant,   10.0f },
+    }};
+    /// BL-1924: the weight a Lander moves beside the rocket's own. A figure of its own,
+    /// above a cargo rocket's payload (`rocket_params::payload`): that payload is what a
+    /// rocket lifts and still brings itself home with, and a Lander never comes home. It
+    /// covers the goods, the colonists and the descent stage, and is paid for in boost.
+    float         lander_weight = 100.0f;
     float         water_per_k   = 1.0f / 3.0f;            ///< Water per thousand a tick (a month; a quarter 1.0, BL-1642) at habitability 0.
     float         food_per_k    = 1.0f / 3.0f;            ///< Food rations per thousand a tick (a month; a quarter 1.0) at habitability 0.
     float         shrink_share  = 0.0914397f;             ///< Of its people a base loses an unfed tick: 1 - 0.75^(1/3), the quarter's 0.25 a month (BL-1642).
@@ -129,20 +157,31 @@ enum class offworld_base_result : uint8_t
     rejected_tech_locked,    ///< `base_founding` is not held.
     rejected_unmapped,       ///< The nation has not mapped the tile.
     rejected_claimed,        ///< The tile or its province is held, or a centre or building stands on it.
-    rejected_no_colonists,   ///< Fewer than `min_colonists` aboard the nation's Landers landed there.
-    rejected_no_kit,         ///< Less than `kit_qty` of the kit aboard them.
-    // embark_colonists:
-    rejected_unknown_unit,
-    rejected_not_owner,
-    rejected_not_lander,     ///< Not a Lander, or no passenger berths.
-    rejected_wrong_node,     ///< Not idle in its home body's low orbit or landed on it.
-    rejected_no_pad,         ///< No staffed Launchpad of the nation on its home body.
-    rejected_no_berths,      ///< The count does not fit the free berths.
-    rejected_no_people,      ///< No centre of the nation there could spare them.
-    // found_offworld_base (BL-1798), appended so no earlier value moves:
+    rejected_no_colonists,   ///< RETIRED with the landed colonists (BL-1924); never returned.
+    rejected_no_kit,         ///< RETIRED with the base kit; never returned.
+    rejected_unknown_unit,   ///< RETIRED with `embark_colonists`, as the four below marked so.
+    rejected_not_owner,      ///< RETIRED.
+    rejected_not_lander,     ///< RETIRED.
+    rejected_wrong_node,     ///< RETIRED.
+    rejected_no_pad,         ///< The pad is not a running Launchpad of the nation's.
+    rejected_no_berths,      ///< RETIRED.
+    rejected_no_people,      ///< No centre of the nation on the pad's body can spare the colonists.
+    // BL-1798, appended so no earlier value moves:
     rejected_unprospected,   ///< The tile's province is not fully prospected by the nation.
-    // found_offworld_base (BL-1817), appended:
-    rejected_base_limit,     ///< The nation already holds `offworld_base_limit` bases.
+    // BL-1817, appended:
+    rejected_base_limit,     ///< Bases held and Landers in flight already reach `offworld_base_limit`.
+    // BL-1924 (the Lander mission), appended:
+    rejected_retired,        ///< `found_base` / `embark_colonists`: retired verbs, always refused.
+    rejected_in_flight,      ///< A Lander of the nation is already flying to that province.
+    rejected_same_body,      ///< The pad stands on the body the tile is on.
+    rejected_blockaded,      ///< The pad's body is blockaded for the nation.
+    rejected_no_route,       ///< No path from the pad's surface to the tile's.
+    rejected_range,          ///< The path's Δv, one way, is past the rocket's range.
+    rejected_no_market,      ///< The pad routes to no market to buy from.
+    rejected_goods_short,    ///< The shelf cannot fill every good whole at a fair price.
+    rejected_no_rocket,      ///< The pad holds no whole rocket.
+    rejected_boost_short,    ///< The pad holds too little boost.
+    rejected_treasury,       ///< The treasury cannot pay the credits.
 };
 
 /// What a founding did.
@@ -165,7 +204,7 @@ struct offworld_base_op
 /// by no nation, with at least one free land tile (nobody's, no centre or building
 /// on it). Its site is the most habitable such tile, ties to the lower row, then
 /// column. Ascending province id. Empty on the home body, the star, or a body the
-/// nation has prospected nothing of. A pure read: the Found base list, the Planetary
+/// nation has prospected nothing of. A pure read: the Lander's landing, the Planetary
 /// canvas's candidate draw and the Space ledger's Prospecting view all ask it.
 struct offworld_base_site
 {
@@ -185,20 +224,80 @@ int offworld_base_count(const world& w, entity_id nation);
 /// held node's `offworld_base_limit` modifier (`nation_scalar`, op add). Never below 0.
 int offworld_base_limit(const world& w, entity_id nation, const offworld_base_params& p = {});
 
-/// BL-1817: may @p nation found one more base - is its count below its limit? The
-/// founding verb refuses with `rejected_base_limit` otherwise; the Found base press
-/// and the rival scorer's site filter read this same answer.
+/// BL-1817: may @p nation launch one more Lander - are its bases and its Landers in
+/// flight together below its limit? The verb refuses with `rejected_base_limit` otherwise.
 bool offworld_base_under_limit(const world& w, entity_id nation, const offworld_base_params& p = {});
 
-/// The colonists aboard @p unit (0 when none).
-int32_t space_unit_colonists(const world& w, entity_id unit);
+/// BL-1924: the colonists (thousands) one Lander carries: the fewest heads whose labour
+/// covers a Launchpad's staffing (economy_system.hpp's `centre_labour_units` against
+/// construction.hpp's `construction_initial_workforce`), at least `p.min_colonists`.
+int32_t lander_colonists(const offworld_base_params& p = {});
 
-/// THE EMBARK VERB (see the header). Refused whole. @p count thousands of heads.
-offworld_base_result embark_colonists(world& w, entity_id nation, entity_id unit, int32_t count);
+/// BL-1924: the Landers of @p nation in flight. Each holds a place under its base limit.
+int landers_in_flight(const world& w, entity_id nation);
 
-/// THE FOUNDING VERB (see the header). Refused whole, nothing written.
-offworld_base_op found_offworld_base(world& w, const recipe_registry& reg, const offworld_base_params& p,
-                                     entity_id nation, entity_id tile);
+/// One good of a Lander's lot, as the quote reads the pad's shelf.
+struct lander_quote_good
+{
+    resource_type resource = resource_type::water;
+    float need  = 0.0f;
+    float held  = 0.0f;   ///< On the shelf now.
+    float price = 0.0f;   ///< Posted there.
+    bool  ok    = false;  ///< The shelf fills it whole, under the fair-price ceiling.
+};
+
+/// BL-1924: a Lander mission, priced (see the header). Every figure that can be read is
+/// filled whatever `result` says, so a surface can show the costs beside the refusal.
+struct lander_quote
+{
+    offworld_base_result result = offworld_base_result::rejected_invalid;
+    entity_id nation = null_entity, pad = null_entity, tile = null_entity;
+    entity_id from_body = null_entity, to_body = null_entity;
+    uint32_t  province = 0;
+    entity_id market   = null_entity;         ///< The shelf the goods come off.
+    std::vector<lander_quote_good> goods;     ///< Ascending resource: the Launchpad's parts and the starter goods, summed.
+    float     goods_credits = 0.0f;           ///< The goods at the posted price.
+    float     pad_credits   = 0.0f;           ///< The Launchpad's flat build credits.
+    float     credits       = 0.0f;           ///< The two together: what the treasury pays.
+    float     treasury      = 0.0f;
+    float     rockets_held  = 0.0f;           ///< On the pad; one is needed.
+    float     boost = 0.0f, boost_held = 0.0f;
+    float     dv = 0.0f, range = 0.0f;        ///< The path one way, and the rocket's range.
+    float     days = 0.0f;                    ///< The path's travel days.
+    int32_t   colonists = 0;                  ///< Thousands.
+    entity_id colonist_centre = null_entity;  ///< The centre they leave.
+    int       bases = 0, in_flight = 0, base_limit = 0;
+    bool      stands_pad = false;             ///< False: the nation holds a pad there already, so the parts land as goods.
+    bool ok() const { return result == offworld_base_result::ok; }
+};
+lander_quote quote_lander(const world& w, const recipe_registry& reg, entity_id nation, entity_id pad,
+                          entity_id tile, const offworld_base_params& p = {});
+
+/// What a launch did.
+struct lander_launch
+{
+    lander_quote quote;      ///< `quote.result` is the verb's.
+    uint32_t     flight = 0; ///< The `world::rocket_flights` id; 0 when refused.
+};
+
+/// BL-1924, THE LAUNCH VERB: execute `quote_lander`, or write nothing. The flight stands
+/// at its body's surface node with `hop_days` 0; the flight day moves it.
+lander_launch launch_lander(world& w, const recipe_registry& reg, entity_id nation, entity_id pad,
+                            entity_id tile, const offworld_base_params& p = {});
+
+/// Found a base of @p nation on @p tile with @p colonists thousand people: steps 1 to 5 of
+/// the landing (see the header), the part of it that is only the base. NOT A VERB: it takes
+/// nothing from anybody, and the colonists are the caller's to have moved. Refused whole,
+/// nothing written: a count below 1, an unknown nation, or ground that does not qualify.
+offworld_base_op found_offworld_base(world& w, const recipe_registry& reg, entity_id nation, entity_id tile,
+                                     int32_t colonists);
+
+/// BL-1924, THE OLD STREAM'S CONVERSION (world_save.cpp, streams older than v122): the
+/// Hauler and Lander hulls are retired. @p colonists (unit id -> thousands aboard) go back
+/// to their nation's most populous home centre; the crews of those hulls, flying or under
+/// construction, rejoin the astronaut pool (the save's reader has already set their cargo
+/// down); their designs, labels, units and raise orders are dropped.
+void retire_carrier_hulls(world& w, const std::map<entity_id, int32_t>& colonists);
 
 /// The base's owner (its tile's nation), body and tile; null for an unknown centre.
 entity_id offworld_base_tile(const world& w, entity_id centre);
@@ -229,6 +328,17 @@ struct offworld_base_quarter_report
     float water_bought = 0.0f, food_bought = 0.0f, spent = 0.0f;
 };
 
+/// BL-1929: the life support @p centre needs this month - the water and the food rations, every
+/// other good 0; nothing for an unknown or razed base, or on ground that gives full habitability.
+/// Pure; the month below buys exactly this lot.
+std::array<float, resource_count> offworld_base_life_support(const world& w, entity_id centre,
+                                                             const offworld_base_params& p = {});
+
+/// BL-1929: what the bases fed off @p market need a month: @p nation's, or every nation's for
+/// null. Pure.
+std::array<float, resource_count> offworld_life_support_at(const world& w, entity_id nation, entity_id market,
+                                                           const offworld_base_params& p = {});
+
 /// THE QUARTER (see the header). Empty stores do nothing at all.
 void run_offworld_base_quarter(world& w, const offworld_base_params& p,
                                offworld_base_quarter_report* out = nullptr);
@@ -236,4 +346,4 @@ void run_offworld_base_quarter(world& w, const offworld_base_params& p,
 /// Ceilings the save reader holds the stream to.
 inline constexpr std::size_t k_offworld_bases_max    = 1u << 16;
 inline constexpr int32_t     k_offworld_unfed_max    = 1 << 20;
-inline constexpr int32_t     k_space_colonists_max   = 1 << 16;
+inline constexpr int32_t     k_space_colonists_max   = 1 << 16; ///< `embark_colonists`' field range.

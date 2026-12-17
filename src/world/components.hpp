@@ -93,7 +93,7 @@ enum class resource_type : uint8_t
     // IT IS NOT FREE ANY MORE: BL-107 landed 2026-08-22 (world_save.cpp, magic
     // + `world_save_version`), so from then on a new resource_type value is a
     // save-format break and needs a version bump + migration.
-    propellant            = 26, ///< Launch propellant; consumed per space-mode convoy dispatch.
+    propellant            = 26, ///< Launch propellant; a Launchpad makes boost from it, a space unit's tank holds it.
     // --- Tier 2/3: processing chain roster (BL-340, 2026-08-11) ---
     //
     // Closes the minable-but-unsellable asymmetry on silica/copper_ore/
@@ -321,15 +321,22 @@ enum class resource_type : uint8_t
     // stream is read `k_resource_count_pre_antimatter` wide, this zero.
     antimatter             = 65, ///< Antimatter Works, from fusion cells (placeholder, locked).
 
+    // --- Rockets (BL-1920; Ben, 2026-12-15; TRADE.md § Trade between bodies: rockets) ---
+    //
+    // PRODUCED by the Rocket Works; CONSUMED by every Launchpad with room in its store, and
+    // through it by every launch. world_save_version bumped 121 -> 122: a v116..v121 stream is
+    // read `k_resource_count_pre_rockets` wide, this zero.
+    rockets                = 66, ///< Rocket Works. Stored at Launchpads; carries cargo between bodies.
+
     // --- Engines and automobiles (BL-1867; Ben, 2026-12-11) ---
     //
     // The industrial band's machine good, drawn by Mechanised extraction sites and by the
     // Automobile Works, and the car the top stratum buys (RESOURCES.md § Engines and
-    // automobiles). world_save_version bumped to 122: a v120 stream is read
+    // automobiles). world_save_version bumped to 123: a v122 stream is read
     // `k_resource_count_pre_engines` wide, these two zero.
-    engines                = 66, ///< Engine Works, from steel + machinery + refined copper.
-    automobiles            = 67, ///< Automobile Works, from engines + steel + computers.
-    count                  = 68
+    engines                = 67, ///< Engine Works, from steel + machinery + refined copper.
+    automobiles            = 68, ///< Automobile Works, from engines + steel + computers.
+    count                  = 69
 };
 
 static constexpr std::size_t resource_count = static_cast<std::size_t>(resource_type::count);
@@ -359,8 +366,10 @@ static constexpr std::size_t k_resource_count_pre_late_chain = 59;
 /// BL-1894: the roster's width before antimatter was appended (v115 streams).
 static constexpr std::size_t k_resource_count_pre_antimatter = 65;
 
-/// BL-1867: the roster's width before engines and automobiles were appended (v120 streams).
-static constexpr std::size_t k_resource_count_pre_engines = 66;
+/// BL-1920: the roster's width before rockets was appended (v116..v121 streams).
+static constexpr std::size_t k_resource_count_pre_rockets = 66;
+/// BL-1867: the roster's width before engines and automobiles were appended (v122 streams).
+static constexpr std::size_t k_resource_count_pre_engines = 67;
 
 // ===========================================================================
 // BL-762 — where a resource CAME FROM
@@ -487,6 +496,7 @@ constexpr resource_origin resource_origin_of(resource_type r)
         case resource_type::quantum_processors:
         case resource_type::fusion_cells:
         case resource_type::antimatter:
+        case resource_type::rockets:
         case resource_type::engines:
         case resource_type::automobiles:
             return resource_origin::manufactured;
@@ -1284,6 +1294,15 @@ struct building_component
     /// other building type. world_save_version 96 (its own trailing section).
     float boost = 0.0f;
 
+    /// BL-1920 (TRADE.md § Trade between bodies: rockets): the rockets a Launchpad
+    /// stores, whole and worn shares. A launch needs a whole one. 0 on every other
+    /// type. SERIALISED with the two below (v122), hashed only when off the defaults.
+    float rockets = 0.0f;
+    /// The pad's arrival setting: false "Round trip only", true "One way trip".
+    bool one_way_arrivals = false;
+    /// The pad's boost production method (SPACE_ASSETS.md § Boost); 0 is the first.
+    uint8_t boost_method = 0;
+
     // --- Construction is measured in DAYS (Ben, 2026-10-24; PRODUCTION.md
     // § Construction is measured in days). A building can finish between quarters.
     // `ticks_remaining` stays the "still building" gate every pass reads, kept equal
@@ -1902,8 +1921,10 @@ inline bool construction_admits(const market_component& m, std::size_t r, float 
 /// are space's to supply (RESOURCES.md, the era split). Water imports: the ground
 /// mines it too. Not bought
 /// from any market: the money leaves the world and no exchange is recorded.
+/// THE SHELF'S HALF OF THE RULE ONLY. A body also imports only what some building on it
+/// makes (BL-1921), so a draw asks `shelf_imports` (import_rule.hpp), never this.
 inline constexpr float k_import_quantity_mult = 1.5f;
-inline bool shelf_imports(const market_component& m, std::size_t r)
+inline bool shelf_may_import(const market_component& m, std::size_t r)
 {
     return !(m.inventory[r] > 0.0f) && m.base_price[r] > 0.0f
         && r != static_cast<std::size_t>(resource_type::power)

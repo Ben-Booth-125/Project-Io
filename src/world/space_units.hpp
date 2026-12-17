@@ -71,7 +71,7 @@ struct world;
 // or decommissioned, the station gone or not its owner's) DROPS it with its crew
 // returned to the pool, as a dropped land muster refunds its men; a pad raise whose
 // body is blockaded for its owner on the day it would join WAITS, built, until the
-// orbit opens. The instant verbs stay the primitive a trade Hauler is readied by.
+// orbit opens.
 //
 // REFUELLING (`refuel_space_unit`): docked at a station with a working Fuel depot,
 // from the station's depot stock (already paid for; free to draw, as much as it
@@ -90,7 +90,7 @@ struct world;
 // erased from the store, its crew with it. A paid quarter clears the count.
 //
 // BATTLES are space_battle.hpp's (BL-1597); a move ordered for an engaged unit
-// is recorded there as a withdrawal. Cargo and convoys are space_convoy.hpp's (BL-1596).
+// is recorded there as a withdrawal. Cargo between bodies flies by rocket (rocket_flights.hpp).
 //
 // DEBRIS is debris.hpp's (BL-1598): its day step reads `arrivals` below.
 // BLOCKADE AND BOMBARDMENT are space_bombard.hpp's (BL-1599): a launch at a pad and a refuel
@@ -122,6 +122,18 @@ enum class space_hull : uint8_t
     cruiser = 4,
 };
 inline constexpr std::size_t space_hull_count = 5;
+
+/// BL-1924 (SPACE_FLEETS.md § Space convoys; NATIONS.md § Off-world bases): cargo and
+/// colonists cross between bodies aboard rockets, so the Hauler and the Lander are RETIRED
+/// hulls. The values stay, so an old stream reads; no nation may design or raise one
+/// (`rejected_retired`), no list of buildable hulls offers one, and an old stream's are
+/// dropped on load (`retire_carrier_hulls`, offworld_base.hpp).
+inline constexpr bool space_hull_retired(space_hull h)
+{
+    return h == space_hull::hauler || h == space_hull::lander;
+}
+/// The hulls a nation may design and raise.
+inline constexpr std::size_t space_hulls_buildable = space_hull_count - 2;
 
 /// The slot kinds. A design holds one item id per kind; a kind the hull lacks
 /// holds `k_no_space_item`. Append-only (saved).
@@ -182,7 +194,7 @@ struct space_unit
     int32_t          days_remaining = 0;  ///< In transit: >= 1. Otherwise 0.
     entity_id        station = null_entity; ///< Docked: the station. Otherwise null.
     float            propellant  = 0.0f;  ///< Good units aboard, in [0, tank].
-    float            cargo       = 0.0f;  ///< Mass units carried, in [0, cargo cap]; its good is the unit's `space_haul` (space_convoy.hpp).
+    float            cargo       = 0.0f;  ///< Mass units carried, in [0, cargo cap]; inert mass.
     float            hull_points = 0.0f;  ///< In (0, max].
     int32_t          crew        = 0;     ///< Astronauts aboard.
     float            upkeep      = 0.0f;  ///< Credits a tick (a month), fixed at raise.
@@ -309,6 +321,10 @@ enum class space_unit_result : uint8_t
     rejected_boost_short,       ///< The pad holds too little boost for the climb.
     // BL-1812 (refuel fleet message), appended:
     rejected_tank_full,         ///< Refuel: the tank is already full; nothing to draw, nothing written.
+    // BL-1922 (rockets), appended:
+    rejected_no_rocket,         ///< A raise at a pad: the pad holds no whole rocket (TRADE.md § The rocket is a good).
+    // BL-1924, appended:
+    rejected_retired,           ///< The hull is retired (`space_hull_retired`): never designed or raised.
 };
 
 /// What a raise, a move or a refuel did.
@@ -330,7 +346,7 @@ struct space_unit_op
     bool      withdrawing = false;
 };
 
-/// THE DESIGN VERB. Rejected whole: unknown nation, hull out of range, a design
+/// THE DESIGN VERB. Rejected whole: unknown nation, hull out of range or retired, a design
 /// the hull cannot hold (`evaluate_space_design(...).valid` false), or any key not held.
 space_unit_result set_space_unit_design(world& w, entity_id nation, space_hull h, const space_design& d);
 
@@ -438,14 +454,6 @@ float space_unit_firepower(const space_unit& u);
 float space_unit_armour(const space_unit& u);
 float space_unit_max_hull_points(const space_unit& u);
 
-/// What one convoy day did (BL-1596, space_convoy.hpp) — reported, never stored.
-struct space_convoy_day_report
-{
-    int   departed = 0, unloaded = 0, home = 0, lost = 0, stopped = 0, stranded = 0, waiting = 0;
-    float cargo_lost = 0.0f;
-    int   battles = 0; ///< BL-1599: battles an escorted Hauler's meeting opened.
-};
-
 /// What one day did — reported, never stored.
 struct space_unit_day_report
 {
@@ -454,7 +462,6 @@ struct space_unit_day_report
     /// BL-1598: each unit that arrived today and the node it left, ascending unit id
     /// (the debris day charges the nodes its path passed through).
     std::vector<std::pair<entity_id, orbital_node>> arrivals;
-    space_convoy_day_report convoy; ///< BL-1596: the convoys' share of the day.
     int   joined  = 0; ///< BL-1828: hulls whose construction ended and joined the store.
     int   dropped = 0; ///< BL-1828: hulls under construction dropped with their site.
 };
@@ -484,7 +491,7 @@ struct space_unit_quarter_report
 void run_space_unit_quarter(world& w, const space_unit_params& p, const station_params& stp,
                             int econ_tick, space_unit_quarter_report* out = nullptr);
 
-// ---- BL-1596: the lot arithmetic's public faces, for the convoy seam (space_convoy.cpp).
+// ---- The lot arithmetic's public faces.
 
 /// Price @p lot whole off @p market's shelf under `p.reservation_mult`'s ceiling.
 /// False when any good cannot be filled whole; otherwise @p credits is its value.

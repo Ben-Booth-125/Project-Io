@@ -11,7 +11,8 @@
 //
 //   U1  DESIGN: refused without the hull's / an item's key (B); refused ill-formed
 //       (an empty slot the hull has, an item in a slot it lacks, a wrong-slot item);
-//       accepted for A. A refusal mutates nothing.
+//       accepted for A; a retired hull refused (BL-1924). A refusal mutates nothing.
+//       The Tug stands in every row a Hauler stood in: the hulls are near twins.
 //   U2  STATS: the design's mass, tank, Δv (rocket equation), cargo, crew,
 //       firepower, armour, hull points — printed, and Δv recomputed independently.
 //   U3  PAD RAISE (home): the unit appears idle at the home low orbit with a full
@@ -23,8 +24,8 @@
 //   U5  REFUSED WHOLE: no pad on the body, an unstaffed pad, a short shelf, a short
 //       treasury, no crew, a Cruiser at a pad, no design — hash, allocator, stores,
 //       shelves and treasury untouched.
-//   U6  LADEN: an empty hauler can pay the path to the far planet's low orbit; a laden
-//       one (a full hold staged — loading is a convoy's, owed) cannot, and the fleet
+//   U6  LADEN: an empty tug can pay the path to the far planet's low orbit; a laden
+//       one (forty of weight staged) cannot, and the fleet
 //       order with both is refused whole. Emptied, the fleet goes to the moon.
 //   U7  TRANSIT: the move takes ceil(path days) day steps; then idle at the
 //       destination; an in-transit unit cannot be ordered.
@@ -36,12 +37,12 @@
 //       another nation's station refuses.
 //   U11 SHIPYARD: a Cruiser is refused at a pad and raised at a working Shipyard —
 //       docked there, goods off the home shelf, crew drawn; no shipyard refuses.
-//   U12 LANDER: a lander lands at the moon's surface (landed); a hauler is refused a
+//   U12 LANDER: none is raised (BL-1924); a staged one lands at the moon's surface (landed); a tug is refused a
 //       surface; the lander flies back up paying the climb.
 //   U13 REPAIR: a docked unit regains repair_per_day a day, capped at max.
 //   U14 UPKEEP: paid whole each quarter; unpaid counts; lost at quarters_to_loss,
 //       crew with it; a paid quarter clears the count.
-//   U15 SEAM: the armed-unit list at a node holds frigates, not haulers.
+//   U15 SEAM: the armed-unit list at a node holds frigates, not tugs.
 //   U16 SAVE: round-trip (equal hash, byte-identical re-serialise); the v82 prefix of
 //       a unit-free world reads; the section's measured length; tampered tails refuse
 //       the stream whole.
@@ -174,6 +175,7 @@ entity_id add_pad(world& w, entity_id nation, entity_id tile, float staffed)
     b.workforce_assigned = staffed;
     b.ticks_remaining = 0;
     b.boost = 100000.0f; // BL-1637: banked, so a raise check is not also a boost check
+    b.rockets = 1000.0f; // BL-1922: rockets to spare, so this is not also a rocket check
     w.buildings.emplace(bid, b);
     w.nations.at(nation).state_assets.push_back(bid);
     return bid;
@@ -258,6 +260,11 @@ const space_design& hauler_d()
     static const space_design d = design_of({{sk::drive, "drive.chemical"}, {sk::tanks, "tanks.extended"}, {sk::bay, "bay.cargo"}});
     return d;
 }
+const space_design& tug_d()
+{
+    static const space_design d = design_of({{sk::drive, "drive.chemical"}, {sk::tanks, "tanks.extended"}, {sk::debris_arm, "arm.capture"}});
+    return d;
+}
 const space_design& lander_d()
 {
     static const space_design d = design_of({{sk::drive, "drive.chemical"}, {sk::tanks, "tanks.extended"}, {sk::bay, "bay.passenger"}});
@@ -276,6 +283,7 @@ const space_design& cruiser_d()
     return d;
 }
 #define k_hauler  hauler_d()
+#define k_tug     tug_d()
 #define k_lander  lander_d()
 #define k_frigate frigate_d()
 #define k_cruiser cruiser_d()
@@ -346,10 +354,10 @@ void programme(fixture& f, const space_unit_params& p)
 {
     world& w = f.w;
     const station_params stp{};
-    set_space_unit_design(w, f.a, space_hull::hauler, k_hauler);
+    set_space_unit_design(w, f.a, space_hull::tug, k_tug);
     set_space_unit_design(w, f.a, space_hull::cruiser, k_cruiser);
     const entity_id st = build_station(f, f.a, true, true);
-    const space_unit_op h = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
+    const space_unit_op h = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home);
     raise_space_unit_at_shipyard(w, p, stp, f.a, space_hull::cruiser, st);
     order_space_unit(w, p, f.a, h.unit, {f.moon, orbital_node_kind::low_orbit});
     days(w, p, 40);
@@ -390,17 +398,17 @@ int main()
     std::printf("--- U1 designs ---\n");
     {
         const snap s0 = take(f);
-        const space_unit_result rb = set_space_unit_design(w, f.b, space_hull::hauler, k_hauler);
-        space_design missing = k_hauler;
+        const space_unit_result rb = set_space_unit_design(w, f.b, space_hull::tug, k_tug);
+        space_design missing = k_tug;
         missing[static_cast<std::size_t>(sk::tanks)] = k_no_space_item;
-        space_design extra = k_hauler;
+        space_design extra = k_tug;
         extra[static_cast<std::size_t>(sk::armament)] = k_frigate[static_cast<std::size_t>(sk::armament)];
-        space_design wrong = k_hauler;
-        wrong[static_cast<std::size_t>(sk::drive)] = k_hauler[static_cast<std::size_t>(sk::tanks)];
-        const space_unit_result r1 = set_space_unit_design(w, f.a, space_hull::hauler, missing);
-        const space_unit_result r2 = set_space_unit_design(w, f.a, space_hull::hauler, extra);
-        const space_unit_result r3 = set_space_unit_design(w, f.a, space_hull::hauler, wrong);
-        const space_unit_result r4 = set_space_unit_design(w, f.a, static_cast<space_hull>(9), k_hauler);
+        space_design wrong = k_tug;
+        wrong[static_cast<std::size_t>(sk::drive)] = k_tug[static_cast<std::size_t>(sk::tanks)];
+        const space_unit_result r1 = set_space_unit_design(w, f.a, space_hull::tug, missing);
+        const space_unit_result r2 = set_space_unit_design(w, f.a, space_hull::tug, extra);
+        const space_unit_result r3 = set_space_unit_design(w, f.a, space_hull::tug, wrong);
+        const space_unit_result r4 = set_space_unit_design(w, f.a, static_cast<space_hull>(9), k_tug);
         check(rb == space_unit_result::rejected_tech_locked && r1 == space_unit_result::rejected_invalid
                   && r2 == space_unit_result::rejected_invalid && r3 == space_unit_result::rejected_invalid
                   && r4 == space_unit_result::rejected_invalid && same(s0, take(f))
@@ -410,21 +418,23 @@ int main()
         // A key held one by one: B gets the hull but not the drive.
         nation_tech_state& tb = w.nation_tech[f.b];
         for (const io::es::effect& e : io::es::effects)
-            if (e.kind == io::es::effect_kind::mechanic && space_keys::hull_hauler == e.target)
+            if (e.kind == io::es::effect_kind::mechanic && space_keys::hull_tug == e.target)
                 tb.es_held.set(static_cast<std::size_t>(e.node));
-        const space_unit_result rb2 = set_space_unit_design(w, f.b, space_hull::hauler, k_hauler);
+        const space_unit_result rb2 = set_space_unit_design(w, f.b, space_hull::tug, k_tug);
         tb.es_held.reset();
         check(rb2 == space_unit_result::rejected_tech_locked, "U1b",
               fmt("hull key alone: still refused (%d) — every item's key is needed", (int)rb2));
-        const space_unit_result a1 = set_space_unit_design(w, f.a, space_hull::hauler, k_hauler);
+        const space_unit_result a1 = set_space_unit_design(w, f.a, space_hull::tug, k_tug);
         const space_unit_result a2 = set_space_unit_design(w, f.a, space_hull::lander, k_lander);
         const space_unit_result a3 = set_space_unit_design(w, f.a, space_hull::frigate, k_frigate);
         const space_unit_result a4 = set_space_unit_design(w, f.a, space_hull::cruiser, k_cruiser);
-        check(a1 == space_unit_result::ok && a2 == space_unit_result::ok && a3 == space_unit_result::ok
-                  && a4 == space_unit_result::ok && space_unit_design_of(w, f.a, space_hull::hauler) != nullptr
-                  && *space_unit_design_of(w, f.a, space_hull::hauler) == k_hauler
-                  && space_unit_design_of(w, f.a, space_hull::tug) == nullptr,
-              "U1c", "A sets hauler, lander, frigate, cruiser designs; one live design per hull");
+        check(a1 == space_unit_result::ok && a2 == space_unit_result::rejected_retired && a3 == space_unit_result::ok
+                  && a4 == space_unit_result::ok && space_unit_design_of(w, f.a, space_hull::tug) != nullptr
+                  && *space_unit_design_of(w, f.a, space_hull::tug) == k_tug
+                  && set_space_unit_design(w, f.a, space_hull::hauler, k_hauler) == space_unit_result::rejected_retired
+                  && space_unit_design_of(w, f.a, space_hull::hauler) == nullptr
+                  && space_unit_design_of(w, f.a, space_hull::lander) == nullptr,
+              "U1c", "A sets tug, frigate, cruiser designs, one live design per hull; a Hauler or Lander design is refused (BL-1924)");
     }
 
     // ---- U2 stats -----------------------------------------------------------
@@ -456,12 +466,12 @@ int main()
     entity_id h1 = null_entity;
     float home_climb_prop = 0.0f;
     {
-        const space_design_stats st = evaluate_space_design(space_hull::hauler, k_hauler);
+        const space_design_stats st = evaluate_space_design(space_hull::tug, k_tug);
         const snap s0 = take(f);
         const float mp0 = w.markets.at(f.moon_mkt).inventory[PR];
         const entity_id home_pad = space_staffed_pad_on(w, f.a, f.home);
         const float boost0 = space_pad_boost(w, home_pad);
-        const space_unit_op op = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
+        const space_unit_op op = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home);
         h1 = op.unit;
         home_climb_prop = op.climb_boost;
         const float expect_climb = static_cast<float>(home_climb * p.launch_propellant_per_dv * (st.dry_mass + st.tank));
@@ -479,7 +489,7 @@ int main()
                     (int)op.result, op.credits, expect_credits, op.propellant, op.climb_boost, expect_climb, drawn_sc);
         check(op.result == space_unit_result::ok && u != nullptr && u->state == space_unit_state::idle
                   && u->node == orbital_node{f.home, orbital_node_kind::low_orbit} && u->propellant == st.tank
-                  && u->hull_points == st.hull_points && u->crew == 1 && u->design == k_hauler
+                  && u->hull_points == st.hull_points && u->crew == 1 && u->design == k_tug
                   && std::fabs(op.climb_boost - expect_climb) < 1e-3f && op.pad == home_pad
                   && std::fabs((boost0 - space_pad_boost(w, home_pad)) - expect_climb) < 1e-2f
                   && std::fabs(drawn_p - st.tank) < 1e-2f && drawn_sc == st.goods[SC]
@@ -496,7 +506,7 @@ int main()
         w.buildings.at(home_pad).boost = 0.5f * home_climb_prop;
         const uint64_t h0 = w.state_hash(0);
         const std::uint32_t cur = w.next_entity_id();
-        const space_unit_op op = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home);
+        const space_unit_op op = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home);
         check(op.result == space_unit_result::rejected_boost_short && w.state_hash(0) == h0 && w.next_entity_id() == cur,
               "U3", "a pad short of the climb's boost refuses the raise whole, nothing written");
         w.buildings.at(home_pad).boost = keep;
@@ -506,7 +516,7 @@ int main()
     std::printf("--- U4 raise at the moon pad ---\n");
     {
         const snap s0 = take(f);
-        const space_unit_op op = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.moon);
+        const space_unit_op op = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.moon);
         const float drawn_moon = s0.mp - w.markets.at(f.moon_mkt).inventory[PR];
         const space_unit* u = w.space_units.count(op.unit) ? &w.space_units.at(op.unit) : nullptr;
         std::printf("  climb propellant: home %.2f  moon %.2f  (ratio %.3f)\n", home_climb_prop,
@@ -526,16 +536,16 @@ int main()
         w2.buildings.at(f.moon_pad).boost = 1.0e6f;
         for (auto& [mid, m] : w2.markets) { (void)mid; m.inventory[PR] += 1000.0f; m.inventory[SC] += 1000.0f; }
         w2.nations.at(f.a).treasury += 1.0e6f;
-        const int days = space_hull_build_days(space_hull::hauler);
+        const int days = space_hull_build_days(space_hull::tug);
         const std::size_t units0 = w2.space_units.size();
         const int32_t crew0 = w2.nations.at(f.a).astronauts;
-        const space_unit_op op = order_space_raise_at_pad(w2, p, f.a, space_hull::hauler, f.moon);
+        const space_unit_op op = order_space_raise_at_pad(w2, p, f.a, space_hull::tug, f.moon);
         const auto qit = w2.space_raises.find(op.unit);
         check(op.result == space_unit_result::ok && op.days == days && days == 90 && qit != w2.space_raises.end()
                   && qit->second.days_left == days && qit->second.site == f.moon_pad
                   && w2.space_units.size() == units0 && w2.space_units.count(op.unit) == 0
                   && w2.nations.at(f.a).astronauts == crew0 - 1 && op.credits > 0.0f,
-              "U4b", fmt("the order pays now and queues the Hauler for %d days; no unit yet", days));
+              "U4b", fmt("the order pays now and queues the Tug for %d days; no unit yet", days));
         space_unit_day_report rep;
         for (int d = 0; d < days - 1; ++d)
             run_space_unit_day(w2, p, stp, &rep);
@@ -549,7 +559,7 @@ int main()
                   && uit->second.node == orbital_node{f.moon, orbital_node_kind::low_orbit},
               "U4b", "on its last build day it joins, idle in the moon's low orbit");
         // A site lost first drops it and returns its crew.
-        const space_unit_op op2 = order_space_raise_at_pad(w2, p, f.a, space_hull::hauler, f.moon);
+        const space_unit_op op2 = order_space_raise_at_pad(w2, p, f.a, space_hull::tug, f.moon);
         const int32_t crew1 = w2.nations.at(f.a).astronauts;
         w2.buildings.at(f.moon_pad).decommissioned = true;
         run_space_unit_day(w2, p, stp, &rep);
@@ -562,31 +572,33 @@ int main()
     std::printf("--- U5 refused whole ---\n");
     {
         const snap s0 = take(f);
-        const space_unit_result no_pad = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.far).result;
+        const space_unit_result no_pad = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.far).result;
         w.buildings.at(f.moon_pad).workforce_assigned = 0.0f;
-        const space_unit_result unstaffed = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.moon).result;
+        const space_unit_result unstaffed = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.moon).result;
         w.buildings.at(f.moon_pad).workforce_assigned = 1.0f;
         const float keep = w.markets.at(f.moon_mkt).inventory[PR];
         w.markets.at(f.moon_mkt).inventory[PR] = 10.0f;
         const snap s1 = take(f);
-        const space_unit_result shelf = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.moon).result;
+        const space_unit_result shelf = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.moon).result;
         const bool shelf_same = same(s1, take(f));
         w.markets.at(f.moon_mkt).inventory[PR] = keep;
         const float tk = w.nations.at(f.a).treasury;
         w.nations.at(f.a).treasury = 100.0f;
         const snap s2 = take(f);
-        const space_unit_result poor = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home).result;
+        const space_unit_result poor = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home).result;
         const bool poor_same = same(s2, take(f));
         w.nations.at(f.a).treasury = tk;
         const int32_t pk = w.nations.at(f.a).astronauts;
         w.nations.at(f.a).astronauts = 0;
         const snap s3 = take(f);
-        const space_unit_result crew = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home).result;
+        const space_unit_result crew = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home).result;
         const bool crew_same = same(s3, take(f));
         w.nations.at(f.a).astronauts = pk;
         const space_unit_result cruiser = raise_space_unit_at_pad(w, p, f.a, space_hull::cruiser, f.home).result;
-        const space_unit_result nodesign = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home).result;
-        const space_unit_result locked = raise_space_unit_at_pad(w, p, f.b, space_hull::hauler, f.home).result;
+        world bare = w; // BL-1924: A holds a design of every hull still built
+        bare.space_unit_designs.erase(f.a);
+        const space_unit_result nodesign = raise_space_unit_at_pad(bare, p, f.a, space_hull::tug, f.home).result;
+        const space_unit_result locked = raise_space_unit_at_pad(w, p, f.b, space_hull::tug, f.home).result;
         check(no_pad == space_unit_result::rejected_no_pad && unstaffed == space_unit_result::rejected_no_pad
                   && shelf == space_unit_result::rejected_shelf_short && shelf_same
                   && poor == space_unit_result::rejected_insufficient_treasury && poor_same
@@ -606,12 +618,14 @@ int main()
     entity_id h2 = null_entity;
     // NR-1286 / BL-1789 (chemical exhaust 10 -> 18): a full hold now pays home low -> moon
     // low (7.6 dv against 10.1 laden), so the LADEN refusal is aimed at the far planet's low
-    // orbit (16.6 dv): the empty hauler (21.2) still pays it, the laden one still cannot.
+    // orbit (16.6 dv): the empty tug still pays it, the laden one still cannot.
     const orbital_node far_low{f.far, orbital_node_kind::low_orbit};
     const orbital_path_result laden_path = orbital_path(w, orbital_graph_params{}, home_low, far_low);
     {
-        h2 = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home).unit;
-        w.space_units.at(h2).cargo = 40.0f; // STAGED: loading is a convoy's (owed)
+        h2 = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home).unit;
+        // BL-1924: the weight is STAGED. No hull still built has a hold, and the laden
+        // mass is the rocket equation's own term whatever the hull.
+        w.space_units.at(h2).cargo = 40.0f;
         const float dv_empty = space_unit_dv_remaining(w.space_units.at(h1));
         const float dv_laden = space_unit_dv_remaining(w.space_units.at(h2));
         std::printf("  path home low -> moon low: dv %.3f days %.2f (%zu nodes); home low -> far low: dv %.3f;"
@@ -623,15 +637,14 @@ int main()
         const space_unit_op laden = order_space_unit(w, p, f.a, h2, far_low);
         const bool laden_same = same(s0, take(f));
         check(laden_path.ok && dv_empty >= laden_path.dv && dv_laden < laden_path.dv
-                  && w.space_units.at(h2).cargo <= evaluate_space_design(space_hull::hauler, k_hauler).cargo // a hold, not an overload
                   && fleet.result == space_unit_result::rejected_insufficient_dv && fleet_same
                   && laden.result == space_unit_result::rejected_insufficient_dv && laden_same,
-              "U6a", "the laden hauler cannot pay the path; it alone and the fleet with it are refused whole");
+              "U6a", "the laden tug cannot pay the path; it alone and the fleet with it are refused whole");
         w.space_units.at(h2).cargo = 0.0f;
         const space_unit_op fleet2 = order_space_fleet(w, p, f.a, home_low, moon_low);
         const space_unit& u1 = w.space_units.at(h1);
         const space_unit& u2 = w.space_units.at(h2);
-        const space_design_stats st = evaluate_space_design(space_hull::hauler, k_hauler);
+        const space_design_stats st = evaluate_space_design(space_hull::tug, k_tug);
         const float expect_burn = static_cast<float>((st.dry_mass + st.tank) * (1.0 - std::exp(-path.dv / st.exhaust)));
         check(fleet2.result == space_unit_result::ok && u1.state == space_unit_state::in_transit
                   && u2.state == space_unit_state::in_transit && u1.dest == moon_low
@@ -659,7 +672,7 @@ int main()
     // ---- U8 refuel over a pad ----------------------------------------------
     std::printf("--- U8 refuel over a pad ---\n");
     {
-        const space_design_stats st = evaluate_space_design(space_hull::hauler, k_hauler);
+        const space_design_stats st = evaluate_space_design(space_hull::tug, k_tug);
         const float need = st.tank - w.space_units.at(h1).propellant;
         const float m0 = w.markets.at(f.moon_mkt).inventory[PR];
         const float t0 = w.nations.at(f.a).treasury;
@@ -701,7 +714,7 @@ int main()
         check(stock == p.depot_stock_per_depot && std::fabs((h0 - w.markets.at(f.home_mkt).inventory[PR]) - stock) < 1e-2f
                   && qr.depot_bought == stock,
               "U9a", fmt("one working depot filled to %.1f off the home shelf (%.1f credits)", stock, qr.depot_spent));
-        h3 = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home).unit;
+        h3 = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home).unit;
         order_space_unit(w, p, f.a, h3, {f.home, orbital_node_kind::high_orbit});
         days(w, p, 30);
         order_space_unit(w, p, f.a, h3, home_low);
@@ -710,7 +723,7 @@ int main()
         const float before = w.space_units.at(h3).propellant;
         const float t0 = w.nations.at(f.a).treasury;
         const space_unit_op op = refuel_space_unit(w, p, stp, f.a, h3);
-        const float tank = evaluate_space_design(space_hull::hauler, k_hauler).tank;
+        const float tank = evaluate_space_design(space_hull::tug, k_tug).tank;
         const float after_stock = w.station_depot_stock.count(st_a) ? w.station_depot_stock.at(st_a) : 0.0f;
         check(dk == space_unit_result::ok && op.result == space_unit_result::ok
                   && w.space_units.at(h3).propellant == tank
@@ -725,8 +738,8 @@ int main()
     // ---- U10 berths ---------------------------------------------------------
     std::printf("--- U10 berths ---\n");
     {
-        const entity_id h4 = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home).unit;
-        const entity_id h5 = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.home).unit;
+        const entity_id h4 = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home).unit;
+        const entity_id h5 = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home).unit;
         const int berths = space_station_berths(w, p, stp, st_a);
         const space_unit_result d4 = dock_space_unit(w, p, stp, f.a, h4, st_a);
         const snap s0 = take(f);
@@ -735,7 +748,7 @@ int main()
         const space_unit_result un = undock_space_unit(w, f.a, h3);
         const space_unit_result d5b = dock_space_unit(w, p, stp, f.a, h5, st_a);
         // Another nation's station refuses.
-        set_space_unit_design(w, f.b, space_hull::hauler, k_hauler); // B holds no key: refused
+        set_space_unit_design(w, f.b, space_hull::tug, k_tug); // B holds no key: refused
         const entity_id st_b = build_station(f, f.b, false, false);
         undock_space_unit(w, f.a, h5);
         const space_unit_result foreign = dock_space_unit(w, p, stp, f.a, h5, st_b);
@@ -774,8 +787,25 @@ int main()
     // ---- U12 lander ---------------------------------------------------------
     std::printf("--- U12 lander ---\n");
     {
-        const entity_id l = raise_space_unit_at_pad(w, p, f.a, space_hull::lander, f.moon).unit;
-        const entity_id hh = raise_space_unit_at_pad(w, p, f.a, space_hull::hauler, f.moon).unit;
+        // BL-1924: no Lander is raised. The one that flies here is staged, over a Tug raised
+        // there, for the surface rules an old hull flew by.
+        w.space_unit_designs[f.a][static_cast<uint8_t>(space_hull::lander)] = k_lander;
+        const snap sl = take(f);
+        const space_unit_result lander_pad = raise_space_unit_at_pad(w, p, f.a, space_hull::lander, f.moon).result;
+        const space_unit_result lander_yard = raise_space_unit_at_shipyard(w, p, stp, f.a, space_hull::lander, st_a).result;
+        const bool lander_refused = lander_pad == space_unit_result::rejected_retired
+                                 && lander_yard == space_unit_result::rejected_retired && same(sl, take(f));
+        w.space_unit_designs[f.a].erase(static_cast<uint8_t>(space_hull::lander));
+        const entity_id l = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.moon).unit;
+        {
+            space_unit& u = w.space_units.at(l);
+            const space_design_stats ls = evaluate_space_design(space_hull::lander, k_lander);
+            u.hull        = space_hull::lander;
+            u.design      = k_lander;
+            u.propellant  = ls.tank;
+            u.hull_points = ls.hull_points;
+        }
+        const entity_id hh = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.moon).unit;
         const orbital_node surf{f.moon, orbital_node_kind::surface};
         const space_unit_result hauler_down = order_space_unit(w, p, f.a, hh, surf).result;
         const space_unit_op down = order_space_unit(w, p, f.a, l, surf);
@@ -784,10 +814,10 @@ int main()
         const float before = w.space_units.at(l).propellant;
         const space_unit_op up = order_space_unit(w, p, f.a, l, moon_low);
         days(w, p, std::max(1, up.days));
-        check(hauler_down == space_unit_result::rejected_surface && down.result == space_unit_result::ok && landed
+        check(lander_refused && hauler_down == space_unit_result::rejected_surface && down.result == space_unit_result::ok && landed
                   && up.result == space_unit_result::ok && w.space_units.at(l).state == space_unit_state::idle
                   && w.space_units.at(l).propellant < before && std::fabs(up.dv - static_cast<float>(moon_climb)) < 1e-3f,
-              "U12", fmt("hauler refused a surface; lander landed; flew back up paying the climb %.3f", up.dv));
+              "U12", fmt("raising a lander is refused at pad and yard; a tug is refused a surface; a staged lander landed; flew back up paying the climb %.3f", up.dv));
     }
 
     // ---- U13 repair ---------------------------------------------------------
@@ -811,8 +841,8 @@ int main()
     {
         fixture g;
         build(g);
-        set_space_unit_design(g.w, g.a, space_hull::hauler, k_hauler);
-        const entity_id u = raise_space_unit_at_pad(g.w, p, g.a, space_hull::hauler, g.home).unit;
+        set_space_unit_design(g.w, g.a, space_hull::tug, k_tug);
+        const entity_id u = raise_space_unit_at_pad(g.w, p, g.a, space_hull::tug, g.home).unit;
         const float t0 = g.w.nations.at(g.a).treasury;
         space_unit_quarter_report r1;
         run_space_unit_quarter(g.w, p, stp, 2, &r1);
@@ -847,7 +877,7 @@ int main()
         for (const entity_id e : armed)
         {
             frig_in = frig_in || e == fr;
-            hauler_in = hauler_in || w.space_units.at(e).hull == space_hull::hauler;
+            hauler_in = hauler_in || w.space_units.at(e).hull == space_hull::tug;
         }
         const space_unit& u = w.space_units.at(fr);
         check(frig_in && !hauler_in && space_unit_firepower(u) == 10.0f && space_unit_armour(u) == 8.0f
@@ -877,7 +907,7 @@ int main()
                           w2.space_units.size(), w2.space_unit_designs.size(), w2.station_depot_stock.size()));
 
         const std::size_t sec = world_save_space_unit_section_bytes(w);
-        const std::size_t tail = (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w) + world_save_space_books_section_bytes(w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w) + (world_save_migration_carry_section_bytes(w) + (world_save_carve_pricing_section_bytes(w) + (world_save_seats_section_bytes(w) + world_save_rival_held_section_bytes(w) + world_save_qualification_score_section_bytes(w) /* BL-1885 (v121) */ /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))); // BL-1597 (v85) follows
+        const std::size_t tail = (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w) + world_save_space_books_section_bytes(w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w) + (world_save_migration_carry_section_bytes(w) + (world_save_carve_pricing_section_bytes(w) + (world_save_seats_section_bytes(w) + (world_save_rival_held_section_bytes(w) + world_save_qualification_score_section_bytes(w) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w) /* BL-1920 (v122) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))); // BL-1597 (v85) follows
         std::ostringstream os82(std::ios::binary);
         write_world_snapshot_pre_space_units(w, os82);
         const std::string b82 = os82.str();

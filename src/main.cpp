@@ -592,9 +592,11 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
                 if (u.owner == n)
                 {
                     ++units[static_cast<std::size_t>(u.hull)];
-                    colonists += space_unit_colonists(w, uid);
                     bombard += w.space_bombard_orders.count(uid) != 0 ? 1 : 0;
                 }
+            for (const auto& [fid, f] : w.rocket_flights) // the colonists aboard its Landers in flight
+                if (f.nation == n)
+                    colonists += f.colonists;
             for (const auto& [cid, b] : w.offworld_bases)
             {
                 const entity_id t = offworld_base_tile(w, cid);
@@ -612,8 +614,8 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
                         units[2], units[3], units[4], colonists, bombard, bases,
                         fb != far_block.end() ? fb->second : -1);
         }
-        std::printf("[space-far] %d total designs=%d units=%d bases=%d battles=%zu hauls=%zu\n", year, far_designs,
-                    far_units, far_bases, w.space_battles.size(), w.space_hauls.size());
+        std::printf("[space-far] %d total designs=%d units=%d bases=%d battles=%zu rockets_in_flight=%zu\n", year, far_designs,
+                    far_units, far_bases, w.space_battles.size(), w.rocket_flights.size());
         std::fflush(stdout);
     };
 
@@ -755,12 +757,12 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
             if (fp.action == far_space_action::none && (!changed || fp.block == far_space_block::no_rocketry
                                                         || fp.block == far_space_block::no_hull))
                 continue;
-            std::printf("[space-far-act] day=%d id=%u action=%d block=%d hull=%d unit=%u from=%u/%d to=%u/%d tile=%u "
+            std::printf("[space-far-act] day=%d id=%u action=%d block=%d hull=%d unit=%u from=%u/%d to=%u/%d "
                         "target=%u count=%d cost=%.0f result=%d\n",
                         day, static_cast<unsigned>(fp.nation), static_cast<int>(fp.action), blk,
                         static_cast<int>(fp.hull), static_cast<unsigned>(fp.unit), static_cast<unsigned>(fp.from.body),
                         static_cast<int>(fp.from.kind), static_cast<unsigned>(fp.to.body), static_cast<int>(fp.to.kind),
-                        static_cast<unsigned>(fp.tile), static_cast<unsigned>(fp.target), fp.count, fp.cost,
+                        static_cast<unsigned>(fp.target), fp.count, fp.cost,
                         static_cast<int>(fp.result));
         }
 

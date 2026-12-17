@@ -2714,7 +2714,11 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     }
     // ===== END BL-1600 =====
     // ===== BEGIN BL-1596 (v87): THE CARGO ABOARD, the last section =====
-    if (world_stream_has_space_convoys(version))
+    // From v122 always empty (BL-1923: the Hauler's cargo store is retired). An older
+    // stream shape, written only for verification, still carries what a harness staged.
+    if (world_stream_has_space_convoys(version) && world_stream_has_rockets(version))
+        w_u32(out, 0);
+    else if (world_stream_has_space_convoys(version))
     {
         w_u32(out, static_cast<uint32_t>(w.space_hauls.size()));
         for (const auto& [uid, h] : w.space_hauls) // ascending
@@ -2791,16 +2795,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
             if (world_stream_has_offworld_loss_carry(version))
                 w_i32(out, b.loss_carry_milli); // BL-1642 (v95)
         }
-        uint32_t live = 0;
-        for (const auto& [uid, n] : w.space_colonists)
-            live += w.space_units.count(uid) != 0 ? 1u : 0u;
-        w_u32(out, live);
-        for (const auto& [uid, n] : w.space_colonists) // ascending; a lost unit's are gone
-            if (w.space_units.count(uid) != 0)
-            {
-                w_id(out, uid);
-                w_i32(out, n);
-            }
+        w_u32(out, 0); // BL-1924: the colonists aboard units, a retired store; the count stays in the shape
     }
     // ===== END BL-1601 =====
     // ===== BEGIN BL-1606 (v91): THE SPACE FIRSTS TAKEN, the last section =====
@@ -3162,7 +3157,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     }
     // ===== END BL-1880 =====
 
-    // ===== BEGIN NR-1412 (v120): THE HELD SEATS' RESEARCH QUEUES, the last section =====
+    // ===== BEGIN NR-1412 (v120): THE HELD SEATS' RESEARCH QUEUES =====
     if (world_stream_has_held_research(version))
         for (const entity_id s : w.rival_held_seats)
         {
@@ -3178,7 +3173,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     // ===== END NR-1412 =====
 
-    // ===== BEGIN BL-1885 (v121): THE QUALIFICATION SCORE, the last section =====
+    // ===== BEGIN BL-1885 (v121): THE QUALIFICATION SCORE =====
     if (world_stream_has_qualification_score(version))
     {
         std::vector<entity_id> nids;
@@ -3195,6 +3190,65 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1885 =====
+    // ===== BEGIN BL-1920 (v122): ROCKETS, the last section =====
+    if (world_stream_has_rockets(version))
+    {
+        std::vector<entity_id> pads;
+        for (const auto& [bid, b] : w.buildings)
+            if (rocket_pad_fields_set(b))
+                pads.push_back(bid);
+        std::sort(pads.begin(), pads.end()); // `buildings` is unordered
+        w_u32(out, static_cast<uint32_t>(pads.size()));
+        for (const entity_id bid : pads)
+        {
+            const building_component& b = w.buildings.at(bid);
+            w_id(out, bid);
+            w_f32(out, b.rockets);
+            w_u8(out, b.one_way_arrivals ? 1 : 0);
+            w_u8(out, b.boost_method);
+        }
+        w_u32(out, w.next_rocket_id);
+        w_u32(out, static_cast<uint32_t>(w.rocket_orders.size()));
+        for (const auto& [id, o] : w.rocket_orders)
+        {
+            w_u32(out, id);
+            w_id(out, o.nation);
+            w_id(out, o.from_pad);
+            w_id(out, o.to_pad);
+            w_u8(out, static_cast<uint8_t>(o.resource));
+            w_f32(out, o.qty);
+            w_f32(out, o.sent);
+        }
+        w_u32(out, static_cast<uint32_t>(w.rocket_flights.size()));
+        for (const auto& [id, f] : w.rocket_flights)
+        {
+            w_u32(out, id);
+            w_id(out, f.nation);
+            w_u8(out, static_cast<uint8_t>(f.kind));
+            w_u8(out, static_cast<uint8_t>(f.phase));
+            w_u8(out, f.one_way ? 1 : 0);
+            w_id(out, f.from_pad);
+            w_id(out, f.to_pad);
+            w_id(out, f.from_body);
+            w_id(out, f.to_body);
+            w_id(out, f.node.body);
+            w_u8(out, static_cast<uint8_t>(f.node.kind));
+            w_id(out, f.next.body);
+            w_u8(out, static_cast<uint8_t>(f.next.kind));
+            w_i32(out, f.hop_days);
+            w_i32(out, f.colonists);
+            w_id(out, f.tile);
+            w_u32(out, static_cast<uint32_t>(f.cargo.size()));
+            for (const rocket_cargo& g : f.cargo)
+            {
+                w_u8(out, static_cast<uint8_t>(g.resource));
+                w_f32(out, g.qty);
+                w_id(out, g.src_market);
+                w_f32(out, g.cost);
+            }
+        }
+    }
+    // ===== END BL-1920 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3492,7 +3546,7 @@ void write_world_snapshot_pre_late_chain(const world& w, std::ostream& out)
 
 void write_world_snapshot_pre_engines(const world& w, std::ostream& out)
 {
-    // VERIFICATION ONLY (BL-1867): the v121 stream shape - arrays 66 wide, nothing else.
+    // VERIFICATION ONLY (BL-1867): the v122 stream shape - arrays 67 wide, nothing else.
     write_world_snapshot_at(w, out, k_world_save_version_pre_engines);
 }
 
@@ -3586,6 +3640,31 @@ std::size_t world_save_engines_bytes(const world& w)
     return wide.str().size() - narrow.str().size();
 }
 
+void write_world_snapshot_pre_rockets(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1920): the v121 stream shape - 66 wide, no rockets section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_rockets);
+}
+
+std::size_t world_save_rockets_section_bytes(const world& w)
+{
+    std::size_t n = 4 + 4 + 4 + 4;
+    for (const auto& [bid, b] : w.buildings)
+        n += rocket_pad_fields_set(b) ? 10 : 0;
+    n += 25 * w.rocket_orders.size();
+    for (const auto& [id, f] : w.rocket_flights)
+        n += 4 + 4 + 3 + 16 + 5 + 5 + 4 + 4 + 4 + 4 + 13 * f.cargo.size();
+    return n;
+}
+
+std::size_t world_save_rocket_width_bytes(const world& w)
+{
+    std::ostringstream wide(std::ios::binary), narrow(std::ios::binary);
+    write_world_snapshot(w, wide);
+    write_world_snapshot_pre_rockets(w, narrow);
+    return wide.str().size() - narrow.str().size() - world_save_rockets_section_bytes(w);
+}
+
 std::size_t world_save_era_goods_bytes(const world& w)
 {
     // BL-1891: v113 against v112, less the carve pricing's own two prices (counted by
@@ -3599,7 +3678,8 @@ std::size_t world_save_era_goods_bytes(const world& w)
     // they are counted by their own helpers, so they are taken out here.
     return wide.str().size() - narrow.str().size() - carve - world_save_seats_section_bytes(w)
          - world_save_rival_held_section_bytes(w) - world_save_held_research_section_bytes(w)
-         - world_save_qualification_score_section_bytes(w); // BL-1885 (v121)
+         - world_save_qualification_score_section_bytes(w) // BL-1885 (v121)
+         - world_save_rockets_section_bytes(w); // BL-1920 (v122)
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -3740,7 +3820,8 @@ void write_world_snapshot_pre_space_convoys(const world& w, std::ostream& out)
 
 std::size_t world_save_space_convoy_section_bytes(const world& w)
 {
-    return 4 + 32 * w.space_hauls.size();
+    (void)w;
+    return 4; // BL-1923: a count of nothing
 }
 
 void write_world_snapshot_pre_debris(const world& w, std::ostream& out)
@@ -3783,10 +3864,7 @@ std::size_t world_save_offworld_base_section_bytes(const world& w, uint32_t vers
 {
     // BL-1642: from v95 a base record carries its loss carry (16 bytes); before, 12.
     const std::size_t rec = world_stream_has_offworld_loss_carry(version) ? 16 : 12;
-    std::size_t n = 8 + rec * w.offworld_bases.size();
-    for (const auto& [uid, c] : w.space_colonists)
-        n += w.space_units.count(uid) != 0 ? 8 : 0;
-    return n;
+    return 8 + rec * w.offworld_bases.size();
 }
 
 std::size_t world_save_offworld_base_section_bytes(const world& w)
@@ -4438,9 +4516,11 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         // BL-1880: after the seat set in writer order.
         { 2 * k_space_key + k_world_save_version_rival_held, world_save_rival_held_section_bytes }, // v115
         // NR-1412: after the rival-held seats in writer order.
-        { 2 * k_space_key + k_world_save_version_held_research, world_save_held_research_section_bytes }, // v116
+        { 2 * k_space_key + k_world_save_version_held_research, world_save_held_research_section_bytes }, // v120
         // BL-1885: after the held seats' research queues in writer order.
         { 2 * k_space_key + k_world_save_version_qualification_score, world_save_qualification_score_section_bytes }, // v121
+        // BL-1920: after the qualification score in writer order.
+        { 2 * k_space_key + k_world_save_version_rockets, world_save_rockets_section_bytes }, // v122
     };
     // BL-1891: v113 adds no section either (it widens the arrays: world_save_era_goods_bytes).
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
@@ -4460,15 +4540,17 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1840: v111 the migration carry. BL-1841: v112 the carve pricing.
     // BL-1891: v113 widens the arrays and adds no section.
     // BL-1892: v114 widens them again (the era goods, intelligence), no section.
-    // BL-1885: v121 the qualification score, appended after v120.
     // BL-1893: v115 widens them again (the late Early Space chain), no section.
     // BL-1894: v116 widens them again (antimatter), no section.
     // BL-1899: v117 the seat set. BL-1882: v118 adds no section (the seat set grows each
     // seat's views, counted in world_save_seats_section_bytes). BL-1880: v119 the seats
     // held by the rival layer. NR-1412: v120 the held seats' research queues.
-    // BL-1867: v122 widens the arrays (engines, automobiles), no section.
+    // BL-1885: v121 the qualification score.
+    // BL-1920: v122 the rockets, and widens the arrays (world_save_rocket_width_bytes).
+    // BL-1867: v123 widens the arrays (engines, automobiles), no section.
     static_assert(world_save_version == k_world_save_version_engines
-                      && k_world_save_version_engines == k_world_save_version_qualification_score + 1
+                      && k_world_save_version_engines == k_world_save_version_rockets + 1
+                      && k_world_save_version_rockets == k_world_save_version_qualification_score + 1
                       && k_world_save_version_qualification_score == k_world_save_version_held_research + 1
                       && k_world_save_version_held_research == k_world_save_version_rival_held + 1
                       && k_world_save_version_rival_held == k_world_save_version_seat_views + 1
@@ -4605,13 +4687,14 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
             && version != k_world_save_version_pre_qualification_score // BL-1885: v120, every score unseeded
             && version != k_world_save_version_pre_era_goods // BL-1891: v112, arrays 56 wide
-            && version != k_world_save_version_pre_engines // BL-1867: v121, arrays 66 wide
+            && version != k_world_save_version_pre_engines // BL-1867: v122, arrays 67 wide
             && version != k_world_save_version_pre_antimatter // BL-1894: v115, arrays 65 wide
             && version != k_world_save_version_pre_late_chain // BL-1893: v114, arrays 59 wide
             && version != k_world_save_version_pre_intelligence // BL-1892: v113, arrays 58 wide
             && version != k_world_save_version_pre_seats // BL-1899: v116, one seat or none
             && version != k_world_save_version_pre_seat_views // BL-1882: v117, no seat's own views
             && version != k_world_save_version_pre_rival_held // BL-1880: v118, no seat held by the rival layer
+            && version != k_world_save_version_pre_rockets // BL-1920: v121, 66 wide, no rocket
             && version != k_world_save_version_pre_held_research // NR-1412: v119, no held seat's research queue
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
             && version != k_world_save_version_one_product // v94: v95's layout, the quarter tick (BL-1642)
@@ -7608,7 +7691,10 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // ===== END BL-1600 =====
     // ===== BEGIN BL-1596 (v87): the cargo aboard. Untrusted, refused whole on any
     // breach of world_save.hpp's v87 paragraph. A v86 (and older) stream ends before
-    // it: nothing aboard. =====
+    // it: nothing aboard.
+    // BL-1923: READ AND DROPPED. The Hauler's trade is retired, so a riding convoy lands
+    // at its destination now (the next tick sells it), hand-loaded cargo goes back to the shelf
+    // it was bought from, and a hull keeps nothing aboard. =====
     if (world_stream_has_space_convoys(version))
     {
         const auto node_ok = [&s](const orbital_node& n) {
@@ -7662,7 +7748,16 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 else if (cargo != 0.0f || h.convoy != 0 || !(h.target == h.home))
                     return false;
             }
-            s.space_hauls.emplace_hint(s.space_hauls.end(), uid, h);
+            if (h.phase == space_haul_phase::outbound)
+                for (convoy_component& c : s.convoys)
+                    if (c.id == h.convoy)
+                    {
+                        c.arrived  = true;
+                        c.progress = 1.0f;
+                    }
+            if (h.phase == space_haul_phase::held)
+                s.markets.at(h.src_market).inventory[static_cast<std::size_t>(h.cargo_res)] += cargo;
+            uit->second.cargo = 0.0f;
         }
     }
     // ===== END BL-1596 =====
@@ -7748,7 +7843,9 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // ===== END BL-1599 =====
     // ===== BEGIN BL-1601 (v90): off-world bases and colonists. Untrusted, refused
     // whole on any breach of world_save.hpp's v90 paragraph. A v89 (and older)
-    // stream ends before it: no base, nobody aboard. =====
+    // stream ends before it: no base, nobody aboard. BL-1924: the colonists aboard are kept
+    // aside and put home at the end (`retire_carrier_hulls`); from v122 nobody is aboard. =====
+    std::map<entity_id, int32_t> legacy_colonists;
     if (world_stream_has_offworld_bases(version))
     {
         uint32_t count = 0;
@@ -7779,7 +7876,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 return false;
             s.offworld_bases.emplace_hint(s.offworld_bases.end(), cid, b);
         }
-        if (!r_u32(in, count) || count > s.space_units.size())
+        if (!r_u32(in, count) || count > s.space_units.size() || (world_stream_has_rockets(version) && count != 0))
             return false;
         prev = null_entity;
         for (uint32_t k = 0; k < count; ++k)
@@ -7793,7 +7890,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             if (uit == s.space_units.end() || uit->second.hull != space_hull::lander
                 || n > evaluate_space_design(uit->second.hull, uit->second.design).passengers)
                 return false;
-            s.space_colonists.emplace_hint(s.space_colonists.end(), uid, n);
+            legacy_colonists.emplace_hint(legacy_colonists.end(), uid, n);
         }
     }
     // ===== END BL-1601 =====
@@ -8584,6 +8681,123 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
     }
     // ===== END BL-1885 =====
+    // ===== BEGIN BL-1920 (v122): rockets. Untrusted, refused whole on any breach of
+    // world_save.hpp's v122 paragraph. A v121 (and older) stream ends before it: no pad
+    // holds a rocket, nothing is ordered and nothing flies. =====
+    if (world_stream_has_rockets(version))
+    {
+        const auto r_flag = [&in](bool& v) {
+            uint8_t b = 0;
+            if (!r_u8(in, b) || b > 1) return false;
+            v = b == 1;
+            return true;
+        };
+        const auto r_good = [&in](resource_type& r) {
+            uint8_t b = 0;
+            if (!r_u8(in, b) || b >= resource_count) return false;
+            r = static_cast<resource_type>(b);
+            return true;
+        };
+        const auto r_qty = [&in](float& q) {
+            return r_f32(in, q) && std::isfinite(q) && q > 0.0f && q <= k_rocket_qty_max;
+        };
+        const auto r_node = [&in, &s](orbital_node& n) {
+            uint8_t k = 0;
+            if (!r_id(in, n.body) || !r_u8(in, k) || k >= orbital_node_kind_count || s.bodies.count(n.body) == 0)
+                return false;
+            n.kind = static_cast<orbital_node_kind>(k);
+            return true;
+        };
+        uint32_t count = 0;
+        if (!r_u32(in, count) || count > s.buildings.size())
+            return false;
+        entity_id prev_pad = null_entity;
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            entity_id bid = null_entity;
+            float     rockets = 0.0f;
+            bool      one_way = false;
+            uint8_t   method  = 0;
+            if (!r_id(in, bid) || bid == null_entity || (k > 0 && bid <= prev_pad) || !r_f32(in, rockets)
+                || !std::isfinite(rockets) || rockets < 0.0f || rockets > k_pad_rockets_max
+                || !r_flag(one_way) || !r_u8(in, method) || method > k_boost_method_max)
+                return false;
+            prev_pad = bid;
+            const auto bit = s.buildings.find(bid);
+            if (bit == s.buildings.end() || bit->second.type != building_type::launchpad)
+                return false;
+            building_component& b = bit->second; // `s` is scratch until the whole stream passes
+            b.rockets          = rockets;
+            b.one_way_arrivals = one_way;
+            b.boost_method     = method;
+            if (!rocket_pad_fields_set(b))
+                return false; // only pads off the defaults are written
+        }
+        if (!r_u32(in, s.next_rocket_id) || s.next_rocket_id == 0)
+            return false;
+        if (!r_u32(in, count) || count > k_rocket_orders_max)
+            return false;
+        uint32_t prev = 0;
+        std::map<entity_id, std::size_t> per_nation;
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            rocket_order o;
+            if (!r_u32(in, o.id) || o.id <= prev || o.id >= s.next_rocket_id || !r_id(in, o.nation)
+                || s.nations.count(o.nation) == 0 || !r_id(in, o.from_pad) || o.from_pad == null_entity
+                || !r_id(in, o.to_pad) || o.to_pad == null_entity || o.to_pad == o.from_pad
+                || !r_good(o.resource) || !r_qty(o.qty)
+                || !r_f32(in, o.sent) || !std::isfinite(o.sent) || o.sent < 0.0f || o.sent > k_rocket_qty_max
+                || ++per_nation[o.nation] > k_rocket_orders_per_nation)
+                return false;
+            prev = o.id;
+            s.rocket_orders.emplace(o.id, o);
+        }
+        if (!r_u32(in, count) || count > k_rocket_flights_max)
+            return false;
+        prev = 0;
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            rocket_flight f;
+            uint32_t id = 0, goods = 0;
+            uint8_t  kind = 0, phase = 0;
+            if (!r_u32(in, id) || id <= prev || id >= s.next_rocket_id || s.rocket_orders.count(id) != 0
+                || !r_id(in, f.nation) || s.nations.count(f.nation) == 0
+                || !r_u8(in, kind) || kind > static_cast<uint8_t>(rocket_flight_kind::lander)
+                || !r_u8(in, phase) || phase > static_cast<uint8_t>(rocket_flight_phase::returning)
+                || !r_flag(f.one_way) || !r_id(in, f.from_pad) || f.from_pad == null_entity
+                || !r_id(in, f.to_pad) || !r_id(in, f.from_body) || s.bodies.count(f.from_body) == 0
+                || !r_id(in, f.to_body) || s.bodies.count(f.to_body) == 0 || f.to_body == f.from_body
+                || !r_node(f.node) || !r_node(f.next)
+                || !r_i32(in, f.hop_days) || f.hop_days < 0 || f.hop_days > k_rocket_hop_days_max
+                || (f.hop_days == 0 && f.next != f.node)
+                || !r_i32(in, f.colonists) || f.colonists < 0 || f.colonists > k_rocket_colonists_max
+                || !r_id(in, f.tile) || !r_u32(in, goods) || goods > resource_count)
+                return false;
+            prev    = id;
+            f.kind  = static_cast<rocket_flight_kind>(kind);
+            f.phase = static_cast<rocket_flight_phase>(phase);
+            const bool lander = f.kind == rocket_flight_kind::lander;
+            if (lander ? (!f.one_way || f.to_pad != null_entity || s.tiles.count(f.tile) == 0
+                          || f.phase != rocket_flight_phase::outbound)
+                       : (f.to_pad == null_entity || f.colonists != 0 || f.tile != null_entity
+                          || (f.one_way && f.phase == rocket_flight_phase::returning)))
+                return false;
+            std::array<bool, resource_count> seen{};
+            f.cargo.reserve(goods);
+            for (uint32_t g = 0; g < goods; ++g)
+            {
+                rocket_cargo c;
+                if (!r_good(c.resource) || seen[static_cast<std::size_t>(c.resource)] || !r_qty(c.qty)
+                    || !r_id(in, c.src_market) || c.src_market == null_entity || !r_f32(in, c.cost)
+                    || !std::isfinite(c.cost) || c.cost < 0.0f)
+                    return false;
+                seen[static_cast<std::size_t>(c.resource)] = true;
+                f.cargo.push_back(c);
+            }
+            s.rocket_flights.emplace(id, std::move(f));
+        }
+    }
+    // ===== END BL-1920 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all
@@ -8624,6 +8838,19 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         (void)fold_legacy_firms(s, firms);
     }
 
+    // BL-1923 (TRADE.md § Trade between bodies: rockets): A MANUAL TRADE BETWEEN BODIES is
+    // refused at the door now, so one an old stream holds is dropped here, after the fold has
+    // given it its nation, and its points go back from that nation's reserve to auto.
+    s.trades.erase(std::remove_if(s.trades.begin(), s.trades.end(),
+                                  [&s](const standing_trade& t) {
+                                      if (s.markets.at(t.from_market).body == s.markets.at(t.to_market).body)
+                                          return false;
+                                      if (const auto nit = s.nations.find(t.owner); nit != s.nations.end())
+                                          nit->second.trade_reserve = std::max(0.0f, nit->second.trade_reserve - t.points);
+                                      return true;
+                                  }),
+                   s.trades.end());
+
     // BL-1443 — ONE NATION PER TILE on an old stream. Pre-v63 rules let two nations'
     // units share a tile; v63 forbids it, and nothing downstream expects it. Resolved
     // here, after the fold has re-owned any corporation's units, deterministically:
@@ -8633,6 +8860,11 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // so save -> load -> save of the fixed world is byte-stable.
     if (version <= k_world_save_version_pre_tile)
         (void)resolve_shared_tiles(s, mil); // BL-1455: never onto a class wall
+
+    // BL-1924: the Hauler and Lander hulls are retired. An older stream's colonists go home,
+    // its carriers' crews rejoin the pool, and their designs, units and raise orders drop.
+    if (!world_stream_has_rockets(version))
+        retire_carrier_hulls(s, legacy_colonists);
 
     // BL-1422: a stream before v74 predates the kit goods - its markets hold them at base
     // price 0 (unbuyable). Priced from the authored table, as generation prices them.

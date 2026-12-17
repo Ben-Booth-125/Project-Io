@@ -828,27 +828,25 @@ target_link_libraries(persona_counsel_harness PRIVATE io_world_obj lua54)
 target_compile_features(persona_counsel_harness PRIVATE cxx_std_20)
 target_compile_options(persona_counsel_harness PRIVATE ${IO_WARNING_FLAGS})
 
-# interbody_pull_harness (BL-404) is the third live-Lua harness, and for the
-# same reason as pregame_balance_harness: the question it asks is what the
-# AUTHORED economy numbers do, so it must load scripts/economy.lua + recipes.lua
-# rather than hand-build a registry. A hand-built fixture is precisely how the
-# defect it measures went unnoticed under a green market_emergence_harness.
+# import_rule_harness (BL-1921) is the third live-Lua harness, and for the same
+# reason as pregame_balance_harness: it asks what a body may import and what an
+# outpost's market asks for on the app's own campaign start, so it must load the
+# real scripts rather than hand-build a registry.
 #
 # It also needs WORKING_DIRECTORY at the add_test below: it resolves the script
-# paths relative to the repo root, and ctest otherwise runs it from the build
-# dir, where the load fails and every assertion passes VACUOUSLY.
-add_executable(interbody_pull_harness
-    "${CMAKE_CURRENT_SOURCE_DIR}/tools/verify/interbody_pull_harness.cpp"
+# paths relative to the repo root.
+add_executable(import_rule_harness
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools/verify/import_rule_harness.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/world/recipe_registry.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/scripting/lua_state.cpp"
 )
-target_include_directories(interbody_pull_harness PRIVATE
+target_include_directories(import_rule_harness PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${sol2_src_SOURCE_DIR}/include"
 )
-target_link_libraries(interbody_pull_harness PRIVATE io_world_obj lua54)
-target_compile_features(interbody_pull_harness PRIVATE cxx_std_20)
-target_compile_options(interbody_pull_harness PRIVATE ${IO_WARNING_FLAGS})
+target_link_libraries(import_rule_harness PRIVATE io_world_obj lua54)
+target_compile_features(import_rule_harness PRIVATE cxx_std_20)
+target_compile_options(import_rule_harness PRIVATE ${IO_WARNING_FLAGS})
 
 # era_roster (BL-433) is a live-Lua harness for the same reason as the two above:
 # the question it asks is what the AUTHORED era tags do. A hand-built registry
@@ -1623,7 +1621,7 @@ set(IO_TEST_SCRIPT_ROOTED_HARNESSES
     haulage_measure
     player_seed_sweep
     world_cursor_equivalence # BL-1084: scripts/*.lua and docs/generation/seed_library.json
-    interbody_pull_harness
+    import_rule_harness
     pregame_balance_harness
     persona_counsel_harness
     recipe_switch_harness

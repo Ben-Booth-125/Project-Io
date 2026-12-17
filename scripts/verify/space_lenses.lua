@@ -2,8 +2,7 @@
 -- and Solar strips carry two lenses, Supply routes and Survey (Ben, 2026-12-03).
 -- Market, Scarcity and Reach left the space strips: armed there by the keyboard
 -- cycle they draw nothing and caption nothing. Supply routes is the convoy view:
--- the space convoys, the convoys between bodies and the standing lanes draw under
--- it, and not without it. Survey washes each body with ground by the player's
+-- the rockets in flight and the standing lanes draw under it, and not without it. Survey washes each body with ground by the player's
 -- mapped and prospected shares and says so in its caption (LENSES.md § The space
 -- rungs' answers).
 --
@@ -20,11 +19,11 @@
 verify.goto_surface("home")
 verify.frames(2)
 
--- A space convoy (the base kit held aboard a landed cargo Lander), the moon mapped
--- whole and nothing prospected, and a convoy in flight between two bodies.
+-- The moon mapped whole and nothing prospected, and a rocket in flight between two
+-- bodies (BL-1923).
 local bp = verify.base_prospect_fixture()
-verify.expect(bp.staged, "the base fixture staged the moon and its Landers")
-verify.seed_convoy("home", "asteroid", "iron_ore", 50.0)
+verify.expect(bp.staged, "the base fixture staged the moon and its rovers")
+verify.seed_convoy("home", "asteroid", "iron_ore", 50.0, 0.5, true)
 
 verify.command("ascend")
 verify.frames(2)
@@ -65,7 +64,7 @@ retired_draw_nothing("Circumplanetary")
 local supply = arm("supply")
 verify.expect(supply.lens == "supply", "Supply routes arms on the Circumplanetary rung")
 verify.expect(has(supply.caption, "Supply routes |"), "Supply routes captions itself")
-verify.expect(has(supply.caption, "1 space convoy"), "the staged space convoy is counted")
+verify.expect(has(supply.caption, "1 rocket in flight"), "the staged rocket is counted")
 verify.capture("space_lenses_circum_supply")
 
 local survey = arm("survey")
@@ -121,7 +120,7 @@ retired_draw_nothing("Solar")
 
 supply = arm("supply")
 verify.expect(has(supply.caption, "Supply routes |"), "Supply routes captions itself on Solar")
-verify.expect(has(supply.caption, "1 convoy between bodies"), "the seeded convoy between bodies is drawn")
+verify.expect(has(supply.caption, "1 rocket in flight"), "the staged rocket is counted on Solar")
 verify.expect(supply.marks >= 1, "Supply routes draws on the Solar rung")
 verify.capture("space_lenses_solar_supply")
 

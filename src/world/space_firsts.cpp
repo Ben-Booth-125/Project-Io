@@ -103,16 +103,15 @@ entity_id space_first_candidate(const world& w, space_first_kind k)
         }
         break;
     case space_first_kind::space_convoy:
-        // A RETURNING trade haul has unloaded its convoy at the destination market
-        // (space_convoy.cpp's unload; a held haul has no destination). Its home is
-        // the source's low orbit, so the two bodies are the home's and the market's.
-        for (const auto& [id, h] : w.space_hauls)
+        // A ROCKET THAT LANDED CARGO TODAY left it as an arrived space convoy
+        // (rocket_flights.cpp), which stands until the next clear sells it.
+        for (const convoy_component& c : w.convoys)
         {
-            if (h.phase != space_haul_phase::returning || h.dest_market == null_entity)
+            if (c.mode != convoy_mode::space || !c.arrived)
                 continue;
-            const entity_id dest = market_body(w, h.dest_market);
-            if (dest != null_entity && h.home.body != null_entity && dest != h.home.body)
-                offer(w, best, h.owner);
+            const entity_id src = market_body(w, c.source_market), dest = market_body(w, c.dest_market);
+            if (src != null_entity && dest != null_entity && src != dest)
+                offer(w, best, c.corp);
         }
         break;
     }

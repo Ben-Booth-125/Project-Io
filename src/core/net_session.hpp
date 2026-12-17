@@ -116,7 +116,7 @@ using conn_id = std::uint32_t; // net_transport.hpp's handle, repeated so this h
 using bytes   = std::vector<std::uint8_t>;
 
 inline constexpr std::uint32_t k_magic            = 0x504D4F49u; // "IOMP" little-endian
-inline constexpr std::uint16_t k_protocol_version = 4;       ///< 2: the snapshot join (BL-1878); 3: unseat / reseat (BL-1880), the clock and press entries (BL-1879); 4: the rejoin token in HELLO and WELCOME (NR-1410)
+inline constexpr std::uint16_t k_protocol_version = 5;       ///< 2: the snapshot join (BL-1878); 3: unseat / reseat (BL-1880), the clock and press entries (BL-1879); 4: the rejoin token in HELLO and WELCOME (NR-1410); 5: a space command carries an amount (BL-1920)
 inline constexpr std::uint16_t k_default_input_delay = 2;    ///< steps between submission and application
 inline constexpr std::uint16_t k_max_input_delay  = 64;
 inline constexpr std::size_t   k_max_set_entries  = 512;     ///< per step; more is refused, never truncated

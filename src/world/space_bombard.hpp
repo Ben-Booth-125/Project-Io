@@ -22,15 +22,11 @@ struct space_battle_params;
 // either direction — the battles' "at war") stands, not in transit, at the body's
 // LOW ORBIT, and the nation has no armed unit there itself. Read at the moment a
 // load, an unload or a launch would happen:
-//   - a launch from the body (`raise_space_unit_at_pad`, a trade Hauler readied
-//     over the pad, a refuel bought up through the pad, `quote_space_launch`) is
-//     refused for the blockaded nation;
-//   - a load or an unload through the body's pad is refused when the acting nation
-//     is blockaded there, or when the nation whose ground the pad's market stands
-//     on is (the blockade stops the BODY's space trade, whoever ships);
-//   - a trade between bodies is not priced (no Hauler, no straight-line lane) when
-//     the source body is blockaded for the trader, or either market's body for
-//     that market's nation; a trade Hauler at a blockaded destination waits.
+//   - a launch from the body (`raise_space_unit_at_pad`, a refuel bought up through
+//     the pad, `quote_space_launch`) is refused for the blockaded nation;
+//   - no rocket launches from or for a body blockaded for its owner or for the nation
+//     whose ground the pad's market stands on (the blockade stops the BODY's space
+//     trade, whoever ships); one already on its way waits in low orbit (BL-1923).
 //
 // BOMBARDMENT IS A STANDING ORDER (`world::space_bombard_orders`, keyed by unit).
 // `order_space_bombard` sets or clears it — the space-unit seam's verb, validated
@@ -55,7 +51,7 @@ struct space_battle_params;
 // units in its body's low orbit of nations hostile to its owner, in the battle's
 // target order (escorts, capital ships, unarmed hulls; ascending id), armour first
 // then hull points (the battle day's `land_fire` rule). A unit at zero is destroyed
-// (its cargo, any trade riding it and any bombard order with it). Not a battle
+// (its cargo and any bombard order with it). Not a battle
 // participant: a daily strike, as the doc says. Its munition is not drawn
 // (stand-in: the building's authored maintenance carries it).
 //

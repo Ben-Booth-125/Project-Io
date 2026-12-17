@@ -51,6 +51,7 @@ the cost model, and reported; Ben rules on the reading.
 
 | Weight | Goods |
 |---|---|
+| 10 | rockets: a whole one, the weight it flies at (`TRADE.md` § Weight) |
 | 1.0 | iron ore, coal, silica, copper ore, iron-nickel ore, regolith, water, stone, sand, clay, peat, timber |
 | 0.8 | petroleum, agricultural produce, dressed stone |
 | 0.6 | rare earth ore, fibre, charcoal, planks, clean water |
@@ -360,6 +361,7 @@ Products are the highest-value goods and the primary driver of market price dive
 | Propellant | Refined fuel + liquid oxygen | Chemical Plant | 18.2 |
 | Alloys | Steel + REE alloy | Fabricator | 21.7 |
 | Spacecraft components | Alloys + computers | Assembly Plant | 52.9 |
+| Rockets | Spacecraft components + alloys + machinery + computers | Rocket Works | 1,941.7 |
 | **Ordnance** | **Steel + machinery** | **Fabricator**; also the **Smithy** on the ancient roster | 29.8 |
 | Small arms | Steel + machinery | Arms Works | 20.9 |
 | Armoured vehicles | Steel + machinery + alloys | Arms Works | 56.9 |
@@ -381,6 +383,11 @@ The margin ladder widens up the tiers — spacecraft components sits about 69× 
 value gradient the space-equipment premise rests on. Propellant and spacecraft components are the
 key outputs enabling space access. Propellant is the operating cost of any launch; spacecraft
 components are consumed by infrastructure construction in orbit and on remote bodies.
+
+**Rockets are the one good counted in whole things** (Ben, 2026-12-15; `TRADE.md` § The rocket is a
+good). Launchpads are their only buyer: each pad stores a few and bids for the room it has left. The
+price is the building price rule's, as a heavy works' good (`PRODUCTION.md` § What a building costs and
+earns). A part-made rocket sits on a shelf or a pad as a fraction, and only a whole one launches.
 
 ### The two terminal goods
 

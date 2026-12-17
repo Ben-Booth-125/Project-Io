@@ -1324,7 +1324,7 @@
    "design": "Ben, 2026-12-11: \"Yes, do it\" (generation gives every dark grid it fills its own power plant, the player's included, at the cost of a re-bless). Design: CORPORATION_GENERATION.md, \"A plant on every dark grid\"; PRODUCTION.md, \"A dark grid is always short\". Moves generation. Per DELIVERY.md (the re-bless is one act per wave) it leaves the digests red and reports its movement; the pins were already red at its parent e6c823036 (66 world commits since the 2026-12-01 pin). Its own movement, rebless_shape_probe, 16 seeds, e6c823036 -> this item: oil_power_plant 90 -> 113, coal 37 -> 36, processing 1711 -> 1750, decommissioned 1311 -> 1169, under construction 239 -> 206, firms 1576 -> 1492, nation treasury sum -2.4% (p50 -10.7%), player balance +5.5%, rivals in the red 172 -> 176, towns +2.7%, villages -2.3%. All four digests move on all 16 seeds. market_viability quick: G1 91.3, G1t50 88.4, G1b 1.4 (all four seeds pass G1b); kits lit 7 of 8 dark grids (seed 28 major 47002: no fuel in reach)."
   },
   {
-   "status": "open",
+   "status": "complete",
    "glyph": "○",
    "sprint": 77,
    "version_goal": "v0.5.0",
@@ -1928,6 +1928,273 @@
    ],
    "title": "The qualification ladder: one national score drained by tier-weighted claims, shown as heads per tier",
    "design": "Ben, 2026-12-12 (forms), revised 2026-12-13 and 2026-12-14: POPULATION.md § Qualification. One national score, a persistent stock of trained people in technical-worker equivalents; a technical head occupies 1, advanced 2, expert 3, and a job holds its share without spending it. 1/480 expires a month (a 40-year working life); the people replace 1/480 of the opening score; schools and universities raise it; ceiling 3 x workforce. The opening scales with history: (0.05 + 0.6 x fraction) x 3 x workforce (NR-1391). Recipes name per-tier fractions and may mix tiers; the ladder follows chain depth. The fraction is (employed qualified heads + unoccupied score) / workforce. Public per-nation heads per tier plus spare score beside GDP. Save v121. Digests move; reported, not re-pinned."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1920",
+   "short_name": "ROCKET_CORE",
+   "authority_doc": "docs/economy/TRADE.md",
+   "files": [
+    "src/world/components.hpp",
+    "src/world/rocket_trade.hpp",
+    "src/world/rocket_trade.cpp",
+    "src/world/world_save.cpp",
+    "src/world/world.cpp"
+   ],
+   "title": "The rocket good, the pad's rocket fields, the flight store and their save",
+   "design": "TRADE.md § Trade between bodies: rockets. The shared types every sibling item builds on: resource_type::rockets, building_component's stored rockets / arrival setting / boost method, world::rocket_flights, world::rocket_orders, rocket_params, the Lander payload on a flight, one save version for all of it, and the two commands that write them. BUILT 2026-12-15 on claude/interplanetary-trade-55559e."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1921",
+   "short_name": "REAL_OFFWORLD_DEMAND",
+   "authority_doc": "docs/economy/MARKETS.md",
+   "files": [
+    "src/world/market_clearing.cpp",
+    "src/world/input_reach.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/building_profit.cpp"
+   ],
+   "title": "Off-world markets bid only for real wants; a body imports only what it makes",
+   "design": "MARKETS.md § Spontaneous market emergence (What clears there) and § An empty shelf imports. Removes inject_interbody_demand; gates every import on a producer of the good on that body, the home world excepted. Moves the home economy: measure market_viability before and after. BUILT 2026-12-15 for every body but home. Home imports freely (Ben, 2026-12-16, NR-1431): `imports_need_a_maker_at_home` stays false."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1920"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 4,
+   "id": "BL-1922",
+   "short_name": "ROCKET_WORKS",
+   "authority_doc": "docs/economy/TRADE.md",
+   "files": [
+    "scripts/recipes.lua",
+    "scripts/economy.lua",
+    "scripts/world_gen.lua",
+    "src/world/economy_system.cpp",
+    "src/world/space_assets.cpp",
+    "docs/economy/tech/early_space_tree.json"
+   ],
+   "title": "Rocket Works, pad storage and bids, wear, boost methods, the automatic top-up, and the tech tree",
+   "design": "TRADE.md § The rocket is a good; SPACE_ASSETS.md § Boost (methods); PRODUCTION.md (the Rocket Works). Every non-trade launch uses one rocket up. The Early Space tree's unread launch-propellant nodes get their reader; Space Haulers and Landers become rocket upgrades. BUILT 2026-12-15 on claude/interplanetary-trade-55559e."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1920"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 5,
+   "id": "BL-1923",
+   "short_name": "ROCKET_FLIGHTS",
+   "authority_doc": "docs/economy/TRADE.md",
+   "files": [
+    "src/world/rocket_trade.cpp",
+    "src/world/trade.cpp",
+    "src/world/supply_system.cpp",
+    "src/world/space_convoy.cpp",
+    "src/world/space_units.cpp"
+   ],
+   "title": "Mixed-cargo flights from pad to pad, with the return leg and interdiction; Haulers and the straight lane retire",
+   "design": "TRADE.md § What flies, § Boost, § The receiving pad's setting, § In flight; SPACE_FLEETS.md § Space convoys. The inter-body halves of price_trade_leg and commit_trade_shipment, the Hauler quote and the hand cargo verbs are deleted. BUILT 2026-12-15 on claude/interplanetary-trade-55559e."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1920"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 4,
+   "id": "BL-1924",
+   "short_name": "LANDER_MISSION",
+   "authority_doc": "docs/politics/NATIONS.md",
+   "files": [
+    "src/world/offworld_base.cpp",
+    "src/world/offworld_base.hpp",
+    "src/world/space_command.cpp"
+   ],
+   "title": "The Lander is a mission: one rocket, a kit and a Launchpad",
+   "design": "NATIONS.md § Off-world bases. Fixes the found defect that no player verb could load the 20-machinery base kit, so the player could not found a base at all. Replaces embark_colonists and found_base with launch_lander; the base opens with its Launchpad standing and enough people to staff it (NR-1340). BUILT 2026-12-15 on claude/interplanetary-trade-55559e."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1922",
+    "BL-1923"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 4,
+   "id": "BL-1925",
+   "short_name": "ROCKET_TRADE_UI",
+   "authority_doc": "docs/economy/TRADE.md",
+   "files": [
+    "src/ui/selection_panel.cpp",
+    "src/ui/market_ledger.cpp",
+    "src/ui/convoys_ledger.cpp",
+    "src/ui/space_lenses.cpp"
+   ],
+   "title": "The Launchpad card, rocket orders and flights on screen",
+   "design": "TRADE.md § Trade between bodies: rockets. The pad's card: rockets stored, boost and its method, the arrival setting, what the next flight would carry and earn or why none flies, standing orders. Flights listed and drawn. BUILT 2026-12-15 on claude/interplanetary-trade-55559e. A live click is owed: every press was made through the verify harness."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1924"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1926",
+   "short_name": "LANDER_UI",
+   "authority_doc": "docs/politics/NATIONS.md",
+   "files": [
+    "src/ui/selection_panel.cpp",
+    "src/ui/circum_units.cpp",
+    "src/ui/space_design_canvas.cpp"
+   ],
+   "title": "Launch Lander from a body's Selection element",
+   "design": "NATIONS.md § Off-world bases. Body selected -> Launch Lander -> pad dropdown, site on the surface canvas, the cost with what is short. Retires Embark colonists, Found base, and the Hauler and Lander rows of the designer and the Recruit list. BUILT 2026-12-15 on claude/interplanetary-trade-55559e. A live click is owed: every press was made through the verify harness."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1923",
+    "BL-1924"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1927",
+   "short_name": "RIVAL_ROCKETS",
+   "authority_doc": "docs/ai/AI_OPPONENT.md",
+   "files": [
+    "src/world/nation_ai.cpp",
+    "src/world/corp_ai.cpp"
+   ],
+   "title": "Rivals trade and settle by rocket",
+   "design": "AI_OPPONENT.md § 11, Rivals trade and settle by rocket. Pad settings and boost methods, Launchpads on any body held, Landers; the Hauler and Lander-hull branches of the far-space scorer retire. BUILT 2026-12-15 on claude/interplanetary-trade-55559e. Whether rivals may order life support to their own bases is NR-1432."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15); filed by Claude",
+   "requires": [
+    "BL-1922",
+    "BL-1923",
+    "BL-1924"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1928",
+   "short_name": "ROCKET_BALANCE",
+   "authority_doc": "docs/economy/TRADE.md",
+   "files": [
+    "tools/verify/interbody_trade_quote.cpp",
+    "scripts/economy.lua"
+   ],
+   "title": "Measure rocket trade and set its first dials",
+   "design": "TRADE.md § Trade between bodies: rockets. interbody_trade_quote re-aimed at flights: a worked trip each way on one seed with its margin, the Rocket Works' books with and without the top-up, and market_viability before and after. Every dial set is recorded for Ben. READ 2026-12-15, seed 0, interbody_trade_quote --run 0 --supplied 24: with home stocked to launch, 18 rockets leave by themselves in 24 months on the first rocket; boost 37.2 credits (372 in an unsupplied 1960, where no trip pays). After 24 months neither way pays: the far shelves are full and no return load is worth carrying. The asteroid is out of the first rocket's round-trip range and is served with full rocket technology. Dials left as authored."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-15",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-15, NR-1432); filed by Claude",
+   "requires": [
+    "BL-1927"
+   ],
+   "category": "Economy",
+   "priority": "A",
+   "difficulty": 2,
+   "id": "BL-1929",
+   "short_name": "RIVAL_BASE_SUPPLY",
+   "authority_doc": "docs/ai/AI_OPPONENT.md",
+   "files": [
+    "src/world/nation_ai.cpp",
+    "src/world/offworld_base.cpp",
+    "scripts/economy.lua"
+   ],
+   "title": "Rivals order food and water to their own bases",
+   "design": "AI_OPPONENT.md § 11, A rival may order food and water to its own bases. BUILT 2026-12-15 on claude/interplanetary-trade-55559e: water and rations only, own bases only, never a seat's. Also: the paying mix leaves base_keep_months of life support on a shelf the nation's own bases eat from (every nation, the player's included), and a rival's pad reachable only one way takes one-way trips when a base lives off it. READ, seed 0 with base technology staged, space_launch_census --stage-space --stage-bases: without it the first base (1975) is down to one thousand by the end of 1977 and razed in 1978; with it, two bases stand whole and fed into late 1983 and are lost when their owners run out of money. COLD REVIEW 2026-12-16, fixed: an order waits until a home shelf can sell a batch of the short good; it leaves from a home pad that can fly; it is cut to its own bases' need; its own exports and the cargo in flight no longer inflate it; the one-way clause skips a dropped human; a trip held back by the base's year says so. Re-read, same seed: both bases alive at the end of 1985."
   },
   {
    "status": "open",

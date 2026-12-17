@@ -36,11 +36,9 @@
 // `clear_markets`' OWN demand phase itself, snapshotting between the passes:
 //
 //     dispatch_convoys / advance_convoys / run_economy_step   (the tick, as app runs it)
-//     snapshot_market_supply                                  (what clear_markets snapshots)
 //     zero demand
 //     inject_population_demand      -> HOUSEHOLD
 //     inject_background_demand      -> BACKGROUND-INDUSTRIAL (a stopgap; see the register)
-//     inject_interbody_demand       -> INTER-BODY PULL (redistribution, not a new want)
 //     economy_report::wants         -> CONSTRUCTION + PROCESSING INPUTS + UPKEEP BID
 //
 // Those are the same functions, in the same order, reading the same prices
@@ -285,9 +283,6 @@ const channel_row k_off_register[] = {
     { "Background-industrial", ch_state::stopgap,
       "inject_background_demand -- a world-scale basket standing in for Industry. MARKETS.md property 1 "
       "says a channel whose size is a constant is a stopgap and should be labelled one" },
-    { "Inter-body pull", ch_state::present,
-      "inject_interbody_demand -- REDISTRIBUTES the home body's unmet demand onto outposts. Injects no "
-      "new want: with no home demand for a good it moves nothing" },
     { "Standing-force upkeep", ch_state::present,
       "run_unit_upkeep (economy.military.unit_upkeep.goods_per_head). BL-654: pool first, then the "
       "shortfall is BID on the unit's local market up to price_band.reservation_mult x base -- the "
@@ -633,7 +628,7 @@ struct band_result
     int   recipes_allowed = 0, recipes_authored = 0, max_depth = 0;
 
     // the census tick's attribution
-    res_row household{}, background{}, endemic{}, interbody{}, construction{}, processing{};
+    res_row household{}, background{}, endemic{}, construction{}, processing{};
     res_row state_pl{};   ///< BL-644: the state's would-be purchases this tick (a pool draw, not market demand)
     res_row infra_pl{};   ///< BL-643: the network's would-be material bill this tick (likewise)
     /// BL-654: the upkeep channels' share of the want register — the shortfall a
@@ -826,7 +821,6 @@ band_result run_band(const char* band_name, era_band band, uint32_t seed,
 
     // clear_markets' own demand phase, in clear_markets' own order, reading the
     // prices clear_markets would read on this tick.
-    const market_supply_snapshot prior_supply = snapshot_market_supply(w);
     const std::vector<entity_id> mids = sorted_market_ids(w);
 
     // --- BL-655 R3: the price consequence ----------------------------------
@@ -873,20 +867,12 @@ band_result run_band(const char* band_name, era_band band, uint32_t seed,
     out.background = sub(sum_demand(w, mids), out.household);
 
     // BL-647: the endemic pull, in clear_markets' own order — after the two
-    // sibling baskets, before the inter-body redistribution.
+    // sibling baskets.
     inject_endemic_demand(w, reg);
     {
         res_row after = sum_demand(w, mids);
         for (std::size_t r = 0; r < resource_count; ++r)
             out.endemic[r] = after[r] - out.household[r] - out.background[r];
-    }
-
-    inject_interbody_demand(w, reg, prior_supply);
-    {
-        res_row after = sum_demand(w, mids);
-        for (std::size_t r = 0; r < resource_count; ++r)
-            out.interbody[r] = after[r] - out.household[r] - out.background[r]
-                             - out.endemic[r];
     }
 
     // BL-644: the State channel — re-derive the space programme's claims on
@@ -1134,45 +1120,42 @@ void print_band(const band_result& b)
     std::printf("  BL-654: `upkeep/bd` is the shortfall a short pool BID on the market, so it is\n"
                 "  MARKET demand; `upkeep/pl` and `indust/pl` are the GROSS per-tick need with the\n"
                 "  pool-covered part included, and are not. bd <= pl + ind, always.\n");
-    std::printf("  %-3s %-22s %-4s %-4s | %10s %10s %10s %10s %10s %10s %10s | %11s | %10s %10s %10s %10s | %10s | %s\n",
+    std::printf("  %-3s %-22s %-4s %-4s | %10s %10s %10s %10s %10s %10s | %11s | %10s %10s %10s %10s | %10s | %s\n",
                 "id", "resource", "prod", "d px",
-                "household", "backgrnd", "endemic", "interbody", "construct", "process", "upkeep/bd",
+                "household", "backgrnd", "endemic", "construct", "process", "upkeep/bd",
                 "MKT TOTAL", "upkeep/pl", "indust/pl", "state/pl", "infra/pl", "produced", "structural sinks");
-    std::printf("  %-3s %-22s %-4s %-4s | %10s %10s %10s %10s %10s %10s %10s | %11s | %10s %10s %10s %10s | %10s | %s\n",
+    std::printf("  %-3s %-22s %-4s %-4s | %10s %10s %10s %10s %10s %10s | %11s | %10s %10s %10s %10s | %10s | %s\n",
                 "---", "----------------------", "----", "----",
-                "----------", "----------", "----------", "----------", "----------", "----------", "----------",
+                "----------", "----------", "----------", "----------", "----------", "----------",
                 "-----------", "----------", "----------", "----------", "----------", "----------", "----------------");
 
     for (std::size_t r = 0; r < resource_count; ++r)
     {
         const resource_classification& c = b.cls[r];
-        const double total = b.household[r] + b.background[r] + b.endemic[r] + b.interbody[r]
+        const double total = b.household[r] + b.background[r] + b.endemic[r]
                            + b.construction[r] + b.processing[r] + b.upkeep_bid[r];
-        std::printf("  %-3zu %-22s %-4s %2d %-1s | %10.3f %10.3f %10.3f %10.3f %10.3f %10.3f %10.3f | "
+        std::printf("  %-3zu %-22s %-4s %2d %-1s | %10.3f %10.3f %10.3f %10.3f %10.3f %10.3f | "
                     "%11.3f | %10.3f %10.3f %10.3f %10.3f | %10.1f | %s\n",
                     r, rname(r), prod_word(c), c.depth, c.priced ? "$" : "-",
-                    b.household[r], b.background[r], b.endemic[r], b.interbody[r],
+                    b.household[r], b.background[r], b.endemic[r],
                     b.construction[r], b.processing[r], b.upkeep_bid[r], total,
                     b.upkeep_pool[r], b.industry_pool[r], b.state_pl[r], b.infra_pl[r],
                     b.produced[r], sink_word(c).c_str());
     }
 
-    std::printf("  %-3s %-22s %-4s %-4s | %10.3f %10.3f %10.3f %10.3f %10.3f %10.3f %10.3f | %11.3f | "
+    std::printf("  %-3s %-22s %-4s %-4s | %10.3f %10.3f %10.3f %10.3f %10.3f %10.3f | %11.3f | "
                 "%10.3f %10.3f %10.3f %10.3f | %10.1f |\n",
                 "", "TOTAL", "", "",
                 total_of(b.household), total_of(b.background), total_of(b.endemic),
-                total_of(b.interbody),
                 total_of(b.construction), total_of(b.processing), total_of(b.upkeep_bid),
                 total_of(b.household) + total_of(b.background) + total_of(b.endemic)
-                    + total_of(b.interbody)
                     + total_of(b.construction) + total_of(b.processing) + total_of(b.upkeep_bid),
                 total_of(b.upkeep_pool), total_of(b.industry_pool), total_of(b.state_pl),
                 total_of(b.infra_pl), total_of(b.produced));
-    std::printf("  %-3s %-22s %-4s %-4s | %10d %10d %10d %10d %10d %10d %10d | %11s | %10d %10d %10d %10d | "
+    std::printf("  %-3s %-22s %-4s %-4s | %10d %10d %10d %10d %10d %10d | %11s | %10d %10d %10d %10d | "
                 "%10s |  (resources touched)\n",
                 "", "BREADTH", "", "",
                 touched_by(b.household), touched_by(b.background), touched_by(b.endemic),
-                touched_by(b.interbody),
                 touched_by(b.construction), touched_by(b.processing), touched_by(b.upkeep_bid), "",
                 touched_by(b.upkeep_pool), touched_by(b.industry_pool), touched_by(b.state_pl),
                 touched_by(b.infra_pl), "");
@@ -1230,10 +1213,9 @@ void print_band(const band_result& b)
     if (total_of(b.household)    > 0.0) ++live;
     if (total_of(b.background)   > 0.0) ++live;
     if (total_of(b.endemic)      > 0.0) ++live;   // BL-647
-    if (total_of(b.interbody)    > 0.0) ++live;
     if (total_of(b.construction) > 0.0) ++live;
     if (total_of(b.processing)   > 0.0) ++live;
-    std::printf("  live injecting passes this band  : %d of 6 measured\n", live);
+    std::printf("  live injecting passes this band  : %d of 5 measured\n", live);
 
     // --- BL-706 R5: chain completeness, and the spread ----------------------
     std::printf("\n  --- R5  CHAIN COMPLETENESS PER MARKET, and its SPREAD (BL-706) ---\n");
@@ -1380,7 +1362,7 @@ int main(int argc, char** argv)
         reg.set_construction(cp);
     }
 
-    // Vacuity guard (the standing lesson from interbody_pull_harness): an empty
+    // Vacuity guard (the standing lesson of BL-404): an empty
     // registry would print every resource as equally unwanted and diagnose nothing.
     if (reg.recipe_count() == 0 ||
         reg.economics(building_type::extraction_site).maintenance <= 0.0f)
@@ -1488,7 +1470,7 @@ int main(int argc, char** argv)
         // it is a broken instrument. This is a >0 check on the instrument, not a
         // target on the economy.
         const double any_demand = total_of(b.household) + total_of(b.background)
-                                + total_of(b.interbody) + total_of(b.construction)
+                                + total_of(b.construction)
                                 + total_of(b.processing) + total_of(b.upkeep_bid);
         std::snprintf(msg, sizeof msg,
                       "%s: the instrument is non-vacuous — some pass injected some demand",

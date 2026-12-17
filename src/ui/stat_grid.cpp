@@ -9,7 +9,6 @@
 #include "world/air_combat.hpp" // wing_stats, wing_class
 #include "world/carried_supplies.hpp" // BL-1679: unit_carries_fuel, unit_out_of_fuel
 #include "world/logistics.hpp" // road_edge_neighbour: a sighting is one hex
-#include "world/offworld_base.hpp" // space_unit_colonists: a Lander's colonists aboard
 #include "world/space_units.hpp" // BL-1794: the space fleet's bands
 
 #include <algorithm>
@@ -93,7 +92,6 @@ const spec k_sp_prop  {stat_glyph::supply, "Propellant", "Propellant aboard, aga
 const spec k_sp_fire  {stat_glyph::soft_attack, "Firepower", "Damage the unit lands in a space battle.", fmt_kind::whole, 0};
 const spec k_sp_armour{stat_glyph::defence, "Armour", "Damage the unit turns aside in a space battle.", fmt_kind::whole, 0};
 const spec k_sp_cargo {stat_glyph::capacity, "Cargo", "Cargo aboard, against the hold.", fmt_kind::whole, 0};
-const spec k_sp_berths{stat_glyph::capacity, "Colonists", "Colonists aboard, in thousands, a berth each.", fmt_kind::whole, 0};
 
 std::string fmt_value(fmt_kind f, double v)
 {
@@ -762,7 +760,7 @@ stat_bands space_fleet_stat_bands(const world& w, const std::vector<entity_id>& 
 {
     // A space unit's numbers are shown for every owner, as its hover card shows them
     // (SELECTION.md § The space-unit element: the shared space-unit summary).
-    acc hull, dv, prop, fire, armour, cargo, berths;
+    acc hull, dv, prop, fire, armour, cargo;
     for (const entity_id id : fleet)
     {
         const auto it = w.space_units.find(id);
@@ -782,8 +780,6 @@ stat_bands space_fleet_stat_bands(const world& w, const std::vector<entity_id>& 
         }
         if (st.cargo > 0.0f)
             cargo.add(u.cargo);
-        if (st.passengers > 0)
-            berths.add(static_cast<double>(space_unit_colonists(w, id)));
     }
     stat_bands out;
     out.push_back({"Condition", {group_cell(k_sp_hull, hull, k_dash), group_cell(k_sp_dv, dv, k_dash),
@@ -793,8 +789,6 @@ stat_bands space_fleet_stat_bands(const world& w, const std::vector<entity_id>& 
     std::vector<stat_cell> hold;
     if (cargo.n > 0)
         hold.push_back(group_cell(k_sp_cargo, cargo, k_dash));
-    if (berths.n > 0)
-        hold.push_back(group_cell(k_sp_berths, berths, k_dash));
     if (!hold.empty())
         out.push_back({"Hold", std::move(hold)});
     return out;

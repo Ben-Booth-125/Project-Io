@@ -281,12 +281,17 @@ struct nation_ai_params
     // --- The far-space pick (BL-1608; AI_OPPONENT.md § 11, Ben 2026-11-10) ---
     // Lua: economy.nation_ai (scripts/economy.lua). The reserve rule above
     // (`space_reserve_*`) prices every far-space spend as it prices a launch.
-    /// Off-world bases a rival keeps founding toward. At the count it stops
-    /// raising Landers for a base (its prospecting and its bases go on).
+    /// Off-world bases a rival keeps founding toward, by Lander (`launch_lander`), under the
+    /// base limit its technology sets. Its bases and its Landers in flight count together.
     int far_space_bases_max = 1;
-    /// Colonists (thousands) one embark boards: at least the founding minimum,
-    /// at most the Lander's free berths.
-    int far_space_colonists = 4;
+    /// BL-1927: how much better a pad setting (boost method, arrivals) must read than the one
+    /// it has before a rival changes it, as a share of the standing one. The band that stops
+    /// a setting flapping on a month's prices. [0, 1]
+    float far_space_pad_switch_margin = 0.08f;
+    /// BL-1929: a rival orders life support to its base once either good would last less than
+    /// `low` months beyond the flight there, and enough of both to last `fill`. [0, 120]
+    int far_space_base_low_months  = 4;
+    int far_space_base_fill_months = 7;
     /// Armed hulls a rival keeps per nation it is hostile to, and its ceiling in
     /// all: a war is the reason to raise one, and the count is how many.
     int far_space_warships_per_hostile = 2;
@@ -553,17 +558,15 @@ int run_nation_space_ai(world& w, const recipe_registry& reg,
 // as the player does", Ben 2026-11-10; SPACE_FLEETS.md; NATIONS.md § Off-world
 // bases; DISCOVERY.md § Mapping, then prospecting). The near-space pick's sibling
 // faculty: at most ONE far-space verb per nation per quarter, the same verbs the
-// player holds (space_units.hpp, space_convoy.hpp, space_bombard.hpp, the
-// found_base / embark_colonists seam), chosen on the world as it stands. In
+// player holds (space_units.hpp, space_bombard.hpp), chosen on the world as it stands. In
 // order, the first that is wanted and legal:
 //
 //   1. DESIGN    a researched hull with no live design, or whose best design
 //                (below) differs from the live one: `set_space_unit_design`.
 //                Every slot takes the best item it holds the key for (drive:
 //                exhaust; tanks: capacity; armament: firepower; armour: armour;
-//                ties to the lowest catalogue id). A Lander's bay follows the
-//                need: passenger while it has no Lander with berths and its
-//                base programme is open, else cargo. One live design per class.
+//                ties to the lowest catalogue id). Never a retired hull
+//                (`space_hull_retired`). One live design per class.
 //   2. WAR       (hostile to someone, `space_hostile`):
 //      a. BOMBARD   an own missile-armed unit idle in a hostile-held body's low
 //                   orbit, with no standing order: `order_space_bombard` on the
@@ -575,29 +578,27 @@ int run_nation_space_ai(world& w, const recipe_registry& reg,
 //      c. RAISE     a Frigate at its home pad while it keeps fewer armed hulls
 //                   than `far_space_warships_per_hostile` x hostiles (ceiling
 //                   `far_space_warships_max`).
-//   3. BASE AND PROSPECT (a Lander design):
-//      TARGET is the body (survey knowledge applies, not home, no base of its
-//      own there) it has mapped most of, ties to the lowest id, whose surface
-//      the Lander design can reach from home low orbit on a full tank.
-//      a. FOUND     its landed Landers on the target carry the colonists and the
-//                   kit: `found_base` on the prospected, unclaimed land tile
-//                   with the most deposit (ties lowest id).
-//      b. EMBARK    a passenger Lander at home with empty berths.
-//      c. LOAD      a cargo Lander idle at home low orbit with no kit: the kit.
-//      d. MOVE      a Lander idle at home low orbit carrying colonists or the
-//                   kit (or any Lander, without the base key: to prospect) to
-//                   the target's surface; a full tank first when the move
-//                   cannot be paid (`refuel_space_unit`, a fifth action).
-//      e. RAISE     a Lander when it has none, or (base key held, under
-//                   `far_space_bases_max`) none of the bay the live design has.
+//   3. THE BASE (BL-1927; § 11, "Rivals trade and settle by rocket", Ben 2026-12-15), while
+//      it holds `base_founding` and its bases plus its Landers in flight are fewer than
+//      `far_space_bases_max` and its base limit. TARGET: of the bodies with ground a Lander
+//      could reach from one of its running pads (the path's thrust cost one way inside the
+//      rocket's range), where it has no base and which are not prospected out with no site
+//      left: the one it has mapped most of; mapping none, the nearest by thrust cost; ties
+//      to the lowest id. Then the one thing that target lacks:
+//      a. LANDER    it has a site (`offworld_base_candidates`): the province with the most
+//                   deposit on its free ground (ties lowest id), from the pad that quotes
+//                   the mission (`quote_lander`) cheapest (ties lowest id).
+//      b. ROVER     it has mapped ground left to prospect and no rover of its own there.
+//      c. SURVEY    it has none: a Survey satellite, when none of its own is there.
+//      A rover on the ground or a satellite overhead is waited for. Each goes through
+//      `apply_space_command`. One thing a turn, read off the world: no mission is planned.
 //
-// CONVOYS are the trade scorer's: a nation holding a live Hauler design ships
-// its inter-body trade as a Hauler (space_convoy.hpp), raising one at the pad
-// when none is idle, on the margin the trade scorer already prices. So the
-// Hauler's design is this pick's whole share of a convoy.
+// Cargo between bodies flies by rocket from the trade pass for every nation
+// (rocket_flights.hpp, BL-1923), so it is no part of this pick; the pads' settings it
+// flies under are the pad pass's, below.
 //
 // Every spend passes the near pick's reserve rule (`space_reserve_*`) on a quote
-// of its own (the raise lot, the load lot, the refuel). The fair-price ceiling
+// of its own (the raise lot, the refuel, the launch, the mission). The fair-price ceiling
 // is the registry's, as the launch seam copies it.
 //
 // NEVER the player's nation — not under spectate either. Not in the settle.
@@ -611,12 +612,10 @@ enum class far_space_action : uint8_t
     bombard,
     fleet_move,
     raise_warship,
-    found_base,
-    embark,
-    load_kit,
-    lander_move,
     refuel,
-    raise_lander,
+    launch_lander,  ///< BL-1927: step 3a.
+    launch_rover,   ///< BL-1927: step 3b.
+    launch_survey,  ///< BL-1927: step 3c, a Survey satellite.
 };
 
 /// Why a nation took no far-space action this quarter (the first wall it met).
@@ -624,9 +623,9 @@ enum class far_space_block : uint8_t
 {
     none = 0,        ///< It acted.
     no_rocketry,     ///< `space_dispatch` not held.
-    no_hull,         ///< No far-space hull key held.
-    no_pad,          ///< A raise, embark or load wanted a staffed home pad it lacks.
-    no_target,       ///< A Lander has no reachable mapped body to fly to.
+    no_hull,         ///< No far-space hull key held, and no base wanted.
+    no_pad,          ///< A raise wanted a staffed home pad it lacks, or the base step any running pad.
+    no_target,       ///< The base step found no body a Lander could reach and settle.
     no_dv,           ///< A wanted move cannot be paid and no refuel is possible.
     reserve,         ///< The wanted spend would breach the treasury reserve.
     shelf_short,     ///< The wanted lot is not on the shelf (or over the ceiling).
@@ -635,6 +634,13 @@ enum class far_space_block : uint8_t
     refused,         ///< The verb refused what the pick chose.
     nothing_wanted,  ///< Nothing far-space is wanted now.
     boost_short,     ///< BL-1637: the pad holds too little boost for the climb.
+    no_rocket,       ///< BL-1922: the pad holds no whole rocket for the raise.
+    // ---- BL-1927: the base step's waits and refusals.
+    surveying,       ///< Its Survey satellite is on the way to the target, or mapping it.
+    prospecting,     ///< Its rover is on the way to the target, or prospecting it.
+    no_survey_key,   ///< The target wants a Survey satellite and `space_role_survey` is not held.
+    launch_refused,  ///< The rover's or the satellite's quote refused: `launch` says why.
+    lander_refused,  ///< The mission's quote refused: `lander` says why.
 };
 
 /// What the far-space pick did for one nation. Reported, never stored.
@@ -646,13 +652,18 @@ struct far_space_pick
     uint8_t          hull   = 0xFF;        ///< space_hull, when a hull is named.
     entity_id        unit   = null_entity; ///< The unit acted on (or raised, once applied).
     orbital_node     from{}, to{};         ///< A move.
-    entity_id        tile   = null_entity; ///< found_base.
     entity_id        target = null_entity; ///< bombard: the building.
     float            cost   = 0.0f;        ///< The quote (credits), where a spend.
-    int32_t          count  = 0;           ///< embark: colonists; load: kit units; fleet_move: units.
+    int32_t          count  = 0;           ///< fleet_move: units.
     bool             fleet  = false;       ///< fleet_move: the whole fleet at `from` (every unit there armed).
     space_design     design{};             ///< design: the design set.
-    uint8_t          result = 0;           ///< The verb's own result code (space_unit_result / offworld_base_result).
+    uint8_t          result = 0;           ///< The verb's own result code (space_unit_result).
+    // ---- BL-1927: the base step.
+    entity_id        body = null_entity;   ///< The base step's target, whatever it did there.
+    entity_id        pad  = null_entity;   ///< The pad a launch rises from.
+    entity_id        tile = null_entity;   ///< launch_lander: the landing tile.
+    space_launch_result launch = space_launch_result::launched; ///< A rover's or satellite's quote.
+    offworld_base_result lander = offworld_base_result::ok;     ///< A mission's quote.
 };
 
 /// The pick @p nation would make now — PURE (reads @p w, writes nothing).
@@ -664,6 +675,89 @@ far_space_pick choose_far_space_action(const world& w, const recipe_registry& re
 /// how many verbs applied.
 int run_nation_far_space_ai(world& w, const recipe_registry& reg,
                             std::vector<far_space_pick>* out = nullptr);
+
+// ---------------------------------------------------------------------------
+// BL-1927 — THE PAD SETTINGS (AI_OPPONENT.md § 11, "Rivals trade and settle by rocket",
+// Ben 2026-12-15; TRADE.md § The receiving pad's setting; SPACE_ASSETS.md § Boost). Each
+// month, for every running pad of a rival's, through `apply_space_command`:
+//
+//   BOOST METHOD  the cheapest per unit of boost at its market's posted prices, of those
+//                 its technology opens and whose goods all carry a price; ties to the
+//                 lower index. It replaces the standing one only when cheaper by more than
+//                 `far_space_pad_switch_margin` of it.
+//   ARRIVALS      "One way trip" on a pad off the home body when its market prices a rocket
+//                 at no less than the home pad's does AND the round trip is out of range
+//                 (one way being in it) or the best return load earns less than the boost
+//                 it flies home on; otherwise, and always at home, "Round trip only". The
+//                 margin above favours the standing setting in both price tests.
+//                 BL-1929: where only a one-way trip is in range and the pad serves a base
+//                 that needs life support, "One way trip" whatever rockets fetch there: no
+//                 supply could reach that base otherwise.
+//
+// NEVER a seated nation, spectated or not;
+// nothing in the settle. Ascending nation id, then pad id; no memory but the setting itself.
+// ---------------------------------------------------------------------------
+
+/// One setting a pad should change. Reported, never stored.
+struct pad_setting_pick
+{
+    entity_id nation  = null_entity;
+    entity_id pad     = null_entity;
+    bool      arrivals = false;  ///< True: the arrivals setting; false: the boost method.
+    uint8_t   value   = 0;       ///< The method's index, or 1 one way / 0 round trip.
+    float     was     = 0.0f;    ///< Method: the standing one's cost per boost. Arrivals: the boost home.
+    float     now     = 0.0f;    ///< Method: the chosen one's. Arrivals: the best return load's profit.
+    space_command_result result = space_command_result::rejected_invalid; ///< When issued.
+};
+
+/// The changes @p nation's running pads want now. PURE.
+std::vector<pad_setting_pick> choose_pad_settings(const world& w, const recipe_registry& reg,
+                                                  entity_id nation, const nation_ai_params& p);
+
+/// The monthly pass, right after the far-space pick. Returns how many settings changed.
+int run_nation_pad_ai(world& w, const recipe_registry& reg, std::vector<pad_setting_pick>* out = nullptr);
+
+// ---------------------------------------------------------------------------
+// BL-1929 — FOOD AND WATER FOR A RIVAL'S OWN BASES (AI_OPPONENT.md § 11, "A rival may order
+// food and water to its own bases", Ben 2026-12-15). Each month, for every running pad of a
+// rival's off its home body whose market feeds a base of its own:
+//
+//   SHORT   the shelf there and the cargo flying to it, of water or of food rations, last
+//           less than `far_space_base_low_months` plus the flight's own months at what that
+//           shelf loses a month: every base's life support off it, every other buyer's bids
+//           (never the cargo rockets took away), and the rot of what stands on it. And a home
+//           shelf can sell the short good's batch, the months between the two dials.
+//   ORDER   then both, from the lowest running home pad that can load that batch (one with a
+//           rocket and boost ready first), each up to `far_space_base_fill_months`
+//           plus the flight. Both are cut by one share to the fewest whole payloads that
+//           carry its OWN bases' month, so the first rocket cannot fly all water and no food.
+//   CLEAR   any water or food order of its own that is not wanted now.
+//
+// Water and food rations only, its own bases only, through `apply_space_command`. The orders
+// fly by the player's rule, so they wait for a rocket, boost and goods as any order does.
+// NEVER a nation that holds a seat, even one whose human has dropped: that human's orders
+// stand as they were left. Nothing in the settle. Ascending nation id, then pad, then good;
+// no memory but the orders themselves.
+// ---------------------------------------------------------------------------
+
+/// One order set or cleared. Reported, never stored.
+struct base_supply_pick
+{
+    entity_id     nation   = null_entity;
+    entity_id     from     = null_entity;
+    entity_id     to       = null_entity;
+    resource_type resource = resource_type::water;
+    float         qty      = 0.0f; ///< Units a month; 0 clears the order.
+    uint32_t      order    = 0;    ///< The order it changes or clears; 0 = a new one.
+    space_command_result result = space_command_result::rejected_invalid; ///< When issued.
+};
+
+/// The changes @p nation's life-support orders want now. PURE.
+std::vector<base_supply_pick> choose_base_supply_orders(const world& w, const recipe_registry& reg,
+                                                        entity_id nation, const nation_ai_params& p);
+
+/// The monthly pass, right after the pad settings. Returns how many orders changed.
+int run_nation_base_supply_ai(world& w, const recipe_registry& reg, std::vector<base_supply_pick>* out = nullptr);
 
 // ---------------------------------------------------------------------------
 // BL-1335 — THE NATION'S TAX TIER (NATIONS.md § Taxes and Discontent; the

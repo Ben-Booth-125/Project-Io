@@ -11,7 +11,7 @@
 //   K2  a second nation meeting a taken first later gets nothing: no grant, no
 //       entry, the record unchanged; a repeat pass by the taker gets nothing more.
 //   K3  near misses take nothing: a satellite in transit, crew in transit, a
-//       crewless lander on the moon, crew landed on a planet, a HELD haul, a lost
+//       crewless lander on the moon, crew landed on a planet, a rocket still flying and cargo landed within one body, a lost
 //       station core.
 //   T1  a tie (two nations meeting one first in the same pass) goes to the lowest
 //       nation id, whatever the store order.
@@ -193,17 +193,20 @@ entity_id stage_unit(world& w, entity_id owner, space_hull h, orbital_node n, sp
     return id;
 }
 
-void stage_haul(world& w, entity_id owner, entity_id unit, space_haul_phase ph, entity_id src, entity_id dest,
-                orbital_node home)
+/// Cargo a rocket of @p owner's set down at @p dest today, as the flight day leaves it.
+void stage_landing(world& w, entity_id owner, entity_id src, entity_id dest)
 {
-    space_haul h;
-    h.owner = owner;
-    h.phase = ph;
-    h.src_market = src;
-    h.dest_market = ph == space_haul_phase::held ? null_entity : dest;
-    h.home = home;
-    h.target = home;
-    w.space_hauls.emplace(unit, h);
+    convoy_component c;
+    c.id = w.allocate_convoy_id();
+    c.source_market = src;
+    c.dest_market = dest;
+    c.mode = convoy_mode::space;
+    c.cargo_resource = resource_type::iron_ore;
+    c.cargo_qty = 5.0f;
+    c.progress = 1.0f;
+    c.corp = owner;
+    c.arrived = true;
+    w.convoys.push_back(c);
 }
 
 void stage_base(world& w, entity_id owner, entity_id tile)
@@ -244,10 +247,7 @@ void stage_deed(fixture& f, space_first_kind k, entity_id n)
         break;
     case space_first_kind::space_convoy:
     {
-        const entity_id u = stage_unit(w, n, space_hull::hauler, node(f.moon, orbital_node_kind::low_orbit),
-                                       space_unit_state::idle, 0);
-        stage_haul(w, n, u, space_haul_phase::returning, f.home_mkt, f.moon_mkt,
-                   node(f.home, orbital_node_kind::low_orbit));
+        stage_landing(w, n, f.home_mkt, f.moon_mkt);
         break;
     }
     }
@@ -324,17 +324,21 @@ void rows_take()
                    space_unit_state::in_transit, 2);
         stage_unit(w, f.a, space_hull::lander, node(f.moon, orbital_node_kind::surface), space_unit_state::landed, 0);
         stage_unit(w, f.a, space_hull::lander, node(f.home, orbital_node_kind::surface), space_unit_state::landed, 3);
-        const entity_id hu = stage_unit(w, f.a, space_hull::hauler, node(f.home, orbital_node_kind::low_orbit),
-                                        space_unit_state::idle, 0);
-        stage_haul(w, f.a, hu, space_haul_phase::held, f.home_mkt, null_entity,
-                   node(f.home, orbital_node_kind::low_orbit));
+        rocket_flight fl;
+        fl.nation = f.a;
+        fl.from_body = f.home;
+        fl.to_body = f.moon;
+        fl.node = fl.next = node(f.moon, orbital_node_kind::low_orbit);
+        fl.cargo = {{resource_type::iron_ore, 5.0f, f.home_mkt, 50.0f}};
+        w.rocket_flights.emplace(w.next_rocket_id++, fl);
+        stage_landing(w, f.a, f.home_mkt, f.home_mkt);
         stage_asset(w, f.a, space_asset_class::station_core, node(f.home, orbital_node_kind::high_orbit),
                     space_asset_state::lost, 1);
         space_firsts_report r;
         run_space_firsts(w, research_params{}, &r);
         check(r.taken == 0 && w.space_firsts.empty() && pool(w, f.a) == 0 && count_entries(w, null_entity) == 0,
               "K3", fmt("near misses take nothing (taken %d): satellite in transit, crew in transit, crewless lander "
-                        "on the moon, crew landed on a planet, a held haul, a lost core", r.taken));
+                        "on the moon, crew landed on a planet, a rocket over the moon, cargo landed within one body, a lost core", r.taken));
     }
 }
 

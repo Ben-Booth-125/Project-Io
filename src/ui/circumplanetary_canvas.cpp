@@ -8,6 +8,7 @@
 #include "highlight.hpp"
 #include "nav_pane.hpp"
 #include "presentation.hpp"
+#include "rocket_panel.hpp" // BL-1925: the flight card
 #include "space_lenses.hpp" // BL-1796: the space rungs' lens answers
 #include "space_camera.hpp" // BL-1809: the one camera
 #include "space_globe.hpp"  // BL-1809: bodies drawn rendered
@@ -439,7 +440,16 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
     if (!input_enabled)
         return;
 
-    if (hovered_body != null_entity)
+    // BL-1925: a rocket's mark under the Supply lens answers after a fleet's, over the
+    // body, the asset and the node it stands at.
+    int            rockets_under  = 0;
+    const uint32_t hovered_rocket = apply_view && hovered_fleet_id == null_entity
+                                        ? hit_space_rocket(mouse, &rockets_under) : 0u;
+    if (apply_view)
+        state.rocket.hover = hovered_rocket != 0
+            ? draw_rocket_flight_card(w, hovered_rocket, rockets_under, mouse) : std::string();
+
+    if (hovered_body != null_entity && hovered_rocket == 0)
     {
         const body_component& body = w.bodies.at(hovered_body);
         ImGui::SetTooltip("%s \xc2\xb7 %s\n%.2f AU",
@@ -452,14 +462,15 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         draw_circum_fleet_card(w, hovered_fleet_id, mouse);
     }
     // A node answers hover only where no body does: body hover and selection win.
-    if (hovered_asset_id != null_entity)
+    if (hovered_asset_id != null_entity && hovered_rocket == 0)
     {
         state.circum_asset_hovered = hovered_asset_id;
         draw_circum_asset_card(w, hovered_asset_id, mouse);
     }
 
     int hovered_node = -1;
-    if (hovered_body == null_entity && hovered_asset < 0 && hovered_fleet < 0 && !node_marks.empty())
+    if (hovered_body == null_entity && hovered_asset < 0 && hovered_fleet < 0 && hovered_rocket == 0
+        && !node_marks.empty())
         hovered_node = hit_circum_node(node_marks, mouse, &cam);
     if (hovered_node >= 0)
     {

@@ -36,7 +36,8 @@ struct trade_tick
     int   refused_no_lp    = 0;    ///< Shipments the passive Logistic Point cap refused outright.
     int   refused_front    = 0;    ///< BL-1505: shipments refused because every lane crosses a warring front.
     int   refused_embargo  = 0;    ///< BL-1418: shipments refused because the destination's nation embargoes the trader.
-    float units_shipped    = 0.0f; ///< Units of every good sent.
+    float units_shipped    = 0.0f; ///< Units of every good sent within a body.
+    int   rocket_launches  = 0;    ///< BL-1923: rockets launched with cargo for another body.
 };
 
 /// Is @p t a TRADE building — one that makes trade points (TRADE.md § The
@@ -92,7 +93,8 @@ float  trade_points_of(const world& w, entity_id owner);
 std::vector<entity_id> corp_trade_markets(const world& w, entity_id corp);
 
 /// Is @p t a well-formed manual trade in @p w as it stands — a live owner
-/// (corporation or, BL-1402, nation), two distinct existing markets, a good trade carries
+/// (corporation or, BL-1402, nation), two distinct existing markets ON ONE BODY (between
+/// bodies goods move by rocket: TRADE.md § Trade between bodies), a good trade carries
 /// (capacity > 0, not a grid good), finite points > 0, and a source market
 /// the owner trades from (`corp_trade_markets`; NR-1018)? The command seam refuses a trade
 /// this rejects; the save loader, which has no registry, checks the owner,
@@ -134,9 +136,13 @@ struct trade_route_offer
     float       margin_per_unit; ///< `price_B - price_A - haul per unit`.
 };
 
-/// The haul per unit of good @p ri from @p a to @p b for @p corp: same body, the
-/// corporation-independent market leg (memoised in @p memo); between bodies,
-/// the corporation's space lane (`price_trade_leg`). NaN when not viable.
+/// Do the two markets stand on different bodies? Goods cross between bodies by rocket
+/// (rocket_flights.hpp), never by a trade. False when either is unknown.
+bool trade_crosses_bodies(const world& w, entity_id from_market, entity_id to_market);
+
+/// The haul per unit of good @p ri from @p a to @p b for @p corp: the
+/// corporation-independent market leg (memoised in @p memo). NaN when not viable, and
+/// always between bodies (BL-1923: rockets carry that, rocket_flights.hpp).
 float trade_haul_per_unit(world& w, const recipe_registry& reg, const logistics_nodes& nodes,
                           trade_haul_memo& memo, entity_id corp, entity_id a, entity_id b,
                           std::size_t ri);
@@ -144,7 +150,7 @@ float trade_haul_per_unit(world& w, const recipe_registry& reg, const logistics_
 /// THE ROUTE RANKING auto trade spends by (TRADE.md § Auto and reserved trade),
 /// shared with the scorer's trade candidate (AI_OPPONENT.md § 11, "a rival may
 /// set its own trades") so there is one estimate, not two. Fills @p out with
-/// every route from a market in @p sources to ANY market (reach runs from
+/// every route from a market in @p sources to ANY market OF ITS BODY (reach runs from
 /// market centre to market centre; the leg decides viability — NR-1018) that
 /// earns more than `dispatch_margin()` of its
 /// source price — the source shelf holds the good under the fair-price
@@ -177,6 +183,8 @@ void rank_trade_routes(world& w, const recipe_registry& reg, const logistics_nod
 ///      landed cost (`trade_room`) and what A's shelf holds, until the points
 ///      run out or no route earns more than `dispatch_margin()` of its source
 ///      price.
+///   4. THE ROCKETS (BL-1923, rocket_flights.hpp `run_rocket_launches`): trade between
+///      bodies, after every nation's same-body trade and out of what its treasury has left.
 /// The player's shipments are recorded for the Trade-flow lens
 /// (`world::player_trade_flow`). Deterministic: sorted walks only.
 ///

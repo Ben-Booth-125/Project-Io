@@ -26,7 +26,7 @@ verify.econ_step(24)
 -- `close_all_panels(state)` call from nav_pane's case 11, and these captures
 -- come out byte-identical. R5 is verified by INSPECTION only. Claiming
 -- otherwise is the vacuous-green failure this project already paid for once
--- (BL-404, and interbody_pull_harness's own first run).
+-- (BL-404).
 verify.show_panel("decisions", true)
 
 -- R1: rows newest-first with date, corp, verb + target, reason, and the score

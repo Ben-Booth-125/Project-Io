@@ -177,18 +177,14 @@ constexpr resource_type FAR   = resource_type::alloys;
 // is not — a launch's burn is a C++ constant, and no amount of reading Lua will
 // find it. Rather than re-type it here (a second copy, i.e. the defect) or drop
 // propellant into the red list (a false alarm against a draw that demonstrably
-// runs), BL-648 made the pass EXPORT what it draws: supply_system.hpp's
-// `launch_draw_per_convoy()` is now the single definition that both the gate and
-// the debit read. The residual risk is narrow and worth naming — deleting the
+// runs), BL-648 made the pass EXPORT what it draws: economy_system.hpp's
+// `pad_intake_basket()` is the single definition that both the intake and this
+// registry read. The residual risk is narrow and worth naming — deleting the
 // draw while leaving the vector standing would leave this registry asserting a
 // pass that no longer fires. That is a far smaller surface than a prose string,
 // and R4 below pins the property that matters: the probes read live state.
 //
-// TWO PASSES ARE DELIBERATELY ABSENT, and neither absence is an oversight:
-//   * inject_interbody_demand ORIGINATES nothing. It pulls a fraction of a home
-//     market's *already-injected* unmet demand onto outposts, so its answer for
-//     a good nothing else wants is identically zero. A redistributor cannot be
-//     the reason a good is alive.
+// ONE PASS IS DELIBERATELY ABSENT, and its absence is no oversight:
 //   * procurement (BL-350 request_quote/accept_quote) is a resource-AGNOSTIC
 //     transfer between two corps' pools, elected per command. Admitting it would
 //     substantiate every resource in the roster at once — the exemption table's
@@ -314,7 +310,14 @@ bool injector_moves(const recipe_registry& reg, injector i, std::size_t r)
         case injector::launch_draw:
             // BL-1637: a launch spends its pad's boost; the SHELF draw is the pad's
             // intake, so the row reads the intake's own basket and rate.
-            return reg.space_assets().boost_per_day > 0.0f && pad_intake_basket(reg.space_assets())[r] > 0.0f;
+            // BL-1922: under any boost method, and the rockets a pad with room bids for.
+            if (r == static_cast<std::size_t>(resource_type::rockets))
+                return reg.rockets().pad_storage > 0.0f;
+            for (uint8_t m = 0; m < k_boost_method_count; ++m)
+                if (boost_method_at(reg.space_assets(), m).per_day > 0.0f
+                    && pad_intake_basket(reg.space_assets(), m)[r] > 0.0f)
+                    return true;
+            return false;
         // BL-1422: the land kit catalogue's items name the goods a hire, a refit and a
         // wounded unit's refill buy - read off the catalogue itself, so a good no item
         // names any more turns its row red by name.
@@ -431,6 +434,9 @@ const exemption k_actor_consumed[] = {
       "BL-1436 the sixth kit good: manned aircraft airframes (the air kit draw)" },
     { resource_type::ship_hulls, injector::kit_draw,
       "BL-1527 the seventh kit good: later ship hulls (the ship kit draw)" },
+    // BL-1922: terminal - no recipe takes a rocket in - and bought by every pad with room.
+    { resource_type::rockets, injector::launch_draw,
+      "BL-1922 every Launchpad with room in its rocket store (run_pad_intake)" },
 
     // BL-708. Power is produced by the two generation recipes and consumed by
     // NO recipe, so it reads as terminal — but it is not an orphan, and this row
@@ -1224,6 +1230,9 @@ int main()
               "BL-644: the space programme's lump want is not era-gated (the same shape as the "
               "launch draw above); no ancient producer exists, no ancient pool ever holds a lump, "
               "so the derivation never fires there - a want that cannot fill, tracked not stranded" },
+            { resource_type::rockets, era_band::ancient,
+              "BL-1922: the pads' rocket bid asks the research age and Rocketry, not the band (the same shape as "
+              "the two above); no ancient world holds either, so it never fires there" },
         };
         auto known_gap_tracked = [&](std::size_t r, era_band band) {
             for (const known_gap& g : k_known_gaps)

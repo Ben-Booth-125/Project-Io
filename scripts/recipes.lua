@@ -1454,6 +1454,22 @@ recipes = {
         mechanic     = "antimatter_containment",
     },
 
+    -- BL-1922 (Ben, 2026-12-15; TRADE.md § The rocket is a good): THE ROCKET WORKS. Opened by
+    -- Rocketry's own mechanic key, so no ground places or runs one before its nation may
+    -- launch. A batch is a tenth of a rocket: at full staff one works takes the whole output of
+    -- one Spacecraft Assembly Plant (10.67 components a month) and finishes a rocket every
+    -- eight weeks. Every Launchpad with room in its store buys it.
+    {
+        name         = "rockets",
+        display_name = "Rocket Works",
+        era          = "industrial",
+        group        = "Rocket Works",
+        inputs       = { spacecraft_components = 2.0, alloys = 2.0, machinery = 1.0, computers = 1.0 },
+        outputs      = { rockets = 0.1 },
+        qualified_workforce = 0.55,
+        mechanic     = "space_dispatch",
+    },
+
     -- BL-1867 (Ben, 2026-12-11; RESOURCES.md § Engines and automobiles): the industrial band's
     -- machine good, whose buyers are Mechanised extraction sites and the Automobile Works,
     -- and the car the top stratum buys.

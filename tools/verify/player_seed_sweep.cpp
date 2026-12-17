@@ -5265,7 +5265,7 @@ int main(int argc, char** argv)
     lua.load("scripts/economy.lua");
     recipe_registry reg;
     reg.load_from_lua(lua);
-    // Vacuity guard (the standing lesson from interbody_pull_harness): a registry
+    // Vacuity guard (the standing lesson of BL-404): a registry
     // that loaded nothing would make every seed look identically poor.
     if (reg.recipe_count(building_type::processing_facility) == 0)
     {

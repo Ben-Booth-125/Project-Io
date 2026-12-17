@@ -374,7 +374,7 @@
       "walkthrough": [
         "The player selects an unsurveyed body -> the Selection panel shows only its type, orbit and grid size, and how a body is mapped.",
         "The player puts a Survey satellite at one of its nodes, or brings it into a station Observatory's comms coverage -> the surface is mapped one region at a time in deterministic order.",
-        "The player lands a Lander or a rover -> mapped provinces are prospected one at a time, each revealing its deposit richness bands (rich/moderate/sparse).",
+        "The player lands a rover -> mapped provinces are prospected one at a time, each revealing its deposit richness bands (rich/moderate/sparse).",
         "Exact amounts wait for first extraction placement; a fully prospected province can take a base."
       ],
       "friction": "Nothing is paid up front: the cost is the satellite and the landing. The Survey section must say what is mapping and prospecting the body and at what rate, so a body never sits half-known without the player knowing why.",

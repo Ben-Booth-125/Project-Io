@@ -8,6 +8,7 @@
 #include "nav_pane.hpp"           // close_all_panels: a click-through yields the column
 #include "presentation.hpp"
 #include "ui_state.hpp"
+#include "view_nav.hpp"           // focus_on_tile: a landed base's door
 
 #include "world/carried_supplies.hpp" // unit_carries_fuel
 #include "world/economy_system.hpp"
@@ -67,6 +68,8 @@ const char* alert_why(alert_kind k)
     case alert_kind::units_low_supply:
         return "These units hold less food, or fuel, than their refill can keep up with, so the stock\n"
                "is draining: a unit whose food runs out starves. Opens Military.";
+    case alert_kind::rocket_lost:
+        return "Destroyed on its way by a hostile armed unit.\nOpens Convoys, which says where.";
     }
     return "";
 }
@@ -105,6 +108,9 @@ void open_answer(alert_kind k, ui_state& ui)
     case alert_kind::units_low_supply:
         ui.show_military_ledger = true;
         break;
+    case alert_kind::rocket_lost:
+        ui.show_convoys_ledger = true;
+        break;
     }
 }
 
@@ -119,7 +125,8 @@ std::string counted(int n, const char* one, const char* many)
 
 std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
                                      const std::vector<float>& balance_history,
-                                     const economy_report& report)
+                                     const economy_report& report,
+                                     int rockets_lost, int landers_lost)
 {
     std::vector<alert_drawn> out;
     const entity_id nation = viewing_nation(w);
@@ -132,6 +139,13 @@ std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
         a.text = std::move(text);
         out.push_back(std::move(a));
     };
+
+    if (rockets_lost > 0)
+        add(alert_kind::rocket_lost, rockets_lost == 1 ? std::string("Rocket lost")
+                                                       : std::to_string(rockets_lost) + " rockets lost");
+    if (landers_lost > 0)
+        add(alert_kind::rocket_lost, landers_lost == 1 ? std::string("Lander lost")
+                                                       : std::to_string(landers_lost) + " Landers lost");
 
     if (research_queue_idle(w, nation))
         add(alert_kind::research_not_set, "Research not set");
@@ -226,7 +240,11 @@ void draw_alert_strip(const world& w, const recipe_registry& reg,
     const int frame = ImGui::GetFrameCount();
     if (cached_day != w.current_day_tick || frame - cached_frame >= 15 || frame < cached_frame)
     {
-        cached       = read_alerts(w, reg, balance_history, report);
+        int rockets = 0, landers = 0;
+        for (const ui_state::rocket_loss_note& n : ui.rocket.losses)
+            if (n.unread)
+                ++(n.lander ? landers : rockets);
+        cached       = read_alerts(w, reg, balance_history, report, rockets, landers);
         cached_day   = w.current_day_tick;
         cached_frame = frame;
     }
@@ -289,7 +307,7 @@ void draw_alert_strip(const world& w, const recipe_registry& reg,
         }
         else
             row_w = bw;
-        ImGui::PushID(static_cast<int>(a.kind));
+        ImGui::PushID(static_cast<int>(i)); // two alerts may share a kind
         if (ImGui::Button(a.text.c_str()))
             open_answer(a.kind, ui);
         ImGui::PopID();
@@ -322,6 +340,10 @@ void draw_war_notices(const world& w, ui_state& ui, float left, float right)
         ns.open.clear();
         ns.ended_seen.clear();
         ns.ended_open.clear();
+        ns.landers_seen.clear();
+        ns.landers_open.clear();
+        for (const lander_report& r : w.lander_reports)
+            ns.landers_seen.insert(r.flight);
         for (const auto& [key, war] : w.wars)
             ns.seen.insert(key);
         for (const auto& [nid, nc] : w.nations)
@@ -360,13 +382,17 @@ void draw_war_notices(const world& w, ui_state& ui, float left, float right)
         if (took_part)
             ns.ended_open.push_back(nid);
     }
+    // BL-1926: a Lander of the player's that landed or was lost (NATIONS.md § Off-world bases).
+    for (const lander_report& r : w.lander_reports)
+        if (ns.landers_seen.insert(r.flight).second && r.nation == me)
+            ns.landers_open.push_back(r);
     // A war that ended leaves nothing to notice, and may be declared afresh.
     for (auto it = ns.seen.begin(); it != ns.seen.end();)
         it = w.wars.count(*it) == 0 ? ns.seen.erase(it) : std::next(it);
     ns.open.erase(std::remove_if(ns.open.begin(), ns.open.end(),
                                  [&](const std::pair<entity_id, entity_id>& k) { return w.wars.count(k) == 0; }),
                   ns.open.end());
-    if (ns.open.empty() && ns.ended_open.empty())
+    if (ns.open.empty() && ns.ended_open.empty() && ns.landers_open.empty())
         return;
 
     const auto name_of = [&](entity_id n) {
@@ -416,7 +442,7 @@ void draw_war_notices(const world& w, ui_state& ui, float left, float right)
             if (ImGui::Button("Dismiss"))
                 ended_dismissed = nid;
         }
-        if (i + 1 < ns.ended_open.size() || !ns.open.empty())
+        if (i + 1 < ns.ended_open.size() || !ns.open.empty() || !ns.landers_open.empty())
             ImGui::Separator();
         ImGui::PopID();
     }
@@ -451,11 +477,54 @@ void draw_war_notices(const world& w, ui_state& ui, float left, float right)
         ImGui::SameLine();
         if (ImGui::Button("Dismiss"))
             dismissed = key;
-        if (i + 1 < ns.open.size())
+        if (i + 1 < ns.open.size() || !ns.landers_open.empty())
+            ImGui::Separator();
+        ImGui::PopID();
+    }
+    // BL-1926: how a Lander's flight ended, one notice each.
+    int lander_dismissed = -1;
+    for (std::size_t i = 0; i < ns.landers_open.size(); ++i)
+    {
+        const lander_report& r   = ns.landers_open[i];
+        const auto           bod = w.bodies.find(r.body);
+        const std::string    where = bod != w.bodies.end() ? bod->second.name : std::string("its target");
+        ImGui::PushID(static_cast<int>(20000 + i));
+        if (r.fate == lander_fate::landed)
+        {
+            const auto        nm   = w.population_centre_name.find(r.centre);
+            const std::string base = nm != w.population_centre_name.end() ? nm->second : "a base on " + where;
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::positive), "Lander landed");
+            ImGui::TextWrapped("It founded %s.%s", base.c_str(),
+                               r.diverted ? " Its province was taken on the way, so it came down in the nearest that "
+                                            "still qualified."
+                                          : "");
+            if (ImGui::Button("Go to base"))
+            {
+                focus_on_tile(w, ui, r.tile);
+                ui.selected_entity = r.tile;
+                lander_dismissed   = static_cast<int>(i);
+            }
+            ImGui::SameLine();
+        }
+        else
+        {
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::front_hostile), "Lander lost");
+            if (r.fate == lander_fate::shot_down)
+                ImGui::TextWrapped("A hostile armed ship destroyed it on the way to %s, with %d thousand people aboard.",
+                                   where.c_str(), static_cast<int>(r.colonists));
+            else
+                ImGui::TextWrapped("No province on %s was left for it to land in. %d thousand people were aboard.",
+                                   where.c_str(), static_cast<int>(r.colonists));
+        }
+        if (ImGui::Button("Dismiss"))
+            lander_dismissed = static_cast<int>(i);
+        if (i + 1 < ns.landers_open.size())
             ImGui::Separator();
         ImGui::PopID();
     }
     ImGui::End();
+    if (lander_dismissed >= 0)
+        ns.landers_open.erase(ns.landers_open.begin() + lander_dismissed);
     if (dismissed.first != null_entity)
         ns.open.erase(std::remove(ns.open.begin(), ns.open.end(), dismissed), ns.open.end());
 }

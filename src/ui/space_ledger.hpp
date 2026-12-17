@@ -53,6 +53,10 @@ bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state
 /// The seam's answer to a press, in the ledger's words (app writes it to `message`).
 std::string space_outcome_text(const space_command& c, const space_command_outcome& o);
 
+/// BL-1926: why a Lander mission is refused, one plain clause ending in a full stop
+/// ("" when it is not). The ledger's message and the body element say the same words.
+const char* lander_refusal_text(offworld_base_result r);
+
 /// BL-1812 (refuel fleet message): ONE line for a Refuel press on several ships -
 /// @p outcomes the seam's answers to its refuel_unit commands, @p full the ships the
 /// press skipped for a tank already full. "Refuel: 2 ships filled; 1 tank already full."

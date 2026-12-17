@@ -8,6 +8,7 @@
 #include "presentation.hpp"
 #include "chrome_type.hpp"    // BL-1781: titles, section titles, table headers (STYLE.md § 4)
 
+#include "world/import_rule.hpp"      // import_makers_scope: what each body makes (BL-1921)
 #include "world/building_profit.hpp"  // estimate_building_profit (rank table, BL-171)
 #include "world/corp_command.hpp"     // BL-1335: set_tax_tier (the Taxes control's press)
 #include "world/nation_tax.hpp"       // BL-1335: discontent_penalty (the Discontent readout)
@@ -191,6 +192,7 @@ rank_player_buildings_by_profit(const world& w, const recipe_registry& reg,
                                 const economy_report& report)
 {
     std::vector<std::pair<entity_id, float>> out;
+    const import_makers_scope import_scope(w, reg); // one walk for every reading below
     for (const auto& [id, b] : w.buildings)
     {
         if (!is_viewer_owned(w, id))
@@ -406,6 +408,14 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
     }
     ImGui::Text("Income: Cr %.0f", static_cast<double>(income));
     ImGui::Text("Cargo Value: Cr %.0f", static_cast<double>(player_cargo_value(w)));
+    // BL-1925 (balance.md § Contents): what the nation paid its own Rocket Works to cover a
+    // loss. The works receive it, so it moves no net.
+    if (const auto tit = report.budgets.find(actor); tit != report.budgets.end() && tit->second.rocket_topup > 0.0f)
+    {
+        ImGui::Text("Rocket top-up: Cr %.0f", static_cast<double>(tit->second.rocket_topup));
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Paid to your own Rocket Works. It stops at break-even.");
+    }
     ImGui::Spacing();
 
     // --- Top-8 buildings by profit, with rank change vs a year ago (BL-171). Profit

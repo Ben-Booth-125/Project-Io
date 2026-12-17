@@ -1227,7 +1227,8 @@ std::size_t envelope_resource_width(uint32_t version)
     return version < save_game_version_kit_goods    ? k_resource_count_pre_kit_goods
          : version < save_game_version_airframes    ? k_resource_count_pre_airframes
          : version > save_game_version_pre_engines  ? resource_count
-         : version > save_game_version_pre_antimatter ? k_resource_count_pre_engines // BL-1867: v34, v35
+         : version > save_game_version_pre_rockets  ? k_resource_count_pre_engines // BL-1867: v36
+         : version > save_game_version_pre_antimatter ? k_resource_count_pre_rockets // v34, v35
          : version > save_game_version_pre_late_chain ? k_resource_count_pre_antimatter // BL-1894: v33
          : version > save_game_version_pre_intelligence ? k_resource_count_pre_late_chain // BL-1893: v32
          : version > save_game_version_pre_era_goods ? k_resource_count_pre_intelligence // BL-1892: v31
@@ -1407,7 +1408,8 @@ bool write_save_game_at(const std::string& path, const world& w, const save_enve
     // the matching shape - for v23/v22, a v73 world snapshot (every per-resource array 49
     // wide) and an envelope whose endowments and market history are 49 wide (and, for
     // v22, no nation targets). The game writes only `write_save_game`.
-    if (version != save_game_version && version != save_game_version_pre_seat_draw
+    if (version != save_game_version && version != save_game_version_pre_rockets // BL-1920
+        && version != save_game_version_pre_seat_draw
         && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked
         && version != save_game_version_pre_era_goods // BL-1891
@@ -1448,8 +1450,10 @@ bool write_save_game_at(const std::string& path, const world& w, const save_enve
         write_world_snapshot_pre_antimatter(w, out); // BL-1894: v33 carries a v115 world
     else if (version == save_game_version_pre_era_goods)
         write_world_snapshot_pre_era_goods(w, out); // BL-1891: v30 carries a v112 world
+    else if (version == save_game_version_pre_rockets)
+        write_world_snapshot_pre_rockets(w, out); // BL-1920: v35 carries a v121 world
     else if (version == save_game_version_pre_engines)
-        write_world_snapshot_pre_engines(w, out); // BL-1867: v35 carries a v120 world
+        write_world_snapshot_pre_engines(w, out); // BL-1867: v36 carries a v122 world
     else if (version == save_game_version_pre_seat_draw)
         write_world_snapshot_pre_seats(w, out); // the multiplayer merge: v34 carries a v116 world
     else
@@ -1533,11 +1537,12 @@ bool read_save_game(const std::string& path, world& w, save_envelope& env,
 
     uint32_t version = 0;
     if (!r_u32(in, version)
-        || (version != save_game_version && version != save_game_version_pre_seat_draw
+        || (version != save_game_version && version != save_game_version_pre_rockets // BL-1920: v35, 66 wide
+            && version != save_game_version_pre_seat_draw
         && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked
             && version != save_game_version_pre_era_goods // BL-1891: v30, 56 wide
-            && version != save_game_version_pre_engines // BL-1867: v35, 66 wide
+            && version != save_game_version_pre_engines // BL-1867: v36, 67 wide
             && version != save_game_version_pre_antimatter // BL-1894: v33, 65 wide
             && version != save_game_version_pre_late_chain // BL-1893: v32, 59 wide
             && version != save_game_version_pre_intelligence // BL-1892: v31, 58 wide

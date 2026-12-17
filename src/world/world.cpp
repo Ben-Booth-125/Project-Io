@@ -1456,25 +1456,66 @@ uint64_t world::state_hash(int tick) const
                     fnv1a_u32(h, pid);
             }
         }
-        // BL-1596: the cargo aboard and the trade Haulers' trips — folded only when
-        // any is held, so a world without them hashes as before.
-        if (!space_hauls.empty())
+        // BL-1920: the pads' rockets and settings, the flights and the orders - folded only
+        // when any is held, so a world without them hashes as before.
         {
-            fnv1a_u32(h, 0x5F18u); // tag
-            fnv1a_u32(h, static_cast<uint32_t>(space_hauls.size()));
-            for (const auto& [uid, sh] : space_hauls)
+            std::vector<entity_id> pads;
+            for (const auto& [bid, b] : buildings)
+                if (rocket_pad_fields_set(b))
+                    pads.push_back(bid);
+            std::sort(pads.begin(), pads.end()); // `buildings` is unordered
+            if (!pads.empty() || !rocket_flights.empty() || !rocket_orders.empty())
             {
-                fnv1a_u32(h, uid);
-                fnv1a_u32(h, sh.owner);
-                fnv1a_u32(h, static_cast<uint32_t>(sh.phase));
-                fnv1a_u32(h, static_cast<uint32_t>(sh.cargo_res));
-                fnv1a_u32(h, sh.src_market);
-                fnv1a_u32(h, sh.convoy);
-                fnv1a_u32(h, sh.dest_market);
-                fnv1a_u32(h, sh.target.body);
-                fnv1a_u32(h, static_cast<uint32_t>(sh.target.kind));
-                fnv1a_u32(h, sh.home.body);
-                fnv1a_u32(h, static_cast<uint32_t>(sh.home.kind));
+                fnv1a_u32(h, 0x1920u); // tag
+                fnv1a_u32(h, static_cast<uint32_t>(pads.size()));
+                for (const entity_id bid : pads)
+                {
+                    const building_component& b = buildings.at(bid);
+                    fnv1a_u32(h, bid);
+                    fnv1a_f32(h, b.rockets);
+                    fnv1a_u32(h, b.one_way_arrivals ? 1u : 0u);
+                    fnv1a_u32(h, b.boost_method);
+                }
+                fnv1a_u32(h, next_rocket_id);
+                fnv1a_u32(h, static_cast<uint32_t>(rocket_orders.size()));
+                for (const auto& [id, o] : rocket_orders)
+                {
+                    fnv1a_u32(h, id);
+                    fnv1a_u32(h, o.nation);
+                    fnv1a_u32(h, o.from_pad);
+                    fnv1a_u32(h, o.to_pad);
+                    fnv1a_u32(h, static_cast<uint32_t>(o.resource));
+                    fnv1a_f32(h, o.qty);
+                    fnv1a_f32(h, o.sent);
+                }
+                fnv1a_u32(h, static_cast<uint32_t>(rocket_flights.size()));
+                for (const auto& [id, f] : rocket_flights)
+                {
+                    fnv1a_u32(h, id);
+                    fnv1a_u32(h, f.nation);
+                    fnv1a_u32(h, static_cast<uint32_t>(f.kind));
+                    fnv1a_u32(h, static_cast<uint32_t>(f.phase));
+                    fnv1a_u32(h, f.one_way ? 1u : 0u);
+                    fnv1a_u32(h, f.from_pad);
+                    fnv1a_u32(h, f.to_pad);
+                    fnv1a_u32(h, f.from_body);
+                    fnv1a_u32(h, f.to_body);
+                    fnv1a_u32(h, f.node.body);
+                    fnv1a_u32(h, static_cast<uint32_t>(f.node.kind));
+                    fnv1a_u32(h, f.next.body);
+                    fnv1a_u32(h, static_cast<uint32_t>(f.next.kind));
+                    fnv1a_i32(h, f.hop_days);
+                    fnv1a_i32(h, f.colonists);
+                    fnv1a_u32(h, f.tile);
+                    fnv1a_u32(h, static_cast<uint32_t>(f.cargo.size()));
+                    for (const rocket_cargo& c : f.cargo)
+                    {
+                        fnv1a_u32(h, static_cast<uint32_t>(c.resource));
+                        fnv1a_f32(h, c.qty);
+                        fnv1a_u32(h, c.src_market);
+                        fnv1a_f32(h, c.cost);
+                    }
+                }
             }
         }
         // BL-1598: debris per node, each asset's wear, each open battle's quiet days
@@ -1525,14 +1566,9 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_u32(h, o.target);
             }
         }
-        // BL-1601: the off-world bases and the colonists aboard — folded only when
-        // either is held, so a world without them hashes as before. Colonists count
-        // on live units only, as the save writes them: colonists aboard a lost unit
-        // are gone with it (pruned at the quarter).
-        uint32_t live_colonists = 0;
-        for (const auto& [uid, n] : space_colonists)
-            live_colonists += space_units.count(uid) != 0 ? 1u : 0u;
-        if (!offworld_bases.empty() || live_colonists != 0)
+        // BL-1601: the off-world bases — folded only when any is held, so a world
+        // without one hashes as before.
+        if (!offworld_bases.empty())
         {
             fnv1a_u32(h, 0x5F19u); // tag
             fnv1a_u32(h, static_cast<uint32_t>(offworld_bases.size()));
@@ -1543,13 +1579,7 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_u32(h, static_cast<uint32_t>(b.unfed_quarters));
                 fnv1a_u32(h, static_cast<uint32_t>(b.loss_carry_milli)); // BL-1642
             }
-            fnv1a_u32(h, live_colonists);
-            for (const auto& [uid, n] : space_colonists)
-                if (space_units.count(uid) != 0)
-                {
-                    fnv1a_u32(h, uid);
-                    fnv1a_u32(h, static_cast<uint32_t>(n));
-                }
+            fnv1a_u32(h, 0u); // the colonists once counted aboard units (BL-1924: none): the fold's shape stays
         }
         // BL-1606: the space firsts taken — folded only when any is, so a world
         // where none is taken hashes as before.

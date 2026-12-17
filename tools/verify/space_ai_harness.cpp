@@ -54,21 +54,37 @@
 // airless moon, three nations holding every near and far key (choose_far_space_action):
 //   F1  DESIGN: the pick is pure; one live design per researched class, every slot
 //       the best item researched.
-//   F2  LANDERS: raise, embark, load the kit, move - each chosen when it scores.
-//   F3  BASE: a base founded on a prospected moon tile from two Landers; none raised
-//       past far_space_bases_max.
-//   F4  NEVER THE PLAYER, one verb a nation a quarter; a Hauler design makes the
-//       rival's inter-body trade a Hauler convoy (the trade seam's).
-//   F5  WALLS: no far key, no Rocketry, the reserve, no mapped body, the settle.
+//   F2  a rival with money, pads and a mapped moon over sixteen quarters raises nothing,
+//       designs no retired hull, and founds its one base by rover and Lander (BL-1927).
+//   F4  NEVER THE PLAYER, one verb a nation a quarter.
+//   F5  WALLS: no far key, no Rocketry, the reserve, nothing wanted at peace, the settle.
 //   F6  WAR: Frigates raised to the war's count, a bombard order on the hostile's
 //       building, a fleet away from the war's node ordered to it whole.
 //   F7  BATTERY: a hostile Frigate in home orbit: one orbital defence battery built.
 //   F8  NR-1206's dial defaults OFF.  F9  two runs byte-identical.
 //
-// Build: node tools/verify/build_harness.js space_ai_harness --run
+// BL-1927 (rivals trade and settle by rocket), on the far fixture with the shipped scripts:
+//   R1  END TO END: nothing mapped -> survey satellite -> rover -> Lander -> a base with a
+//       running pad, through run_rocket_day; one each; never the player's nation.
+//   R2  WALLS: every stage at every wall (pad, rocket, boost, reserve to the credit, dial,
+//       settle), range, key, one satellite and one rover, goods, the limit, the site.
+//   R3  SEATS: no seat's nation acted for; a dropped human's is run as a rival's.
+//   R4  ROCKET WORKS: built on break-even, logged, once, not where one supplies; its walls.
+//   R5  BOOST METHOD: the cheapest held; twenty-four months of swinging prices do not flap it.
+//   R6  ARRIVALS: one way or round trip, by each clause; the home pad; the same two years.
+//   R7  FOOD AND WATER (BL-1929): ordered when short, for its own base only, cleared when
+//       covered; three years fed against three unfed; whose hands; out of round-trip range.
+//   R8  two runs byte-identical.
+//
+// Build: bash tools/verify/build_lua_harness.sh space_ai_harness   (run from the repo root)
 // ---------------------------------------------------------------------------
 
+#include "scripting/lua_state.hpp"
+#include "world/building_profit.hpp"
 #include "world/campaign_settle.hpp"
+#include "world/market_clearing.hpp"
+#include "world/rocket_flights.hpp"
+#include "world/world_gen_config.hpp"
 #include "world/corp_ai.hpp"
 #include "world/placement_rules.hpp"
 #include "world/economy_system.hpp"
@@ -443,10 +459,12 @@ std::vector<far_space_pick> far_quarter(world& w, const recipe_registry& reg, in
     run_nation_far_space_ai(w, reg, &picks);
     for (int d = 0; d < 90; ++d)
     {
+        run_rocket_day(w, reg); // BL-1927: its Landers fly
         run_space_unit_day(w, reg.space_units(), reg.stations());
         run_space_battle_day(w, reg.space_units(), reg.stations(), reg.space_battles());
         run_space_strike_day(w, reg.space_battles());
     }
+    run_space_asset_step(w, reg.space_assets(), tick); // BL-1927: its rover arrives
     run_space_effects(w, space_effects_params{}, reg.stations(), 0.0f, tick);
     run_space_unit_quarter(w, reg.space_units(), reg.stations(), tick);
     return picks;
@@ -469,41 +487,841 @@ int units_of(const world& w, entity_id n, space_hull h)
     return c;
 }
 
-bool base_of(const world& w, entity_id n, entity_id body)
+// ---- BL-1927 rivals trade and settle by rocket -------------------------------------------
+// The far fixture on the SHIPPED registry and base prices (scripts/*.lua): roaded home
+// ground, a market centred on Alpha's capital, pads with two rockets and a full bank.
+using base_prices = std::array<float, resource_count>;
+constexpr std::size_t ix(resource_type r) { return static_cast<std::size_t>(r); }
+
+void build_rivals(far_fixture& f, const recipe_registry& reg, const base_prices& base, float moon_mass = 0.0123f)
 {
-    return offworld_base_capital(w, n, body) != null_entity;
+    build_far(f, moon_mass);
+    world& w = f.w;
+    for (auto& [tid, t] : w.tiles)
+        if (t.body == f.home)
+            t.road_edges = road_edges_on_every_side(1);
+    market_component& m = w.markets.at(f.market);
+    m.centre_tile = f.cap[0];
+    for (std::size_t r = 0; r < resource_count; ++r)
+    {
+        m.base_price[r] = m.price[r] = base[r] > 0.0f ? base[r] : 1.0f;
+        m.inventory[r] = 50000.0f;
+    }
+    m.inventory[ix(resource_type::rockets)] = 0.0f;
+    for (auto& [bid, b] : w.buildings)
+        if (b.type == building_type::launchpad)
+        {
+            b.boost   = reg.space_assets().boost_cap;
+            b.rockets = 2.0f;
+        }
+    for (auto& [nid, n] : w.nations)
+        n.treasury = 5.0e7f;
+    w.current_econ_tick = k_campaign_settle_ticks;
+}
+
+/// Only the Early Space nodes carrying one of @p keys.
+void far_keys_only(world& w, entity_id n, std::initializer_list<std::string_view> keys)
+{
+    auto& held = w.nation_tech[n].es_held;
+    held.reset();
+    for (const io::es::effect& e : io::es::effects)
+        for (const std::string_view k : keys)
+            if (e.kind == io::es::effect_kind::mechanic && k == e.target)
+                held.set(static_cast<std::size_t>(e.node));
+}
+
+entity_id pad_on(const world& w, entity_id n, entity_id body)
+{
+    for (const entity_id bid : w.nations.at(n).state_assets)
+        if (const auto it = w.buildings.find(bid); it != w.buildings.end() && it->second.type == building_type::launchpad
+            && w.tiles.at(it->second.tile).body == body)
+            return bid;
+    return null_entity;
+}
+
+/// One month of the two passes and everything they set going: the far pick, the pads'
+/// settings, the flight days, the assets' step, mapping and prospecting.
+std::vector<far_space_pick> rival_month(world& w, const recipe_registry& reg, int tick)
+{
+    w.current_econ_tick = tick;
+    std::vector<far_space_pick> picks;
+    run_nation_far_space_ai(w, reg, &picks);
+    run_nation_pad_ai(w, reg);
+    for (int d = 0; d < k_econ_tick_days; ++d)
+        run_rocket_day(w, reg);
+    run_space_asset_step(w, reg.space_assets(), tick);
+    run_space_effects(w, space_effects_params{}, reg.stations(), 0.0f, tick);
+    return picks;
+}
+
+void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
+{
+    std::printf("\n-- BL-1927 rivals trade and settle by rocket --\n");
+    const nation_ai_params& p = reg.nation_ai();
+    using fa = far_space_action;
+    using fb = far_space_block;
+    std::printf("dials: bases %d, pad switch margin %.2f, reserve share %.2f, upkeep months %d\n", p.far_space_bases_max,
+                p.far_space_pad_switch_margin, p.space_reserve_share, p.space_reserve_upkeep_quarters);
+    const auto home_pad = [&](far_fixture& f) -> building_component& { return f.w.buildings.at(pad_on(f.w, f.a, f.home)); };
+
+    // ---- R1 from nothing mapped to a base, end to end ------------------------------------
+    const auto programme_run = [&](far_fixture& f, std::vector<far_space_pick>* trail) {
+        build_rivals(f, reg, base);
+        for (const entity_id n : {f.a, f.b, f.player})
+            far_keys_only(f.w, n, {space_keys::base_founding, space_keys::prospecting});
+        for (int q = 0; q < 36; ++q)
+        {
+            for (auto& [bid, b] : f.w.buildings) // the works' rockets, staged
+                if (b.type == building_type::launchpad && f.w.tiles.at(b.tile).body == f.home)
+                    b.rockets = 2.0f;
+            const auto picks = rival_month(f.w, reg, k_campaign_settle_ticks + q);
+            if (trail)
+                trail->insert(trail->end(), picks.begin(), picks.end());
+        }
+    };
+    {
+        far_fixture f;
+        std::vector<far_space_pick> trail;
+        programme_run(f, &trail);
+        const world& w = f.w;
+        std::vector<fa> acts;
+        std::string     said;
+        bool player_row = false, refused = false, surveyed = false, prospected = false;
+        entity_id tile = null_entity;
+        for (const far_space_pick& k : trail)
+        {
+            player_row = player_row || k.nation == f.player;
+            if (k.nation != f.a)
+                continue;
+            surveyed   = surveyed || k.block == fb::surveying;
+            prospected = prospected || k.block == fb::prospecting;
+            if (k.action == fa::none)
+                continue;
+            refused = refused || k.block != fb::none;
+            acts.push_back(k.action);
+            said += " " + std::to_string(static_cast<int>(k.action));
+            if (k.action == fa::launch_lander)
+                tile = k.tile;
+        }
+        check(acts == std::vector<fa>{fa::launch_survey, fa::launch_rover, fa::launch_lander} && !refused
+                  && surveyed && prospected, "R1",
+              "thirty-six months: one survey, one rover, one Lander, none refused, the waits in between named:" + said);
+        const entity_id pad = pad_on(w, f.a, f.moon);
+        check(offworld_base_count(w, f.a) == 1 && offworld_base_capital(w, f.a, f.moon) == tile && tile != null_entity
+                  && pad != null_entity && rocket_pad_running(w.buildings.at(pad)) && landers_in_flight(w, f.a) == 0,
+              "R1", "the Lander came down where it was sent: a base of Alpha's, with its own running Launchpad");
+        check(offworld_base_count(w, f.b) == 1 && offworld_base_capital(w, f.b, f.moon) != tile, "R1",
+              "Beta founds its own, on other ground");
+        const building_component& seat_pad = w.buildings.at(pad_on(w, f.player, f.home));
+        bool clean = !player_row && offworld_base_count(w, f.player) == 0 && landers_in_flight(w, f.player) == 0
+                  && w.nations.at(f.player).treasury == 5.0e7f && seat_pad.boost == reg.space_assets().boost_cap;
+        for (const auto& [id, a] : w.space_assets)
+            clean = clean && a.owner != f.player;
+        check(clean, "R1", "the player's nation, keyed, padded and funded alike: no row, no launch, not a credit moved");
+
+        far_fixture g;
+        programme_run(g, nullptr);
+        check(w.state_hash(0) == g.w.state_hash(0) && to_bytes(w) == to_bytes(g.w), "R8",
+              "two runs of it end byte-identical");
+    }
+
+    // ---- R2 the walls --------------------------------------------------------------------
+    // Alpha alone, with the base keys and no hull's, at one of three stages: nothing mapped,
+    // mapped, prospected.
+    const auto staged = [&](far_fixture& f, int stage, float mass = 0.0123f) {
+        build_rivals(f, reg, base, mass);
+        far_keys_only(f.w, f.a, {space_keys::base_founding, space_keys::prospecting});
+        f.w.nation_tech.erase(f.b);
+        if (stage >= 1)
+            survey_map_regions(f.w, f.a, f.moon, 99);
+        if (stage >= 2)
+            survey_prospect_provinces(f.w, f.a, f.moon, 3);
+    };
+    const auto give_asset = [](far_fixture& f, space_asset_class cls, space_satellite_role role, orbital_node_kind k,
+                               space_asset_state state) {
+        space_asset a;
+        a.id    = f.w.create_entity();
+        a.owner = f.a;
+        a.cls   = cls;
+        a.role  = role;
+        a.node  = {f.moon, k};
+        a.dest  = {f.moon, space_slot_of(k)};
+        a.state = state;
+        f.w.space_assets.emplace(a.id, a);
+    };
+    // Each stage, unwalled, launches its own thing; what it costs is the reserve rows' figure.
+    const fa wanted[3] = {fa::launch_survey, fa::launch_rover, fa::launch_lander};
+    const char* names[3] = {"the survey satellite", "the rover", "the Lander"};
+    float cost[3] = {};
+    for (int s = 0; s < 3; ++s)
+    {
+        far_fixture f;
+        staged(f, s);
+        const std::uint64_t h0 = f.w.state_hash(0);
+        const far_space_pick k = choose_far_space_action(f.w, reg, f.a, p);
+        cost[s] = k.cost;
+        check(k.action == wanted[s] && k.body == f.moon && k.cost > 0.0f && f.w.state_hash(0) == h0, "R2",
+              fmt("stage %d wants %s (%.0f credits), and choosing writes nothing", s, names[s], k.cost));
+    }
+    // A wall: the pick meets it, the pass issues nothing and the world does not move.
+    const auto wall = [&](far_fixture& f, fb want, const std::string& what, const nation_ai_params* alt = nullptr) {
+        const far_space_pick k = choose_far_space_action(f.w, reg, f.a, alt ? *alt : p);
+        bool still = true;
+        if (alt == nullptr)
+        {
+            const std::string before = to_bytes(f.w);
+            still = run_nation_far_space_ai(f.w, reg) == 0 && to_bytes(f.w) == before;
+        }
+        check(k.action == fa::none && k.block == want && still, "R2",
+              what + fmt(" (block %d)", static_cast<int>(k.block)));
+        return k;
+    };
+    for (int s = 0; s < 3; ++s)
+    {
+        {
+            far_fixture f;
+            staged(f, s);
+            home_pad(f).workforce_assigned = 0.0f;
+            wall(f, fb::no_pad, fmt("%s: no running pad", names[s]));
+        }
+        const fb quoted = s == 2 ? fb::lander_refused : fb::launch_refused;
+        {
+            far_fixture f;
+            staged(f, s);
+            home_pad(f).rockets = 0.9f;
+            const far_space_pick k = wall(f, quoted, fmt("%s: no whole rocket", names[s]));
+            check(s == 2 ? k.lander == offworld_base_result::rejected_no_rocket
+                         : k.launch == space_launch_result::rejected_no_rocket, "R2", "  and it says so");
+        }
+        {
+            far_fixture f;
+            staged(f, s);
+            home_pad(f).boost = 1.0f;
+            const far_space_pick k = wall(f, quoted, fmt("%s: too little boost", names[s]));
+            check(s == 2 ? k.lander == offworld_base_result::rejected_boost_short
+                         : k.launch == space_launch_result::rejected_boost, "R2", "  and it says so");
+        }
+        {
+            // The reserve keeps half the treasury and the upkeep months: a hair under twice
+            // the cost and that upkeep is refused, a hair over launches and keeps it.
+            const float up = s < 2 ? reg.space_assets().upkeep[static_cast<std::size_t>(s)] : 0.0f;
+            const float need = (cost[s] + static_cast<float>(p.space_reserve_upkeep_quarters) * up)
+                             / (1.0f - p.space_reserve_share);
+            far_fixture f;
+            staged(f, s);
+            f.w.nations.at(f.a).treasury = need * 0.999f;
+            wall(f, fb::reserve, fmt("%s: inside the reserve (treasury %.0f, cost %.0f)", names[s], need * 0.999f, cost[s]));
+            far_fixture g;
+            staged(g, s);
+            g.w.nations.at(g.a).treasury = need * 1.001f;
+            std::vector<far_space_pick> picks;
+            run_nation_far_space_ai(g.w, reg, &picks);
+            const far_space_pick* k = far_for(picks, g.a);
+            const float left = g.w.nations.at(g.a).treasury;
+            check(k != nullptr && k->action == wanted[s] && k->block == fb::none
+                      && std::fabs(need * 1.001f - left - cost[s]) < 1.0f
+                      && left >= p.space_reserve_share * need * 1.001f,
+                  "R2", fmt("  and a hair past it launches, paying the quote and keeping the reserve (%.0f left)", left));
+        }
+        {
+            far_fixture f;
+            staged(f, s);
+            nation_ai_params none = p;
+            none.far_space_bases_max = 0;
+            wall(f, fb::no_hull, fmt("%s: the bases dial at 0", names[s]), &none);
+        }
+        {
+            far_fixture f;
+            staged(f, s);
+            f.w.current_econ_tick = k_campaign_settle_ticks - 1;
+            const std::string before = to_bytes(f.w);
+            check(run_nation_far_space_ai(f.w, reg) == 0 && run_nation_pad_ai(f.w, reg) == 0 && to_bytes(f.w) == before,
+                  "R2", fmt("%s: nothing in the settle", names[s]));
+        }
+    }
+    {
+        // The lightest moon of this ladder past the range, and the one a step lighter.
+        float heavy = 0.02f;
+        const auto dv_to = [&](float m) {
+            far_fixture g;
+            build_far(g, m);
+            return static_cast<float>(orbital_path(g.w, orbital_graph_params{}, {g.home, orbital_node_kind::surface},
+                                                   {g.moon, orbital_node_kind::surface}).dv);
+        };
+        while (heavy < 1.0e6f && dv_to(heavy) <= reg.rockets().range_dv)
+            heavy *= 1.5f;
+        far_fixture f, g;
+        staged(f, 1, heavy);
+        staged(g, 1, heavy / 1.5f);
+        wall(f, fb::no_target, fmt("a body past the rocket's range (%.1f of %.0f) is no target, however well mapped",
+                                   dv_to(heavy), reg.rockets().range_dv));
+        check(choose_far_space_action(g.w, reg, g.a, p).action == fa::launch_rover, "R2",
+              fmt("  one just inside it (%.1f) is", dv_to(heavy / 1.5f)));
+    }
+    {
+        far_fixture f;
+        staged(f, 0);
+        space_fixture::drop_key(f.w, f.a, space_keys::role_survey);
+        wall(f, fb::no_survey_key, "nothing mapped and no survey key");
+    }
+    for (const space_asset_state st : {space_asset_state::in_transit, space_asset_state::active})
+    {
+        far_fixture f;
+        staged(f, 0);
+        give_asset(f, space_asset_class::satellite, space_satellite_role::survey, orbital_node_kind::low_orbit, st);
+        wall(f, fb::surveying, "its own survey satellite is waited for, not doubled");
+        far_fixture g;
+        staged(g, 1);
+        give_asset(g, space_asset_class::rover, space_satellite_role::none, orbital_node_kind::surface, st);
+        wall(g, fb::prospecting, "its own rover is waited for, not doubled");
+    }
+    {
+        far_fixture f;
+        staged(f, 1);
+        give_asset(f, space_asset_class::rover, space_satellite_role::none, orbital_node_kind::surface,
+                   space_asset_state::lost);
+        check(choose_far_space_action(f.w, reg, f.a, p).action == fa::launch_rover, "R2", "a lost rover is replaced");
+    }
+    {
+        far_fixture f;
+        staged(f, 2);
+        f.w.markets.at(f.market).inventory[ix(resource_type::water)] = 1.0f;
+        const far_space_pick k = wall(f, fb::lander_refused, "the Lander: its goods not on the shelf");
+        check(k.lander == offworld_base_result::rejected_goods_short, "R2", "  and it says so");
+    }
+    {
+        // Under the dial its Landers in flight count, and its base does when it lands.
+        far_fixture f;
+        staged(f, 2);
+        run_nation_far_space_ai(f.w, reg);
+        wall(f, fb::no_hull, fmt("a Lander in flight (%d) fills the one place", landers_in_flight(f.w, f.a)));
+        nation_ai_params two = p;
+        two.far_space_bases_max = 2;
+        wall(f, fb::no_target, "with room for a second, the body the first flies to is no target", &two);
+        for (int d = 0; d < 400 && landers_in_flight(f.w, f.a) > 0; ++d)
+            run_rocket_day(f.w, reg);
+        check(offworld_base_count(f.w, f.a) == 1, "R2", "  it lands");
+        wall(f, fb::no_hull, "and its base keeps the place filled");
+    }
+    {
+        // The site: the most deposit on a province's free ground.
+        far_fixture f;
+        staged(f, 1);
+        survey_prospect_provinces(f.w, f.a, f.moon, 99);
+        const std::size_t sites = offworld_base_candidates(f.w, f.a, f.moon).size();
+        const far_space_pick k = choose_far_space_action(f.w, reg, f.a, p);
+        const uint32_t rich = f.w.provinces.province_of(f.moon_tile[3 * FW + 5]);
+        check(k.action == fa::launch_lander && sites > 1 && rich != 0 && f.w.provinces.province_of(k.tile) == rich, "R2",
+              fmt("of %zu sites it takes the province with the ore", sites));
+    }
+
+    // ---- R3 whose hands ------------------------------------------------------------------
+    {
+        far_fixture f;
+        build_rivals(f, reg, base);
+        world& w = f.w;
+        for (const entity_id n : {f.a, f.b, f.player})
+        {
+            far_keys_only(w, n, {space_keys::base_founding, space_keys::boost_reusable});
+            w.buildings.at(pad_on(w, n, f.home)).one_way_arrivals = true; // what a home pad never keeps
+        }
+        w.extra_seats.push_back(f.b);
+        const auto rows_of = [&](entity_id n) {
+            std::vector<far_space_pick>   fp;
+            std::vector<pad_setting_pick> pp;
+            run_nation_far_space_ai(w, reg, &fp);
+            run_nation_pad_ai(w, reg, &pp);
+            int c = 0;
+            for (const far_space_pick& k : fp)   c += k.nation == n ? 1 : 0;
+            for (const pad_setting_pick& k : pp) c += k.nation == n ? 1 : 0;
+            return c;
+        };
+        const int seated_b = rows_of(f.b), seated_p = rows_of(f.player);
+        const auto untouched = [&](entity_id n) {
+            const building_component& b = w.buildings.at(pad_on(w, n, f.home));
+            return b.one_way_arrivals && b.boost_method == 0 && b.rockets == 2.0f && w.nations.at(n).treasury == 5.0e7f;
+        };
+        check(seated_b == 0 && seated_p == 0 && untouched(f.b) && untouched(f.player) && !untouched(f.a), "R3",
+              "neither seat is acted for - no launch, no pad setting - while the rival beside them is");
+        w.rival_held_seats.push_back(f.b); // its human's connection is lost (BL-1880)
+        const int held_b = rows_of(f.b);
+        check(held_b > 0 && !untouched(f.b) && untouched(f.player), "R3",
+              fmt("a dropped human's nation is run as a rival's (%d rows), the connected one's never", held_b));
+    }
+
+    // ---- R4 the Rocket Works -------------------------------------------------------------
+    const std::uint16_t rid = reg.recipe_id("rockets");
+    const auto works_of = [&](const world& w, entity_id n) {
+        int c = 0;
+        for (const entity_id bid : w.nations.at(n).state_assets)
+            c += w.buildings.count(bid) != 0 && w.buildings.at(bid).type == building_type::processing_facility
+                 && w.buildings.at(bid).recipe == rid ? 1 : 0;
+        return c;
+    };
+    const int t0 = k_campaign_settle_ticks;
+    {
+        far_fixture f;
+        build_rivals(f, reg, base);
+        world& w = f.w;
+        w.markets.at(f.market).price[ix(resource_type::rockets)] = 0.4f * base[ix(resource_type::rockets)];
+        const std::size_t decisions = w.ai_decisions.entries.size();
+        const space_ground_pick k = score_nation_space_ground(w, reg, f.a, t0);
+        check(k.block == space_ground_block::none && k.type == building_type::processing_facility && k.recipe == rid
+                  && works_of(w, f.a) == 1 && market_for_tile(w, k.tile) == f.market, "R4",
+              fmt("a pad with room and no works supplying it: a Rocket Works, in its market (block %d, capex %.0f)",
+                  static_cast<int>(k.block), k.cost));
+        const building_profit est = k.tile != null_entity
+            ? estimate_prospective_profit(w, reg, k.tile, building_type::processing_facility, resource_type::rockets, rid)
+            : building_profit{};
+        check(est.has_data && est.topup > 0.0f && std::fabs(est.net()) < 0.01f, "R4",
+              fmt("it is built on break-even: a month forecasts a loss the top-up of %.0f covers exactly", est.topup));
+        const bool logged = w.ai_decisions.entries.size() == decisions + 1
+            && w.ai_decisions.entries.back().reason == corp_decision_reason::rocket_works
+            && w.ai_decisions.entries.back().corp == f.a && w.ai_decisions.entries.back().winning_score == 2.0f
+            && !w.history_log.empty() && w.history_log.back().topic == history_topic::decision
+            && w.history_log.back().event.find("no works supplies its Launchpad") != std::string::npos;
+        check(logged, "R4", "the decision log carries it, its reason, and its score (the rockets the pad has room for)");
+        bool twice = false;
+        for (int t = 1; t < 12; ++t)
+            twice = twice || score_nation_space_ground(w, reg, f.a, t0 + t).type == building_type::processing_facility;
+        check(!twice && works_of(w, f.a) == 1, "R4", "never a second, over a year of evaluations");
+        const space_ground_pick kb = score_nation_space_ground(w, reg, f.b, t0 + 1);
+        check(kb.type != building_type::processing_facility && works_of(w, f.b) == 0, "R4",
+              "Beta, whose pad stands in the same market, is supplied by it and builds none");
+        // Idled, Alpha's works is still its own; but it supplies nobody.
+        for (auto& [bid, b] : w.buildings)
+            if (b.recipe == rid && b.type == building_type::processing_facility)
+                b.decommissioned = true;
+        check(score_nation_space_ground(w, reg, f.a, t0 + 2, false).type != building_type::processing_facility
+                  && score_nation_space_ground(w, reg, f.b, t0 + 2, false).type == building_type::processing_facility,
+              "R4", "idled, it is not replaced by its owner, and no longer supplies Beta");
+    }
+    const auto no_works = [&](const std::string& what, auto&& bend) {
+        far_fixture f;
+        build_rivals(f, reg, base);
+        bend(f);
+        const space_ground_pick k = score_nation_space_ground(f.w, reg, f.a, f.w.current_econ_tick);
+        check(works_of(f.w, f.a) == 0 && k.type != building_type::processing_facility, "R4",
+              "no works: " + what + fmt(" (block %d)", static_cast<int>(k.block)));
+    };
+    no_works("its pad is full", [&](far_fixture& f) { home_pad(f).rockets = reg.rockets().pad_storage; });
+    no_works("its pad is not running", [&](far_fixture& f) { home_pad(f).workforce_assigned = 0.0f; });
+    no_works("it holds no Rocketry", [&](far_fixture& f) { space_fixture::drop_key(f.w, f.a, space_keys::dispatch); });
+    no_works("the settle", [&](far_fixture& f) { f.w.current_econ_tick = k_campaign_settle_ticks - 1; });
+    no_works("a seat holds it", [&](far_fixture& f) { f.w.extra_seats.push_back(f.a); });
+    {
+        far_fixture f;
+        build_rivals(f, reg, base);
+        const float capex = score_nation_space_ground(f.w, reg, f.a, t0, false).cost;
+        f.w.nations.at(f.a).treasury = 1.0f;
+        const std::uint64_t h0 = f.w.state_hash(0);
+        const space_ground_pick k = score_nation_space_ground(f.w, reg, f.a, t0);
+        check(capex > 0.0f && k.block == space_ground_block::treasury && k.type == building_type::processing_facility
+                  && f.w.state_hash(0) == h0, "R4", fmt("short of twice its capex (%.0f): treasury, nothing built", capex));
+    }
+
+    // ---- R5 the boost method -------------------------------------------------------------
+    const auto method_after = [&](std::initializer_list<std::string_view> keys) {
+        far_fixture f;
+        build_rivals(f, reg, base);
+        far_keys_only(f.w, f.a, keys);
+        run_nation_pad_ai(f.w, reg);
+        return static_cast<int>(home_pad(f).boost_method);
+    };
+    const int m_none = method_after({}), m_dense = method_after({space_keys::boost_dense}),
+              m_prop = method_after({space_keys::boost_dense, space_keys::boost_propellant_only}),
+              m_all = method_after({space_keys::boost_dense, space_keys::boost_propellant_only, space_keys::boost_reusable});
+    check(m_none == 0 && m_dense == 1 && m_prop == 2 && m_all == 3, "R5",
+          fmt("at base prices each method opened is the cheapest held, and is taken: %d %d %d %d", m_none, m_dense, m_prop, m_all));
+    {
+        // Two methods that tie when a component costs what propellant does, and prices that
+        // swing a twentieth either way for two years.
+        const auto flips = [&](float margin) {
+            far_fixture f;
+            build_rivals(f, reg, base);
+            far_keys_only(f.w, f.a, {space_keys::boost_dense});
+            nation_ai_params q = p;
+            q.far_space_pad_switch_margin = margin;
+            market_component& m = f.w.markets.at(f.market);
+            int n = 0;
+            for (int t = 0; t < 24; ++t)
+            {
+                m.price[ix(resource_type::spacecraft_components)] = 100.0f * (t % 2 == 0 ? 1.05f : 0.95f);
+                m.price[ix(resource_type::propellant)]            = 100.0f * (t % 2 == 0 ? 0.95f : 1.05f);
+                for (const pad_setting_pick& k : choose_pad_settings(f.w, reg, f.a, q))
+                    if (!k.arrivals)
+                    {
+                        set_pad_boost_method(f.w, f.a, k.pad, k.value);
+                        ++n;
+                    }
+            }
+            return n;
+        };
+        const int held = flips(p.far_space_pad_switch_margin), loose = flips(0.0f);
+        check(held <= 1 && loose >= 20, "R5",
+              fmt("twenty-four months of swinging prices change the method %d times (%d with no margin)", held, loose));
+    }
+
+    // ---- R6 arrivals ----------------------------------------------------------------------
+    // Alpha with a base on the moon, its pad running, its shelf bare and every price the
+    // home market's: nothing to bring home.
+    const auto based = [&](far_fixture& f, float mass = 0.0123f) {
+        staged(f, 2, mass);
+        const auto sites = offworld_base_candidates(f.w, f.a, f.moon);
+        const offworld_base_op op = found_offworld_base(f.w, reg, f.a, sites.at(0).tile, 10);
+        space_fixture::add_pad(f.w, f.a, sites.at(0).tile, 1.0f, 500.0f);
+        market_component& m = f.w.markets.at(op.market);
+        m.price = m.base_price = f.w.markets.at(f.market).base_price;
+        m.inventory.fill(0.0f);
+        return op.market;
+    };
+    constexpr std::size_t RO = ix(resource_type::rockets), AL = ix(resource_type::alloys);
+    const auto moon_one_way = [&](far_fixture& f) {
+        run_nation_pad_ai(f.w, reg);
+        return f.w.buildings.at(pad_on(f.w, f.a, f.moon)).one_way_arrivals;
+    };
+    // Alloys a fifth of their price on the moon, a shelf of them, and a price at home to fly for.
+    const auto paying_return = [&](far_fixture& f, entity_id mm) {
+        f.w.markets.at(mm).inventory[AL] = 5000.0f;
+        f.w.markets.at(mm).price[AL] = 0.2f * base[AL];
+        market_component& h = f.w.markets.at(f.market);
+        h.inventory[AL] = 0.0f;
+        h.demand[AL]    = 5000.0f;
+        h.price[AL]     = 60.0f * base[AL];
+        return rocket_return_load_profit(f.w, reg, f.a, pad_on(f.w, f.a, f.home), pad_on(f.w, f.a, f.moon));
+    };
+    {
+        far_fixture f;
+        const entity_id mm = based(f);
+        home_pad(f).one_way_arrivals = true;
+        const bool bare = moon_one_way(f);
+        const bool home_round = !home_pad(f).one_way_arrivals;
+        check(bare && home_round, "R6", "nothing to bring home and rockets worth as much there: one way; the home pad, round trip");
+        f.w.markets.at(mm).price[RO] = 0.5f * base[RO];
+        check(!moon_one_way(f), "R6", "a market that pays half for a rocket: round trip only");
+        f.w.markets.at(mm).price[RO] = base[RO];
+        const bool again = moon_one_way(f);
+        const float back = paying_return(f, mm);
+        check(again && back > 0.0f && !moon_one_way(f), "R6", fmt("a return load that pays its boost (%.0f): round trip only", back));
+    }
+    {
+        // A heavier moon, inside the range one way and past it both ways: a paying load cannot fly.
+        float mass = 0.0f, out_dv = 0.0f;
+        for (float m = 0.02f; m < 2.0f && mass == 0.0f; m *= 1.1f)
+        {
+            far_fixture g;
+            build_far(g, m);
+            const float dv = static_cast<float>(orbital_path(g.w, orbital_graph_params{}, {g.home, orbital_node_kind::surface},
+                                                             {g.moon, orbital_node_kind::surface}).dv);
+            const float back = static_cast<float>(orbital_path(g.w, orbital_graph_params{}, {g.moon, orbital_node_kind::surface},
+                                                               {g.home, orbital_node_kind::surface}).dv);
+            if (dv + back > reg.rockets().range_dv * 1.02f && dv < reg.rockets().range_dv * 0.98f)
+            {
+                mass   = m;
+                out_dv = dv;
+            }
+        }
+        far_fixture f;
+        bool out = false;
+        float back = 0.0f;
+        if (mass > 0.0f)
+        {
+            back = paying_return(f, based(f, mass));
+            out  = moon_one_way(f);
+        }
+        check(mass > 0.0f && back > 0.0f && out, "R6",
+              fmt("the round trip out of range (%.1f out of %.0f one way): one way, though a load home would pay %.0f",
+                  out_dv, reg.rockets().range_dv, back));
+    }
+    {
+        const auto flips = [&](float margin) {
+            far_fixture f;
+            const entity_id mm = based(f);
+            nation_ai_params q = p;
+            q.far_space_pad_switch_margin = margin;
+            int n = 0;
+            for (int t = 0; t < 24; ++t)
+            {
+                f.w.markets.at(mm).price[RO] = base[RO] * (t % 2 == 0 ? 1.04f : 0.96f);
+                for (const pad_setting_pick& k : choose_pad_settings(f.w, reg, f.a, q))
+                    if (k.arrivals)
+                    {
+                        set_pad_arrivals(f.w, f.a, k.pad, k.value != 0);
+                        ++n;
+                    }
+            }
+            return n;
+        };
+        const int held = flips(p.far_space_pad_switch_margin), loose = flips(0.0f);
+        check(held <= 1 && loose >= 20, "R6",
+              fmt("twenty-four months of a swinging rocket price change the setting %d times (%d with no margin)", held, loose));
+    }
+
+    // ---- R7 food and water for its own base ------------------------------------------------
+    constexpr std::size_t WA = ix(resource_type::water), FR = ix(resource_type::food_rations);
+    const float load = rocket_stats{reg.rockets().payload}.payload;
+    const auto supply = [&](world& w) {
+        std::vector<base_supply_pick> k;
+        run_nation_base_supply_ai(w, reg, &k);
+        return k;
+    };
+    {
+        far_fixture f;
+        const entity_id mm = based(f); // a bare shelf
+        world& w = f.w;
+        const entity_id hp = pad_on(w, f.a, f.home), mp = pad_on(w, f.a, f.moon);
+        const std::string before = to_bytes(w);
+        const auto pure = choose_base_supply_orders(w, reg, f.a, p);
+        check(pure.size() == 2 && to_bytes(w) == before, "R7", "the choice writes nothing");
+        const auto k = supply(w);
+        bool ours = w.rocket_orders.size() == 2;
+        float weight = 0.0f, water = 0.0f, food = 0.0f;
+        for (const auto& [id, o] : w.rocket_orders)
+        {
+            ours   = ours && o.nation == f.a && o.from_pad == hp && o.to_pad == mp;
+            weight += rocket_cargo_weight(ix(o.resource), o.qty);
+            (o.resource == resource_type::water ? water : food) += o.resource == resource_type::water
+                || o.resource == resource_type::food_rations ? o.qty : -1.0e9f;
+        }
+        check(k.size() == 2 && ours && water > 0.0f && food > water && weight <= load * 1.0001f, "R7",
+              fmt("a base with a bare shelf: water %.1f and rations %.1f a month, one rocket's load between them (%.1f of %.0f)",
+                  water, food, weight, load));
+        check(supply(w).empty() && w.rocket_orders.size() == 2, "R7", "asked again with nothing changed, it changes nothing");
+
+        economy_report rep;
+        std::map<entity_id, float> committed;
+        const int flew = run_rocket_launches(w, reg, rep, committed);
+        check(flew == 1 && w.rocket_flights.size() == 1, "R7", fmt("the order flies, though its trip loses (%d launch)", flew));
+        const auto after = supply(w);
+        check(w.rocket_orders.empty() && after.size() == 2 && after[0].qty == 0.0f, "R7", "with that cargo on its way, both orders are cleared");
+        // The player's kinds of order are not its business.
+        set_rocket_order(w, f.a, hp, mp, resource_type::alloys, 3.0f);
+        w.markets.at(mm).inventory[WA] = w.markets.at(mm).inventory[FR] = 1000.0f;
+        check(supply(w).empty() && w.rocket_orders.size() == 1, "R7", "a full shelf wants nothing, and an order for another good is left alone");
+    }
+    {
+        // Three years of months: the orders, the launches, the flight days and the base's own step.
+        const auto years = [&](bool ordered, int* rockets, int* unfed) {
+            far_fixture f;
+            const entity_id mm = based(f);
+            world& w = f.w;
+            w.markets.at(mm).inventory[WA] = w.markets.at(mm).inventory[FR] = 20.0f; // the Lander's own lot
+            const entity_id cid = w.offworld_bases.begin()->first;
+            for (int t = 0; t < 36; ++t)
+            {
+                w.current_econ_tick = k_campaign_settle_ticks + t;
+                home_pad(f).rockets = 2.0f;
+                home_pad(f).boost   = reg.space_assets().boost_cap;
+                economy_report rep;
+                std::map<entity_id, float> committed;
+                *rockets += run_rocket_launches(w, reg, rep, committed);
+                for (int d = 0; d < k_econ_tick_days; ++d)
+                    run_rocket_day(w, reg);
+                for (const convoy_component& c : w.convoys) // what landed goes on the shelf: the trade pass's step
+                    if (c.arrived && c.dest_market == mm)
+                        w.markets.at(mm).inventory[ix(c.cargo_resource)] += c.cargo_qty;
+                w.convoys.clear();
+                for (const std::size_t r : {WA, FR}) // the clear's step: a month's rot
+                    w.markets.at(mm).inventory[r] *= 1.0f - reg.shelf_spoilage()[r];
+                if (ordered)
+                    supply(w);
+                offworld_base_quarter_report q;
+                run_offworld_base_quarter(w, offworld_base_params{}, &q);
+                *unfed += q.unfed;
+            }
+            return w.population_centres.at(cid).population;
+        };
+        int r1 = 0, u1 = 0, r0 = 0, u0 = 0;
+        const int fed = years(true, &r1, &u1), starved = years(false, &r0, &u0);
+        check(fed == 10 && u1 == 0 && r1 >= 3 && r1 <= 12, "R7",
+              fmt("three years on orders: %d of 10 thousand live, %d months unfed, %d rockets", fed, u1, r1));
+        check(starved < fed && u0 > 0, "R7", fmt("the same three years without: %d of 10 thousand, %d months unfed", starved, u0));
+    }
+    {
+        // What home can sell: one good missing must not fly a near-empty rocket month after month.
+        far_fixture f;
+        const entity_id mm = based(f);
+        world& w = f.w;
+        market_component& h = w.markets.at(f.market);
+        market_component& m = w.markets.at(mm);
+        m.inventory[WA] = 1000.0f; // water is well; rations are the short good
+        const float food = h.inventory[FR];
+        h.inventory[FR] = 0.0f;
+        const bool none = supply(w).empty();
+        h.inventory[FR] = 1.0f; // a trickle, far under a few months
+        const bool trickle = supply(w).empty();
+        h.inventory[FR] = std::max(food, 1000.0f);
+        const bool back = supply(w).size() == 1 && w.rocket_orders.begin()->second.resource == resource_type::food_rations;
+        check(none && trickle && back, "R7",
+              fmt("rations short and home's shelf bare: no order %d, nor for a trickle %d; restocked, it orders %d", none, trickle, back));
+    }
+    {
+        // Two pads at home: the one that can fly is the one that orders.
+        far_fixture f;
+        based(f);
+        world& w = f.w;
+        const entity_id first = pad_on(w, f.a, f.home);
+        const entity_id tile  = w.buildings.at(first).tile;
+        space_fixture::add_pad(w, f.a, tile, 1.0f, reg.space_assets().boost_cap);
+        entity_id second = null_entity;
+        for (const entity_id x : launch_pads_of(w, f.a))
+            if (x != first && rocket_pad_body(w, f.a, x) == f.home)
+                second = x;
+        const auto from = [&]() {
+            supply(w);
+            return w.rocket_orders.size() == 2 && w.rocket_orders.begin()->second.from_pad
+                                                       == w.rocket_orders.rbegin()->second.from_pad
+                 ? w.rocket_orders.begin()->second.from_pad : null_entity;
+        };
+        for (const entity_id x : {first, second})
+        {
+            w.buildings.at(x).rockets = 2.0f;
+            w.buildings.at(x).boost   = reg.space_assets().boost_cap;
+        }
+        const bool tie = from() == first;
+        w.buildings.at(first).rockets = 0.0f;
+        const bool moved = from() == second;
+        check(second != null_entity && tie && moved, "R7",
+              "of two home pads the first orders, and once it has no rocket both orders move to the other");
+    }
+    {
+        // Its own sales are not hunger, and nobody else's hunger buys it a second rocket.
+        far_fixture f;
+        const entity_id mm = based(f);
+        world& w = f.w;
+        market_component& m = w.markets.at(mm);
+        const float need = offworld_life_support_at(w, f.a, mm)[WA];
+        m.inventory[WA] = m.inventory[FR] = 12.0f * need;
+        const bool full = supply(w).empty();
+        m.demand[WA] = 40.0f;
+        const bool hungry = !supply(w).empty();
+        for (const auto& k : std::map<uint32_t, rocket_order>(w.rocket_orders))
+            w.rocket_orders.erase(k.first);
+        rocket_flight fl;
+        fl.nation = f.a;
+        fl.from_pad = pad_on(w, f.a, f.moon);
+        fl.to_pad   = pad_on(w, f.a, f.home);
+        fl.from_body = f.moon;
+        fl.to_body   = f.home;
+        fl.cargo = {rocket_cargo{resource_type::water, 40.0f, mm, 0.0f}};
+        w.rocket_flights.emplace(w.next_rocket_id++, fl);
+        const bool sold = supply(w).empty();
+        check(full && hungry && sold, "R7", "40 units asked there are provided for, unless they are what its own rocket took away");
+        w.rocket_flights.clear();
+        m.inventory[WA] = m.inventory[FR] = 0.0f;
+        m.demand[WA] = m.demand[FR] = 500.0f;
+        supply(w);
+        float weight = 0.0f;
+        for (const auto& [id, o] : w.rocket_orders)
+            weight += rocket_cargo_weight(ix(o.resource), o.qty);
+        check(weight > 0.0f && weight <= load * 1.0001f, "R7",
+              fmt("a thousand units a month wanted by others: still one rocket a month (%.1f of %.0f)", weight, load));
+    }
+    {
+        // The way home: dear water at home, a year of the base's own on its shelf, then more.
+        far_fixture f;
+        const entity_id mm = based(f);
+        world& w = f.w;
+        market_component& h = w.markets.at(f.market);
+        h.inventory[WA] = 0.0f;
+        h.demand[WA]    = 5000.0f;
+        h.price[WA]     = 60.0f * base[WA];
+        const auto back = [&](float shelf) {
+            w.markets.at(mm).inventory[WA] = shelf;
+            return rocket_return_load_profit(w, reg, f.a, pad_on(w, f.a, f.home), pad_on(w, f.a, f.moon));
+        };
+        const float year = offworld_life_support_at(w, f.a, mm)[WA] * reg.rockets().base_keep_months;
+        check(year > 0.0f && back(year) == 0.0f && back(year + 10.0f) > 0.0f, "R7",
+              fmt("a rocket going home leaves the base its year of water (%.0f units) and takes what is over it", year));
+        building_component& mp = w.buildings.at(pad_on(w, f.a, f.moon));
+        mp.rockets = 2.0f;
+        mp.boost   = reg.space_assets().boost_cap;
+        const auto why = [&](float shelf) {
+            w.markets.at(mm).inventory[WA] = shelf;
+            return quote_rocket_trip(w, reg, f.a, pad_on(w, f.a, f.moon), pad_on(w, f.a, f.home)).block;
+        };
+        check(why(year) == rocket_trip_block::feeds_base && why(0.0f) == rocket_trip_block::nothing_to_carry, "R7",
+              "a trip held back by the base's year says so, and an empty shelf does not");
+    }
+    {
+        // Whose hands: a seat's, a dropped seat's, the settle's, and a base that is another's.
+        far_fixture f;
+        based(f);
+        world& w = f.w;
+        w.extra_seats.push_back(f.a);
+        const bool seated = supply(w).empty() && w.rocket_orders.empty();
+        w.rival_held_seats.push_back(f.a);
+        const bool held = supply(w).empty() && w.rocket_orders.empty();
+        w.rival_held_seats.clear();
+        w.extra_seats.clear();
+        w.current_econ_tick = k_campaign_settle_ticks - 1;
+        const bool settle = supply(w).empty();
+        w.current_econ_tick = k_campaign_settle_ticks;
+        const entity_id ground = offworld_base_tile(w, w.offworld_bases.begin()->first);
+        w.tile_to_nation[ground] = f.b;
+        const bool lost = supply(w).empty();
+        w.tile_to_nation[ground] = f.a;
+        check(seated && held && settle && lost && supply(w).size() == 2, "R7",
+              "never for a seat, a dropped human's nation, in the settle, or for a base another nation holds");
+    }
+    {
+        // Past the round trip's range, where a rocket fetches little: one way, or no supply could come.
+        float mass = 0.0f;
+        for (float m = 0.02f; m < 2.0f && mass == 0.0f; m *= 1.1f)
+        {
+            far_fixture g;
+            build_far(g, m);
+            const orbital_node a{g.home, orbital_node_kind::surface}, b{g.moon, orbital_node_kind::surface};
+            const double out_dv = orbital_path(g.w, orbital_graph_params{}, a, b).dv;
+            const double back   = orbital_path(g.w, orbital_graph_params{}, b, a).dv;
+            if (out_dv + back > reg.rockets().range_dv * 1.02 && out_dv < reg.rockets().range_dv * 0.98)
+                mass = m;
+        }
+        far_fixture f;
+        const entity_id mm = based(f, mass);
+        f.w.markets.at(mm).price[RO] = 0.5f * base[RO];
+        f.w.extra_seats.push_back(f.a); // a human's nation, its human dropped
+        f.w.rival_held_seats.push_back(f.a);
+        const bool dropped = !moon_one_way(f);
+        f.w.extra_seats.clear();
+        f.w.rival_held_seats.clear();
+        const bool one_way = dropped && moon_one_way(f);
+        supply(f.w);
+        economy_report rep;
+        std::map<entity_id, float> committed;
+        const int flew = run_rocket_launches(f.w, reg, rep, committed);
+        for (auto& [cid, b] : f.w.offworld_bases)
+            f.w.population_centres.at(cid).razed = true;
+        check(mass > 0.0f && one_way && flew == 1 && !moon_one_way(f), "R7",
+              "out of round-trip range its base's pad takes one-way trips and is supplied; with no base to feed, or on a dropped human's nation, it does not");
+    }
 }
 
 void rows_far_space(const recipe_registry& reg)
 {
     std::printf("\n-- BL-1608 the far-space pick --\n");
     const nation_ai_params& p = reg.nation_ai();
-    std::printf("dials: bases %d, colonists %d, warships %d per hostile (max %d), keep base home %d\n",
-                p.far_space_bases_max, p.far_space_colonists, p.far_space_warships_per_hostile,
+    std::printf("dials: bases %d, warships %d per hostile (max %d), keep base home %d\n",
+                p.far_space_bases_max, p.far_space_warships_per_hostile,
                 p.far_space_warships_max, p.far_space_keep_base_home);
 
-    // ---- F1..F4 the base programme, end to end ------------------------------------------
+    // ---- F1..F4 a rival at peace, sixteen quarters ------------------------------------------
     {
         far_fixture f;
         build_far(f);
         world& w = f.w;
         survey_map_regions(w, f.a, f.moon, 99); // Alpha's Survey satellite mapped the moon
-        const orbital_path_result path = orbital_path(w, orbital_graph_params{},
-                                                      orbital_node{f.home, orbital_node_kind::low_orbit},
-                                                      orbital_node{f.moon, orbital_node_kind::surface});
-        std::printf("    home low orbit -> moon surface: dv %.2f, %.1f days\n", path.dv, path.days);
 
         const unsigned long long h0 = w.state_hash(0);
         const far_space_pick pre = choose_far_space_action(w, reg, f.a, p);
-        check(pre.action == far_space_action::design && pre.hull == static_cast<uint8_t>(space_hull::hauler)
+        check(pre.action == far_space_action::design && pre.hull == static_cast<uint8_t>(space_hull::tug)
                   && w.state_hash(0) == h0,
-              "F1", "the pick is pure, and a keyed rival's first far-space pick designs its first hull (Hauler)");
+              "F1", "the pick is pure, and a keyed rival's first far-space pick designs its first hull still built (Tug)");
 
-        std::map<int, int> seen; // action -> first quarter
         std::vector<int> actions_a;
         bool player_row = false, one_verb = true, player_untouched = true;
-        int founded_q = -1;
-        for (int q = 0; q < 16 && founded_q < 0; ++q)
+        bool raised_any = false;
+        for (int q = 0; q < 16; ++q)
         {
             const std::size_t units0 = w.space_units.size();
             const std::vector<far_space_pick> picks = far_quarter(w, reg, k_campaign_settle_ticks + q);
@@ -515,18 +1333,15 @@ void rows_far_space(const recipe_registry& reg)
                 if (k->action != far_space_action::none && k->block != far_space_block::none)
                     std::printf("    q%d Alpha action %d refused (result %d)\n", q, static_cast<int>(k->action),
                                 static_cast<int>(k->result));
-                if (k->action != far_space_action::none && seen.count(static_cast<int>(k->action)) == 0)
-                    seen[static_cast<int>(k->action)] = q;
             }
             int raised = 0;
             for (const far_space_pick& fp : picks)
-                if ((fp.action == far_space_action::raise_lander || fp.action == far_space_action::raise_warship)
+                if (fp.action == far_space_action::raise_warship
                     && fp.block == far_space_block::none)
                     ++raised;
             one_verb = one_verb && w.space_units.size() <= units0 + static_cast<std::size_t>(raised)
                     && picks.size() == 2;
-            if (base_of(w, f.a, f.moon))
-                founded_q = q;
+            raised_any = raised_any || !w.space_units.empty() || !w.space_raises.empty();
         }
         std::string trail;
         for (const int a : actions_a)
@@ -541,73 +1356,23 @@ void rows_far_space(const recipe_registry& reg)
                 ++designs;
                 designs_valid = designs_valid && evaluate_space_design(static_cast<space_hull>(h), d).valid;
             }
-        check(designs == static_cast<int>(space_hull_count) && designs_valid, "F1",
+        check(designs == static_cast<int>(space_hulls_buildable) && designs_valid, "F1",
               fmt("one live design per researched class, each valid: %d designs", designs));
-        const space_design* hauler = space_unit_design_of(w, f.a, space_hull::hauler);
-        check(hauler != nullptr && (*hauler)[0] == item("drive.nuclear_thermal") && (*hauler)[1] == item("tanks.extended"),
+        const space_design* frigate = space_unit_design_of(w, f.a, space_hull::frigate);
+        check(frigate != nullptr && (*frigate)[0] == item("drive.nuclear_thermal") && (*frigate)[1] == item("tanks.extended"),
               "F1", "each slot takes the best researched item: nuclear-thermal drive, extended tanks");
-        check(seen.count(static_cast<int>(far_space_action::raise_lander)) && seen.count(static_cast<int>(far_space_action::embark))
-                  && seen.count(static_cast<int>(far_space_action::load_kit))
-                  && seen.count(static_cast<int>(far_space_action::lander_move)),
-              "F2", "the Lander steps each chosen when they score: raise, embark, load the kit, move");
-        const bool order_ok = seen.count(static_cast<int>(far_space_action::raise_lander))
-            && seen.count(static_cast<int>(far_space_action::embark))
-            && seen[static_cast<int>(far_space_action::raise_lander)] < seen[static_cast<int>(far_space_action::embark)];
-        check(order_ok, "F2", "a Lander is raised before colonists board it");
-        check(founded_q >= 0 && base_of(w, f.a, f.moon) && units_of(w, f.a, space_hull::lander) == 2, "F3",
-              fmt("Alpha founds a base on the moon (quarter %d), from two Landers: colonists and kit", founded_q));
-        bool prospected_site = false;
-        if (const entity_id t = offworld_base_capital(w, f.a, f.moon); t != null_entity)
-        {
-            const tile_component& tc = w.tiles.at(t);
-            prospected_site = survey_tile_prospected(w, f.a, f.moon, tc.grid_x, tc.grid_y);
-            std::printf("    base tile (%d, %d), iron %.1f\n", tc.grid_x, tc.grid_y,
-                        tc.resource_deposit[static_cast<std::size_t>(resource_type::iron_ore)]);
-        }
-        check(prospected_site, "F3", "the base stands on a tile Alpha has prospected");
-        player_untouched = units_of(w, f.player, space_hull::lander) == 0 && units_of(w, f.player, space_hull::hauler) == 0
-                        && w.space_unit_designs.count(f.player) == 0
+        // BL-1927: the moon was mapped for it, so the base step sends a rover, then a Lander.
+        check(!raised_any && offworld_base_count(w, f.a) == p.far_space_bases_max && w.rocket_flights.empty()
+                  && space_unit_design_of(w, f.a, space_hull::hauler) == nullptr
+                  && space_unit_design_of(w, f.a, space_hull::lander) == nullptr, "F2",
+              "at peace it raises nothing, founds its one base by Lander and designs neither retired hull");
+        player_untouched = w.space_unit_designs.count(f.player) == 0
                         && std::fabs(w.nations.at(f.player).treasury - 2000000.0f) < 1.0f;
+        std::printf("    the player's treasury: %.1f\n", w.nations.at(f.player).treasury);
+        for (const auto& [id, u] : w.space_units)
+            player_untouched = player_untouched && u.owner != f.player;
         check(!player_row && player_untouched && one_verb, "F4",
               "the player's nation, keyed, padded and funded, has no row, no design, no unit; one verb a nation a quarter");
-        check(space_haul_eligible(w, f.a, f.a), "F4b",
-              "convoys: with its Hauler design live, Alpha's inter-body trade ships by Hauler (the trade seam's)");
-
-        // After the base: the programme is closed (bases_max 1) - no more Landers raised.
-        const int landers = units_of(w, f.a, space_hull::lander);
-        for (int q = 0; q < 4; ++q)
-            (void)far_quarter(w, reg, k_campaign_settle_ticks + 40 + q);
-        check(units_of(w, f.a, space_hull::lander) == landers, "F3b",
-              "at far_space_bases_max the rival raises no further Lander");
-    }
-
-    // ---- F3a the laden Lander: a moon a laden Lander cannot reach ----------------------
-    {
-        far_fixture f;
-        build_far(f, /*moon_mass=*/1.0f); // an Earth-mass moon: the kit cuts the reach short
-        world& w = f.w;
-        survey_map_regions(w, f.a, f.moon, 99);
-        std::vector<int> trail;
-        far_space_block last = far_space_block::none;
-        for (int q = 0; q < 16; ++q)
-        {
-            const std::vector<far_space_pick> picks = far_quarter(w, reg, k_campaign_settle_ticks + q);
-            if (const far_space_pick* k = far_for(picks, f.a))
-            {
-                trail.push_back(static_cast<int>(k->action));
-                last = k->block;
-            }
-        }
-        std::string t;
-        for (const int x : trail)
-            t += std::to_string(x) + " ";
-        int cargo_landers = 0;
-        for (const auto& [uid, u] : w.space_units)
-            if (u.owner == f.a && u.hull == space_hull::lander && evaluate_space_design(u.hull, u.design).cargo > 0.0f)
-                ++cargo_landers;
-        std::printf("    heavy moon: Alpha's actions %s; last block %d\n", t.c_str(), static_cast<int>(last));
-        check(cargo_landers == 0 && w.space_hauls.empty() && last == far_space_block::no_dv && !base_of(w, f.a, f.moon),
-              "F3a", "a kit no Lander could fly there laden is never bought, nor a cargo Lander raised: no_dv");
     }
 
     // ---- F5 walls ------------------------------------------------------------------------
@@ -630,26 +1395,32 @@ void rows_far_space(const recipe_registry& reg)
         for (int q = 0; q < 5; ++q) // the five designs: free
             (void)far_quarter(rs.w, reg, k_campaign_settle_ticks + q);
         rs.w.nations.at(rs.a).treasury = 100.0f;
+        declare_hostile(rs.w, rs.b, rs.a); // a war is the reason to raise one
         const std::string before = to_bytes(rs.w);
         std::vector<far_space_pick> picks;
         rs.w.current_econ_tick = k_campaign_settle_ticks + 5;
         run_nation_far_space_ai(rs.w, reg, &picks);
         const far_space_pick* k = far_for(picks, rs.a);
         check(k != nullptr && k->action == far_space_action::none && k->block == far_space_block::reserve
-                  && units_of(rs.w, rs.a, space_hull::lander) == 0,
-              "F5", fmt("a raise the reserve forbids is refused cleanly (block %d), no Lander",
+                  && std::none_of(rs.w.space_raises.begin(), rs.w.space_raises.end(),
+                                  [&](const auto& o) { return o.second.unit.owner == rs.a; })
+                  && units_of(rs.w, rs.a, space_hull::frigate) == 0,
+              "F5", fmt("a raise the reserve forbids is refused cleanly (block %d), no Frigate",
                         k ? static_cast<int>(k->block) : -1));
 
         far_fixture nt;
-        build_far(nt); // nothing mapped: no target
+        build_far(nt); // at peace, its designs made
+        for (const io::es::effect& e : io::es::effects) // BL-1927: and no base to want
+            if (e.kind == io::es::effect_kind::mechanic && space_keys::base_founding == e.target)
+                nt.w.nation_tech[nt.a].es_held.reset(static_cast<std::size_t>(e.node));
         for (int q = 0; q < 5; ++q)
             (void)far_quarter(nt.w, reg, k_campaign_settle_ticks + q);
         const unsigned long long h = nt.w.state_hash(0);
         std::vector<far_space_pick> picks2;
         run_nation_far_space_ai(nt.w, reg, &picks2);
         const far_space_pick* k2 = far_for(picks2, nt.a);
-        check(k2 != nullptr && k2->block == far_space_block::no_target && nt.w.state_hash(0) == h, "F5",
-              "with no mapped body a Lander has no target: no_target, and the world hashes as before");
+        check(k2 != nullptr && k2->action == far_space_action::none && k2->block == far_space_block::nothing_wanted && nt.w.state_hash(0) == h, "F5",
+              "at peace nothing is wanted, and the world hashes as before");
 
         far_fixture st;
         build_far(st);
@@ -1126,7 +1897,11 @@ int main()
 
         // G5: the completed pad lets the space pick launch: a comms satellite within 4 quarters.
         {
-            space_fixture::add_shelf(w, g.home);
+            // BL-1922: the pad buys the rocket its launch uses up, off this shelf.
+            market_component& shelf = w.markets.at(space_fixture::add_shelf(w, g.home));
+            constexpr std::size_t ro = static_cast<std::size_t>(resource_type::rockets);
+            shelf.base_price[ro] = shelf.price[ro] = 2000.0f;
+            shelf.inventory[ro] = 8.0f;
             const space_ai_pick pre = choose_space_action(w, greg, g.a, p);
             std::printf("    rival A before: action %d block %d cost %.0f\n", static_cast<int>(pre.action),
                         static_cast<int>(pre.block), pre.cost);
@@ -1314,6 +2089,18 @@ int main()
     }
 
     rows_far_space(reg); // BL-1608
+    {
+        lua_state lua; // BL-1927: the shipped recipes, dials and base prices
+        lua.load("scripts/recipes.lua");
+        lua.load("scripts/economy.lua");
+        lua.load("scripts/world_gen.lua");
+        recipe_registry lreg;
+        lreg.load_from_lua(lua);
+        lreg.set_era(era_band::industrial);
+        world_gen_config gen;
+        gen.load_from_lua(lua);
+        rows_rocket_rivals(lreg, gen.kepler_base_price);
+    }
 
     std::printf("\nspace_ai_harness: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;

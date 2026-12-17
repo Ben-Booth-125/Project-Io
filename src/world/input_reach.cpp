@@ -1,5 +1,7 @@
 #include "input_reach.hpp"
 
+#include "import_rule.hpp" // shelf_imports: a body imports only what it makes (BL-1921)
+
 #include "components.hpp"
 #include "economy_system.hpp"  // extraction_nominal, economy_report
 #include "market_clearing.hpp" // market_for_tile
@@ -803,12 +805,12 @@ bool recipe_inputs_supplied(world& w, const recipe_registry& reg, input_reach& i
     return true;
 }
 
-bool input_imports(const world& w, entity_id market, std::size_t r)
+bool input_imports(const world& w, const recipe_registry& reg, entity_id market, std::size_t r)
 {
     if (market == null_entity || r >= resource_count)
         return false;
     const auto mit = w.markets.find(market);
-    return mit != w.markets.end() && shelf_imports(mit->second, r);
+    return mit != w.markets.end() && shelf_imports(w, reg, mit->second, r);
 }
 
 float import_unit_cost(const world& w, const recipe_registry& reg, entity_id market, std::size_t r)
@@ -868,9 +870,10 @@ input_access input_obtainable(world& w, const recipe_registry& reg, input_reach&
         }
     }
 
-    // (3) IMPORT — a shelf holding none buys from outside the world, at the
+    // (3) IMPORT — a shelf holding none, of a good its body makes (import_rule.hpp),
+    // buys from outside the world, at the
     // ceiling and 1.5x the quantity (MARKETS.md § An empty shelf imports).
-    if (mkt && shelf_imports(*mkt, r))
+    if (mkt && shelf_imports(w, reg, *mkt, r))
     {
         out.obtainable = true;
         out.unit_cost  = import_unit_cost(w, reg, consumer_market, r);

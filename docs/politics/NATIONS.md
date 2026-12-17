@@ -143,11 +143,29 @@ sentiment model, not two.
 
 ### Off-world bases — a nation's ground on another body (Ben, 2026-11-10)
 
-**A base is a capital on another body.** A nation founds one by landing **colonists** and a
-**base kit** on a fully prospected province of another body's surface (`../military/SPACE_FLEETS.md`,
-the Lander; `../ui/DISCOVERY.md` § Mapping, then prospecting).
-The colonists are population drawn from one of the nation's home population centres, and a base
-needs a minimum number of them to be founded (`../economy/POPULATION.md`).
+**A base is a capital on another body.** A nation founds one by launching a **Lander**.
+
+**A Lander is a mission, not a trade and not a ship** (Ben, 2026-12-15). It is ordered from the body
+itself: select a body and, once it qualifies, its Selection element offers **Launch Lander**, with a
+choice of which of the nation's Launchpads it leaves from and which province it lands in. It opens with
+the **Off-World Bases** technology, straight after Remote Prospecting
+(`../economy/tech/EARLY_SPACE_TREE.md`).
+
+- **A body qualifies** when it is mapped from orbit and the landing province is fully prospected.
+- **It costs credits, goods, one rocket and boost.** The goods come off the shelf the pad stands in and
+  the boost from the pad, by the path and the Lander's weight, one way. It is refused whole when any is
+  short, and the press says which.
+- **It carries the kit:** colonists, the parts of a **Launchpad**, and a starter stock of goods. The
+  colonists are drawn from one of the nation's population centres on the body it leaves, and are enough
+  to staff that pad.
+- **It flies as a rocket does** (`../military/SPACE_FLEETS.md` § Space convoys), so it can be met on the
+  way. It founds the base the day it lands. If the province was claimed meanwhile it lands in the
+  nearest province that still qualifies, and with none it is lost.
+
+**The base opens with its Launchpad standing**, so it can take rockets from its first day. That pad
+starts, as every pad does, at Round trip only (`../economy/TRADE.md` § The receiving pad's setting).
+A nation holds one Launchpad a body, so a later base on a body where it has one puts the parts on its
+shelf instead.
 
 **From the base, the body works like the home world.** The base is a population centre and the
 nation's capital on that body: it claims the province it stands on, its Logistic Points carry along
@@ -155,8 +173,8 @@ roads from it (`../economy/LOGISTICS.md`), the nation builds on the ground it ho
 own-ground rule above, and the body's market works as every body's does (`../economy/MARKETS.md`).
 Nothing about production, logistics or markets is special off-world; only the ground is.
 
-**The site is picked on the body's surface** (Ben, 2026-12-02; BL-1797 (moon base siting)). Found
-base opens the body's surface canvas with the candidate sites drawn on it and their deposits
+**The site is picked on the body's surface** (Ben, 2026-12-02; BL-1797 (moon base siting)). Launch
+Lander opens the body's surface canvas with the candidate sites drawn on it and their deposits
 readable. Only fully prospected provinces are candidates.
 
 **Ground off-world is held, built and taken as ground at home is** (`../generation/PROVINCES.md`).
@@ -172,13 +190,15 @@ limit of **2 off-world bases in all**, across every body. Each later Early Space
 adds **1**: Refuelled Off-World, Transfer Network and Orbital Defence Battery, one in each of the
 tree's three trees (`../economy/tech/EARLY_SPACE_TREE.md`; the node's `offworld_base_limit`
 modifier). A base counts while its nation holds its tile and it is not razed, so a razed base frees
-its place and a captured one counts for its captor. At the limit the founding is refused, and the
-Found base press greys with the count and the limit as its reason. The limit binds every nation
-alike: a rival's founding is refused at it exactly as the player's is.
+its place and a captured one counts for its captor. A Lander in flight counts as the base it will
+found. At the limit the launch is refused, and the Launch Lander press greys with the count and the
+limit as its reason. The limit binds every nation alike: a rival's Lander is refused at it exactly as
+the player's is.
 
 **A base must be kept alive.** Its population needs the habitability its body gives
 (`../CLIMATE.md`) and, where that falls short, life-support goods bought off its own market each
-month — water, food and oxygen. A base that cannot buy them shrinks.
+month — water, food and oxygen. A base that cannot buy them shrinks. A standing order by rocket is how
+its nation keeps that market supplied (`../economy/TRADE.md` § What flies).
 
 ### Elimination — a nation with no ground ends (Ben, 2026-11-09)
 

@@ -1115,27 +1115,56 @@ inline constexpr uint32_t k_world_save_version_pre_held_research = k_world_save_
 /// (`k_world_save_version_pre_qualification_score`), as a world whose every score is
 /// unseeded: the next economy step seeds it from the nation's qualification fraction
 /// (v119 and older as well).
-///
-/// **122 (BL-1867, PRODUCTION.md § Extraction methods) - ENGINES AND AUTOMOBILES.**
-/// `resource_type` gains two values at the enum's tail, so `resource_count` moves 66 -> 68 and
-/// every per-resource array grows. No section is added: an extraction site's method is the
-/// `recipe` field every building record already carries, `no_recipe` being a hand-dug site,
-/// which is what every older site stores. v121 is read too (`k_world_save_version_pre_engines`),
-/// every per-resource array 66 wide (`k_resource_count_pre_engines`), the two new goods zero and
-/// repriced from the authored table as the kit goods are.
-inline constexpr uint32_t world_save_version = 122;
-
-/// BL-1867: the first version whose per-resource arrays are 68 wide.
-inline constexpr uint32_t k_world_save_version_engines = 122;
-
-/// BL-1867: v121, every per-resource array 66 wide; otherwise the v122 layout.
-inline constexpr uint32_t k_world_save_version_pre_engines = k_world_save_version_engines - 1;
 
 /// BL-1885: the first version carrying the qualification score section (see above).
 inline constexpr uint32_t k_world_save_version_qualification_score = 121;
 
 /// BL-1885: v120, a strict prefix of v121.
 inline constexpr uint32_t k_world_save_version_pre_qualification_score = k_world_save_version_qualification_score - 1;
+
+/// **122 (BL-1920, Ben 2026-12-15; TRADE.md § Trade between bodies: rockets) - ROCKETS.**
+/// `resource_type` gains rockets at the enum's tail, so `resource_count` moves 66 -> 67 and every
+/// per-resource array grows. Appended last, after v121's section:
+///   - a u32 count of Launchpads with a rocket field off its default, ascending id, each
+///     (id, f32 rockets, u8 one way 0/1, u8 boost method);
+///   - u32 `next_rocket_id`;
+///   - a u32 count of `rocket_orders`, ascending id, each (u32 id, nation, from pad, to pad,
+///     u8 resource, f32 units a month, f32 units flown of it this month);
+///   - a u32 count of `rocket_flights`, ascending id, each (u32 id, nation, u8 kind, u8 phase,
+///     u8 one way, from pad, to pad, from body, to body, node (id, u8), next (id, u8), i32 hop
+///     days, i32 colonists, tile, u32 cargo count, then per good (u8 resource, f32 qty, source
+///     market, f32 cost)).
+/// Untrusted: every pad a Launchpad of the stream; rockets in [0, `k_pad_rockets_max`]; ids
+/// nonzero, strictly ascending and below the next id, none held by both maps; nations and bodies
+/// the stream's; a named pad may since be gone, so only null is refused where one is required;
+/// quantities finite, positive, at most `k_rocket_qty_max`; cargo goods distinct. Refused whole
+/// otherwise. v121 is read too (`k_world_save_version_pre_rockets`): arrays 66 wide, no rocket.
+/// BL-1924: the Hauler and Lander hulls retire at this version. A stream older than v122 is
+/// converted once it has read whole (`retire_carrier_hulls`, offworld_base.hpp): colonists
+/// aboard go to their nation's most populous home centre, the crews of those hulls (flying or
+/// under construction) rejoin its astronaut pool, cargo aboard goes back on its source shelf,
+/// and the designs, labels, units and raise orders of those hulls are dropped.
+///
+/// **123 (BL-1867, PRODUCTION.md § Extraction methods) - ENGINES AND AUTOMOBILES.**
+/// `resource_type` gains two values at the enum's tail, so `resource_count` moves 67 -> 69 and
+/// every per-resource array grows. No section is added: an extraction site's method is the
+/// `recipe` field every building record already carries, `no_recipe` being a hand-dug site,
+/// which is what every older site stores. v122 is read too (`k_world_save_version_pre_engines`),
+/// every per-resource array 67 wide (`k_resource_count_pre_engines`), the two new goods zero and
+/// repriced from the authored table as the kit goods are.
+inline constexpr uint32_t world_save_version = 123;
+
+/// BL-1867: the first version whose per-resource arrays are 69 wide.
+inline constexpr uint32_t k_world_save_version_engines = 123;
+
+/// BL-1867: v122, every per-resource array 67 wide; otherwise the v123 layout.
+inline constexpr uint32_t k_world_save_version_pre_engines = k_world_save_version_engines - 1;
+
+/// BL-1920: the first version carrying rockets (see above), 67 wide.
+inline constexpr uint32_t k_world_save_version_rockets = 122;
+
+/// BL-1920: v121, 66 wide, no rocket section.
+inline constexpr uint32_t k_world_save_version_pre_rockets = k_world_save_version_rockets - 1;
 
 /// BL-1880: the first version carrying the rival-held seats section (see above).
 inline constexpr uint32_t k_world_save_version_rival_held = 119;
@@ -1439,7 +1468,9 @@ inline constexpr uint32_t k_world_save_version_pre_prospecting = k_world_save_ve
 /// that market and named by no other record, target and home both low orbits.
 /// RETURNING: a Hauler with no cargo, convoy 0, a live destination market, target ==
 /// home, a low orbit. Refused whole otherwise. (Cargo with no record is inert mass, as
-/// a v86 stream's staged cargo reads.) v86 is a STRICT PREFIX of v87 and is read too
+/// a v86 stream's staged cargo reads.) BL-1923: from v122 the count is always 0, and every
+/// record read is DROPPED: an outbound record's convoy lands at its destination market at once,
+/// and the unit stays with nothing aboard. v86 is a STRICT PREFIX of v87 and is read too
 /// (`k_world_save_version_pre_space_convoys`), as a world with nothing aboard.
 /// MERGE NOTE: a parallel lane's bump renumbers this block (this paragraph, the three
 /// constants below, the accepted-version line in `read_world_snapshot`, and the one
@@ -1505,7 +1536,9 @@ inline constexpr uint32_t k_world_save_version_pre_space_bombard = k_world_save_
 /// (unit, i32 colonists) — 8 bytes. A base names a live population centre on a
 /// tile of a non-star body other than the home world; founded_tick >= 0;
 /// unfed_quarters in [0, k_offworld_unfed_max]. A colonist entry names a live
-/// Lander, carrying 1 .. its design's passenger berths. Refused whole otherwise.
+/// Lander, carrying 1 .. its design's passenger berths. Refused whole otherwise. From v122
+/// the colonist count is always 0 (BL-1924: nobody rides aboard a unit) and any other is
+/// refused; an older stream's colonists are put home on load (the v122 paragraph).
 /// Everything else a base is — its ground, its centre, its market, its provinces —
 /// rides the stores that already carry them. v89 is a STRICT PREFIX of v90 and is
 /// read too (`k_world_save_version_pre_offworld_bases`), as a world with no base and
@@ -1633,6 +1666,8 @@ inline constexpr bool world_stream_has_seats(uint32_t v) { return v >= k_world_s
 inline constexpr bool world_stream_has_seat_views(uint32_t v) { return v >= k_world_save_version_seat_views && !world_stream_is_space_line(v); }
 /// BL-1880: the rival-held seats section.
 inline constexpr bool world_stream_has_rival_held(uint32_t v) { return v >= k_world_save_version_rival_held && !world_stream_is_space_line(v); }
+/// BL-1920: the rockets section.
+inline constexpr bool world_stream_has_rockets(uint32_t v) { return v >= k_world_save_version_rockets && !world_stream_is_space_line(v); }
 /// NR-1412: the held seats' research queues section.
 inline constexpr bool world_stream_has_held_research(uint32_t v) { return v >= k_world_save_version_held_research && !world_stream_is_space_line(v); }
 
@@ -1719,8 +1754,9 @@ inline constexpr std::size_t world_stream_resource_width(uint32_t version)
          : version < k_world_save_version_intelligence ? k_resource_count_pre_intelligence // v113: 58
          : version < k_world_save_version_late_chain ? k_resource_count_pre_late_chain // v114: 59
          : version < k_world_save_version_antimatter ? k_resource_count_pre_antimatter // v115: 65
-         : version < k_world_save_version_engines ? k_resource_count_pre_engines // v116..v121: 66
-                                                    : resource_count; // BL-1867: v122 on, 68
+         : version < k_world_save_version_rockets ? k_resource_count_pre_rockets // v116..v121: 66
+         : version < k_world_save_version_engines ? k_resource_count_pre_engines // BL-1920: v122: 67
+                                                    : resource_count; // BL-1867: v123 on, 69
 }
 
 /// BL-1480: the first version carrying the peace-refusals section (see above).
@@ -1934,8 +1970,8 @@ std::size_t world_save_space_unit_section_bytes(const world& w);
 
 /// BL-1600: the byte size of the v86 survey-knowledge section (v87 appends the space convoys).
 std::size_t world_save_prospecting_section_bytes(const world& w);
-/// BL-1596: the byte length of the v87 space-convoy section `w` writes - 4 + 32 per
-/// record. The LAST section of a v87 stream.
+/// BL-1596: the byte length of the v87 space-convoy section `w` writes: its count alone,
+/// always 0 (BL-1923).
 std::size_t world_save_space_convoy_section_bytes(const world& w);
 /// BL-1601: the byte length of the v88 off-world base section `w` writes - 4 + 12 per
 /// base (16 from v95, BL-1642: the loss carry), 4 + 8 per colonist entry of a live unit.
@@ -2066,6 +2102,15 @@ void write_world_snapshot_pre_held_research(const world& w, std::ostream& out);
 
 /// NR-1412: the v120 section's bytes (per held seat, 8 + 2 per queued entry).
 std::size_t world_save_held_research_section_bytes(const world& w);
+
+/// BL-1920, VERIFICATION ONLY: the v121 stream shape - arrays 66 wide, no rockets section.
+void write_world_snapshot_pre_rockets(const world& w, std::ostream& out);
+
+/// BL-1920: the v122 trailing section's bytes.
+std::size_t world_save_rockets_section_bytes(const world& w);
+
+/// BL-1920: what widening the arrays from v121's 66 to today's width adds, the section apart.
+std::size_t world_save_rocket_width_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
 /// mirroring its writer block field for field - the construction days (v57), the unit
@@ -2305,11 +2350,11 @@ void write_world_snapshot_pre_era_goods(const world& w, std::ostream& out);
 /// against today's adds it (world_save_ship_hulls_bytes, sizing v83 and older, already does).
 std::size_t world_save_era_goods_bytes(const world& w);
 
-/// BL-1867, VERIFICATION ONLY: the v121 stream shape - every per-resource array 66 wide.
+/// BL-1867, VERIFICATION ONLY: the v122 stream shape - every per-resource array 67 wide.
 void write_world_snapshot_pre_engines(const world& w, std::ostream& out);
 
-/// BL-1867, VERIFICATION ONLY: the bytes v122's two new per-resource columns add to @p w's
-/// stream over a 66-wide one, so a size check against a v116..v121 prefix can add them.
+/// BL-1867, VERIFICATION ONLY: the bytes v123's two new per-resource columns add to @p w's
+/// stream over a 67-wide one (`world_save_rocket_width_bytes`, from v121, counts them too).
 std::size_t world_save_engines_bytes(const world& w);
 
 /// BL-1894, VERIFICATION ONLY: the v115 stream shape - every per-resource array 65 wide.

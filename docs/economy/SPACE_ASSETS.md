@@ -157,12 +157,24 @@ goods, bought off the shelf as the unit is raised (`../military/SPACE_FLEETS.md`
 is in space it burns the propellant aboard it
 (`../military/SPACE_FLEETS.md`), not boost.
 
-**Every climb through a pad spends boost** (Ben, 2026-11-14). A Hauler lifting cargo off a surface
-spends its pad's boost for the climb, by the cargo's mass; so does a trade sent on a straight-line
-space lane, one launch's worth per shipment (`TRADE.md` § A trade). The cargo itself is bought off
-the shelf as any trade's is; only the climb is boost. **A descent burns the tank** (Ben,
-2026-11-14): only the climb up spends boost, and a Hauler setting cargo down burns the propellant
-it carries, buying nothing at the far end.
+**Every climb through a pad spends boost** (Ben, 2026-11-14). A rocket's whole trip is fuelled at the
+pad it leaves (`TRADE.md` § Trade between bodies: rockets; Ben, 2026-12-15), and every other launch
+spends boost and uses one rocket up.
+
+**A pad makes boost by a production method** (Ben, 2026-12-15). A method names the goods a unit of
+boost takes and how many units a staffed pad banks a day, and the player picks one per pad as a
+processor's recipe is picked. The first burns spacecraft components and propellant; later ones are
+opened by the Early Space tree, and one burns propellant alone, for a base that makes its own.
+
+| Method | A unit of boost takes | Boost a day | Opened by |
+|---|---|---|---|
+| Expendable stages | ⅓ spacecraft components + ⅔ propellant | 2.5 | Rocketry |
+| Dense propellants | 0.25 spacecraft components + 0.75 propellant | 3.0 | Storable Propellants |
+| Propellant only | 1.25 propellant | 2.5 | Electrolysis Plants |
+| Reusable stages | 0.1 spacecraft components + 0.7 propellant | 4.0 | Reusable Boosters |
+
+Each later one costs fewer credits a unit than the first. **A pad whose owner does not hold a method's
+technology runs the first**, so a pad taken in war falls back to it.
 
 **Boost is the space programme's launch buyer.** No lump of launch goods is bought at a launch;
 the pad's intake bought them as it banked them. What a unit carries into space — its kit, its
@@ -171,8 +183,8 @@ every nation alike, the player's included: it is a
 building's input, not a decision.
 
 **A launch is refused whole** — the world is not touched — when the nation has no staffed pad, lacks
-the technology, cannot pay its launch cost, the pad holds too little boost for the path, the class
-may not go to that node, or the node has no free slot.
+the technology, cannot pay its launch cost, the pad holds too little boost for the path or no whole
+rocket (`TRADE.md` § The rocket is a good), the class may not go to that node, or the node has no free slot.
 
 ## Satellites (Ben, 2026-11-10)
 

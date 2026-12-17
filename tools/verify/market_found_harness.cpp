@@ -491,15 +491,21 @@ void rows_verbs(app_start_world& s)
         w.tile_to_nation[ct] = victim_owner;
     }
     {
-        // NR-1357 (Ben, 2026-12-07): a market a space haul names - here a HELD haul - stays open.
-        space_haul h;
-        h.phase      = space_haul_phase::held;
-        h.src_market = victim;
-        const entity_id hid = w.create_entity();
-        w.space_hauls[hid] = h;
+        // NR-1357 (Ben, 2026-12-07): a market with cargo down from another body - a rocket's
+        // landing (BL-1923), waiting for the clear to sell it - stays open.
+        convoy_component c;
+        c.id             = w.allocate_convoy_id();
+        c.source_market  = victim;
+        c.dest_market    = victim;
+        c.mode           = convoy_mode::space;
+        c.cargo_resource = resource_type::steel;
+        c.cargo_qty      = 1.0f;
+        c.corp           = victim_owner;
+        c.arrived        = true;
+        w.convoys.push_back(c);
         expect_refused(w, reg, close_cmd(victim_owner, victim), corp_command_result::rejected_state, "R3",
-                       "close a market a held space haul names");
-        w.space_hauls.erase(hid);
+                       "close a market a rocket's cargo waits at");
+        w.convoys.pop_back();
     }
 
     // Trades staged on the victim, and one that does not touch it.
@@ -602,7 +608,7 @@ void rows_verbs(app_start_world& s)
         std::istringstream i111(o111.str(), std::ios::binary);
         const bool ok111 = read_world_snapshot(*old, i111, &reg.military(), nullptr);
         check(ok111 && old->carve_pricing.body == null_entity
-                  && o111.str().size() + (world_save_carve_pricing_section_bytes(w) + world_save_era_goods_bytes(w) /* BL-1891 (v113) */ + world_save_seats_section_bytes(w) /* BL-1899 (v117) */ + world_save_rival_held_section_bytes(w) + world_save_qualification_score_section_bytes(w) /* BL-1885 (v121) */ /* BL-1880 (v119) */) == bytes.size(),
+                  && o111.str().size() + (world_save_carve_pricing_section_bytes(w) + world_save_era_goods_bytes(w) /* BL-1891 (v113) */ + world_save_seats_section_bytes(w) /* BL-1899 (v117) */ + (world_save_rival_held_section_bytes(w) + world_save_qualification_score_section_bytes(w) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w) /* BL-1920 (v122) */) /* BL-1880 (v119) */) == bytes.size(),
               "R4", "a v111 stream loads, with no carve pricing (it founds no market)");
         if (ok111)
         {

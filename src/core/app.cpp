@@ -31,6 +31,7 @@
 #include "ui/corporation_dashboard.hpp" // nav slot 1, the four roll-ups (BL-248)
 #include "ui/convoys_ledger.hpp"
 #include "ui/military_ledger.hpp"
+#include "ui/rocket_panel.hpp"  // BL-1925: note_rocket_losses
 #include "ui/battle_viewer.hpp" // BL-1750: the battle viewer popup, and the dispatches it reads
 #include "ui/diplomacy_ledger.hpp"
 #include "ui/space_ledger.hpp"
@@ -96,6 +97,7 @@
 #include "world/orbital_system.hpp"
 #include "world/resource_names.hpp" // BL-652: name the good in the unpriced-basket warning
 #include "world/supply_system.hpp"
+#include "world/trade.hpp"          // trade_crosses_bodies
 #include "world/recruits.hpp" // BL-1463: a refused Raise names the recruit pool
 
 #include <algorithm>
@@ -719,11 +721,13 @@ int app::run(autostart_mode autostart)
                 // BL-1750: the days' battle dispatches, so a battle the viewer is open on
                 // hands it its whole record when it concludes (and is erased).
                 std::vector<battle_dispatch> day_dispatches;
+                std::vector<rocket_loss>     day_losses; // BL-1925
                 advance_quarter_to(m_world, m_registry,
                                    static_cast<int>(std::min<long long>(into, sim_loop::econ_tick_days)),
                                    military_quarter_day_base(static_cast<int>(m_econ_steps)),
-                                   &day_dispatches);
+                                   &day_dispatches, &day_losses);
                 ui::battle_viewer_note_dispatches(m_ui, day_dispatches);
+                ui::note_rocket_losses(m_world, day_losses, m_ui); // BL-1925
             }
         };
         // Mirror the day tick onto the world BEFORE the day loop, so read-only UI
@@ -2500,6 +2504,7 @@ void app::step_economy()
     m_last_corp_standings = std::move(tick.standings);
     stamp_standings_for_viewer(m_last_corp_standings, viewing_seat(m_world)); // BL-1882: this client's books
     ui::battle_viewer_note_dispatches(m_ui, m_last_econ_report.battle_dispatches); // BL-1750: the step's catch-up days
+    ui::note_rocket_losses(m_world, m_last_econ_report.rocket_losses, m_ui);       // BL-1925: and its rockets lost
     const auto& flows     = tick.flows;
 
     // Post-step presentation (BL-361: extracted to core/session_history.cpp): the
@@ -2751,6 +2756,8 @@ void app::handle_key_down(const SDL_KeyboardEvent& key)
             m_ui.construction.road_arm_tile = null_entity;    // an armed tool disarms before its ledger goes
         else if (m_ui.pending_march_unit != null_entity)
             m_ui.pending_march_unit = null_entity;
+        else if (m_ui.fleet.found_armed)
+            m_ui.fleet.found_armed = false;                   // the Lander's landing-site pick (BL-1926)
         else if (m_ui.site_finder.armed && m_ui.site_finder.live)
             m_ui.site_finder.armed = false;                   // the finder's chosen building, while it owns the map press
         else if (ui::any_panel_open(m_ui))
@@ -4654,7 +4661,8 @@ void app::render()
     // finite, not > 0 or above max_trade_points, the same market at both ends, a
     // market that no longer exists, a good trade does not carry (capacity 0, or
     // a grid good), or no acting corporation; rejected_placement when no leg
-    // reaches the destination from the source market's centre; rejected_state when the
+    // reaches the destination from the source market's centre, or the two markets are
+    // on different bodies (BL-1923: rockets carry that); rejected_state when the
     // corporation already holds max_trades_per_corp trades. The form pre-checks
     // most of these, so a refusal here is mostly a race or an edge the form let
     // through; the message names the whole set rather than guessing one. Other presses' rejections mean a race (the target
@@ -4671,7 +4679,9 @@ void app::render()
                     : (r == corp_command_result::rejected_state)
                         ? "You hold as many trades as a corporation may."
                     : (r == corp_command_result::rejected_placement)
-                        ? "Refused: no route reaches that market from here, or a warring front closes it."
+                        ? (trade_crosses_bodies(m_world, cmd.subject, cmd.counterparty)
+                               ? "Refused: goods cross between bodies by rocket, from a Launchpad."
+                               : "Refused: no route reaches that market from here, or a warring front closes it.")
                         : "Refused: it must leave a market where you hold a Marketplace or Port, "
                           "go to a different market, carry a good trade carries, and have points above 0.";
                 break;

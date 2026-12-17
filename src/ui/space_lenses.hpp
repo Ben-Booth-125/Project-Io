@@ -19,11 +19,10 @@
 // the canvas at a glance, and names what it shows in a caption at the canvas's
 // left edge. The roster (Ben, 2026-12-03; BL-1808, space lens roster) is two:
 //
-//   Supply routes the player's space convoys (Haulers carrying a trade): the lane
-//                 each flies, ringed hull, cargo tag. On Solar the land and sea
-//                 convoys between bodies too, each with its progress dot, and the
-//                 player's standing lanes weighted by traffic. Convoys and lanes
-//                 draw on the space rungs under this lens only.
+//   Supply routes the player's rockets in flight: the lane each flies, a mark on its
+//                 hop, a cargo tag. On Solar the player's standing lanes too,
+//                 weighted by traffic. Both draw on the space rungs under this
+//                 lens only.
 //   Survey        every body with ground washed by the player's mapped and
 //                 prospected shares, tagged with them; the home world known whole.
 //
@@ -58,5 +57,17 @@ int draw_space_lens(ImDrawList* dl, const world& w, const ui_state& state, canva
 /// The caption the last draw_space_lens drew, "title | line"; empty when the
 /// active lens drew none (the verify read, `verify.space_lens`).
 const std::string& space_lens_caption();
+
+/// BL-1925: the player's rockets and Landers as the Supply lens last drew them.
+struct space_rocket_mark
+{
+    uint32_t id = 0; ///< A `world::rocket_flights` key.
+    ImVec2   at {0.0f, 0.0f};
+};
+const std::vector<space_rocket_mark>& space_rocket_marks();
+
+/// The flight whose mark lies under @p mouse, the nearest first; 0 = none. @p others takes
+/// how many more marks lie there.
+uint32_t hit_space_rocket(ImVec2 mouse, int* others = nullptr);
 
 } // namespace ui

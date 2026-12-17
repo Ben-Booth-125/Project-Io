@@ -17,6 +17,7 @@
 #include "space_units.hpp"  // space_unit, space_design (BL-1594/BL-1595, below)
 #include "space_battle.hpp" // space_battle (BL-1597, below)
 #include "space_convoy.hpp" // space_haul (BL-1596, below)
+#include "rocket_trade.hpp" // rocket_flight, rocket_order (BL-1920, below)
 #include "orbital_node.hpp" // orbital_node (BL-1598 space_debris, below)
 #include "space_bombard.hpp" // space_bombard_order (BL-1599, below)
 #include "offworld_base.hpp" // offworld_base (BL-1601, below)
@@ -35,6 +36,7 @@
 #include <vector>
 
 struct settlement_state; // settlement.hpp — held by pointer below, never by value
+struct import_makers;    // import_rule.hpp — the goods each body makes (BL-1921)
 struct lp_route_shared;  // lp_bill.hpp — the Logistic Point bill's derived route caches (BL-1843)
 
 /// A DERIVED CACHE a world holds that a COPY of the world starts WITHOUT (BL-1843 fix
@@ -82,7 +84,7 @@ enum class trade_refusal : std::uint8_t
     no_route,    ///< Same body, and no viable leg reaches it.
     front_closed, ///< BL-1505: same body, and every leg crosses a front the shipper is at war across.
     costly,      ///< Routed, but the haul eats the margin.
-    no_propellant, ///< A space lane, but the pool cannot fuel the launch.
+    no_propellant, ///< Retired (BL-1923): no trade crosses space here. The slot is kept.
     no_room,     ///< Clears the margin, but cannot absorb more at the landed cost.
     no_funds,    ///< The rule would send, but the corporation cannot pay for the convoy.
     room,        ///< The rule would send; held by one-destination-per-pass or the LP cap.
@@ -1117,6 +1119,11 @@ struct world
     /// the world starts without it (`world_derived_slot`); emptied by clear_derived_state.
     mutable world_derived_slot<lp_route_shared> lp_route_slot;
 
+    /// BL-1921: the goods each body makes, held fixed while an `import_makers_scope`
+    /// (import_rule.hpp) is open, empty otherwise. Never outlives the call that opened it,
+    /// so no save, load or command between ticks ever meets one.
+    mutable world_derived_slot<import_makers> import_makers_slot;
+
     /// Per-body LOGISTICS REACH FIELD (BL-323 S2): raster-indexed weighted cost from each
     /// tile to its nearest supply anchor — a city, a port, or an inland logistics hub.
     /// Infinity where no anchor is reachable. A derived cache like the two above, built on
@@ -1302,10 +1309,21 @@ struct world
     /// `body_survey_knowledge`; survey_system.hpp § Mapping, then prospecting).
     /// SERIALISED (world_save.cpp, the BL-1600 section) and hashed when non-empty.
     std::map<std::pair<entity_id, entity_id>, body_survey_knowledge> survey_knowledge;
-    /// BL-1596 — the cargo aboard each space unit carrying any, and each trade
-    /// Hauler's trip, keyed by the unit's id (space_convoy.hpp; SPACE_FLEETS.md
-    /// § Space convoys). SERIALISED (world_save.hpp's BL-1596 block), hashed when non-empty.
+    /// The retired Hauler's cargo store (BL-1923; space_convoy.hpp), kept so a check can
+    /// write an old stream. NOTHING IN THE GAME READS OR WRITES IT. Neither saved nor hashed: an old
+    /// stream's records are dropped as they are read (world_save.hpp, the v87 paragraph).
     std::map<entity_id, space_haul> space_hauls;
+    /// BL-1920 - every rocket in flight and every standing rocket order, keyed by an id
+    /// drawn from `next_rocket_id` (rocket_trade.hpp; TRADE.md § Trade between bodies:
+    /// rockets). SERIALISED (v122), hashed when non-empty.
+    std::map<uint32_t, rocket_flight> rocket_flights;
+    std::map<uint32_t, rocket_order>  rocket_orders;
+    /// BL-1926 - how each Lander's flight ended, oldest first (rocket_trade.hpp
+    /// `lander_report`), for the player's notice. TRANSIENT: never saved, never hashed,
+    /// and nothing in `world/*` reads it.
+    std::vector<lander_report> lander_reports;
+    /// The next id for either; nonzero and never reused. SERIALISED with them.
+    uint32_t next_rocket_id = 1;
     /// BL-1598 — the debris level at each orbital node holding any (debris.hpp;
     /// SPACE_ASSETS.md § Debris), node order; only levels above `k_space_debris_floor`.
     /// SERIALISED (world_save.hpp's BL-1598 block, with each asset's wear and each
@@ -1320,10 +1338,6 @@ struct world
     /// the tile its body and owner. SERIALISED (world_save.hpp's BL-1601 block),
     /// hashed when non-empty.
     std::map<entity_id, offworld_base> offworld_bases;
-    /// BL-1601 — the colonists aboard each space unit carrying any (thousands of
-    /// heads), keyed by the unit's id. SERIALISED with the bases (live units only),
-    /// hashed when non-empty.
-    std::map<entity_id, int32_t> space_colonists;
     /// BL-1606 — the space firsts taken, keyed by `space_first_kind` (space_firsts.hpp;
     /// ERAS.md § Firsts): who took each and when. A first is never taken twice.
     /// SERIALISED (world_save.hpp's BL-1606 block), hashed when non-empty.

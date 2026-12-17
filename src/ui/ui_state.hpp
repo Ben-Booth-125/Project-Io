@@ -5,6 +5,7 @@
 #include "world/campaign_battle.hpp" // battle_day_record - the battle viewer's copy (BL-1750)
 #include "world/corp_command.hpp" // corp_command — the seam the ledger presses queue onto
 #include "world/entity.hpp"
+#include "world/rocket_trade.hpp" // lander_report - the Lander notices (BL-1926)
 #include "world/sentiment.hpp"    // sentiment_value — the Diplomacy ledger's trend samples
 #include "world/space_command.hpp" // space_command — the Space ledger's presses queue onto it
 
@@ -621,6 +622,10 @@ struct war_notice_state
     /// frame, and the undismissed notices of nations whose last war the player fought.
     std::set<entity_id>    ended_seen;
     std::vector<entity_id> ended_open;
+    /// BL-1926: the Lander ends already noticed (`world::lander_reports`, by flight id)
+    /// and the undismissed notices of the player's own.
+    std::set<uint32_t>         landers_seen;
+    std::vector<lander_report> landers_open;
     /// The campaign-lost notice's "Return to menu" press, read and cleared by app::render.
     bool request_menu = false;
 };
@@ -680,11 +685,15 @@ struct space_fleet_ui_state
     entity_id dest_body     = null_entity;
     int       dest_kind     = 1;
     bool      bombard_armed = false; ///< Bombard is lit: the target list shows (a toggle).
-    // BL-1610 (NATIONS.md § Off-world bases): a Lander's two base orders.
-    bool      embark_armed  = false; ///< Embark colonists is lit: the count and its confirm show (a toggle).
-    int       embark_count  = 1;     ///< Thousands to board, held to the free berths.
-    bool      found_armed   = false; ///< Found base is lit: the site list shows (a toggle).
-    entity_id found_tile    = null_entity; ///< The site row chosen (a toggle), null none.
+    // The landing-site pick (NATIONS.md § Off-world bases): lit, the Planetary canvas
+    // draws the candidate sites and a press there picks one.
+    bool      found_armed   = false;
+    entity_id found_tile    = null_entity; ///< The site chosen (a toggle), null none.
+    // BL-1926: Launch Lander on the body element (lander_panel.hpp). The pick belongs to
+    // one selected body, and leaves with its selection.
+    entity_id found_body    = null_entity; ///< The body the pick is for.
+    entity_id lander_pad    = null_entity; ///< The Launchpad chosen to launch from.
+    entity_id lander_row_tile = null_entity; ///< The site the list last scrolled to.
     // BL-1813 (SPACE_RIGHT_CLICK_MOVE): a right-click on a space canvas. The last
     // refusal, shown as a tooltip near where it was pressed, and the moves issued.
     std::string rc_refusal;
@@ -695,7 +704,7 @@ struct space_fleet_ui_state
     struct press { std::string name; float x = -1.0f, y = -1.0f; bool enabled = false; std::string reason; };
     std::vector<press> presses;        ///< move, dock / undock, refuel, bombard, confirm_move.
     std::vector<press> target_rows;    ///< Bombard's targets.
-    /// BL-1610: an armed Found base's site rows — one per province of the body with
+    /// BL-1610: an armed site pick's rows — one per province of the body with
     /// ground the founding could take; `name` the row's label, `enabled` the chosen
     /// row; `col`/`row` the site tile, `prospected` whether its deposits are read.
     struct site_row
@@ -706,17 +715,11 @@ struct space_fleet_ui_state
         bool  chosen = false, prospected = false;
     };
     std::vector<site_row> site_rows;
-    /// BL-1797 (moon base siting): what the Planetary canvas drew for an armed Found
-    /// base on the Lander's body - the candidate provinces (-1 when it drew none:
-    /// not armed, or another body) and the hexes it washed. Counts only.
+    /// BL-1797 (moon base siting): what the Planetary canvas drew for an armed site
+    /// pick - the candidate provinces (-1 when it drew none:
+    /// not armed) and the hexes it washed. Counts only.
     int candidate_provinces_drawn = -1;
     int candidate_tiles_drawn     = 0;
-    /// BL-1610: what the base orders drew — colonists aboard this unit and its free
-    /// berths; colonists and base kit aboard the nation's Landers landed at this body,
-    /// against what a founding needs. -1 when the card did not draw the line.
-    int   colonists_aboard = -1, free_berths = -1;
-    int   colonists_here = -1, colonists_need = -1;
-    float kit_here = -1.0f, kit_need = -1.0f;
     struct dest_row
     {
         std::string node;
@@ -839,10 +842,10 @@ struct space_ledger_state
         int   prospected = 0, provinces = 0, mapped = 0, regions = 0, sites = 0;
         std::string goods;
         /// BL-1815 (prospecting tab actions): who prospects there and how to start - the
-        /// active rovers and landed Landers on its surface, their combined provinces every
+        /// active rovers on its surface, their combined provinces every
         /// three months, the line naming them (or "Nothing prospects here."), what to send
         /// when none does, and the mapping wait when mapped ground is all prospected.
-        int   rovers = 0, landers = 0, rate = 0;
+        int   rovers = 0, rate = 0;
         std::string state_text, action_text, wait_text;
         /// BL-1836 (prospecting body map): the row is the body the combo has chosen -
         /// the one whose map and lines the view draws. `x`/`y` is that body's combo
@@ -1881,6 +1884,64 @@ struct ui_state
     military_ledger_state military;
     diplomacy_ledger_state diplomacy; ///< The Diplomacy ledger (rail slot 8; ledgers/diplomacy.md).
     space_ledger_state     space;     ///< The Space ledger (rail slot 9; ledgers/space.md).
+
+    // ── Rockets (BL-1925; ui/rocket_panel.hpp). VIEW state, never serialised. ──
+    /// A control as drawn: where it landed, whether it is live, why it is not.
+    struct rocket_press
+    {
+        std::string label;
+        float       x = -1.0f, y = -1.0f;
+        bool        enabled = true;
+        bool        active  = false;
+        std::string reason;
+    };
+    struct rocket_order_drawn
+    {
+        uint32_t     id = 0;
+        std::string  good;
+        float        qty = 0.0f;
+        rocket_press edit, clear;
+    };
+    /// One ordered pad pair as the Rockets tab drew it; the detail fields are "" while folded.
+    struct rocket_pair_drawn
+    {
+        entity_id    from = null_entity, to = null_entity;
+        std::string  head, verdict, trip, weight, boost, profit, reason;
+        bool         flies = false, open = false;
+        std::vector<std::string>        load;
+        std::vector<rocket_order_drawn> orders;
+        rocket_press fold, full, form_good, form_qty, add;
+    };
+    /// One of the player's rockets or Landers destroyed on its way, kept a while.
+    struct rocket_loss_note
+    {
+        std::string line;
+        int         day    = 0;
+        bool        lander = false;
+        bool        unread = true; ///< Until the Convoys ledger has shown it; the alert reads it.
+    };
+    struct rocket_ui_state
+    {
+        std::vector<rocket_loss_note> losses;
+        int   form_good = -1;    ///< The order form's good (a resource_type).
+        float form_qty  = 10.0f; ///< And its units a month.
+        struct
+        {
+            entity_id    pad = null_entity; ///< null: no Launchpad card of the player's drew.
+            std::string  rockets, boost;
+            rocket_press door, method;
+            rocket_press arrivals[2];       ///< Round trip only, One way trip.
+            std::vector<rocket_press> methods; ///< The open picker's rows.
+        } pad;
+        struct
+        {
+            bool         drawn = false;
+            rocket_press tab;
+            std::string  empty, message;
+            std::vector<rocket_pair_drawn> pairs;
+        } trade;
+        std::string hover; ///< The flight card's text while one is open, "" otherwise.
+    } rocket;
     unit_designer_state   designer; ///< The full-canvas unit designer (military.md § The designer).
     wing_ui_state         wing;         ///< BL-1450: the wing card and the canvas right-click assignment.
     ship_ui_state         ship;         ///< BL-1534: the ship card and the canvas right-click order.
@@ -1894,6 +1955,7 @@ struct ui_state
         std::string what, from, to, overlay;
         float       share     = 0.0f;
         int         days_left = 0;
+        std::string cargo, wait, lands; ///< BL-1925: a rocket's cargo, why it waits, the day it lands.
     };
     std::vector<convoy_journey_drawn> convoy_journeys;
 
@@ -2496,6 +2558,7 @@ struct ui_state
         int         population = 0;         ///< The province card's header figure, thousands.
         float       province_scroll_max = 0.0f; ///< The province card's OWN window scroll range (must be 0).
         std::string status;                 ///< The expanded card's status line, "" when none.
+        std::string topup;                  ///< BL-1925: a Rocket Works' top-up as drawn, "" when no row drew.
         std::string haul;                   ///< BL-1843: the expanded card's haul-bill line and route, "" when none.
         bool        recipe_drawn    = false; ///< The recipe rows drew (the player's own, with a recipe or a target).
         bool        recipe_reported = false; ///< They read a quarter's report.

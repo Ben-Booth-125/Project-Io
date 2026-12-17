@@ -166,6 +166,7 @@ entity_id add_pad(world& w, entity_id nation, entity_id tile)
     b.type = building_type::launchpad;
     b.workforce_assigned = 1.0f;
     b.boost = 100000.0f; // BL-1637: banked, so a launch check is not also a boost check
+    b.rockets = 1000.0f; // BL-1922: rockets to spare, so this is not also a rocket check
     b.ticks_remaining = 0;
     w.buildings.emplace(bid, b);
     w.nations.at(nation).state_assets.push_back(bid);
@@ -257,7 +258,6 @@ void build(fixture& f, bool heavy = false)
         nc.astronauts = 80;
         grant_keys(w, n);
         add_pad(w, n, f.home_tile);
-        set_space_unit_design(w, n, space_hull::hauler, hauler_d());
         set_space_unit_design(w, n, space_hull::tug, tug_d());
         set_space_unit_design(w, n, space_hull::frigate, heavy ? frigate_heavy_d() : frigate_d());
     }
@@ -270,6 +270,17 @@ void build(fixture& f, bool heavy = false)
 
 entity_id raise(fixture& f, entity_id n, space_hull h)
 {
+    if (space_hull_retired(h)) // BL-1924: a bystander with no arm, staged over a raised Tug
+    {
+        const entity_id id = raise(f, n, space_hull::tug);
+        const space_design_stats st = evaluate_space_design(h, hauler_d());
+        space_unit& u = f.w.space_units.at(id);
+        u.hull        = h;
+        u.design      = hauler_d();
+        u.propellant  = st.tank;
+        u.hull_points = st.hull_points;
+        return id;
+    }
     return raise_space_unit_at_pad(f.w, space_unit_params{}, n, h, f.home).unit;
 }
 
@@ -674,7 +685,7 @@ int main()
         fixture e;
         build(e);
         for (auto& [bid, bb] : e.w.buildings) // BL-1637: a v87 stream predates the boost
-            bb.boost = 0.0f;
+            bb.boost = bb.rockets = 0.0f; // BL-1922: nor had it rockets
         std::ostringstream oe(std::ios::binary);
         write_world_snapshot_pre_debris(e.w, oe);
         world we;

@@ -1064,6 +1064,20 @@ void item_antimatter(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
         dl->AddCircle(c, r * 0.2f, outline, 0, 1.0f);
 }
 
+void item_rockets(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
+{
+    // A rocket standing upright: nose, body, two fins, and a flame bar beneath.
+    const ImVec2 nose[3] = {{0.0f, -1.0f}, {0.3f, -0.45f}, {-0.3f, -0.45f}};
+    item_poly(dl, c, r, nose, 3, fill);
+    const ImVec2 body[4] = {{-0.3f, -0.45f}, {0.3f, -0.45f}, {0.3f, 0.55f}, {-0.3f, 0.55f}};
+    item_poly(dl, c, r, body, 4, fill);
+    const ImVec2 fin_l[3] = {{-0.3f, 0.1f}, {-0.3f, 0.65f}, {-0.7f, 0.75f}};
+    item_poly(dl, c, r, fin_l, 3, fill);
+    const ImVec2 fin_r[3] = {{0.3f, 0.1f}, {0.7f, 0.75f}, {0.3f, 0.65f}};
+    item_poly(dl, c, r, fin_r, 3, fill);
+    dl->AddLine(at(c, r, -0.16f, 0.88f), at(c, r, 0.16f, 0.88f), fill, item_stroke(r, 0.16f));
+}
+
 void item_engines(ImDrawList* dl, ImVec2 c, float r, ImU32 fill)
 {
     // An engine block in profile: a wide crankcase under three cylinder heads, a flywheel at
@@ -1387,6 +1401,7 @@ void item_shape(ImDrawList* dl, ImVec2 centre, float r, resource_type res, ImU32
         case resource_type::quantum_processors    : item_quantum_processors(dl, c, r, fill); return; // BL-1893
         case resource_type::fusion_cells          : item_fusion_cells(dl, c, r, fill); return; // BL-1893
         case resource_type::antimatter            : item_antimatter(dl, c, r, fill); return; // BL-1894
+        case resource_type::rockets               : item_rockets(dl, c, r, fill); return; // BL-1920
         case resource_type::engines               : item_engines(dl, c, r, fill); return; // BL-1867
         case resource_type::automobiles           : item_automobiles(dl, c, r, fill); return; // BL-1867
         // RETIRED SLOT: nothing produces it and no market prices it, so no row

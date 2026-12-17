@@ -315,7 +315,7 @@ void run_space_battle_day(world& w, const space_unit_params& p, const station_pa
                 // BL-1598: a standoff holds until one side's fire could land.
                 if (stall_on && latest_is_standoff(w, node, a, c) && !space_fire_could_land(w, stp, bp, node, a, c))
                     continue;
-                // BL-1599: the one opener (an escorted Hauler's meeting uses it too).
+                // BL-1599: the one opener (an escorted rocket's meeting uses it too).
                 bool opened = false;
                 (void)open_space_battle(w, a, c, node, &opened);
                 if (opened)

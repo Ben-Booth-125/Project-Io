@@ -857,7 +857,7 @@ float state_building_cost_bound(const world& w, const recipe_registry& reg,
             const auto  oit  = w.tile_to_nation.find(b.tile); // its owner's nodes set its rate
             const float root = extraction_nominal(w, reg, b, 1.0f,
                                                   oit != w.tile_to_nation.end() ? oit->second : null_entity);
-            bound += extraction_method_input_cost(reg, *m, *m2, std::max(0.0f, root), 1.0f); // imports priced
+            bound += extraction_method_input_cost(w, reg, *m, *m2, std::max(0.0f, root), 1.0f); // imports priced
         }
 
     // The upkeep goods basket (run_building_upkeep), billed at this market.

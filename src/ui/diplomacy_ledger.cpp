@@ -12,6 +12,7 @@
 #include "presentation.hpp"
 
 #include "world/embargo.hpp"         // embargoes — the Embargo / Lift toggle
+#include "world/import_rule.hpp"      // import_makers_scope: what each body makes (BL-1921)
 #include "world/building_profit.hpp" // estimate_building_profit — the GDP read (once the retired seat screen's)
 #include "world/fronts.hpp"          // current_fronts — front strength
 #include "world/nation_ai.hpp"       // nation_land_borders - who may join on motive
@@ -167,6 +168,7 @@ void refresh_gdp(const world& w, const recipe_registry& reg, const economy_repor
             lr.heads[t] = row.heads[t];
         d.ladder[nid] = lr;
     }
+    const import_makers_scope import_scope(w, reg); // one walk for every reading below
     for (const auto& [bid, b] : w.buildings)
     {
         const auto n = w.tile_to_nation.find(b.tile);

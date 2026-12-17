@@ -500,6 +500,24 @@ is the deeper route, and they switch both ways. Their inputs are disjoint, so th
 guard reads them as a supply route rather than compares their prices. It is also `machinery`'s
 first consumer.
 
+#### Rocket Works
+
+| Inputs | Output | Era |
+|--------|--------|-----|
+| Spacecraft components ×2 + alloys ×2 + machinery ×1 + computers ×1 | Rockets ×0.1 | 1, with Rocketry |
+
+A batch is a tenth of a rocket, so a whole one takes 20 components, 20 alloys, 10 machinery and 10
+computers. One works takes about what one Spacecraft Assembly Plant makes, and finishes a rocket in
+about two months. Its buyers are the Launchpads, and its nation tops it up to break even while they
+have room (`TRADE.md` § The rocket is a good).
+
+**The top-up is an entry on both sides of one treasury.** A nation and its works share their money, so
+the payment moves no credit: the works' books show it as a row that brings the month's net to zero, and
+the nation's books show the same amount as an expense. What the top-up changes is every *decision* that
+reads the works' net: the loss streak that idles a building, the workforce dial, the build forecast, the
+site finder and the rivals' build scorer all read a losing works as break-even while the pads have room.
+With every pad full it is a loser like any other.
+
 #### In-situ and premium routes
 
 Two further routes exist to give `regolith` and `platinum_group_metals` consumers (NR-257). Both
@@ -662,14 +680,13 @@ Infrastructure buildings affect logistical or economic capacity rather than extr
 |----------|----------|-----|
 | Port | A sea-lane node for shipments on the body, and a maker of **trade points** for its owner (`TRADE.md` § The Planetary Marketplace); coastal placement (`is_coastal`) | 0 |
 | Planetary Marketplace | Makes **trade points** for its owner each tick at its staffed rate — the capacity a trade spends to move goods between markets (`building_type::planetary_marketplace`; `TRADE.md` owns the rule). Cost and maintenance in `economy.buildings.planetary_marketplace`. | any |
-| Launchpad | Required on the source body for any trade between bodies; a processor that draws launch goods off its market's shelf and banks them as boost, which every launch through it spends (`SPACE_ASSETS.md` § Boost) | 0 (built), 1 (operational) |
+| Launchpad | The door to space: where goods leave a body and arrive on it (`TRADE.md` § Trade between bodies: rockets). Banks **boost** by a production method and stores **rockets** (`SPACE_ASSETS.md` § Boost) | 0 (built), 1 (operational) |
 | Truck Depot | Land-mode logistics node (`building_type::inland_logistics_hub`, BL-149): its tile joins the population-centre set that discounts the A\* haul cost of any intra-body convoy routed through it (LOGISTICS.md). The player-placeable counterpart to a city's free-hub discount — extends the cheap land network out to remote sites. Produces nothing (0 workforce); cost in `economy.buildings.inland_logistics_hub`. | 0 |
 | Military Base | Unit muster building (`building_type::military_base`, BL-325). Produces nothing, staffs at zero, and is deliberately **not** a supply anchor — military reach IS the economic reach field. `docs/military/MILITARY.md`. | any |
 | Bunker | Concrete on a tile (`building_type::bunker`). Produces nothing, staffs at zero, one to a tile on any land tile of the builder's own ground; its owner's units defending the tile gain defence and hardness by its condition (`docs/military/MILITARY.md` § Fortifications). Cost in `economy.buildings.bunker`. | any |
 | Research Institute | The "how does tech get done" building (`building_type::research_institute`, BL-332). Passive: it adds research points each month to its owner's nation's research pool (`RESEARCH.md` § Research points), and only while staffed; like the University it is staffed at construction (Ben, 2026-10-10). RP are not a resource and never reach a market. | any |
 | Schooling | Education building any settlement can host (`building_type::schooling`, BL-615 — stratum placement gates). Passive like the Research Institute; its qualification-raising effect belongs to POPULATION.md § Qualification. Placement is what defines it: it must stand **in** a population centre, of any stratum (POPULATION.md § Strata gate buildings). The Build door and the site finder offer it (Ben, 2026-11-07). | any |
 | University | The Schooling building's City-tier sibling (`building_type::university`, BL-615). Passive; must stand in a centre of stratum **City (4) or above** — "you can't build a university in a town" (Ben, 2026-08-25). The Build door and the site finder offer it (Ben, 2026-11-07). | any |
-| Orbital Port | Receives off-world shipments; required on any non-terrestrial body to accept supply | 1 |
 
 **Stratum placement gates are authored data, not code** (BL-615, stratum placement gates;
 POPULATION.md § Strata gate buildings owns the design). A building definition carries a
@@ -680,7 +697,7 @@ near a settlement's workforce while a miller need not. `placement_rules::can_pla
 reads the gate generically and refuses with a distinct reason per axis (`needs_centre`,
 `centre_too_small`, `far_from_centre`).
 
-The Orbital Port is design vocabulary with no enum value. Storage capacity and per-node
+Storage capacity and per-node
 throughput are **Logistic Points** — `docs/economy/LOGISTICS.md` § Logistic Points (BL-464):
 a per-tick rate not a stock, a cap not a price, the node half only. There is no Warehouse or
 Storage Depot building; a shelf holds unbounded quantities, and the constraint on moving goods is
@@ -692,15 +709,15 @@ upkeep is bought — charcoal, timber and stone in the ancient band, refined fue
 in the industrial (`economy.building_upkeep.goods`). A trade building whose upkeep goes unmet
 makes no trade points that tick (`TRADE.md` § The Planetary Marketplace).
 
-**The Launchpad is the physical gate to space**: a trader must hold one on the source body before
-any trade between bodies can ship (`corp_has_launchpad_on`, `src/world/supply_system.cpp`), and
-the launch must be **fuelled** as well as the pad present. A staffed pad is a processor: it
-draws `spacecraft_components` and `propellant` off its own market's shelf each tick, in the ratio
-a launch burns them, and banks them as **boost** up to a cap (`SPACE_ASSETS.md` § Boost). Each
-straight-line launch spends **1.0 boost** (`launch_draw_per_convoy`,
-`src/world/supply_system.cpp`): per launch, not per unit of cargo and not per AU — the pad is the
-thing being fuelled. A pad holding less than a launch's boost shuts the lane exactly as no pad at
-all would; nothing is bought off the shelf at the moment of launch. See **`docs/economy/ERAS.md`** for the Era 1→2 transition.
+**The Launchpad is the physical gate to space.** Every launch, and every rocket that arrives, passes
+through one. A staffed pad is a processor whose product is **boost**, made by the production method
+its owner picks and banked up to a cap (`SPACE_ASSETS.md` § Boost); it also stores **rockets** and bids
+for more up to its storage cap (`TRADE.md` § The rocket is a good). See **`docs/economy/ERAS.md`** for
+the Era 1→2 transition.
+
+**The Rocket Works makes rockets** (Ben, 2026-12-15) from spacecraft components, alloys, machinery and
+computers. It opens with Rocketry. Its nation tops it up to break even while the nation's pads want
+rockets (`TRADE.md` § The rocket is a good).
 
 *Save-format note.* Appending a `resource_type` value renumbers nothing but changes the length of
 every per-resource array; every such array is sized off `resource_count`, so the append costs a
@@ -1144,7 +1161,7 @@ prices. Every family has a band:
 | Extraction: ores, coal, petroleum, water, farms, crops | 200 | 2.5-4 years, varying by good |
 | Basic processing: steel, fuel, copper, food, silicon, water, power | 400-600 | 5 years |
 | Advanced processing: machinery, alloys, computers, consumer goods, medical, rare earth alloy, propellant | 800-1,200 | 5 years |
-| Heavy works: arms, vehicles, artillery, drones, airframes, hulls, ordnance, spacecraft | 1,500-2,500 | 6 years |
+| Heavy works: arms, vehicles, artillery, drones, airframes, hulls, ordnance, spacecraft, rockets | 1,500-2,500 | 6 years |
 
 **A band is a ceiling for the top tiers and a guide below (Ben, 2026-11-25).** An advanced or heavy
 building whose margin would earn more than its band's top allows has its good's price cut to fit (§ The
@@ -1624,6 +1641,7 @@ the one fact that distinguishes one processor from another.
 | Alloy Works | alloys | `alloys` |
 | Ordnance Works | ordnance | `ordnance` (industrial); Smithy `ordnance_from_blooms` (ancient). The two never share a band. |
 | Spacecraft Assembly Plant | spacecraft components | `spacecraft_components` (root); Heavy Assembly `spacecraft_components_heavy` (variant: machinery and steel against alloys and computers, both at required depth 2); Nanocomposite Assembly `spacecraft_components_nano` (variant opened by research, § Era goods' buildings and methods). |
+| Rocket Works | rockets | `rockets`, opened by Rocketry (§ Rocket Works) |
 | Water Treatment Plant | clean water | `clean_water` |
 | Consumer Goods Factory | consumer goods | `consumer_goods` |
 | Pharmaceutical Lab | medical supplies | `medical_supplies` |

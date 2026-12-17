@@ -5,7 +5,6 @@
 #include "nation_tech.hpp"        // nation_has_mechanic
 #include "sentiment_emitters.hpp" // queue_conduct: force_used
 #include "space_battle.hpp"       // space_hostile, space_battle_params
-#include "space_convoy.hpp"       // prune_space_hauls
 #include "space_tech_keys.hpp"
 #include "world.hpp"
 
@@ -351,7 +350,6 @@ void run_space_strike_day(world& w, const space_battle_params& bp, space_strike_
 
     if (lost_any)
     {
-        prune_space_hauls(w);
         prune_space_bombard_orders(w);
     }
     if (out != nullptr)

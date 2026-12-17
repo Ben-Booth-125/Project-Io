@@ -66,7 +66,7 @@ void init_survey_states(world& w);
 // satellite at one of the body's nodes or a working station Observatory with the
 // body in its owner's comms coverage (space_effects.hpp) — and only then
 // PROSPECTED (its deposit bands readable to that nation) on the ground, by an
-// ACTIVE rover or a LANDED Lander at the body's surface.
+// ACTIVE rover at the body's surface.
 //
 // THE UNITS. Mapping runs REGION by region (the survey partition above).
 // Prospecting runs PROVINCE by province (Ben, 2026-12-02; BL-1798 (prospecting

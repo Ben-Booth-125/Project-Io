@@ -1,5 +1,7 @@
 #include "building_profit.hpp"
 
+#include "import_rule.hpp" // shelf_imports: a body imports only what it makes (BL-1921)
+
 #include "budget_system.hpp"    // compute_building_opex, body_mean_habitability
 #include "components.hpp"
 #include "construction.hpp"     // construction_initial_workforce (BL-1307)
@@ -13,6 +15,30 @@
 
 #include <algorithm> // std::clamp
 #include <vector>
+
+namespace
+{
+/// BL-1922: @p out's top-up row (TRADE.md § The rocket is a good) - what the month booked
+/// this works, never above the loss @p out reads; before the month is booked, what
+/// `rocket_works_topup` answers on it. Replaces any row already there.
+void charge_topup(building_profit& out, const world& w, const recipe_registry& reg, const economy_report& report,
+                  entity_id id, const building_component& b, bool ran)
+{
+    out.topup = 0.0f;
+    if (b.type != building_type::processing_facility)
+        return;
+    if (report.rocket_topups_booked)
+    {
+        if (const auto it = report.rocket_topups.find(id); it != report.rocket_topups.end())
+            out.topup = std::min(it->second, std::max(0.0f, -out.net()));
+        return;
+    }
+    const recipe* rc = reg.get_recipe(b.recipe);
+    if (rc != nullptr && rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
+        if (const auto tit = w.tiles.find(b.tile); tit != w.tiles.end())
+            out.topup = rocket_works_topup(w, reg.rockets(), owner_nation_of(w, id), tit->second.body, rc, out.net(), ran);
+}
+} // namespace
 
 building_profit estimate_building_profit(const world& w, const recipe_registry& reg,
                                          const economy_report& report, entity_id building_id)
@@ -92,7 +118,7 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
             for (std::size_t ri = 0; ri < resource_count && !(br->method_bill > 0.0f); ++ri) // a loaded report
                 if (m->inputs[ri] > 0.0f)
                     out.input_cost += m->inputs[ri] * br->method_units
-                                    * (mkt != nullptr ? method_input_unit_cost(reg, *mkt, ri) : 0.0f);
+                                    * (mkt != nullptr ? method_input_unit_cost(w, reg, *mkt, ri) : 0.0f);
         }
     }
     else if (b.type == building_type::processing_facility)
@@ -113,7 +139,7 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
                 out.revenue    += rec->outputs[ri] * runs * p;
                 // MARKETS.md § An empty shelf imports: an input its shelf holds
                 // none of was bought at the ceiling, 1.5x the quantity.
-                const float pin = (rec->inputs[ri] > 0.0f && mkt != nullptr && shelf_imports(*mkt, ri))
+                const float pin = (rec->inputs[ri] > 0.0f && mkt != nullptr && shelf_imports(w, reg, *mkt, ri))
                     ? import_price(*mkt, ri, band.import_mult, band.ceil_mult) * k_import_quantity_mult
                     : p;
                 out.input_cost += rec->inputs[ri]  * runs * pin;
@@ -130,6 +156,7 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
         out.input_cost += out.power_cost;
     }
 
+    charge_topup(out, w, reg, report, building_id, b, br->output_quantity > 0.0f);
     return out;
 }
 
@@ -152,7 +179,7 @@ void charge_upkeep_goods(building_profit& out, const world& w, const recipe_regi
         const float qty = basket[r] * share;
         if (!(qty > 0.0f))
             continue;
-        const float unit = shelf_imports(m, r)
+        const float unit = shelf_imports(w, reg, m, r)
             ? import_price(m, r, band.import_mult, band.ceil_mult) * k_import_quantity_mult
             : (m.price[r] > 0.0f ? m.price[r] : m.base_price[r]);
         out.upkeep_qty[r] += qty;
@@ -175,7 +202,11 @@ building_profit estimate_building_reading(const world& w, const recipe_registry&
     if (out.has_data)
     {
         if (bit != w.buildings.end())
+        {
             charge_goods(bit->second);
+            // BL-1922: again, now the maintenance goods are in the loss. It ran if it sold.
+            charge_topup(out, w, reg, report, building_id, bit->second, out.revenue > 0.0f);
+        }
         return out;
     }
 
@@ -220,6 +251,29 @@ building_profit estimate_building_reading(const world& w, const recipe_registry&
     out.wages       = opex.wages;
     charge_goods(b);
     return out; // revenue and input cost stay zero: it produced nothing to sell
+}
+
+void book_rocket_topups(const world& w, const recipe_registry& reg, economy_report& report)
+{
+    report.rocket_topups.clear();
+    report.rocket_topups_booked = false; // the readings below ask the top-up live
+    std::vector<entity_id> works;
+    for (const auto& [id, b] : w.buildings)
+        if (b.type == building_type::processing_facility)
+            if (const recipe* rc = reg.get_recipe(b.recipe);
+                rc != nullptr && rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
+                works.push_back(id);
+    std::sort(works.begin(), works.end());
+    for (const entity_id id : works)
+    {
+        const float paid = estimate_building_reading(w, reg, report, id).topup;
+        if (!(paid > 0.0f))
+            continue;
+        report.rocket_topups.emplace(id, paid);
+        if (const auto bit = report.budgets.find(owner_nation_of(w, id)); bit != report.budgets.end())
+            bit->second.rocket_topup += paid;
+    }
+    report.rocket_topups_booked = true;
 }
 
 // --- Prospective (pre-build) estimate (BL-162) -------------------------------
@@ -428,10 +482,10 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
             // The whole stack draws on the shelf, so the shelf is sized against all of it.
             const float t    = well ? 1.0f : taper_at(combined * method->output_multiplier);
             const float root = nominal * t;
-            const float fill = root > 0.0f ? extraction_method_shelf_fill(reg, *mkt, *method, combined * t) : 0.0f;
+            const float fill = root > 0.0f ? extraction_method_shelf_fill(w, reg, *mkt, *method, combined * t) : 0.0f;
             m_scalar         = extraction_method_scalar(*method, fill);
             out.method_units = root * method->output_multiplier * fill;
-            out.input_cost  += extraction_method_input_cost(reg, *mkt, *method, root, fill);
+            out.input_cost  += extraction_method_input_cost(w, reg, *mkt, *method, root, fill);
             combined        *= m_scalar;
         }
         const float taper_band = deposit_taper_ticks * combined;
@@ -460,7 +514,7 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
                 // it (the caller's obtainable cost) when one is handed in.
                 // An empty shelf's input is priced as its import (MARKETS.md).
                 const float pin = input_unit_cost ? (*input_unit_cost)[ri]
-                    : (rcp->inputs[ri] > 0.0f && shelf_imports(*mkt, ri))
+                    : (rcp->inputs[ri] > 0.0f && shelf_imports(w, reg, *mkt, ri))
                         ? import_price(*mkt, ri, reg.price_band().import_mult, reg.price_band().ceil_mult)
                               * k_import_quantity_mult
                         : p;
@@ -488,5 +542,10 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
         }
     }
 
+    // BL-1922: a Rocket Works forecast at a loss is topped up by the ground's nation.
+    if (type == building_type::processing_facility)
+        if (const auto nit = w.tile_to_nation.find(tile_id); nit != w.tile_to_nation.end())
+            out.topup = rocket_works_topup(w, reg.rockets(), nit->second, w.tiles.at(tile_id).body, reg.get_recipe(recipe_id), out.net(),
+                                           out.revenue > 0.0f);
     return out;
 }

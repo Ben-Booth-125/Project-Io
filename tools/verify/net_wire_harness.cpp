@@ -414,8 +414,8 @@ int main()
               "an army-group merge press round-trips its target and units");
         net_press ps;
         ps.what = net_press::op::space; ps.space.verb = 2; ps.space.subject = 31; ps.space.name = "Kestrel";
-        ps.space.layout.kinds = {1, 2, 3};
-        check(press_back(ps, got) && got.space.verb == 2 && got.space.subject == 31 && got.space.name == "Kestrel"
+        ps.space.layout.kinds = {1, 2, 3}; ps.space.amount = 12.5f;
+        check(press_back(ps, got) && got.space.verb == 2 && got.space.subject == 31 && got.space.name == "Kestrel" && got.space.amount == 12.5f
                   && got.space.layout.kinds == ps.space.layout.kinds,
               "a space press round-trips its command, name and layout");
         struct prow { const char* name; net_press p; };
@@ -432,6 +432,7 @@ int main()
         { net_press p = pg; p.units = {11, 11};                prows.push_back({"a unit twice", p}); }
         { net_press p = pg; p.units.clear();                   prows.push_back({"an army-group press with no units", p}); }
         { net_press p = ps; p.space.name.assign(k_max_press_name_bytes + 1, 'x'); prows.push_back({"a space name past the cap", p}); }
+        { net_press p = ps; p.space.amount = std::nanf(""); prows.push_back({"a space amount that is not finite", p}); }
         for (const prow& r : prows)
         {
             const bytes b = press_set(r.p);

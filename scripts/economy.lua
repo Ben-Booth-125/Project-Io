@@ -289,6 +289,7 @@ economy = {
                 fusion_reactor = 90.83, -- Power Plant: 225
                 spacecraft_components_nano = 2365.83, -- Spacecraft Assembly Plant: 2500
                 antimatter = 1065.83, -- Antimatter Works: 1200 (BL-1894, the placeholder)
+                rockets = 2365.83, -- Rocket Works: 2500 (BL-1922)
                 engines = 1065.83, -- Engine Works: 1200 (BL-1867)
                 automobiles = 1065.83, -- Automobile Works: 1200 (BL-1867)
                 wind_turbine = 90.83, -- Power Plant: 225
@@ -870,6 +871,7 @@ economy = {
             -- BL-1893: the late Early Space chain; chips light as computers, fuels as propellant
             orbital_crystals = 1, superconductors = 0.47, helium_3 = 0.6, nanomaterials = 0.47, quantum_processors = 1, fusion_cells = 0.6,
             antimatter = 1, -- BL-1894: the placeholder; a trace in a trap, light as chips
+            rockets = 0.1, -- BL-1922: a whole rocket, as bulky as an airframe
             engines = 0.66, automobiles = 0.3, -- BL-1867: an engine rides as machinery, a car bulkier
         },
     },
@@ -1561,12 +1563,19 @@ economy = {
     -- absent key keeps them. Every other economy.nation_ai key stays at its
     -- struct default. Loader bounds: integers, rejected by name when outside.
     nation_ai = {
-        -- Off-world bases a rival founds toward; at the count it stops raising
-        -- Landers for a base (prospecting and its bases go on). [0, 1024]
+        -- Off-world bases a rival founds toward, by Lander. [0, 1024]
         far_space_bases_max            = 1,
-        -- Colonists (thousands) one embark boards: at least the founding
-        -- minimum, at most the Lander's free berths. [1, 65536]
-        far_space_colonists            = 4,
+        -- BL-1927: how much better another boost method or arrivals setting must read, as
+        -- a share of the standing one, before a rival changes a pad. At base prices the
+        -- nearest two methods stand 9.7% apart, so 0.08 still takes each step up, and a
+        -- month's price noise inside it changes nothing. [0, 1]
+        far_space_pad_switch_margin    = 0.08,
+        -- BL-1929: a rival orders food and water to its own base once either would last less
+        -- than the first figure beyond the flight, and enough of both to last the second.
+        -- An order reaches the shelf about three months after it is set, and rations rot 9% a
+        -- month; seven months for ten thousand people is about one rocket's payload. [0, 120]
+        far_space_base_low_months      = 4,
+        far_space_base_fill_months     = 7,
         -- Armed hulls a rival keeps per nation it is hostile to, and its
         -- ceiling in all: a war is the reason to raise one. [0, 1024]
         far_space_warships_per_hostile = 2,
@@ -1655,7 +1664,7 @@ economy = {
         rp_per_economy_unit         = 0.0,   -- retired (Ben, 2026-11-13; was 0.03 RP a tick per credit of filed income)
         -- BL-1612 (ERAS.md § Era 1 -> Era 2 gate, condition 3): the propellant a
         -- market on the home body must hold on its shelf before the Early Space
-        -- tree opens to a nation. 1.0 = one launch's draw (launch_draw_per_convoy).
+        -- tree opens to a nation.
         space_gate_min_propellant   = 1.0,
         -- BL-1606 (ERAS.md § Firsts): the one-time research grant, in RP, the
         -- first nation to do each space deed earns (first satellite, crew in
@@ -2203,6 +2212,13 @@ economy = {
         -- above are the record of why it stood. Imports keep the price it gave them.
         reservation_mult = 0.0,
         import_mult      = 2.0,  -- an import's unit price, x base (MARKETS.md § An empty shelf imports)
+        -- BL-1921: does the HOME WORLD, like every other body, import only what some
+        -- building on it makes? FALSE: home imports freely (Ben, 2026-12-16, NR-1431;
+        -- MARKETS.md § An empty shelf imports). No home building makes stone or timber,
+        -- every industrial building's upkeep draws both, and a quarry costs timber while
+        -- a timber camp costs stone, so TRUE stalls the home economy.
+        -- Every other body keeps the rule at either value.
+        imports_need_a_maker_at_home = false,
         -- BL-1172 (Ben, 2026-10-03, MARKETS.md § Price resolution): the shelf
         -- counts as supply only as far as it can sell — min(inventory, k x
         -- demand), k in econ ticks (one tick is a month, BL-1642; the sweeps
@@ -2332,6 +2348,7 @@ economy = {
         quantum_processors    = 0.006712, -- BL-1893 (durable)
         fusion_cells          = 0.034511, -- BL-1893 (consumable)
         antimatter            = 0.006712, -- BL-1894 (durable: held in its trap)
+        rockets               = 0.006712, -- BL-1922 (durable)
         engines               = 0.006712, -- BL-1867 (durable)
         automobiles           = 0.006712, -- BL-1867 (durable)
     },
@@ -2386,19 +2403,18 @@ economy = {
             "intelligence", -- BL-1892
             "superconductors", "nanomaterials", "quantum_processors", "fusion_cells", -- BL-1893
             "antimatter", -- BL-1894
+            "rockets", -- BL-1922
             "engines", "automobiles", -- BL-1867
         },
     },
 
     -- BL-263 (2026-08-11): spontaneous market emergence — a market appears the
     -- tick the first building completes on a body that has none, seeded from the
-    -- home body's own prices/demand rather than from nothing. See
-    -- maybe_spawn_market / inject_interbody_demand (market_clearing.cpp) and
+    -- home body's own prices rather than from nothing. See
+    -- maybe_spawn_market (market_clearing.cpp) and
     -- docs/economy/MARKETS.md § Spontaneous market emergence.
     market_emergence = {
         price_distance_gain = 0.08, -- opening-price markup per AU from the home body
-        pull_fraction       = 0.50, -- fraction of the home body's unmet demand pulled onto an outpost
-        distance_falloff    = 0.15, -- per-AU falloff denominator on the pulled demand
     },
 
     -- BL-095: construction is gated on local market supply. Each tick a build

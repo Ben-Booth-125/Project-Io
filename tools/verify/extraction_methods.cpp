@@ -108,6 +108,7 @@ fixture stage(const recipe_registry& reg, const world_gen_config& cfg, int sites
     w.bodies[body].name = "Fixture";
     w.bodies[body].grid_width = 1;
     w.bodies[body].grid_height = 1;
+    w.home_body = body; // home imports freely (MARKETS.md § An empty shelf imports)
     f.tile = w.create_entity();
     {
         tile_component tc{};
@@ -688,7 +689,7 @@ void census(const recipe_registry& reg, world& w, int years, int step_years)
                     h_abs += std::fabs(it->second.revenue - r.output_quantity * p);
                     continue;
                 }
-                const double rev = r.output_quantity * p, in = r.method_units * (M.inputs[EN] * method_input_unit_cost(reg, mk, EN) + M.inputs[RF] * method_input_unit_cost(reg, mk, RF));
+                const double rev = r.output_quantity * p, in = r.method_units * (M.inputs[EN] * method_input_unit_cost(w, reg, mk, EN) + M.inputs[RF] * method_input_unit_cost(w, reg, mk, RF));
                 // Where a miss comes from: the price moving, the dial moving, labour or power short,
                 // or the method itself (what is left).
                 const auto& [p0, dial] = then.at(r.building);
@@ -740,7 +741,7 @@ void census(const recipe_registry& reg, world& w, int years, int step_years)
             if (m) { ++on; nat.insert(r.corp); fill += r.method_fill; fed += r.method_fill > 0.99f; }
             const market_component& mk = w.markets.at(market_for_tile(w, b.tile));
             const double price = posted_price(mk, ri(b.target_resource));
-            const double per = 0.5 * price - M.inputs[EN] * method_input_unit_cost(reg, mk, EN) - M.inputs[RF] * method_input_unit_cost(reg, mk, RF); // per mechanised unit, imports at their price
+            const double per = 0.5 * price - M.inputs[EN] * method_input_unit_cost(w, reg, mk, EN) - M.inputs[RF] * method_input_unit_cost(w, reg, mk, RF); // per mechanised unit, imports at their price
             auto& pr = pays[ri(b.target_resource)];
             pr.first += per > 0; ++pr.second; gain += per;
             if (r.output_quantity > 0 && !placement_rules::is_depositless_site(w, b.tile, b.target_resource))

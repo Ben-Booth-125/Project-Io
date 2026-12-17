@@ -44,7 +44,7 @@ struct station_params;
 //      `observatory_regions_per_quarter` regions of every body in its owner's
 //      comms coverage that its owner has not yet fully mapped.
 //   6. Prospecting (BL-1820 (prospecting pace), Ben 2026-12-03). Per (owner, body),
-//      ascending: each ACTIVE rover and each LANDED Lander gives
+//      ascending: each ACTIVE rover gives
 //      `prospect_provinces_per_month`, and while at least one is there each ACTIVE,
 //      undarkened Survey satellite of the owner serving the body adds
 //      `prospect_per_survey_satellite` (`space_prospect_rate`). That many of the owner's
@@ -92,7 +92,7 @@ struct space_effects_params
     /// Observatory: regions mapped per quarter on each body in coverage.
     int observatory_regions_per_quarter = 2; // per QUARTER, spread (BL-1642)
 
-    /// Rover / landed Lander: provinces prospected per MONTH, one tick (BL-1820; Ben,
+    /// Rover: provinces prospected per MONTH, one tick (BL-1820; Ben,
     /// 2026-12-03: "one prospector prospects 1 province a month"; DISCOVERY.md
     /// § Mapping, then prospecting).
     int prospect_provinces_per_month = 1;
@@ -107,7 +107,6 @@ struct space_effects_params
 struct space_prospect_rate_info
 {
     int rovers     = 0; ///< ACTIVE rovers at the body's surface.
-    int landers    = 0; ///< LANDED Landers at the body's surface.
     int satellites = 0; ///< ACTIVE, undarkened Survey satellites serving the body.
     int rate       = 0; ///< Provinces a month: prospectors x per_month, plus satellites x per_satellite while any prospector is there.
 };
@@ -129,7 +128,7 @@ struct space_effects_report
     float        factory_earned    = 0.0f; ///< Credits for output lots.
     int          survey_regions    = 0;    ///< Regions mapped by Survey satellites.
     int          observatory_regions = 0;  ///< Regions mapped by Observatories.
-    int          prospected_provinces  = 0;  ///< Provinces prospected by rovers and Landers.
+    int          prospected_provinces  = 0;  ///< Provinces prospected by rovers.
     int          prospect_unmapped   = 0;  ///< Ground prospectors refused: nothing mapped left to prospect.
 };
 

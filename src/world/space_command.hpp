@@ -57,8 +57,10 @@ enum class space_verb : uint8_t
     retask_satellite = 9,  ///< subject = satellite asset, role.
     move_satellite   = 10, ///< subject = satellite asset, node.
     // BL-1601 (NATIONS.md § Off-world bases), appended:
-    found_base       = 11, ///< subject = the TILE the base is founded on (offworld_base.hpp).
-    embark_colonists = 12, ///< subject = the nation's Lander, slot = colonists (thousands) to board.
+    // RETIRED (BL-1924): a Lander mission founds a base (`launch_lander`). The slots stay,
+    // since the value travels on the wire; the verb refuses with `rejected_retired`.
+    found_base       = 11, ///< RETIRED, always refused.
+    embark_colonists = 12, ///< RETIRED, always refused.
     // ---- BL-1609 (fleet UI): the space-unit verbs (space_units.hpp, space_bombard.hpp),
     // appended.
     set_unit_design  = 13, ///< cls = space_hull, design.
@@ -71,13 +73,20 @@ enum class space_verb : uint8_t
     bombard          = 20, ///< subject = unit, target_kind = space_bombard_target, target; clear = lift the order.
     // ---- BL-1819 (space designer tidy), appended:
     set_design_obsolete = 21, ///< cls = space_hull, target = 1 obsolete / 0 live.
+    // ---- BL-1920 (TRADE.md § Trade between bodies: rockets), appended:
+    set_pad_arrivals   = 22, ///< subject = the nation's Launchpad, target = 1 one way trip / 0 round trip only.
+    set_boost_method   = 23, ///< subject = the nation's Launchpad, target = a boost method's index (space_assets.hpp); refused unless the nation's technology opens it.
+    set_rocket_order   = 24, ///< subject = from pad, target = to pad, slot = a resource_type, amount = units a month.
+    clear_rocket_order = 25, ///< target = the order's id.
+    launch_lander      = 26, ///< subject = the Launchpad it leaves from, target = the landing tile.
 };
-inline constexpr uint8_t space_verb_count = static_cast<uint8_t>(space_verb::set_design_obsolete) + 1;
+inline constexpr uint8_t space_verb_count = static_cast<uint8_t>(space_verb::launch_lander) + 1;
 
 /// BL-1609: is @p v one of the space-unit verbs?
 inline bool space_verb_is_unit(space_verb v)
 {
-    return static_cast<uint8_t>(v) >= static_cast<uint8_t>(space_verb::set_unit_design);
+    return static_cast<uint8_t>(v) >= static_cast<uint8_t>(space_verb::set_unit_design)
+        && static_cast<uint8_t>(v) <= static_cast<uint8_t>(space_verb::set_design_obsolete);
 }
 
 /// One command. Unused fields stay at their defaults. Enums are RAW bytes
@@ -104,6 +113,7 @@ struct space_command
     // ---- BL-1807 (pad selector): the body whose pad a launch / found_station rises
     // from (its boost spent, its surface the path's start). null = the home body.
     entity_id from_body   = null_entity;
+    float     amount      = 0.0f;                ///< BL-1920: set_rocket_order: units a month.
 };
 
 /// What a command did.
@@ -126,14 +136,15 @@ struct space_command_outcome
     entity_id              station_id = null_entity; ///< The station acted on or founded.
     int                    fitted    = 0;           ///< apply_template: slots launched into.
     int                    skipped   = 0;           ///< apply_template: slots skipped.
-    offworld_base_result   base      = offworld_base_result::rejected_invalid; ///< BL-1601: found_base / embark_colonists.
-    entity_id              base_centre = null_entity; ///< BL-1601: found_base: the base's population centre.
+    offworld_base_result   base      = offworld_base_result::rejected_invalid; ///< launch_lander: its `lander_quote::result`; the retired found_base / embark_colonists: rejected_retired.
+    entity_id              base_centre = null_entity; ///< Always null: a base is founded when its Lander lands.
     // ---- BL-1609: a space-unit verb's answer (space_units.hpp).
     uint8_t                unit      = 0xFF;        ///< A space_unit_result; 0xFF when no unit verb ran.
     entity_id              unit_id   = null_entity; ///< The unit raised or ordered.
     float                  unit_dv   = 0.0f;        ///< A move: the path's Δv.
     int32_t                unit_days = 0;           ///< A move: transit days. BL-1828: a raise: build days.
     bool                   withdrawing = false;     ///< A move recorded as a battle withdrawal.
+    uint8_t                rocket    = 0xFF;        ///< BL-1920: set / clear_rocket_order: a rocket_order_result.
 };
 
 /// PURE. Validate @p c field by field as the value that lands (see the file

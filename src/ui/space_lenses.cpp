@@ -4,7 +4,7 @@
 #include "nav_pane.hpp"     // nav_pane_width: the caption clears the nav rail
 #include "presentation.hpp"
 
-#include "world/space_convoy.hpp"  // space_haul: a space convoy is a Hauler's cargo
+#include "world/orbital_graph.hpp"  // the hop a rocket in flight is on
 #include "world/survey_system.hpp"  // survey_knowledge: what the player mapped and prospected
 
 #include <algorithm>
@@ -75,24 +75,6 @@ const char* good_abbrev(resource_type r)
 
 // --- Supply -------------------------------------------------------------------
 
-/// The fleet mark a unit is drawn in, by the rung's own grouping.
-const circum_fleet_mark* fleet_of(const world& w, canvas_level rung, const space_unit& u,
-                                  const std::vector<circum_fleet_mark>& fleets)
-{
-    bool         moving = u.state == space_unit_state::in_transit;
-    orbital_node at     = moving ? u.dest : u.node;
-    if (rung == canvas_level::solar && moving && u.node.body == u.dest.body)
-    {
-        moving = false; // a move within one body reads as the body there
-        at     = u.node;
-    }
-    const std::string name = orbital_node_display_name(w, at);
-    for (const circum_fleet_mark& f : fleets)
-        if (f.owner == u.owner && f.in_transit == moving && f.node == name)
-            return &f;
-    return nullptr;
-}
-
 ImVec2 body_pos(const std::vector<space_lens_body>& bodies, entity_id id, bool* found)
 {
     for (const space_lens_body& b : bodies)
@@ -122,66 +104,99 @@ void draw_lane(ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 c, float thick)
                           { m.x - ux * s + uy * s, m.y - uy * s - ux * s }, c);
 }
 
+std::vector<space_rocket_mark> g_rocket_marks; ///< BL-1925: last drawn.
+
 int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
                 const std::vector<space_lens_body>& bodies, const std::vector<circum_node_mark>& nodes,
-                const std::vector<circum_fleet_mark>& fleets, ImVec2 origin, ImVec2 size)
+                ImVec2 origin, ImVec2 size)
 {
     const entity_id me = viewing_seat(w);
-    int marks = 0, hauls = 0;
-    std::set<std::pair<orbital_node, orbital_node>> lanes_drawn;
-    for (const auto& [uid, h] : w.space_hauls)
-    {
-        const auto uit = w.space_units.find(uid);
-        if (uit == w.space_units.end() || h.owner != me)
-            continue;
-        const space_unit& u = uit->second;
-        ++hauls;
-
-        // The lane the trade flies: home low orbit <-> the destination's.
-        if (h.phase != space_haul_phase::held)
+    int marks = 0, rockets = 0;
+    const auto between = [&](orbital_node from, orbital_node to, ImVec2* a, ImVec2* b) {
+        if (rung == canvas_level::solar)
         {
-            const orbital_node from = h.phase == space_haul_phase::outbound ? h.home : h.target;
-            const orbital_node to   = h.phase == space_haul_phase::outbound ? h.target : h.home;
-            if (lanes_drawn.insert({from, to}).second)
-            {
-                ImVec2 a{}, b{};
-                bool   ok = false;
-                if (rung == canvas_level::solar)
-                {
-                    bool fa = false, fb = false;
-                    a  = body_pos(bodies, from.body, &fa);
-                    b  = body_pos(bodies, to.body, &fb);
-                    ok = fa && fb && from.body != to.body;
-                }
-                else
-                {
-                    ImVec2 mid{};
-                    ok = circum_node_endpoint(nodes, to, {0.0f, 0.0f}, &mid)
-                      && circum_node_endpoint(nodes, from, mid, &a)
-                      && circum_node_endpoint(nodes, to, a, &b);
-                }
-                if (ok)
-                {
-                    draw_lane(dl, a, b, h.phase == space_haul_phase::outbound ? k_supply : with_alpha(k_supply, 150),
-                              h.phase == space_haul_phase::outbound ? 3.0f : 2.0f);
-                    ++marks;
-                }
-            }
+            bool fa = false, fb = false;
+            *a = body_pos(bodies, from.body, &fa);
+            *b = body_pos(bodies, to.body, &fb);
+            return fa && fb && from.body != to.body;
         }
+        ImVec2 mid{};
+        return circum_node_endpoint(nodes, to, {0.0f, 0.0f}, &mid) && circum_node_endpoint(nodes, from, mid, a)
+            && circum_node_endpoint(nodes, to, *a, b);
+    };
+    std::set<std::pair<orbital_node, orbital_node>> lanes_drawn;
+    struct spot { ImVec2 at; int n; std::string tag; };
+    std::vector<spot> spots;
+    for (const auto& [id, f] : w.rocket_flights)
+    {
+        if (f.nation != me)
+            continue;
+        ++rockets;
 
-        // The hull carrying it, ringed, with its cargo.
-        if (const circum_fleet_mark* f = fleet_of(w, rung, u, fleets))
+        // The lane it flies, from low orbit to low orbit.
+        const bool         out  = f.phase == rocket_flight_phase::outbound;
+        const orbital_node from{ out ? f.from_body : f.to_body, orbital_node_kind::low_orbit };
+        const orbital_node to{ out ? f.to_body : f.from_body, orbital_node_kind::low_orbit };
+        ImVec2 a{}, b{};
+        if (lanes_drawn.insert({from, to}).second && between(from, to, &a, &b))
         {
-            dl->AddCircleFilled(f->pos, f->r + 6.0f, k_supply_soft);
-            dl->AddCircle(f->pos, f->r + 6.0f, k_supply, 0, 2.5f);
-            if (u.cargo > 0.0f)
-            {
-                char buf[48];
-                std::snprintf(buf, sizeof buf, "%s %.0f", good_abbrev(h.cargo_res), static_cast<double>(u.cargo));
-                draw_tag(dl, { f->pos.x + f->r + 9.0f, f->pos.y - f->r - 4.0f }, buf, k_supply, k_text);
-            }
+            draw_lane(dl, a, b, out ? k_supply : with_alpha(k_supply, 150), out ? 3.0f : 2.0f);
             ++marks;
         }
+
+        // The rocket on the hop it is making, or standing at its node, with its cargo.
+        ImVec2 at{};
+        bool   placed = false;
+        if (f.hop_days > 0 && between(f.node, f.next, &a, &b))
+        {
+            const orbital_path_result hop = orbital_path(w, orbital_graph_params{}, f.node, f.next);
+            const float days = hop.ok ? std::max(1.0f, static_cast<float>(std::ceil(hop.days))) : 1.0f;
+            const float t    = std::clamp(1.0f - static_cast<float>(f.hop_days) / days, 0.0f, 1.0f);
+            at     = { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t };
+            placed = true;
+        }
+        else if (rung == canvas_level::solar)
+            at = body_pos(bodies, f.node.body, &placed);
+        else
+            placed = circum_node_endpoint(nodes, f.node, {0.0f, 0.0f}, &at);
+        if (!placed)
+            continue;
+        g_rocket_marks.push_back({ id, at });
+        dl->AddCircleFilled(at, 9.0f, k_supply_soft);
+        dl->AddCircleFilled(at, 4.0f, k_supply);
+        dl->AddCircle(at, 4.5f, IM_COL32(10, 12, 22, 255), 0, 1.0f);
+        // One tag to a spot: rockets that left together ride together, so they are counted.
+        spot* here = nullptr;
+        for (spot& s : spots)
+            if (std::fabs(s.at.x - at.x) < 4.0f && std::fabs(s.at.y - at.y) < 4.0f)
+                here = &s;
+        if (here == nullptr)
+        {
+            spots.push_back({ at, 0, {} });
+            here = &spots.back();
+        }
+        ++here->n;
+        if (!f.cargo.empty())
+        {
+            const rocket_cargo* top = &f.cargo.front();
+            for (const rocket_cargo& g : f.cargo)
+                if (g.qty > top->qty)
+                    top = &g;
+            char buf[48];
+            if (f.cargo.size() == 1)
+                std::snprintf(buf, sizeof buf, "%s %.0f", good_abbrev(top->resource), static_cast<double>(top->qty));
+            else
+                std::snprintf(buf, sizeof buf, "%s %.0f +%d", good_abbrev(top->resource), static_cast<double>(top->qty),
+                              static_cast<int>(f.cargo.size()) - 1);
+            here->tag = buf;
+        }
+        ++marks;
+    }
+    for (const spot& s : spots)
+    {
+        const std::string tag = s.n > 1 ? std::to_string(s.n) + " rockets" : s.tag;
+        if (!tag.empty())
+            draw_tag(dl, { s.at.x + 12.0f, s.at.y - 13.0f }, tag.c_str(), k_supply, k_text);
     }
 
     // Solar: the player's standing lanes between bodies (`w.trade_routes`), each
@@ -213,45 +228,20 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
         }
     }
 
-    // Solar: the land and sea convoys between bodies (the lens's line on every
-    // rung), each with a dot at its share of the way.
-    int convoys = 0;
-    if (rung == canvas_level::solar)
-    {
-        for (const auto& cv : w.convoys)
-        {
-            const auto sm = w.markets.find(cv.source_market);
-            const auto dm = w.markets.find(cv.dest_market);
-            if (sm == w.markets.end() || dm == w.markets.end() || sm->second.body == dm->second.body)
-                continue;
-            bool fa = false, fb = false;
-            const ImVec2 a = body_pos(bodies, sm->second.body, &fa);
-            const ImVec2 b = body_pos(bodies, dm->second.body, &fb);
-            if (!fa || !fb)
-                continue;
-            const float  t = std::clamp(cv.progress, 0.0f, 1.0f);
-            const ImVec2 p = { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t };
-            dl->AddCircleFilled(p, 4.0f, k_supply);
-            dl->AddCircle(p, 4.5f, IM_COL32(10, 12, 22, 255), 0, 1.0f);
-            ++convoys;
-            ++marks;
-        }
-    }
-
     char line[128];
+    const char* s = rockets == 1 ? "" : "s";
     if (rung == canvas_level::solar)
     {
-        if (hauls == 0 && convoys == 0 && lanes == 0)
-            std::snprintf(line, sizeof line, "No convoys in flight and no standing lanes between bodies");
+        if (rockets == 0 && lanes == 0)
+            std::snprintf(line, sizeof line, "No rockets in flight and no standing lanes between bodies");
         else
-            std::snprintf(line, sizeof line, "%d space convoy%s, %d convoy%s between bodies, %d standing lane%s",
-                          hauls, hauls == 1 ? "" : "s", convoys, convoys == 1 ? "" : "s", lanes,
+            std::snprintf(line, sizeof line, "%d rocket%s in flight, %d standing lane%s", rockets, s, lanes,
                           lanes == 1 ? "" : "s");
     }
-    else if (hauls == 0)
-        std::snprintf(line, sizeof line, "No space convoys in flight");
+    else if (rockets == 0)
+        std::snprintf(line, sizeof line, "No rockets in flight");
     else
-        std::snprintf(line, sizeof line, "%d space convoy%s", hauls, hauls == 1 ? "" : "s");
+        std::snprintf(line, sizeof line, "%d rocket%s in flight", rockets, s);
     draw_caption(dl, origin, size, "Supply routes", line);
     return marks;
 }
@@ -396,15 +386,16 @@ bool space_lens_on_rung(overlay_mode m, canvas_level rung)
 int draw_space_lens(ImDrawList* dl, const world& w, const ui_state& state, canvas_level rung,
                     const std::vector<space_lens_body>& bodies,
                     const std::vector<circum_node_mark>& nodes,
-                    const std::vector<circum_fleet_mark>& fleets,
+                    const std::vector<circum_fleet_mark>& /*fleets*/,
                     ImVec2 origin, ImVec2 size)
 {
     g_caption.clear();
+    g_rocket_marks.clear();
     if (!space_lens_on_rung(state.overlay, rung))
         return 0;
     switch (state.overlay)
     {
-        case overlay_mode::supply: return draw_supply(dl, w, rung, bodies, nodes, fleets, origin, size);
+        case overlay_mode::supply: return draw_supply(dl, w, rung, bodies, nodes, origin, size);
         case overlay_mode::survey: return draw_survey(dl, w, bodies, origin, size);
         default:                   return 0;
     }
@@ -413,6 +404,31 @@ int draw_space_lens(ImDrawList* dl, const world& w, const ui_state& state, canva
 const std::string& space_lens_caption()
 {
     return g_caption;
+}
+
+const std::vector<space_rocket_mark>& space_rocket_marks() { return g_rocket_marks; }
+
+uint32_t hit_space_rocket(ImVec2 mouse, int* others)
+{
+    constexpr float k_reach = 10.0f; // the mark's own soft disc
+    uint32_t best = 0;
+    float    near_d = k_reach * k_reach;
+    int      n = 0;
+    for (const space_rocket_mark& m : g_rocket_marks)
+    {
+        const float dx = m.at.x - mouse.x, dy = m.at.y - mouse.y, d = dx * dx + dy * dy;
+        if (d > k_reach * k_reach)
+            continue;
+        ++n;
+        if (best == 0 || d < near_d)
+        {
+            best   = m.id;
+            near_d = d;
+        }
+    }
+    if (others != nullptr)
+        *others = n > 0 ? n - 1 : 0;
+    return best;
 }
 
 } // namespace ui

@@ -244,8 +244,8 @@ market is never closed.
 occupier's for this: an occupier neither founds a market on occupied ground nor closes one centred
 there. Both verbs read the rightful owner.
 
-**Two markets are never closed (Ben, 2026-12-07).** A market a space haul names, loading or
-held, stays open until the haul is gone: the Hauler's record must name a market. And a body's last
+**Two markets are never closed (Ben, 2026-12-07).** A market where cargo from another
+body waits stays open until the clear has sold it (`TRADE.md` § In flight). And a body's last
 market stays open, since its tiles would have nowhere to clear.
 
 ## Spontaneous market emergence
@@ -270,45 +270,10 @@ design is BL-263 (spontaneous market emergence).
 rather than from `world_gen`'s flat `base_price` table or from EMA smoothing, which cannot run with
 no price history. A resource untradeable at home (`base_price` 0) stays untradeable at the outpost.
 
-**What clears there.** An outpost has real supply (whatever it produces) and essentially no local
-demand, so clearing only against local population would collapse its prices to the floor the
-instant it started producing. Instead, `inject_interbody_demand` pulls a distance-discounted slice
-(`pull_fraction`, 0.50) of a **home-body counterparty's unmet demand** onto every outpost market's
-demand each tick, additive after `inject_population_demand` and `inject_background_demand` —
-"nobody builds a mine on a moon to sell to the moon." This only shapes the outpost's local
-*price*; it moves no goods. Goods move only by trade (`TRADE.md`).
-
-**Whose demand — the counterpart market.** Per resource, the outpost reads its **counterpart**:
-the home-body market carrying the **greatest demand for that resource**, with the lowest market id
-breaking ties. Not an aggregate over the body, and emphatically not "the home market". The
-counterpart rule is a total order (strictly-greater demand, then smaller id), so every standard
-library names the same market — `world::markets` is unordered, and a rule that read the lowest-id
-market would be a price input decided by container layout. `interbody_pull_harness` asserts the
-order by re-deriving the relation over a reversed traversal.
-
-Every home-body market sits at the same distance from a given outpost, so the relation is
-**many-to-one keyed on the resource**; the outpost dimension is carried entirely by the distance
-falloff. Per-(outpost, resource) counterparts would only start to mean something if markets
-acquired a per-market haul cost.
-
-**Against what — the netting.** `shortfall = counterpart.demand − counterpart.supply_last_tick`,
-and a non-positive shortfall pulls nothing: a counterparty already meeting its own appetite does
-not reach out for an outpost's goods. The subtrahend is the **previous tick's end-of-tick supply**,
-captured by `snapshot_market_supply` before the reset in step 1 below.
-
-The one-tick lag is deliberate. The reset zeroes every market's supply immediately before this
-injection and the supply writes land after it, so a live read would be identically zero and every
-outpost would be pulled by **gross** home demand. Moving the injection after the supply writes is
-rejected because it would make the counterpart's netting read the supply this same pass is
-writing, which would turn a pass whose ordering is already load-bearing into a two-pass
-dependency. The snapshot is local to `clear_markets`; nothing is persisted.
-
-**Ordering is a requirement, not a convenience.** The injection must run *after* the population
-and background demand injections, because the counterpart is chosen by this tick's demand and those
-two are what deposit it.
-
-`pull_fraction` was chosen against an earlier, smaller source of demand; its re-tuning is part of
-BL-440's repricing pass (NR-277).
+**What clears there: real buyers only (Ben, 2026-12-15).** An outpost's market bids for what its own
+people, buildings, pads and sites want, and nothing else. No part of home's want is copied onto it: a
+good home is short of is worth mining there because a rocket can carry it home and sell it
+(`TRADE.md` § Trade between bodies: rockets), not because the outpost's own price says so.
 
 ## What trades
 
@@ -325,18 +290,15 @@ building's output, a trade's arriving cargo, a captured cargo, a procurement del
 the tick's landing register (`world::landed_this_tick`). The clear lists the one, bills the other,
 and sells the landings. In order:
 
-1. **Reset** — every market's `supply` and `demand` arrays zero. Both are per-tick flows. A
-   snapshot of every market's supply is taken *immediately before* the zeroing
-   (`snapshot_market_supply`), because the inter-body pull needs a supply that this pass has not
-   yet computed — see § Spontaneous market emergence.
+1. **Reset** — every market's `supply` and `demand` arrays zero. Both are per-tick flows.
 2. **Every nation's buildings** — generated at world-gen or built since, and run by each nation's
    build scorer (or the player) — land, sell and buy through the ORDINARY steps of this tick.
    There is no separate injection step for background supply: saturation and the live opportunity
    margin are **emergent** from real buildings, not asserted by a function. See § Background
    corporations below.
 3. **Demand injection** — the pure demand-side pulls, after the reset so they are not erased the
-   tick they land. The endemic pull (§ Demand channels) and the inter-body pull (§ Spontaneous
-   market emergence) ride here too; the two that shape every market are:
+   tick they land. The endemic pull (§ Demand channels) rides here too; the two that shape every
+   market are:
    - `inject_population_demand` — each population centre pulls a price-elastic, multi-resource
      DEMAND from its catchment market, over the cumulative rungs its stratum reaches:
      `heads / heads_per_demand_unit × basket[r] × elasticity(price)`, with rungs 4–5 scaled by the
@@ -641,14 +603,25 @@ and nor does a unit's upkeep.
   effect of one unit.
 - **Only when empty.** A shelf holding any stock is drawn as it stands, and the rest of the need
   goes short. Imports begin when that shelf runs dry.
-- **A site is never stuck between the two (Ben, 2026-12-10).** A site's material is always
+- **A site is never stuck between the two (Ben, 2026-12-10).** A material its body makes is always
   obtainable: from the shelf at its posted price while it holds any, imported once it holds
-  none. A build never deadlocks on dear goods.
+  none. A build never deadlocks on dear goods; away from home, it does wait for a good nobody on
+  its body makes.
 - **The money leaves the world.** The buyer pays the import price, and no one is paid.
 - **The want is still posted.** An importing draw still bids for the good, so an empty market's
   price still rises. The rising price is the signal a maker answers, and the import only bridges
   the gap until one does.
-- **Every priced good imports, except power and the space ores.** Power is the grid's
+- **A body other than the home world imports only what it makes (Ben, 2026-12-15).** A good imports
+  there only while some building on that body, of any nation, is producing it. So an import
+  bridges a shelf that has run dry, and never stands in for an industry the body does not have:
+  that good must be made there, or landed. *Producing* reads what the building is, not
+  what it sold last month: complete, staffed, funded, not idled, on a recipe or a deposit that
+  yields the good. A maker that is itself short of an input still counts, so two plants that feed
+  each other can restart each other; a spent mine does not.
+- **The home world imports freely (Ben, 2026-12-16).** Home can open with no quarry and no timber
+  camp, and each costs the other's good to build. Held to the rule, its upkeep
+  and construction would stall (`price_band.imports_need_a_maker_at_home`, false).
+- **Of those, every priced good imports, except power and the space ores.** Power is the grid's
   (`LOGISTICS.md` § 3a). Iron-nickel ore, platinum-group metals and regolith are space's to
   supply (`RESOURCES.md`, the era split), so a ground plant that eats them waits for space (Ben,
   2026-11-27). Water imports, because the ground mines it too. An unpriced good stays unbuyable.
@@ -1284,15 +1257,14 @@ row. Sea legs and auto trade's ranking are each judged against this reading.
 
 **The band does not create inter-market trade; a trade does** (`TRADE.md`). A dispatch count is
 not trade: the figure that means what it says is delivered volume sold at the destination.
-**Inter-body** trade is gated separately: a trade between bodies needs the trader's Launchpad on
-the source body, staffed and holding a launch's boost, before any price is consulted.
+**Trade between bodies** goes by rocket, from pad to pad (`TRADE.md` § Trade between bodies: rockets).
 `trade_routes` (BL-088, persistent trade routes) is a body-level record, so it is structurally
 blind to intra-body trade (NR-289).
 
 ## Inter-body linkage
 
 There is no abstract price coupling between bodies — **trade is the coupling** (`TRADE.md`), and
-its shipment rides the space lane as a convoy (`docs/economy/SUPPLY.md`). Distances and haul prices
+its shipment is a rocket in flight. Distances and haul prices
 read **tick-pure orbital angles** (`orbital_angle_at_tick`, BL-354), so a shipment is identical at
 any frame rate; the smoothly-advancing render angles are display-only. An arriving cargo **lands**
 on the destination market and is sold at that tick's clear (§ The clearing tick, steps 4 and 7).
