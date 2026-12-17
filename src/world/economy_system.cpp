@@ -198,7 +198,14 @@ float extraction_method_shelf_fill(const recipe_registry& reg, const market_comp
 std::uint16_t extraction_stack_method(const world& w, const recipe_registry& reg, entity_id tile,
                                       resource_type target)
 {
-    for (const entity_id m : placement_rules::stack_members(w, tile, building_type::extraction_site, target))
+    return extraction_stack_method(w, reg,
+        placement_rules::stack_members(w, tile, building_type::extraction_site, target));
+}
+
+std::uint16_t extraction_stack_method(const world& w, const recipe_registry& reg,
+                                      const std::vector<entity_id>& members)
+{
+    for (const entity_id m : members)
         if (const auto it = w.buildings.find(m); it != w.buildings.end()
             && reg.extraction_method(it->second.recipe) != nullptr)
             return it->second.recipe;

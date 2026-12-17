@@ -384,7 +384,7 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
         std::uint16_t method_id = existing != nullptr && reg.extraction_method(recipe_id) == nullptr
                                       ? existing->recipe : recipe_id;
         if (existing == nullptr && reg.extraction_method(method_id) == nullptr)
-            method_id = extraction_stack_method(w, reg, tile_id, target);
+            method_id = extraction_stack_method(w, reg, members);
         const recipe* method = reg.extraction_method(method_id);
 
         float combined = nominal;

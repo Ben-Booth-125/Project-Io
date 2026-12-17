@@ -24,6 +24,7 @@ sessions can be scoped and paced with less waste.
 - World digests against main's tip, not re-pinned: seedA/on C70C3277C15EE862 to 1716C17AD7731542, seedB/on ED2C83BA939022F7 to 5303B13789464B77, seedA/off F6898CC70D93686D to 73F51D94C14BA1ED.
 - Red on main's tip and here alike: econ_harness 7 rows (QF.R3, the ladder's own, among them), base_harness R1b, save_continuity K2 (98 of 426 profit readings differ after a load).
 - market_viability, 16 seeds, passes every row here and on main's tip. Here: G1 81.6, G1t50 82.4, G1b 2.9, G2 166.4, G3 99.7. Main: 81.8, 81.7, 2.9, 165.1, 99.7.
+- Speed, seed 28, builds timed side by side on a busy machine. The rivals' site scorer scanned every building twice per candidate; it now scans once, digest unchanged. Over 50 months the economy step went from 23% to 11% slower than main. Over the 400-month gate run the fix does not show (403 s before, 407 s after, main 355 s), so about 14% remains, cause not found.
 - Rival census after the free step, 20 years: seed 0 has 116 of 1,221 sites mechanised in 14 of 25 nations; seed 28 has 16 of 442 in 3 of 12, its fill down to 0.69. No Engine Works on either.
 
 ---

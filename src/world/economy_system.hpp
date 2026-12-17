@@ -1336,6 +1336,9 @@ float extraction_method_shelf_fill(const recipe_registry& reg, const market_comp
 /// `no_recipe` for a hand-dug stack or bare ground.
 std::uint16_t extraction_stack_method(const world& w, const recipe_registry& reg, entity_id tile,
                                       resource_type target);
+/// The same over @p members the caller already holds: finding them scans every building.
+std::uint16_t extraction_stack_method(const world& w, const recipe_registry& reg,
+                                      const std::vector<entity_id>& members);
 
 /// The hand rate of that stack's working sites at full labour, @p except left out: what else
 /// draws the method's inputs beside it. A forecast sizes the shelf against the whole stack.

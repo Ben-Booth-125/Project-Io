@@ -5617,13 +5617,16 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 // second copy. It scales the OUTPUT only — revenue and the glut
                 // forecast's added supply; a deep site's upkeep and wages are
                 // a first site's.
+                // One scan of the buildings serves the rank and the method below; the rank is
+                // prospective_stack_rank's own definition, members + 1.
+                const std::vector<entity_id> mates = placement_rules::stack_members(
+                    w, s.tile, building_type::extraction_site, s.target);
                 const float stack_scalar  = placement_rules::stack_output_scalar(
-                    placement_rules::prospective_stack_rank(w, s.tile, building_type::extraction_site,
-                                                            s.target));
+                    static_cast<int>(mates.size()) + 1);
                 const float price         = local_price(w, s.tile, ri);
                 // BL-1867: a site joining a stack on a method digs at it (construct_for), so
                 // it is priced at that yield and that bill. A hand-dug stack takes no arithmetic.
-                const recipe* const joined = reg.extraction_method(extraction_stack_method(w, reg, s.tile, s.target));
+                const recipe* const joined = reg.extraction_method(extraction_stack_method(w, reg, mates));
                 float joined_scalar = 1.0f, joined_cost = 0.0f, joined_weight = 0.0f;
                 if (joined != nullptr)
                     if (const auto jm = w.markets.find(market_for_tile(w, s.tile)); jm != w.markets.end())
