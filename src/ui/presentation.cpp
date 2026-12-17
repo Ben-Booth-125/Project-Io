@@ -183,6 +183,8 @@ constexpr resource_presentation resource_table[resource_count] = {
     { "Fusion Cells",       "Fus", IM_COL32(240, 150,  60, 255) }, // BL-1893
     { "Antimatter",         "Atm", IM_COL32(250, 110, 230, 255) }, // BL-1894
     { "Rockets",            "Rkt", IM_COL32(236, 236, 240, 255) }, // BL-1920: a white hull
+    { "Engines",            "Eng", IM_COL32(196, 120,  72, 255) }, // BL-1867
+    { "Automobiles",        "Aut", IM_COL32(206,  70,  74, 255) }, // BL-1867
 };
 
 // Reserved corporation identity colours. Slot 0 is the player's corporation; the

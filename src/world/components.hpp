@@ -327,7 +327,16 @@ enum class resource_type : uint8_t
     // through it by every launch. world_save_version bumped 121 -> 122: a v116..v121 stream is
     // read `k_resource_count_pre_rockets` wide, this zero.
     rockets                = 66, ///< Rocket Works. Stored at Launchpads; carries cargo between bodies.
-    count                  = 67
+
+    // --- Engines and automobiles (BL-1867; Ben, 2026-12-11) ---
+    //
+    // The industrial band's machine good, drawn by Mechanised extraction sites and by the
+    // Automobile Works, and the car the top stratum buys (RESOURCES.md § Engines and
+    // automobiles). world_save_version bumped to 123: a v122 stream is read
+    // `k_resource_count_pre_engines` wide, these two zero.
+    engines                = 67, ///< Engine Works, from steel + machinery + refined copper.
+    automobiles            = 68, ///< Automobile Works, from engines + steel + computers.
+    count                  = 69
 };
 
 static constexpr std::size_t resource_count = static_cast<std::size_t>(resource_type::count);
@@ -359,6 +368,8 @@ static constexpr std::size_t k_resource_count_pre_antimatter = 65;
 
 /// BL-1920: the roster's width before rockets was appended (v116..v121 streams).
 static constexpr std::size_t k_resource_count_pre_rockets = 66;
+/// BL-1867: the roster's width before engines and automobiles were appended (v122 streams).
+static constexpr std::size_t k_resource_count_pre_engines = 67;
 
 // ===========================================================================
 // BL-762 — where a resource CAME FROM
@@ -486,6 +497,8 @@ constexpr resource_origin resource_origin_of(resource_type r)
         case resource_type::fusion_cells:
         case resource_type::antimatter:
         case resource_type::rockets:
+        case resource_type::engines:
+        case resource_type::automobiles:
             return resource_origin::manufactured;
 
         case resource_type::count:

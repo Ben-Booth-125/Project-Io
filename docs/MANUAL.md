@@ -197,7 +197,7 @@ flow, Nations**; in space **Supply routes** and **Survey**. The cycle keys reach
 | Build | Select a tile → **Construct Buildings** → pick a candidate |
 | Build a road | Same panel, the Road fold below the building folds: Track / Road / Highway / Railroad |
 | Manage a building | Select it, then the gear icon on the Selection band |
-| Change method | Select the building: its card lists each upgrade or variant with its cost; press one |
+| Change method | The dropdown on the building's card, or beside its name in the Construction ledger's Buildings view; the **All** row there changes a whole type |
 | Set workforce | The workforce slider (0–200% of nominal) |
 | Auto-solve workforce | The **Auto** checkbox — the slider is disabled while it is on |
 | Idle / resume | **Idle** on a running building; **Resume** on an idled one |
@@ -313,8 +313,13 @@ dismantle and rebuild. Some buildings have more than one **method** for their pr
 **variant** draws different raws and switches back and forth at a small cost. An **upgrade** is the
 deeper method that needs a good the other does not: you pay for it in place, and it does not go
 back. All the buildings of one product on one tile run one method, and a change moves them
-together. You change it on the building's own card, which lists each step and its cost. The deeper
-method is not always the better one: it depends on what its extra input costs where you build.
+together. You change it on the building's own card, or beside the building in the Construction
+ledger, where one choice can change every building of a type; hover a method to see what it takes
+and makes. The deeper method is not always the better one: it depends on what its extra input costs
+where you build.
+
+**A mine has methods too.** Mechanised digs twice as much with the same workers, for engines and
+refined fuel, and empties the deposit twice as fast. Switching costs nothing and goes both ways.
 
 *Authority: `docs/economy/PRODUCTION.md`.*
 

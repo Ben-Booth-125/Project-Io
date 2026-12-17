@@ -290,6 +290,8 @@ economy = {
                 spacecraft_components_nano = 2365.83, -- Spacecraft Assembly Plant: 2500
                 antimatter = 1065.83, -- Antimatter Works: 1200 (BL-1894, the placeholder)
                 rockets = 2365.83, -- Rocket Works: 2500 (BL-1922)
+                engines = 1065.83, -- Engine Works: 1200 (BL-1867)
+                automobiles = 1065.83, -- Automobile Works: 1200 (BL-1867)
                 wind_turbine = 90.83, -- Power Plant: 225
                 ship_hulls = 2365.83, -- Hull Works: 2500
             },
@@ -870,6 +872,7 @@ economy = {
             orbital_crystals = 1, superconductors = 0.47, helium_3 = 0.6, nanomaterials = 0.47, quantum_processors = 1, fusion_cells = 0.6,
             antimatter = 1, -- BL-1894: the placeholder; a trace in a trap, light as chips
             rockets = 0.1, -- BL-1922: a whole rocket, as bulky as an airframe
+            engines = 0.66, automobiles = 0.3, -- BL-1867: an engine rides as machinery, a car bulkier
         },
     },
 
@@ -1815,7 +1818,8 @@ economy = {
     -- PER BUILDING: a step moves every building of the product on the tile at
     -- once (one method per stack). Another building's method is refused outright
     -- by try_switch_recipe (economy_system.cpp); a different product is a
-    -- different building, dismantled and rebuilt.
+    -- different building, dismantled and rebuilt. An extraction site's method reads none of
+    -- this table: free, both ways, no cooldown (Ben, 2026-12-16).
     recipe_switch = {
         switch_cost    = 4.0,
         -- An upgrade is a quarter of the processing building's 200-credit build
@@ -2057,6 +2061,13 @@ economy = {
             -- 0.15 is a first cut, medical supplies' weight, until a rung measurement.
             { era = "industrial", mechanic = "internet", min_scale = 3, demand_basket = {
                 computers        = 0.15,
+            } },
+            -- BL-1867 (Ben, 2026-12-11; POPULATION.md, rung 4): a centre of scale 4 and up
+            -- runs cars - the automobiles and the fuel they burn. First cuts by value: a car
+            -- line worth half the consumer goods line, its fuel half the car line again.
+            { era = "industrial", min_scale = 4, demand_basket = {
+                automobiles      = 0.04,
+                refined_fuel     = 0.20,
             } },
         },
         demand_elasticity = 0.80, -- exponent on (base_price / price); matches the substrate shape
@@ -2338,6 +2349,8 @@ economy = {
         fusion_cells          = 0.034511, -- BL-1893 (consumable)
         antimatter            = 0.006712, -- BL-1894 (durable: held in its trap)
         rockets               = 0.006712, -- BL-1922 (durable)
+        engines               = 0.006712, -- BL-1867 (durable)
+        automobiles           = 0.006712, -- BL-1867 (durable)
     },
 
     -- ===================================================================
@@ -2391,6 +2404,7 @@ economy = {
             "superconductors", "nanomaterials", "quantum_processors", "fusion_cells", -- BL-1893
             "antimatter", -- BL-1894
             "rockets", -- BL-1922
+            "engines", "automobiles", -- BL-1867
         },
     },
 

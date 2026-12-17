@@ -99,6 +99,8 @@ constexpr std::array<float, resource_count> k_haul_weight = [] {
     set(resource_type::fusion_cells, 0.1f); // BL-1893
     set(resource_type::antimatter, 0.1f); // BL-1894
     set(resource_type::rockets, 10.0f); // BL-1920: one whole rocket, its own dry weight
+    set(resource_type::engines, 0.25f);     // BL-1867: as machinery
+    set(resource_type::automobiles, 0.3f);  // BL-1867: as armoured vehicles
     // Never cargo
     set(resource_type::power, 0.0f);
     set(resource_type::intelligence, 0.0f); // BL-1892: a grid good, like power
@@ -371,6 +373,18 @@ const centre_route_field& lp_route_field(world& w, lp_route_cache& c, entity_id 
     return field_for(w, v, centre_tile, lp_refused_hubs(w, v, owner, body));
 }
 
+/// PRODUCTION.md § Extraction methods (BL-1867): the haul weight of the inputs a site's
+/// method draws per unit of output. 0 for a hand-dug site.
+static float method_input_weight(const recipe_registry& reg, const building_component& b)
+{
+    const recipe* m = reg.extraction_method(b.recipe);
+    float per_unit = 0.0f;
+    if (m != nullptr)
+        for (std::size_t r = 0; r < resource_count; ++r)
+            per_unit += m->inputs[r] * lp_haul_weight(static_cast<resource_type>(r));
+    return per_unit;
+}
+
 float lp_nominal_haul_weight(const world& w, const recipe_registry& reg, const building_component& b)
 {
     if (b.type == building_type::extraction_site)
@@ -383,8 +397,9 @@ float lp_nominal_haul_weight(const world& w, const recipe_registry& reg, const b
             j.workforce_assigned = 0.5f;
             j.workforce_target   = 100;
         }
-        const float units = extraction_nominal(w, reg, j, 1.0f);
-        return (std::isfinite(units) && units > 0.0f) ? units * lp_haul_weight(b.target_resource) : 0.0f;
+        const float units = extraction_full_units(reg, j, extraction_nominal(w, reg, j, 1.0f));
+        return (std::isfinite(units) && units > 0.0f)
+                   ? units * (lp_haul_weight(b.target_resource) + method_input_weight(reg, j)) : 0.0f;
     }
     if (b.type != building_type::processing_facility)
         return 0.0f;
@@ -723,8 +738,8 @@ float lp_building_haul_weight(const world& w, const recipe_registry& reg, const 
     {
         // Every member of a stack yields in full (placement_rules::stack_output_scalar is 1
         // at every rank), so the rank is not read.
-        units  = extraction_nominal(w, reg, b, labour, owner);
-        weight = units * lp_haul_weight(b.target_resource);
+        units  = extraction_full_units(reg, b, extraction_nominal(w, reg, b, labour, owner));
+        weight = units * (lp_haul_weight(b.target_resource) + method_input_weight(reg, b));
     }
     else if (b.type == building_type::processing_facility)
     {

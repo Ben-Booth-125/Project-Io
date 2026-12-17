@@ -1514,6 +1514,17 @@ void rows_t2(const recipe_registry& reg)
         // As SETS (BL-1891): the tree names its unlocks in node order and recipes.lua in
         // authored order, and the claim is which recipes, not in what order.
         std::vector<std::string> named = research_opened_recipes();
+        // An extraction method is a site's, never a works' (BL-1867): it is on neither list.
+        std::vector<std::string> site_methods;
+        std::erase_if(named, [&](const std::string& n) {
+            const recipe* rc = reg.get_recipe(reg.recipe_id(n));
+            if (rc == nullptr || !rc->extraction)
+                return false;
+            site_methods.push_back(n);
+            return true;
+        });
+        check(site_methods == std::vector<std::string>{"extraction_mechanised"},
+              "T2y2 the tree opens exactly one extraction method, and no works may run it");
         std::sort(named.begin(), named.end());
         std::sort(flagged.begin(), flagged.end());
         check(!on_generation_list && play_n == generation_n + static_cast<int>(flagged.size())

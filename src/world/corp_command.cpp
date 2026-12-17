@@ -658,11 +658,15 @@ corp_command_result apply_state_command(world& w, const recipe_registry& reg,
                        : corp_command_result::rejected_invalid;
         case corp_verb::set_recipe:
         {
-            if (b.type != building_type::processing_facility)
+            // A processing building's method, or (BL-1867) an extraction site's: each takes
+            // only its own kind, checked before anything moves.
+            if (b.type != building_type::processing_facility && b.type != building_type::extraction_site)
                 return corp_command_result::rejected_invalid;
-            if (reg.get_recipe(cmd.recipe) == nullptr)
+            if (const recipe* to = reg.get_recipe(cmd.recipe);
+                to == nullptr || to->extraction != (b.type == building_type::extraction_site))
                 return corp_command_result::rejected_invalid;
-            if (b.recipe == cmd.recipe)
+            if ((b.type == building_type::extraction_site ? reg.extraction_method_id(b.recipe) : b.recipe)
+                == cmd.recipe)
                 return corp_command_result::rejected_state;
             // The shared retool gate, with the NATION as the payer (cost from
             // the treasury's uncommitted part; the recipe must stay strategic).

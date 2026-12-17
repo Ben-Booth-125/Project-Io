@@ -1140,9 +1140,9 @@ int main()
     // S12 -- a v25 stream (no tail) still reads whole and opens with an EMPTY
     // report, as every load did before v27.
     // -----------------------------------------------------------------------
-    static_assert(save_game_version == 36 && save_game_version_econ_report == 27
+    static_assert(save_game_version == 37 && save_game_version_econ_report == 27
                       && save_game_version_pre_econ_report == 25,
-                  "S11/S12 pin v27 as the first last-report layout over a v25 prefix (v35 today)");
+                  "S11/S12 pin v27 as the first last-report layout over a v25 prefix (v37 today)");
     {
         world w = make_world();
         save_envelope env = make_envelope();
@@ -1168,6 +1168,9 @@ int main()
             b.effective_workforce = 0.7f + 0.1f * k;
             b.has_limiting   = k == 2;
             b.limiting_input = resource_type::coal;
+            b.method_fill    = 0.21f + 0.1f * k; // BL-1867 (v36)
+            b.method_scalar  = 1.21f + 0.1f * k;
+            b.method_units   = 5.7f + k;
             b.run            = 0.45f + 0.1f * k;
             for (std::size_t g = 0; g < resource_count; ++g)
             {
@@ -1238,7 +1241,9 @@ int main()
                 && a.exhausted == b.exhausted && a.output_quantity == b.output_quantity
                 && a.effective_workforce == b.effective_workforce
                 && a.has_limiting == b.has_limiting && a.limiting_input == b.limiting_input
-                && a.run == b.run && a.wanted == b.wanted && a.suppressed == b.suppressed;
+                && a.run == b.run && a.wanted == b.wanted && a.suppressed == b.suppressed
+                && a.method_fill == b.method_fill && a.method_scalar == b.method_scalar
+                && a.method_units == b.method_units;
         }
         check(rows, "S11 every building_report field round-trips, BL-1543 wanted/suppressed included");
         check(ok && g.building_row == r.building_row && g.building_row.size() == 3
@@ -1360,7 +1365,7 @@ int main()
         // S14 (BL-1603; the space merge): the pins ride at the tail of v28 (the space
         // branch's layout, 55 wide) and v30; v27 and v29 carry none and open with none.
         // Every one reads its report whole.
-        static_assert(save_game_version == 36 && save_game_version_space_pins == 28
+        static_assert(save_game_version == 37 && save_game_version_space_pins == 28
                           && envelope_has_pins(28) && envelope_has_pins(30) && !envelope_has_pins(29)
                           && !envelope_has_pins(27),
                       "S14 pins v28 and v30 as the pins layouts");
@@ -1440,6 +1445,19 @@ int main()
             check(eok && ee.pins == env.pins && ee.seat_draw_seed == env.seat_draw_seed
                       && ee.last_corp_standings.size() == env.last_corp_standings.size(),
                   "S14f a v35 stream (66 wide, v121 world) reads whole, its report, pins and seat draw too");
+        }
+        // BL-1867 (engines and automobiles): v36, today's layout 67 wide carrying a v122 world.
+        static_assert(save_game_version_pre_engines == 36 && envelope_has_pins(36) && envelope_has_seat_draw(36),
+                      "S14g pins v36 as the 67-wide layout before engines");
+        {
+            check(write_save_game_at(k_path, w, env, save_game_version_pre_engines),
+                  "S14g the verification writer wrote a v36 file");
+            world         fw;
+            save_envelope fe;
+            const bool fok = read_save_game(k_path, fw, fe);
+            check(fok && fe.pins == env.pins
+                      && fe.last_corp_standings.size() == env.last_corp_standings.size(),
+                  "S14g a v36 stream (67 wide, v122 world) reads whole, its report and pins too");
         }
         // A version no build has written is refused.
         write_save_game(k_path, w, env);
@@ -1608,7 +1626,7 @@ int main()
     // and REFUSED with the destination untouched.
     // -----------------------------------------------------------------------
     {
-        static_assert(save_game_version == 36 && save_game_version_pre_seat_draw == 34
+        static_assert(save_game_version == 37 && save_game_version_pre_seat_draw == 34
                           && envelope_has_seat_draw(35) && !envelope_has_seat_draw(34),
                       "S15 pins v35 as the seat-draw layout over a v34 prefix");
         world w = make_world();

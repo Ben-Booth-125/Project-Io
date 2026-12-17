@@ -1144,7 +1144,21 @@ inline constexpr uint32_t k_world_save_version_pre_qualification_score = k_world
 /// aboard go to their nation's most populous home centre, the crews of those hulls (flying or
 /// under construction) rejoin its astronaut pool, cargo aboard goes back on its source shelf,
 /// and the designs, labels, units and raise orders of those hulls are dropped.
-inline constexpr uint32_t world_save_version = 122;
+///
+/// **123 (BL-1867, PRODUCTION.md § Extraction methods) - ENGINES AND AUTOMOBILES.**
+/// `resource_type` gains two values at the enum's tail, so `resource_count` moves 67 -> 69 and
+/// every per-resource array grows. No section is added: an extraction site's method is the
+/// `recipe` field every building record already carries, `no_recipe` being a hand-dug site,
+/// which is what every older site stores. v122 is read too (`k_world_save_version_pre_engines`),
+/// every per-resource array 67 wide (`k_resource_count_pre_engines`), the two new goods zero and
+/// repriced from the authored table as the kit goods are.
+inline constexpr uint32_t world_save_version = 123;
+
+/// BL-1867: the first version whose per-resource arrays are 69 wide.
+inline constexpr uint32_t k_world_save_version_engines = 123;
+
+/// BL-1867: v122, every per-resource array 67 wide; otherwise the v123 layout.
+inline constexpr uint32_t k_world_save_version_pre_engines = k_world_save_version_engines - 1;
 
 /// BL-1920: the first version carrying rockets (see above), 67 wide.
 inline constexpr uint32_t k_world_save_version_rockets = 122;
@@ -1741,7 +1755,8 @@ inline constexpr std::size_t world_stream_resource_width(uint32_t version)
          : version < k_world_save_version_late_chain ? k_resource_count_pre_late_chain // v114: 59
          : version < k_world_save_version_antimatter ? k_resource_count_pre_antimatter // v115: 65
          : version < k_world_save_version_rockets ? k_resource_count_pre_rockets // v116..v121: 66
-                                                    : resource_count; // BL-1920: v122 on, 67
+         : version < k_world_save_version_engines ? k_resource_count_pre_engines // BL-1920: v122: 67
+                                                    : resource_count; // BL-1867: v123 on, 69
 }
 
 /// BL-1480: the first version carrying the peace-refusals section (see above).
@@ -2094,7 +2109,7 @@ void write_world_snapshot_pre_rockets(const world& w, std::ostream& out);
 /// BL-1920: the v122 trailing section's bytes.
 std::size_t world_save_rockets_section_bytes(const world& w);
 
-/// BL-1920: what widening the arrays 66 -> 67 adds to today's stream, the section apart.
+/// BL-1920: what widening the arrays from v121's 66 to today's width adds, the section apart.
 std::size_t world_save_rocket_width_bytes(const world& w);
 
 /// BL-1632: the byte lengths of the v57..v66 trailing sections `w` writes, each
@@ -2334,6 +2349,13 @@ void write_world_snapshot_pre_era_goods(const world& w, std::ostream& out);
 /// Not a trailing section, so not in world_save_tail_bytes_after: a sum sizing a v88..v112 stream
 /// against today's adds it (world_save_ship_hulls_bytes, sizing v83 and older, already does).
 std::size_t world_save_era_goods_bytes(const world& w);
+
+/// BL-1867, VERIFICATION ONLY: the v122 stream shape - every per-resource array 67 wide.
+void write_world_snapshot_pre_engines(const world& w, std::ostream& out);
+
+/// BL-1867, VERIFICATION ONLY: the bytes v123's two new per-resource columns add to @p w's
+/// stream over a 67-wide one (`world_save_rocket_width_bytes`, from v121, counts them too).
+std::size_t world_save_engines_bytes(const world& w);
 
 /// BL-1894, VERIFICATION ONLY: the v115 stream shape - every per-resource array 65 wide.
 void write_world_snapshot_pre_antimatter(const world& w, std::ostream& out);

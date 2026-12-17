@@ -96,7 +96,21 @@ freezable tooltip. Owned by BL-1703 (terse tooltips).
 - **The hover card keeps its shape** — a title, one or two stat lines, one dimmed why-line — with
   each line inside the eight words. Its title line counts toward nothing.
 - **Exempt:** a freezable tooltip's glyph grid (each cell is already a glyph and a number); its
-  nested glyph-name tooltips are one line by construction.
+  nested glyph-name tooltips are one line by construction. The method card, below.
+
+### The method card (Ben, 2026-12-16)
+
+*"Instead of text describing the method, we should render just the method with item glyphs and a
+list of inputs and outputs."* Every hover on a production method is one card (`draw_method_card`):
+the method's **name**, then **In** and **Out**, each a list of rows of item glyph (ICONS.md § 2b),
+good and figure a month. It carries no sentence about the method.
+
+- **The figures are at full supply**, for every building the choice would move, and a count beside
+  the name says how many when it is more than one. A site's deposit running thin is counted. A
+  building not working yet, or mothballed, is read as if it were.
+- **One closing line at most**, and only where it says what the list cannot: the technology a locked
+  method waits on, or a step's price on the ledger's profit grid, which shows none of its own.
+- **It stands beside the list that opened it**, level with the row, never over the choices.
 
 ### The symbols
 

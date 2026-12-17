@@ -36,6 +36,10 @@ struct building_profit
     /// `building_power_need` at the run priced.
     float power_qty   = 0.0f;
     float power_cost  = 0.0f;
+    /// PRODUCTION.md § Extraction methods (BL-1867): the units of output an extraction site's
+    /// method inputs were for; it draws `inputs[r] * method_units` of each. Their cost is part
+    /// of `input_cost`. 0 for a hand-dug site and every other building.
+    float method_units = 0.0f;
     /// FINANCE.md § Upkeep is credits AND goods (Ben, 2026-12-15): the maintenance GOODS it
     /// draws a month - the timber and stone of its repairs, a Port's or Marketplace's coal -
     /// and what each costs at its own market. Beside `maintenance`, the credit half, never

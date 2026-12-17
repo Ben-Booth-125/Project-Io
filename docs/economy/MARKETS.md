@@ -591,7 +591,8 @@ gameplay that good produces.
 
 *"If a market doesn't have any of a resource, it can still be bought at the price cap, and its
 effect is 66% on top of that."* A market whose shelf holds **none** of a good still serves three
-draws: **processor inputs, building upkeep and construction materials.** Households do not import,
+draws: **processor inputs, building upkeep and construction materials.** An extraction method's
+inputs are such an input (`PRODUCTION.md` § Extraction methods). Households do not import,
 and nor does a unit's upkeep.
 
 - **It appears from nowhere.** Nothing is bought from a neighbouring market. The good arrives from

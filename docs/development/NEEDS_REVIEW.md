@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*249 entries — 98 open, 151 resolved.*
+*256 entries — 104 open, 152 resolved.*
 
 ---
 
@@ -1128,6 +1128,81 @@ The ladder needs a refill rate per schooling building and university, in labour 
 - C) Something else
 
 > **Recommendation:** A: nothing at the opening reads them, and the right number depends on recipes not yet written.
+
+### NR-1416 — Mechanised opens at Offshore Drilling
+*decision taken on your behalf · raised 2026-12-15 · from BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
+
+Ben ruled an early extraction technology. Offshore Drilling (DG-PR-EX-A) is the branch's first major, and the tree's grammar has majors open recipes.
+
+**Why it matters.** The technology now opens two unrelated things: the sea rig and the mechanised land mine. It also covers wells and farms.
+
+- A) Offshore Drilling, as built
+- B) Seismic Survey, earlier but a minor
+- C) Rename the major so it reads as both
+
+> **Recommendation:** A.
+
+### NR-1417 — Nobody builds an Engine Works
+*decision taken on your behalf · raised 2026-12-15 · from BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
+
+Over 20 years on seeds 0 and 28 no nation built one; every engine is imported. Traced (extraction_methods --census prints the walk): two gates refuse it. The glut forecast compares the works' output over its six-month build and one month more with ONE month of demand, and the largest market bid 0.5 to 1.2 engines a month at year 20. Between 30% and 60% of the tiles asked on seed 0 could not be supplied, mostly with steel or copper. The smaller batch was told to go ahead (2026-12-15), tested, and NOT shipped, because it misses its aim. Seed 0, year 20: a quarter batch, 0 works; a tenth, 0 works; a twentieth (engines at 59.3, not 35.5), 21 works making 0.4 a month, but mechanised sites fall from 129 to 65 and run half fed. Seed 28, a tenth: 0 works and 6 mechanised sites, from 17. OPTION C TESTED 2026-12-16 in a side copy (a switch, nothing shipped), year 20. Alone: seed 0, 0 works (the engine price passes ten times base) and 186 mechanised of 1,783 sites, from 129 of 1,208; seed 28, 3 works and 190 of 1,118, from 17 of 421. With a quarter batch: 7 works and 23 works; the works make 8.0 and 16.0 engines a month against 5.0 and 10.2 wanted, and shelves pile up 181 and 726. Every other building moves too: more plants stand at play tick 50 on all four quick seeds. G1t50, target 80.1, seeds 0/12/28/46: 92.9/84.9/89.3/87.7 becomes 88.9/91.0/69.7/83.4, so seed 28 FAILS (11 plants unsupplied, from 1; 4 short of power; 6 closed, from 2). Income over play ticks 26 to 50 rises 34% to 72% on three seeds and falls 2% on seed 28. One opening major on seed 0 goes from no quarter in the red to 14 of 20. corp_ai_predictive_harness R3 (the taper row) fails under C: its fixture assumes the horizon.
+
+**Why it matters.** The chain's first link is bought abroad, so mines become customers of imports and not of industry. The stated purpose is half met.
+
+- A) Leave it: engines stay an import until markets grow, or the player builds the works
+- B) A building may carry its own build time; a small works that stands in two months is forecast over three months, not seven (new data key, untested)
+- C) The glut forecast compares a month of output with a month of demand, for every building (moves every world; an AI-reading change; tested, results above)
+
+> **Recommendation:** A for this merge. C does get works built, but not as it stands: it overbuilds past what inputs and power can carry. It is an economy-wide change and has its own item, BL-1930 (month-for-month glut forecast; Ben, 2026-12-16: 'Yes, save it'), not this branch. The earlier advice to shrink the batch alone was wrong.
+
+### NR-1418 — Cars have almost no buyers
+*decision taken on your behalf · raised 2026-12-15 · from BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
+
+Only centres of scale 4 and up want cars: 2 to 8 of them in 20 years on seed 0, 0 or 1 on seed 28. They bid about 0.1 cars a month between them; one works makes 2.7.
+
+**Why it matters.** Automobiles are a good no one makes.
+
+- A) Leave it until cities grow
+- B) Want cars from scale 3
+- C) Raise the volume at scale 4
+
+> **Recommendation:** B.
+
+### NR-1419 — A method's input imports from an empty shelf
+*decision taken on your behalf · raised 2026-12-15 · from BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
+
+Method inputs follow the import rule a works' inputs follow. Without it no mine could step before the first engine and no works would start before the first bid: 41 nations held the technology for years and none mechanised. A shelf that opened the month with some, but too little, still scales the mine back; a works tops up by import there. Evidence since: in the test where 21 small Engine Works stood, the 65 mechanised mines ran at half fill, because a little local supply on the shelf shuts the import off. Tested 2026-12-16 beside option C of NR-1417 and a quarter batch: with B, mines run 98% to 100% fed at year 20, against 76% and 96% without it.
+
+**Why it matters.** It is what lets the first mine step, and it is why engines can stay imported.
+
+- A) Keep
+- B) Let a short shelf top up by import too, as a works does
+
+> **Recommendation:** A while every engine is imported; B in the same change that first gets an Engine Works built, or local supply starves the mines it feeds.
+
+### NR-1420 — How much engine and fuel a mine burns
+*decision taken on your behalf · raised 2026-12-15 · from BL-1867 build, 2026-12-15 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
+
+0.001 engines and 0.004 refined fuel per unit made. Rule: fed only by imports, the step costs half of what it adds on coal at base price. At twice that and more (0.002 and 0.01) it lost money on coal and iron, and 26 to 32 sites stepped against 129.
+
+**Why it matters.** It sets who mechanises and how large the engine market is.
+
+- A) Keep
+- B) Dearer, so only rich ores step
+
+> **Recommendation:** A.
+
+### NR-1435 — Should a works' upgrades be free and reversible too
+*question · raised 2026-12-16 · from BL-1867, 2026-12-16 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
+
+Your change was read as the extraction methods you had just tried. A works' upgrade (Bessemer Converter, Computerised Mill) still costs 16.67 a building, locks for a month and does not go back. Variants still cost 4.
+
+**Why it matters.** The two kinds of method now sit in the same dropdown under different rules. Freeing the works too also moves every rival's retooling.
+
+- A) Keep the works' price and one way
+- B) Free and reversible everywhere
+
+> **Recommendation:** A: a works' deeper method is a real investment, and the label shows the price before the press.
 
 ---
 
@@ -3127,4 +3202,18 @@ New verify-only calls, each reporting what a surface draws or staging a fixture.
 > **RESOLVED.** Ben, 2026-12-16: A - approved. Written as the fifteenth grant in .claude/rules/io-standing-rules.md.
 
 *Files: `src/core/verify_api.cpp`, `.claude/rules/io-standing-rules.md`*
+
+### NR-1434 — May a rival step a mine back to Hand
+*question · raised 2026-12-16 · from BL-1867, 2026-12-16 (claude/extraction-methods-b67cf9; ids may be renumbered at the merge)*
+
+The extraction step is now free and goes both ways. The 2026-12-11 grant lets a rival take a legal step on its own sites, but it was given when the only step was forward. Built: rivals step forward free, never back.
+
+**Why it matters.** A rival whose engines turn dear keeps paying for them. The loss is bounded, because a site never falls below its hand rate, but its inputs can cost more than they add.
+
+- A) Allow the step back, priced the same way: when the hand method earns more
+- B) Keep rivals forward only
+
+> **Recommendation:** A, with a margin between the two so a mine does not flip each month.
+
+> **RESOLVED.** Ben: "Yes, with a margin" (option A). Written into AI_OPPONENT.md section 11.
 

@@ -103,6 +103,20 @@ struct building_report
     float power_fill  = 1.0f;
     float power_drawn = 0.0f;
 
+    /// PRODUCTION.md § Extraction methods (BL-1867): the share of its method's input need
+    /// this site drew this tick, and the output over the hand rate that bought it (1 and 1
+    /// for a hand-dug site). Report-only; saved with the app's last report,
+    /// because the card's input rows read it.
+    float method_fill   = 1.0f;
+    float method_scalar = 1.0f;
+    /// The units of output its drawn inputs were for: it drew `inputs[r] * method_units`.
+    float method_units  = 0.0f;
+    /// What those inputs cost at the prices the tick draws them at: the posted price off the
+    /// shelf, the import's where the shelf opened empty. Kept because the draw itself empties
+    /// a short shelf, so a later look at it reads an import nobody paid for. NOT saved: a
+    /// loaded game's card prices off the shelf (`estimate_building_profit`) until the next tick.
+    float method_bill   = 0.0f;
+
     /// Processing: what this draw filed with the market this tick, per good, split as
     /// `run_processing` split it: `wanted` bid on the price, `suppressed` was silenced
     /// by the fair-price ceiling. Report-only, read by `quote_site` alone; saved with the
@@ -1252,7 +1266,7 @@ enum class recipe_switch_result : uint8_t
     applied,              ///< b.recipe changed; cost debited, cooldown started.
     invalid,              ///< Unknown recipe id, or already the active recipe.
     on_cooldown,          ///< b.recipe_switch_cooldown has not reached 0 yet.
-    insufficient_funds,   ///< The owning corp cannot cover recipe_switch().switch_cost.
+    insufficient_funds,   ///< The owner cannot cover the step's price and the rise in its month's bill.
     cross_group,          ///< BL-434 retraction: new recipe is a DIFFERENT `group` — refused
                           ///< outright, not priced. See try_switch_recipe's comment.
     // BL-692 removed `depth_locked` (BL-428): chain depth no longer gates a
@@ -1283,6 +1297,10 @@ enum class recipe_switch_result : uint8_t
 /// product): the switch applies to the WHOLE product stack on `b`'s tile, priced per
 /// building — `switch_cost` for a variant, `upgrade_cost` for the upgrade of the
 /// running method — and refused as `one_way` for the step back down an upgrade.
+///
+/// AN EXTRACTION SITE'S METHOD IS FREE AND GOES BOTH WAYS (Ben, 2026-12-16; PRODUCTION.md
+/// § Extraction methods): no cost and no cooldown, the technology still asked. A step back to
+/// the hand method stores `no_recipe`, as a site that never left it does.
 ///
 /// BL-434 retraction (2026-08-16, same session BL-434 landed): a switch to a
 /// recipe in a DIFFERENT `group` than `b`'s current recipe is REFUSED outright
@@ -1333,6 +1351,47 @@ float extraction_nominal(const world& w, const recipe_registry& reg,
                          const building_component& b, float contention,
                          entity_id corp = null_entity);
 
+/// PRODUCTION.md § Extraction methods (BL-1867; Ben, 2026-12-11): what a site's method
+/// wants of good @p r to run in full, for a site whose HAND rate this tick is
+/// @p root_units (`extraction_nominal` x stack share x taper x power run). The inputs are
+/// per unit of OUTPUT, so the method's own yield multiplies them.
+inline float extraction_method_need(const recipe& m, std::size_t r, float root_units)
+{
+    return m.inputs[r] > 0.0f ? m.inputs[r] * m.output_multiplier * root_units : 0.0f;
+}
+
+/// The share of @p m's inputs a site on market @p mkt would draw this month off the shelf as
+/// it stands, for a hand rate of @p root_units: the scarcest input, each counted only where
+/// the fair-price ceiling admits it, and in full where an empty shelf imports it (MARKETS.md
+/// § An empty shelf imports). The forecasts' reading; the tick shares a short shelf (Pass 4d).
+float extraction_method_shelf_fill(const world& w, const recipe_registry& reg, const market_component& mkt,
+                                   const recipe& m, float root_units);
+
+/// The method the stack working @p target on @p tile digs by, which a site joining it takes;
+/// `no_recipe` for a hand-dug stack or bare ground.
+std::uint16_t extraction_stack_method(const world& w, const recipe_registry& reg, entity_id tile,
+                                      resource_type target);
+/// The same over @p members the caller already holds: finding them scans every building.
+std::uint16_t extraction_stack_method(const world& w, const recipe_registry& reg,
+                                      const std::vector<entity_id>& members);
+
+/// The hand rate of that stack's working sites at full labour, @p except left out: what else
+/// draws the method's inputs beside it. A forecast sizes the shelf against the whole stack.
+float extraction_stack_root(const world& w, const recipe_registry& reg, entity_id tile,
+                            resource_type target, const building_component* except = nullptr);
+
+/// What site @p b makes a month with its method fully supplied, for a hand rate of
+/// @p root_units: the hand rate itself on a site with no method.
+float extraction_full_units(const recipe_registry& reg, const building_component& b, float root_units);
+
+/// What a unit of input good @p r costs on @p mkt as the tick bills it: the posted price, or
+/// an import's where the shelf holds none (its price times the 1.5x an import draws).
+float method_input_unit_cost(const world& w, const recipe_registry& reg, const market_component& mkt, std::size_t r);
+
+/// What a fill of @p fill costs on @p mkt, each input at `method_input_unit_cost`.
+float extraction_method_input_cost(const world& w, const recipe_registry& reg, const market_component& mkt,
+                                   const recipe& m, float root_units, float fill);
+
 /// PRODUCTION.md § Power is an input (Ben, 2026-12-11): the power building @p b
 /// wants over a full run this tick. Its type's authored monthly power (the band's
 /// `building_upkeep.goods` row) is the draw at the default staffing (0.5); it
@@ -1374,6 +1433,12 @@ inline int step_workforce_target(int current, int best)
 float credit_processing_outputs(world& w, const recipe_registry& reg, entity_id corp,
                                 entity_id market, const recipe& rcp, float batches,
                                 entity_id ground_tile = null_entity);
+
+/// What @p outq units of good @p r, as recipe @p rcp states them, come to for owner @p corp on
+/// @p tile: its nation's processing_yield modifiers and the ground's Discontent, the scaling
+/// `credit_processing_outputs` lands. A pure read, for a surface that says what a works makes.
+float processing_output_at(const world& w, const recipe_registry& reg, entity_id corp,
+                           const recipe& rcp, std::size_t r, float outq, entity_id tile);
 
 /// The BL-181 per-building workforce-dial solver: the workforce target (0–200,
 /// step 25) that maximises this building's estimated net this tick against the

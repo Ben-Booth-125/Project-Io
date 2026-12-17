@@ -10,6 +10,47 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-16 — Methods change from the ledger, free at a mine
+
+**Runtime:** short; the same side session on claude/extraction-methods-b67cf9, unmerged.
+
+- Ben's live click on BL-1867 (engines and extraction methods): the two works look good, three changes asked and built.
+- An extraction method costs nothing, sets no lock and goes both ways. A works' upgrade keeps its price and its one way (NR-1435). Ben's second live click passed. Rivals still only step forward (NR-1434).
+- One method dropdown now serves the card, each building's row in the Buildings view, and an All row that changes a whole type.
+- Method hovers draw goods in and out as glyphs. A first cut sat on top of the list it described; it now stands beside it.
+- Cold review found nine defects, all fixed. The worst: each toggle held another month of inputs against the treasury, so a free switch ended by being refused. The harness had only compared the cash, never the uncommitted part.
+- `air_gate.lua` fails six rows here and on main's own app alike: it predates the Electrolysis Plant's technology.
+- Main merged into the branch (the qualification ladder, its tip 03eb5c1c1). World save v122 now stacks on main's v121: the score's section, then the wider arrays; v121 and v120 both read. A save written by the branch before this merge also said v122, lacks the score, and is refused.
+- World digests against main's tip, not re-pinned: seedA/on C70C3277C15EE862 to 1716C17AD7731542, seedB/on ED2C83BA939022F7 to 5303B13789464B77, seedA/off F6898CC70D93686D to 73F51D94C14BA1ED.
+- Red on main's tip and here alike: econ_harness 7 rows (QF.R3, the ladder's own, among them), base_harness R1b, save_continuity K2 (98 of 426 profit readings differ after a load).
+- market_viability, 16 seeds, passes every row here and on main's tip. Here: G1 81.6, G1t50 82.4, G1b 2.9, G2 166.4, G3 99.7. Main: 81.8, 81.7, 2.9, 165.1, 99.7.
+- Speed, seed 28, builds timed side by side on a busy machine. The rivals' site scorer scanned every building twice per candidate; it now scans once, digest unchanged. Over 50 months the economy step went from 23% to 11% slower than main. Over the 400-month gate run the fix does not show (403 s before, 407 s after, main 355 s), so about 14% remains, cause not found.
+- Main merged in again (the rocket trade, its tip e206ee121). Rockets keep resource 66, world v122 and envelope v36; engines and automobiles move to 67 and 68, world v123 and envelope v37. The branch's own earlier saves are refused.
+- Main's import rule (an off-world body imports only what it makes; home freely) now governs a mine method's inputs too.
+- On that merged tree market_viability passes every row, 16 seeds: G1 81.6, G1t50 82.7, G1b 2.9, G2 166.7, G3 99.7.
+- Digest movers against main e206ee121 (world_determinism): seedA/on 668919573288ECF2 to B8097F4085E207D2, seedB/on 34E6837762C2E237 to F38126BC78D68037, seedA/off B1515F127B2F376D to F9DFDC1868E91AED. The wider arrays and the new works move them; nothing pins them.
+- Red on main and here alike, row for row: econ_harness, nation_tech_harness, recipe_margin, chain_depth, base_harness R1b, save_continuity K2, building_recipe_rows.lua (6 rows).
+- Rivals may now step a mine back to Hand (Ben, 2026-12-17, NR-1434: "Yes, with a margin"). Judged on the month just run, beaten by 15% of the stack's net, then the whole stack rests for the cooldown.
+- Cold review of that found three faults, all fixed: inputs off a shelf the draw emptied were priced as imports, only one mine of a stack rested, and the margin was one mine's. The first also skewed the card's profit. Each has a test that fails with the fix removed.
+- Census with it, 20 years: seed 0 took 76 steps forward and 41 back, 10 within a year of the last, and ends with 46 of 1,191 sites mechanised, all fully fed. Seed 28 ends with 9 of 400.
+- Rival census after the free step, 20 years: seed 0 has 116 of 1,221 sites mechanised in 14 of 25 nations; seed 28 has 16 of 442 in 3 of 12, its fill down to 0.69. No Engine Works on either.
+
+---
+
+## 2026-12-15 — Mines run methods that burn engines and fuel
+
+**Runtime:** one long day; Full (a side session on claude/extraction-methods-b67cf9, unmerged).
+
+- BL-1867 (engines and extraction methods) built: engines and automobiles with a works each, the Tooled and Mechanised methods, the gate at Offshore Drilling, the rival step, the card. World save v122, envelope v36.
+- The first input figures (0.002 engines, 0.01 fuel) lost money on coal and iron. Halved and more, by a rule: fed only by imports the step costs half of what it adds on coal.
+- Over 20 years on two seeds 17 to 129 sites mechanise, in 4 to 10 nations. Nobody builds an Engine Works; every engine is imported.
+- Cold review found eight defects. Two mattered most: the build door took a method on any building, and rivals stepped without pricing the haul. A recheck then showed the shared-shelf test never ran the fix; it was rebuilt and proven by switching the fix off.
+- A harness that reads scripts/*.lua afresh for each world reported two unequal runs because the recipes were edited under it. Do not edit scripts while one runs.
+- A smaller Engine Works batch was tried at three sizes and not shipped: a quarter and a tenth still drew no builder, a twentieth halved the mines that mechanise. The glut forecast sets seven months of output against one month of demand.
+- Calls NR-1416 to NR-1420. Open: Ben's live click on the card, and the merge.
+
+---
+
 ## 2026-12-13 — The era goods: computers to antimatter, in five waves
 
 **Runtime:** long, two days; Full (a side session in its own worktree, one commit per wave).

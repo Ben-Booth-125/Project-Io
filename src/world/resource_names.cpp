@@ -104,6 +104,9 @@ const std::unordered_map<std::string, resource_type>& name_table()
         { "antimatter",          resource_type::antimatter },
         // BL-1920 - rockets (Ben, 2026-12-15).
         { "rockets",             resource_type::rockets },
+        // BL-1867 — engines and automobiles (Ben, 2026-12-11).
+        { "engines",             resource_type::engines },
+        { "automobiles",         resource_type::automobiles },
     };
     return table;
 }

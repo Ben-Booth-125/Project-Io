@@ -310,6 +310,33 @@ void recipe_registry::load_from_lua(lua_state& lua)
                     throw std::runtime_error("recipe_registry: retired recipe '" + r.name
                                              + "' must author no inputs and no outputs");
 
+        // BL-1867: an extraction method. Refused, never coerced: it names no outputs, its
+        // multiplier is finite and at least the root's 1, the root draws nothing at 1, and
+        // an upgrade both draws a good and yields more.
+        r.extraction = entry->get_or("extraction", false);
+        read_checked(*entry, "output_multiplier", r.output_multiplier, 1.0, 100.0,
+                     "recipe '" + r.name + "'");
+        if (!r.extraction && r.output_multiplier != 1.0f)
+            throw std::runtime_error("recipe_registry: recipe '" + r.name
+                                     + "' authors output_multiplier but is no extraction method");
+        if (r.extraction)
+        {
+            bool draws = false;
+            for (std::size_t k = 0; k < resource_count; ++k)
+            {
+                if (r.outputs[k] != 0.0f)
+                    throw std::runtime_error("recipe_registry: extraction method '" + r.name
+                                             + "' must author no outputs");
+                draws = draws || r.inputs[k] > 0.0f;
+            }
+            const bool root = r.upgrade_of.empty();
+            if (r.retired || !r.variant_of.empty() || root == draws
+                || root != (r.output_multiplier == 1.0f))
+                throw std::runtime_error("recipe_registry: extraction method '" + r.name
+                                         + "' must be a root that draws nothing at x1, or an"
+                                           " upgrade that draws a good and yields more");
+        }
+
         m_recipes.push_back(std::move(r));
     }
 
@@ -331,6 +358,9 @@ void recipe_registry::load_from_lua(lua_state& lua)
             if (r.retired)
                 continue;
             const auto [it, fresh] = product_of.emplace(r.group, i);
+            if (!fresh && m_recipes[it->second].extraction != r.extraction) // BL-1867
+                throw std::runtime_error("recipe_registry: building '" + r.group
+                                         + "' mixes extraction methods and processing recipes");
             if (!fresh && primary_output_resource(m_recipes[it->second]) != primary_output_resource(r))
                 throw std::runtime_error("recipe_registry: building '" + r.group + "' makes two products ('"
                                          + m_recipes[it->second].name + "' and '" + r.name

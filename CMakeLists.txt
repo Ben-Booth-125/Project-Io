@@ -882,6 +882,23 @@ target_link_libraries(recipe_switch_harness PRIVATE io_world_obj lua54)
 target_compile_features(recipe_switch_harness PRIVATE cxx_std_20)
 target_compile_options(recipe_switch_harness PRIVATE ${IO_WARNING_FLAGS})
 
+# extraction_methods (BL-1867) — live-Lua: its rows run the SHIPPED extraction recipes,
+# prices and tree on a one-market fixture, then open the shipped world.
+add_executable(extraction_methods
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools/verify/extraction_methods.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/world/recipe_registry.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/world/world_gen_config.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/world/works_registry.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/scripting/lua_state.cpp"
+)
+target_include_directories(extraction_methods PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${sol2_src_SOURCE_DIR}/include"
+)
+target_link_libraries(extraction_methods PRIVATE io_world_obj lua54)
+target_compile_features(extraction_methods PRIVATE cxx_std_20)
+target_compile_options(extraction_methods PRIVATE ${IO_WARNING_FLAGS})
+
 # chain_depth (BL-428) — the growth-spine metric. Live-Lua for its D6 rows, which
 # ask what the SHIPPED recipe graph's depth actually is; D1-D5 are hand-built
 # fixtures, because those ask whether the metric computes what it claims and must
@@ -1608,6 +1625,7 @@ set(IO_TEST_SCRIPT_ROOTED_HARNESSES
     pregame_balance_harness
     persona_counsel_harness
     recipe_switch_harness
+    extraction_methods # BL-1867
     # ADDED 2026-08-17 (BL-442 step 2). Both load scripts/*.lua by relative path
     # and both say so in their own headers — price_band_harness's README entry
     # reads "Run it from the repo root", tier_margin's CMake block says it loads

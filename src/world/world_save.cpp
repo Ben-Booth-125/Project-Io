@@ -3544,6 +3544,12 @@ void write_world_snapshot_pre_late_chain(const world& w, std::ostream& out)
     write_world_snapshot_at(w, out, k_world_save_version_pre_late_chain);
 }
 
+void write_world_snapshot_pre_engines(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1867): the v122 stream shape - arrays 67 wide, nothing else.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_engines);
+}
+
 void write_world_snapshot_pre_antimatter(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1894): the v115 stream shape - arrays 65 wide, nothing else.
@@ -3624,6 +3630,14 @@ std::size_t world_save_held_research_section_bytes(const world& w)
             n += 2 * (it->second.queue.size() + it->second.es_queue.size());
     }
     return n;
+}
+
+std::size_t world_save_engines_bytes(const world& w)
+{
+    std::ostringstream wide(std::ios::binary), narrow(std::ios::binary);
+    write_world_snapshot(w, wide);
+    write_world_snapshot_pre_engines(w, narrow);
+    return wide.str().size() - narrow.str().size();
 }
 
 void write_world_snapshot_pre_rockets(const world& w, std::ostream& out)
@@ -4533,7 +4547,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // held by the rival layer. NR-1412: v120 the held seats' research queues.
     // BL-1885: v121 the qualification score.
     // BL-1920: v122 the rockets, and widens the arrays (world_save_rocket_width_bytes).
-    static_assert(world_save_version == k_world_save_version_rockets
+    // BL-1867: v123 widens the arrays (engines, automobiles), no section.
+    static_assert(world_save_version == k_world_save_version_engines
+                      && k_world_save_version_engines == k_world_save_version_rockets + 1
                       && k_world_save_version_rockets == k_world_save_version_qualification_score + 1
                       && k_world_save_version_qualification_score == k_world_save_version_held_research + 1
                       && k_world_save_version_held_research == k_world_save_version_rival_held + 1
@@ -4671,6 +4687,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
             && version != k_world_save_version_pre_qualification_score // BL-1885: v120, every score unseeded
             && version != k_world_save_version_pre_era_goods // BL-1891: v112, arrays 56 wide
+            && version != k_world_save_version_pre_engines // BL-1867: v122, arrays 67 wide
             && version != k_world_save_version_pre_antimatter // BL-1894: v115, arrays 65 wide
             && version != k_world_save_version_pre_late_chain // BL-1893: v114, arrays 59 wide
             && version != k_world_save_version_pre_intelligence // BL-1892: v113, arrays 58 wide

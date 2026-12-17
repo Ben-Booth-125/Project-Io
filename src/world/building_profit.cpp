@@ -108,8 +108,18 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
 
     if (b.type == building_type::extraction_site)
     {
-        // Extraction sells its whole output; no inputs.
+        // Extraction sells its whole output. Its method's inputs (PRODUCTION.md § Extraction
+        // methods) are billed as drawn, at the posted price or the import's.
         out.revenue = br->output_quantity * price(br->target_resource);
+        if (const recipe* m = reg.extraction_method(b.recipe); m != nullptr && br->method_units > 0.0f)
+        {
+            out.method_units = br->method_units;
+            out.input_cost += br->method_bill; // what the tick drew them at
+            for (std::size_t ri = 0; ri < resource_count && !(br->method_bill > 0.0f); ++ri) // a loaded report
+                if (m->inputs[ri] > 0.0f)
+                    out.input_cost += m->inputs[ri] * br->method_units
+                                    * (mkt != nullptr ? method_input_unit_cost(w, reg, *mkt, ri) : 0.0f);
+        }
     }
     else if (b.type == building_type::processing_facility)
     {
@@ -423,6 +433,15 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
         // its own rank. Members are priced through `extraction_nominal`, the same
         // figure run_extraction draws, at the contention 1.0 this estimator assumes
         // throughout — re-deriving it here is how the two drift apart.
+        // PRODUCTION.md § Extraction methods (BL-1867): the site's method - its own, or for a
+        // candidate the one it would join (@p recipe_id, else its stack's) - at the fill the
+        // shelf could supply now. A method is the whole stack's, so its members dig at it too.
+        std::uint16_t method_id = existing != nullptr && reg.extraction_method(recipe_id) == nullptr
+                                      ? existing->recipe : recipe_id;
+        if (existing == nullptr && reg.extraction_method(method_id) == nullptr)
+            method_id = extraction_stack_method(w, reg, members);
+        const recipe* method = reg.extraction_method(method_id);
+
         float combined = nominal;
         for (std::size_t k = 0; k < members.size(); ++k)
         {
@@ -451,6 +470,24 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
         // The estimate is per-tile because the reserve is per-tile. This is the one
         // place the "a building that does not exist has extracted nothing" reasoning
         // does not hold.
+        const auto taper_at = [&](float draw) {
+            const float band = deposit_taper_ticks * draw;
+            const float t = band > 0.0f ? std::clamp(tc.resource_remaining[ri] / band, 0.0f, 1.0f) : 0.0f;
+            return t < deposit_min_taper ? 0.0f : t;
+        };
+        float m_scalar = 1.0f;
+        if (method != nullptr && nominal > 0.0f)
+        {
+            // Needs read the taper at the method's full rate, as the tick's Pass 4d does.
+            // The whole stack draws on the shelf, so the shelf is sized against all of it.
+            const float t    = well ? 1.0f : taper_at(combined * method->output_multiplier);
+            const float root = nominal * t;
+            const float fill = root > 0.0f ? extraction_method_shelf_fill(w, reg, *mkt, *method, combined * t) : 0.0f;
+            m_scalar         = extraction_method_scalar(*method, fill);
+            out.method_units = root * method->output_multiplier * fill;
+            out.input_cost  += extraction_method_input_cost(w, reg, *mkt, *method, root, fill);
+            combined        *= m_scalar;
+        }
         const float taper_band = deposit_taper_ticks * combined;
         const float taper      = well ? 1.0f // BL-1198: the river keeps running
             : taper_band > 0.0f
@@ -463,7 +500,7 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
         // and sorts last — which is exactly the truth about building there.
         out.revenue = (nominal > 0.0f && taper < deposit_min_taper)
             ? 0.0f
-            : nominal * taper * price(target);
+            : nominal * m_scalar * taper * price(target);
     }
     else if (type == building_type::processing_facility)
     {

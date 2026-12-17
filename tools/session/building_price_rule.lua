@@ -39,6 +39,7 @@ local family = {
   -- BL-1893: the late Early Space chain; the Helium-3 Plant sieves bulk like a refinery
   helium_3 = "basic", superconductors = "adv", nanomaterials = "adv",
   quantum_processors = "adv", fusion_cells = "adv", antimatter = "adv",
+  engines = "adv", automobiles = "adv", -- BL-1867 (Ben, 2026-12-11)
 }
 local band = { basic = { 400, 600, 60 }, adv = { 800, 1200, 60 }, heavy = { 1500, 2500, 72 } }
 
@@ -48,7 +49,7 @@ local function key(rc) local g = primary(rc) if rc.name == "hydroponics_bay" the
 
 local by_good = {}
 for _, rc in ipairs(recipes) do
-  if rc.era ~= "ancient" and not rc.retired then
+  if rc.era ~= "ancient" and not rc.retired and not rc.extraction then
     local g = key(rc)
     by_good[g] = by_good[g] or {}
     table.insert(by_good[g], rc)

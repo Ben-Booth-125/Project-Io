@@ -245,7 +245,15 @@ bool injector_moves(const recipe_registry& reg, injector i, std::size_t r)
         // by, so the probe still reads what the pass reads - and it now answers
         // PER BAND, which is what makes R1b's derivation honest.
         case injector::population_demand:
-            return reg.population_demand_basket()[r] > 0.0f;
+        {
+            // A row gated by centre scale alone (BL-1867, rung 4) is added per centre by the
+            // same pass, with no technology in the way; a row naming a mechanic is not read.
+            float w = reg.population_demand_basket()[r];
+            for (const auto& row : reg.population_gated_baskets())
+                if (row.mechanic.empty())
+                    w += row.demand_basket[r];
+            return w > 0.0f;
+        }
         case injector::background_demand:
             return reg.background_demand_basket()[r] > 0.0f;
         // BL-647: the era-resolved endemic fold — the exact vector
@@ -401,6 +409,8 @@ const exemption k_actor_consumed[] = {
       "population centres, the BL-368 habitability tranche" },
     { resource_type::medical_supplies, injector::population_demand,
       "population centres, the BL-368 habitability tranche" },
+    { resource_type::automobiles, injector::population_demand,
+      "population centres of scale 4 and up (BL-1867, POPULATION.md rung 4)" },
     // BL-457/BL-454. Named rather than assumed, per this table's own rule:
     // ordnance is drawn per-tick, per unit, by the upkeep pass. If BL-454 is
     // ever reverted this row does not become a lie in silence — the rate it

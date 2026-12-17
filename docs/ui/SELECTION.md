@@ -577,9 +577,13 @@ the header, owner name and the `private` row, in the first column alone.
    and its list holds that method and each legal step from it — its upgrade, its variants — each
    saying what it is and what it costs the whole stack ("Upgrade to Bessemer Converter - 100 cr
    for the 2 buildings here, one way"). A building with one method, or a stack still retooling,
-   draws it closed, its hover saying why. Choosing a step is the Construction ledger's
-   Buildings-view grid's own press, so the two surfaces cannot disagree, and a refusal is said
-   beneath it. Any other building names its method as text. The workforce slider the
+   draws it closed. Every hover on it is the method itself, its goods in and out as item glyphs
+   (`TOOLTIP.md` § The method card). It is the same control the Construction ledger draws beside
+   each building (`ledgers/construction.md` § The method column), so the two surfaces cannot
+   disagree, and a refusal is said beneath it. The player's own extraction site carries the same dropdown (Ben, 2026-12-15;
+   `../economy/PRODUCTION.md` § Extraction methods). Its steps are free and go both ways, so
+   each is listed by its name alone. One research has not opened is listed locked, naming its
+   technology ("Mechanised - needs Offshore Drilling"). Its inputs join the Money column's rows. Any other building names its method as text. The workforce slider the
    card briefly carried (2026-10-13, round 2) stays retired with player workforce control.
 
 2. **The action grid retargets to the building as a slim rail** (Ben, 2026-12-08) — one column

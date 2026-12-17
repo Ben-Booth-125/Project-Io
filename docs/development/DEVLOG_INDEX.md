@@ -3,13 +3,15 @@
 > **Generated file.** Produced by `node tools/session/devlog_index.js`.
 > Edit the log entries themselves, then re-run; hand edits here are overwritten.
 
-One line per session, newest first — 254 entries across 2 volume(s).
+One line per session, newest first — 256 entries across 2 volume(s).
 Read this to find the session you want, then open only that entry. The full prose of
 the live sessions is in [`DEVLOG.md`](DEVLOG.md); older volumes are under
 [`archive/`](archive/).
 
 | Date | Session | Items | Volume |
 |---|---|---|---|
+| 2026-12-16 | [Methods change from the ledger, free at a mine](DEVLOG.md) | BL-1867 | DEVLOG.md |
+| 2026-12-15 | [Mines run methods that burn engines and fuel](DEVLOG.md) | BL-1867 | DEVLOG.md |
 | 2026-12-13 | [The era goods: computers to antimatter, in five waves](DEVLOG.md) | BL-1890 BL-1891 BL-1892 BL-1893 BL-1894 | DEVLOG.md |
 | 2026-11-12 | [Four lanes merged: site finder, one building per product, the monthly tick, missile silos](DEVLOG.md) | BL-1640 BL-1641 BL-1642 BL-1643 | DEVLOG.md |
 | 2026-11-10 | [v0.3.0 marked reached; six stale items cancelled](DEVLOG.md) | BL-1414 BL-1477 BL-1491 BL-1492 BL-1493 BL-1494 | DEVLOG.md |

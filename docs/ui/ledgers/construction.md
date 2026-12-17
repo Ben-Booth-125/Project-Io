@@ -337,6 +337,26 @@ The lens is live only while the Construction view draws (switching to Buildings 
 plain), and **closing the ledger clears the choice**, the disarm-on-close every ledger-lens pair
 takes. A row press is a door, not a toggle: it selects and frames.
 
+### The method column (Ben, 2026-12-16)
+
+*"We should improve the QOL for changing many production methods at the same time, so the user
+doesn't have to find each building … production methods appear next to each building, changeable
+from there not just in the selection element."*
+
+- **Beside each building, its method.** Inside an expanded type, a dropdown stands between the
+  building's name and its net: the Selection card's own control (`draw_method_combo`), so the two
+  cannot disagree. A building with no choice of method shows none and its name keeps the width.
+  Choosing moves the building's whole stack (`../../economy/PRODUCTION.md` § One method per stack),
+  so its stack mates' rows change with it. It does not change the selection.
+- **Above them, "All".** Where a type holds two or more such buildings, its first row sets the
+  method for the whole type at once. Its face is the method they all run, or *Mixed*. A choice steps
+  every stack that can take it and leaves the rest as they stand. A step that costs money shows the
+  sum and the count of buildings it moves before the press. The hover counts the buildings the
+  choice would move, or all of them on a method it moves none to. A building under construction
+  has no dropdown.
+- **A refusal is said under the row** it was made on, one row of a whole-type choice at most.
+- **The hover is the method card** (`../TOOLTIP.md` § The method card).
+
 ### The levers
 
 **Method** (`draw_production_method_section`) and **Workforce** (`draw_building_workforce_page`)

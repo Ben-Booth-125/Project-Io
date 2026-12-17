@@ -1239,6 +1239,15 @@ std::bitset<resource_count> goods_known_to(const world& w, const recipe_registry
     return known;
 }
 
+std::string_view recipe_unlock_node_name(std::string_view recipe)
+{
+    for (const resolved_unlock& u : tables().recipe_unlocks)
+        if (u.recipe == recipe)
+            return u.early_space ? std::string_view(io::es::nodes[u.node].name)
+                                 : std::string_view(io::dg::nodes[u.node].name);
+    return {};
+}
+
 bool recipe_unlocked(const world& w, const recipe_registry& reg, entity_id corp,
                      std::uint16_t recipe_id)
 {
