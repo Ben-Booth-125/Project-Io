@@ -10126,10 +10126,10 @@
     },
     {
      "id": "R2",
-     "text": "An upgrade built where its tier below stands trades in the oldest such building of the builder's: a third of the bill, no room taken (a full tile upgrades), the old building works until completion and then goes, its workforce dial and stock passing on; a cancel refunds and keeps it; a claimed building is not traded twice. The old building produces its days of the quarter the upgrade opens, and is taken down after that quarter's production.",
+     "text": "An upgrade built where its tier below stands trades in the oldest such building of the builder's: a third of the bill, no room taken (a full tile upgrades), the old building works until completion and then goes, its workforce dial and stock passing on; a cancel refunds and keeps it; a claimed building is not traded twice. The old building produces its days of the quarter the upgrade opens, and is taken down as the next quarter closes, before anything else that step.",
      "kind": "headless",
      "status": "complete",
-     "evidence": "extraction_methods M6 (mine, full deposit; the old mine digs its days the quarter its upgrade opens) and W2-W7 (Steel Mill to Bessemer Converter): 0 failures. Cold review: nine findings, the six real ones fixed (the old building lost its last quarter; a site in progress priced at the next order's quote; two upgrades quoting one trade-in in the queue; the finder's room check unqueued; an unowned old building never taken down; a completed site with a trade-in pending refused on load)."
+     "evidence": "extraction_methods M6 (mine, full deposit; the old mine digs its days the quarter its upgrade opens) and W2-W7 (Steel Mill to Bessemer Converter): 0 failures. Cold review: nine findings, the six real ones fixed (the old building lost its last quarter; a site in progress priced at the next order's quote; two upgrades quoting one trade-in in the queue; the finder's room check unqueued; an unowned old building never taken down; a completed site with a trade-in pending refused on load). The takedown first ran mid-step and a market_viability reader looked up the removed works and threw (seeds 0, 2, 46, 60); it now runs at the start of the next quarter's close, and the reader skips a building gone mid-tick."
     },
     {
      "id": "R3",
@@ -10164,14 +10164,14 @@
      "text": "The build list gives each method a row - variants, upgrades and deeper mines named as buildings - priced at the trade-in where one applies, its hover saying what it trades in; no method control remains on the card or the ledger.",
      "kind": "visual",
      "status": "pending",
-     "evidence": "Release app builds (BUILD_REL_EXIT 0). scripts/verify/extraction_method_card.lua: 11 pass, 0 fail (a Mechanised row on the player's own mine whose hover says it trades it in; set_recipe rejected_invalid). air_gate.lua: its three A4 control rows fail as on main (the Electrolysis row is tech-locked in the verify world). Owed: Ben's live click."
+     "evidence": "Release app builds (BUILD_REL_EXIT 0). scripts/verify/extraction_method_card.lua: 11 pass, 0 fail (a Mechanised row on the player's own mine whose hover says it trades it in; set_recipe rejected_invalid). air_gate.lua: its three A4 control rows fail as on main (the Electrolysis row is tech-locked in the verify world). Rerun on the final tree, the same. Owed: Ben's live click."
     },
     {
      "id": "R8",
      "text": "The world moves only as a method change should: the 16-seed market_viability gate against the pre-change reading.",
      "kind": "headless",
-     "status": "pending",
-     "evidence": "Owed."
+     "status": "complete",
+     "evidence": "market_viability, 16 seeds against main's BL-1867 reading: pooled G1, G1b and G3 pass, and G2 passes on every seed. G1b 2.6 (47/1781). Pooled G1 81.1 (1445/1781) against main 81.6 (1445/1770); G3 92.1 (9001/9777) against 99.8, target 70. By main's seed pairs G1 barely moves: 0+17 78.2->77.4, 46+27 86.8->86.9, 2+63 73.3->73.3, 54+60 84.3->83.0, 7+31 75.7->75.4, 3+22 77.0->77.4, 29+13 89.1->87.9, 92+64 84.5->84.7. G3 falls, most likely as traded-in buildings leave the handoff cohort (not proven): 116-717 upgrades traded a building in per seed on the last four. world_determinism ALL PASS, digests unchanged (B8097F4085E207D2, F38126BC78D68037, F9DFDC1868E91AED)."
     }
    ]
   }

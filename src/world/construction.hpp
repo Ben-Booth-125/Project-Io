@@ -51,9 +51,10 @@ entity_id complete_centre_works(world& w, entity_id building);
 void complete_trade_in(world& w, entity_id building);
 
 /// Every completed upgrade still holding the building it trades in completes the trade,
-/// in ascending id. The economy step calls it after the quarter's production, so the old
-/// building produces the days before its upgrade opened (its share is set at the quarter's
-/// close). Returns how many completed.
+/// in ascending id - save one that opened in the quarter now running (`completion_day` set),
+/// whose old building still produces that quarter. The economy step calls it first thing at
+/// the quarter's close, so the old building produced the days before its upgrade opened (its
+/// share is set at that close) and nothing after. Returns how many completed.
 int complete_pending_trade_ins(world& w);
 
 /// Take down every COMPLETE Centre Works (BL-1776). Called by the economy step after

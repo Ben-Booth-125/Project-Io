@@ -403,6 +403,9 @@ void run_rules(recipe_registry& reg, const world_gen_config& cfg)
             if (w.buildings.count(made) != 0 && w.buildings.at(made).ticks_remaining > 0)
                 check(w.buildings.count(d.site) != 0, "M6 month " + std::to_string(months) + ": the hand-dug mine still stands");
         }
+        // The old mine goes as the next quarter opens, having dug its days of this one.
+        check(w.buildings.count(d.site) != 0, "M6 the quarter it opens, the hand-dug mine still stands");
+        (void)run_economy_step(w, reg);
         int mines = 0;
         for (const auto& [id, b] : w.buildings) { (void)id; mines += b.type == building_type::extraction_site; }
         check(dug_meanwhile, "M6 the hand-dug mine digs while the new one is built");

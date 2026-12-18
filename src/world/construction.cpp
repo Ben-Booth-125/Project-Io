@@ -1015,8 +1015,8 @@ int complete_pending_trade_ins(world& w)
 {
     std::vector<entity_id> done; // ascending id, never the map's own order
     for (const auto& [bid, b] : w.buildings)
-        if (b.replaces != null_entity && b.ticks_remaining <= 0)
-            done.push_back(bid);
+        if (b.replaces != null_entity && b.ticks_remaining <= 0 && b.completion_day == 0)
+            done.push_back(bid); // completion_day set: it opened this quarter, not yet produced
     std::sort(done.begin(), done.end());
     for (const entity_id bid : done)
         complete_trade_in(w, bid);

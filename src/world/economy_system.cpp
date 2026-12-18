@@ -2072,6 +2072,12 @@ void close_construction_quarter(world& w, const recipe_registry& reg,
                                 std::vector<rocket_loss>* rocket_losses)
 {
     const int q = k_construction_quarter_days;
+    // BL-1931 (PRODUCTION.md § Upgrades are buildings): an upgrade that opened in an earlier
+    // quarter takes down the building it traded in, first thing, so the old one produced its
+    // days of that quarter and nothing after. Here rather than mid-step, so nothing this step
+    // reads names a building it removes. (One that opens in this quarter, below, keeps its old
+    // building through this step's production.)
+    complete_pending_trade_ins(w);
     // BL-1445: the quarter's days are construction's AND the military's, walked one
     // day at a time (`advance_quarter_to`), so a headless driver that steps quarters
     // walks the very sequence the app's day loop does. Day d is stamped (for the
@@ -2081,7 +2087,7 @@ void close_construction_quarter(world& w, const recipe_registry& reg,
     advance_quarter_to(w, reg, q, military_quarter_day_base(w.current_econ_tick), dispatches, rocket_losses);
     // BL-1931 (PRODUCTION.md § Upgrades are buildings): a building an upgrade trades in
     // works until the upgrade completes, so it produces the days before that one; it is
-    // taken down after this quarter's production (complete_pending_trade_ins).
+    // taken down as the next quarter closes (complete_pending_trade_ins, above).
     std::vector<std::pair<entity_id, int>> traded_shares;
     for (const auto& [bid, b] : w.buildings)
         if (b.replaces != null_entity && b.ticks_remaining <= 0)
@@ -4413,12 +4419,6 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
         }
     }
     phase_stamp(8); // reflex_agency (BL-079)
-
-    // BL-1931 (PRODUCTION.md § Upgrades are buildings): an upgrade that completed in the
-    // quarter just produced takes down the building it trades in, now that the old one
-    // has produced its days; its workforce dial and stock pass on. Before the rivals
-    // decide, so they see the tile as it stands.
-    complete_pending_trade_ins(w);
 
     // BL-202: strategic tier — the scored utility layer. Runs AFTER the BL-079
     // reflex tier (tier 0, unchanged above): due non-player corps evaluate a

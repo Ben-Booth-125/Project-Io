@@ -10,7 +10,8 @@ no building changes its method. Requirements: building-tiers. Answers NR-1435.
 - [x] Rivals build the upgrade (AI_OPPONENT.md § 11); the method dial retired.
 - [x] Build-list rows per method and per mine method; the method dropdowns and grid removed.
 - [x] Harnesses: extraction_methods (M6, M7, M12, W), recipe_switch_harness (T), corp_ai R8 and R9, save_roundtrip QF.
-- [ ] Cold review; the 16-seed gate; the visual run; Ben's live click.
+- [x] Cold review; the 16-seed gate; the visual run.
+- [ ] Ben's live click on the build list's method and upgrade rows.
 
 ## BL-1867 (engines and extraction methods) — opened 2026-12-15
 
