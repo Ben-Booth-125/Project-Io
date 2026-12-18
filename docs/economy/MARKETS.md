@@ -84,8 +84,12 @@ a government stockpile."* It is the one stock any owner holds; every other good 
   off a shelf** (`../military/MILITARY.md` § Carried supplies): a unit's monthly supply (food,
   ammunition, equipment, fuel), a wounded unit's refit, a new unit's hire, and the campaign gate on
   which units a nation may field.
-- **No transfer.** An SHQ serves its own market's catchment. Stock never moves between SHQs, and a
-  unit draws on the SHQ of the market its tile clears against.
+- **No transfer, but a unit reaches (Ben, 2026-12-18).** Stock never moves from one SHQ to another.
+  A unit takes each good from **the nearest of its own nation's SHQs holding that good**, wherever
+  it stands, so an army abroad is fed from home. Ben: *"Each army should take supplies from the
+  nearest SHQ with that good."* Nearest is by the haul the unit pays, from the SHQ's market centre
+  over its nation's network to the unit (`LOGISTICS.md` § A unit pays its haul from the nearest
+  road). Each good is chosen apart: rations may come from one SHQ and fuel from another.
 - **Capture destroys it.** When the centre passes to another nation, the stockpile is destroyed.
   The new holder's SHQ there opens empty.
 - **No holding cost.** Stock held does not wear, spoil or charge upkeep.

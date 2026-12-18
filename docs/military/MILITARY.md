@@ -266,8 +266,10 @@ the nation. Each stock's **bought share** is the share of its goods the shelf so
 **A unit draws from its SHQ, never the shelf (Ben, 2026-12-18; `../economy/MARKETS.md` § The one held
 stock).** This overturns the shelf purchase above: a unit's monthly supply comes off the
 stockpile of the Strategic Headquarters of the market its tile clears against, which bought it in
-advance. The **bought share** becomes the share that stockpile held. A unit standing where no SHQ of
-its own nation serves draws nothing. Every tile of
+advance. **Each good comes from the nearest of the nation's own SHQs holding it (Ben, 2026-12-18)**,
+by the haul the unit pays, wherever the unit stands; an army abroad is fed from home. The **bought
+share** becomes the share those stockpiles held. A unit whose nation holds the good at no SHQ
+draws none of it. Every tile of
 the home body belongs to a market (MARKETS.md § Market centres and seeding), so a unit there always has a shelf; an
 off-world body has none until its first building completes, and a unit standing there buys nothing. **A stock refills
 at the lower of its road share and its bought share** (Ben, 2026-11-19): a road that reaches the
