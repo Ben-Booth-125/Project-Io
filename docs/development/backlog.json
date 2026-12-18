@@ -2246,6 +2246,54 @@
    ],
    "title": "Rivals weigh a month of new output against a month of demand, with a brake on building past inputs and power",
    "design": "Ben, 2026-12-16: 'Yes, save it' - the month-for-month forecast saved as its own item; no design below is ruled. TODAY: forecast_glut_multiplier (AI_OPPONENT.md, Predictive spending) sets a candidate's output over its whole build plus one clearing month (seven months for a works) against ONE month of demand, so a good with a thin market is refused; no nation builds an Engine Works (NR-1417). TESTED in a side copy, not shipped (readings in NR-1417 and NR-1419): counting one month of output gets works built, but nations overbuild. G1t50 on the four quick seeds: 0 92.9->88.9, 12 84.9->91.0, 28 89.3->69.7 (FAILS 80.1; 11 plants unsupplied from 1, 4 short of power, 6 closed from 2), 46 87.7->83.4. Income over play ticks 26-50 up 34% to 72% on three seeds, down 2% on seed 28; one seed 0 opening major goes from 0 to 14 red ticks of 20. THE WORK: (1) one month of output against one month of demand; (2) a brake on building past what inputs and power can carry, its shape still to be designed - an in-world cause, not a handicap inside the agent; (3) a quarter-size Engine Works (batch 0.25, same engine price), since a full works makes 2.7 engines a month against a largest bid near 1.2, and something that stops works once the market is served (tested works made about 1.6 times the engines wanted); (4) NR-1419 option B: a mine's short shelf tops up by import, which kept mines 98% to 100% fed against 76% and 96% without it. NEEDS BEN: the brake's design, and the taper row of corp_ai_predictive_harness R3, whose fixture assumes the build-time sum. DONE WHEN: nations build Engine Works without piling up stock, the full 16-seed market_viability gate passes with no seed below target, opening_parity shows no major newly in the red, and the digest movers are listed. Moves every world; changes a scorer reading inside the existing grant, adds no new agency."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-18",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (trace asked for by Ben, 2026-12-18)",
+   "requires": [],
+   "category": "World generation",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1932",
+   "short_name": "WALK_LAYS_FARMS",
+   "authority_doc": "docs/generation/CORPORATION_GENERATION.md",
+   "files": [
+    "src/world/corporation_generation.cpp",
+    "tools/verify/ration_supply_census.cpp",
+    "tools/verify/opening_army_census.cpp"
+   ],
+   "title": "The charter walk lays farms when food is short",
+   "design": "FOUND by tracing why minors' markets have no rations (Ben, 2026-12-18: \"Yes, trace it\"). On seeds 0, 12, 28 and 46 the budget walk charters NO farm though raw produce is wanted at 2 to 4.5 times what is made: the produce gap is refused chain_infeasible 1,226 times. CAUSE: best_recipe_for_gaps finds the Hydroponics Bay recipe, which also makes agricultural_produce, so the walk sets go_processing, gap_firm_digs returns false, and the bay's water and steel are not within reach. The produce ladder (a Farm, else a Fishing Wharf) is never asked, against CORPORATION_GENERATION.md § Pass 6, \"A water-gap or produce-gap charter digs its good\". Food processors then find no spare produce and are refused too. The 123 minors open with 4 farms and 6 ration plants between them. FIX: a produce gap is an extraction charter. THE SECOND HALF IS NR-1451, Ben's call. TRIALLED in a side copy, not shipped (base -> farms only -> farms and NR-1451 option A): ration output in the 89 markets with no major capital 53 -> 233 -> 577 a month; share of household want met there 50% -> 62% -> 72%; nations opening with no army 85 -> 70 -> 61 of 140; minors' men alive at month 60 2,118 -> 10,739 -> 51,359. NOT RUN: market_viability, opening_parity, player_seed_sweep. It moves every generated world, so it needs them and a re-bless. The legacy roster path (generate_background_firms) has the same selection and needs the same look."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-18",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (trace asked for by Ben, 2026-12-18)",
+   "requires": [],
+   "category": "World generation",
+   "priority": "B",
+   "difficulty": 3,
+   "id": "BL-1933",
+   "short_name": "HARNESS_REPAIR_LINE",
+   "authority_doc": "docs/generation/CORPORATION_GENERATION.md",
+   "files": [
+    "tools/verify/harness_params.hpp",
+    "src/world/opening_kit.cpp",
+    "src/world/finish_campaign_world.cpp"
+   ],
+   "title": "The harness world lays the repair line the app lays",
+   "design": "finish_campaign_world.cpp lays every nation's repair line (mine_repair_line, Ben 2026-11-27) after the opening kit; the harness mirror in tools/verify/harness_params.hpp (build_app_start_world) never calls it. So market_viability, opening_parity and every census on that builder read a world with fewer timber and stone sites than the one played. FIX: call it at the same point, or fold the mirror into finish_campaign_world so the two cannot drift. Moves gate readings; measure before and after."
   }
  ]
 }

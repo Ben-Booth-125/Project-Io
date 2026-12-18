@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*267 entries — 112 open, 155 resolved.*
+*268 entries — 113 open, 155 resolved.*
 
 ---
 
@@ -1289,7 +1289,7 @@ Two rulings meet. 2026-11-09: a minor with no income keeps a 20-man token garris
 - A) Keep as built: a nation that can feed nobody opens with nobody.
 - B) Keep the unfed token: `nation_garrison_params::token_needs_food = false`.
 
-> **Recommendation:** A. The token starves within the year anyway, so it only delays the same map. B if an undefended neighbour on day one reads badly.
+> **Recommendation:** A. The token starves within the year anyway, so it only delays the same map. BL-1932 (WALK_LAYS_FARMS) is the better lever: it cuts the armless openings to 61 in trial. B if an undefended neighbour on day one reads badly.
 
 *Files: `src/world/nation_generation.hpp`, `src/world/nation_generation.cpp`, `docs/military/MILITARY.md`*
 
@@ -1320,6 +1320,20 @@ A rival's hiring (`score_nation_force`) reads income and surplus, never whether 
 > **Recommendation:** B, as its own item.
 
 *Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
+
+### NR-1451 — The walk spends half its charters on stone and timber and gets neither
+*question · raised 2026-12-18 · from BL-1932 (WALK_LAYS_FARMS) trace, 2026-12-18*
+
+CORPORATION_GENERATION.md § Pass 6 says a charter for any raw but water and produce digs the richest deposit in reach. Since 2026-11-27 a site mines its target alone. So a charter bought for stone digs iron or fibre, stone stays short, and the walk buys it again. On seeds 0, 12, 28 and 46, 176 of 348 firm charters were for stone or timber; they laid 3 stone or timber sites for them, and mostly iron ore and fibre instead.
+
+**Why it matters.** Minors open on iron mines nobody buys from. Trialled with the farm fix: minors' men alive at month 60 10,739 without this, 51,359 with it (2,118 today).
+
+- A) Every raw charter digs the good it was bought for.
+- B) Keep the richest-deposit rule, and stop counting stone and timber as short once the repair line lays them.
+
+> **Recommendation:** A. The old rule rested on a site yielding every deposit on its tile, which ended on 2026-11-27.
+
+*Files: `src/world/corporation_generation.cpp`, `docs/generation/CORPORATION_GENERATION.md`*
 
 ---
 

@@ -4523,7 +4523,7 @@
     "A) Keep as built: a nation that can feed nobody opens with nobody.",
     "B) Keep the unfed token: `nation_garrison_params::token_needs_food = false`."
    ],
-   "recommendation": "A. The token starves within the year anyway, so it only delays the same map. B if an undefended neighbour on day one reads badly.",
+   "recommendation": "A. The token starves within the year anyway, so it only delays the same map. BL-1932 (WALK_LAYS_FARMS) is the better lever: it cuts the armless openings to 61 in trial. B if an undefended neighbour on day one reads badly.",
    "files": [
     "src/world/nation_generation.hpp",
     "src/world/nation_generation.cpp",
@@ -4569,6 +4569,26 @@
    "files": [
     "src/world/corp_ai.cpp",
     "docs/ai/AI_OPPONENT.md"
+   ],
+   "resolution": null
+  },
+  {
+   "id": "NR-1451",
+   "title": "The walk spends half its charters on stone and timber and gets neither",
+   "raised": "2026-12-18",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1932 (WALK_LAYS_FARMS) trace, 2026-12-18",
+   "what": "CORPORATION_GENERATION.md § Pass 6 says a charter for any raw but water and produce digs the richest deposit in reach. Since 2026-11-27 a site mines its target alone. So a charter bought for stone digs iron or fibre, stone stays short, and the walk buys it again. On seeds 0, 12, 28 and 46, 176 of 348 firm charters were for stone or timber; they laid 3 stone or timber sites for them, and mostly iron ore and fibre instead.",
+   "why_it_matters": "Minors open on iron mines nobody buys from. Trialled with the farm fix: minors' men alive at month 60 10,739 without this, 51,359 with it (2,118 today).",
+   "options": [
+    "A) Every raw charter digs the good it was bought for.",
+    "B) Keep the richest-deposit rule, and stop counting stone and timber as short once the repair line lays them."
+   ],
+   "recommendation": "A. The old rule rested on a site yielding every deposit on its tile, which ended on 2026-11-27.",
+   "files": [
+    "src/world/corporation_generation.cpp",
+    "docs/generation/CORPORATION_GENERATION.md"
    ],
    "resolution": null
   }
