@@ -1152,7 +1152,20 @@ inline constexpr uint32_t k_world_save_version_pre_qualification_score = k_world
 /// which is what every older site stores. v122 is read too (`k_world_save_version_pre_engines`),
 /// every per-resource array 67 wide (`k_resource_count_pre_engines`), the two new goods zero and
 /// repriced from the authored table as the kit goods are.
-inline constexpr uint32_t world_save_version = 123;
+///
+/// **124 (BL-1931, PRODUCTION.md § Upgrades are buildings) - UPGRADE SITES.**
+/// A trailing section after the rockets: u32 count, then per building off the defaults its id
+/// (ascending), `replaces` and `bill_permille`, 12 bytes. The building must be a works or a
+/// mine; a replaced building still standing must be another of its type on the same tile, claimed once, and
+/// the claimant still a site; the share is 1..1000. Refused whole otherwise. v123 is read too
+/// (`k_world_save_version_pre_upgrade_sites`): its strict prefix, every building at the defaults.
+inline constexpr uint32_t world_save_version = 124;
+
+/// BL-1931: the first version carrying upgrade sites (see above).
+inline constexpr uint32_t k_world_save_version_upgrade_sites = 124;
+
+/// BL-1931: v123, the v124 layout without the section.
+inline constexpr uint32_t k_world_save_version_pre_upgrade_sites = k_world_save_version_upgrade_sites - 1;
 
 /// BL-1867: the first version whose per-resource arrays are 69 wide.
 inline constexpr uint32_t k_world_save_version_engines = 123;
@@ -1666,6 +1679,8 @@ inline constexpr bool world_stream_has_seats(uint32_t v) { return v >= k_world_s
 inline constexpr bool world_stream_has_seat_views(uint32_t v) { return v >= k_world_save_version_seat_views && !world_stream_is_space_line(v); }
 /// BL-1880: the rival-held seats section.
 inline constexpr bool world_stream_has_rival_held(uint32_t v) { return v >= k_world_save_version_rival_held && !world_stream_is_space_line(v); }
+/// BL-1931: the upgrade sites section.
+inline constexpr bool world_stream_has_upgrade_sites(uint32_t v) { return v >= k_world_save_version_upgrade_sites && !world_stream_is_space_line(v); }
 /// BL-1920: the rockets section.
 inline constexpr bool world_stream_has_rockets(uint32_t v) { return v >= k_world_save_version_rockets && !world_stream_is_space_line(v); }
 /// NR-1412: the held seats' research queues section.
@@ -2105,6 +2120,12 @@ std::size_t world_save_held_research_section_bytes(const world& w);
 
 /// BL-1920, VERIFICATION ONLY: the v121 stream shape - arrays 66 wide, no rockets section.
 void write_world_snapshot_pre_rockets(const world& w, std::ostream& out);
+
+/// BL-1931, VERIFICATION ONLY: the v123 stream shape - no upgrade sites.
+void write_world_snapshot_pre_upgrade_sites(const world& w, std::ostream& out);
+
+/// BL-1931: the v124 trailing section's bytes.
+std::size_t world_save_upgrade_sites_section_bytes(const world& w);
 
 /// BL-1920: the v122 trailing section's bytes.
 std::size_t world_save_rockets_section_bytes(const world& w);

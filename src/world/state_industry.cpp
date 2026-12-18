@@ -412,7 +412,7 @@ state_handover_report hand_over_state_industry(world& w, const recipe_registry& 
                         // the stack's method, so that is the method priced and
                         // recorded - the founding is what actually stands.
                         std::uint16_t seated = rid;
-                        if (const std::uint16_t sm = product_stack_method(w, reg, tile, rc.group);
+                        if (const std::uint16_t sm = product_stack_method(w, reg, tile, rid);
                             sm != no_recipe)
                             seated = sm;
                         const recipe& seated_rc = reg.get_recipe(seated) != nullptr ? *reg.get_recipe(seated) : rc;
@@ -824,7 +824,7 @@ float state_building_cost_bound(const world& w, const recipe_registry& reg,
         {
             const float share = static_cast<float>(b.build_arrears_milli)
                               / (1000.0f * static_cast<float>(k_construction_quarter_days));
-            const auto& row = reg.resource_build_cost_for(b.type, b.target_resource, b.recipe);
+            const auto row = reg.site_build_cost(b);
             std::array<float, resource_count> need{};
             for (std::size_t r = 0; r < resource_count; ++r)
                 need[r] = row[r] / duration * share;

@@ -238,8 +238,8 @@ A DIFFERENT axis from the two-vocabulary split above: what holding a node DOES. 
 A recipe unlock names a `recipe::name` (never an id — ids are positional and an unlock must survive
 a roster reorder). The nation holds the node and builds under it: `structure_unlocked`
 and `recipe_unlocked` (`src/world/nation_tech.hpp`) ask whether the building nation holds every
-node that unlocks the thing, and `recipe_unlocked` is asked at both `construct_building` and
-`try_switch_recipe` — guarding only placement would leave a retool bypass, so both doors ask. A
+node that unlocks the thing, and `recipe_unlocked` is asked at `construct_building`: no building
+changes its method (Ben, 2026-12-17), so the build door is the one door and there is no retool to bypass it. A
 type or recipe no node unlocks is open to every nation. A
 recipe lock and a structure lock report the same `tech_locked` code on every seam — an agent cannot
 tell them apart, which is deliberate; the two stay distinct in MEANING, not in the code an agent

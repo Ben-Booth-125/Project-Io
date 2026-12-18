@@ -434,12 +434,10 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
         // figure run_extraction draws, at the contention 1.0 this estimator assumes
         // throughout — re-deriving it here is how the two drift apart.
         // PRODUCTION.md § Extraction methods (BL-1867): the site's method - its own, or for a
-        // candidate the one it would join (@p recipe_id, else its stack's) - at the fill the
-        // shelf could supply now. A method is the whole stack's, so its members dig at it too.
+        // candidate the one it is built on (@p recipe_id; none is the hand) - at the fill the
+        // shelf could supply now.
         std::uint16_t method_id = existing != nullptr && reg.extraction_method(recipe_id) == nullptr
                                       ? existing->recipe : recipe_id;
-        if (existing == nullptr && reg.extraction_method(method_id) == nullptr)
-            method_id = extraction_stack_method(w, reg, members);
         const recipe* method = reg.extraction_method(method_id);
 
         float combined = nominal;

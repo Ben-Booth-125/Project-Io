@@ -571,20 +571,13 @@ the header, owner name and the `private` row, in the first column alone.
    competitor-visibility rule) — it short-circuits rather than testing each guard against data
    it must not show.
 
-   The card holds ONE lever, the method (Ben, 2026-11-11; `../economy/PRODUCTION.md` § One
-   building per product). On the player's own processing building it is a **dropdown above the
-   status line** (Ben, 2026-12-08), in place of the method line: its face is the stack's method,
-   and its list holds that method and each legal step from it — its upgrade, its variants — each
-   saying what it is and what it costs the whole stack ("Upgrade to Bessemer Converter - 100 cr
-   for the 2 buildings here, one way"). A building with one method, or a stack still retooling,
-   draws it closed. Every hover on it is the method itself, its goods in and out as item glyphs
-   (`TOOLTIP.md` § The method card). It is the same control the Construction ledger draws beside
-   each building (`ledgers/construction.md` § The method column), so the two surfaces cannot
-   disagree, and a refusal is said beneath it. The player's own extraction site carries the same dropdown (Ben, 2026-12-15;
-   `../economy/PRODUCTION.md` § Extraction methods). Its steps are free and go both ways, so
-   each is listed by its name alone. One research has not opened is listed locked, naming its
-   technology ("Mechanised - needs Offshore Drilling"). Its inputs join the Money column's rows. Any other building names its method as text. The workforce slider the
-   card briefly carried (2026-10-13, round 2) stays retired with player workforce control.
+   The card **names** the building's method as text and holds no method control: a method is a
+   building of its own (Ben, 2026-12-17; `../economy/PRODUCTION.md` § A method is a building),
+   chosen when it is built, and a better one is a row of the build list
+   (`ledgers/construction.md` § A method is a row of its own). A deeper mine's inputs join the
+   Money column's rows. The method dropdown the card carried from 2026-12-08 is retired with the
+   switch. The workforce slider the card briefly carried (2026-10-13, round 2) stays retired with
+   player workforce control.
 
 2. **The action grid retargets to the building as a slim rail** (Ben, 2026-12-08) — one column
    of three cells, holding the three building-level actions, in place of the 2×3 grid that took

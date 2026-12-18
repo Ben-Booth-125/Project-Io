@@ -113,11 +113,94 @@ float capex_at(const world& w, const recipe_registry& reg, entity_id tile, build
 }
 } // namespace
 
+namespace
+{
+/// The live capex at the bill share a trade-in leaves (1000: no trade-in).
+float live_capex(const world& w, const recipe_registry& reg, entity_id tile, building_type type,
+                 resource_type target, std::uint16_t recipe, int bill_permille)
+{
+    const float share = static_cast<float>(bill_permille) / 1000.0f;
+    return capex_at(w, reg, tile, type, target, reg.live_build_credits(type, target, recipe) * share,
+                    recipe_registry::scaled_row(reg.resource_build_cost_for(type, target, recipe), share));
+}
+} // namespace
+
+entity_id trade_in_building(const world& w, const recipe_registry& reg, entity_id tile,
+                            building_type type, resource_type target, std::uint16_t recipe, int skip)
+{
+    if (!reg.is_upgrade_method(type, recipe))
+        return null_entity; // a first-tier building, or no method at all
+    const auto own = w.tile_to_nation.find(tile);
+    if (own == w.tile_to_nation.end())
+        return null_entity;
+    const std::vector<entity_id>* const assets = assets_of(w, own->second);
+    if (assets == nullptr)
+        return null_entity;
+    std::vector<entity_id> standing, claimed;
+    for (const auto& [bid, b] : w.buildings)
+    {
+        if (b.tile != tile || b.type != type
+            || (type == building_type::extraction_site && b.target_resource != target))
+            continue; // a mine trades in a mine of its own deposit
+        if (b.replaces != null_entity)
+            claimed.push_back(b.replaces);
+        if (b.ticks_remaining <= 0 && reg.is_upgrade_of(recipe, b.recipe)
+            && std::find(assets->begin(), assets->end(), bid) != assets->end())
+            standing.push_back(bid);
+    }
+    std::sort(standing.begin(), standing.end()); // `buildings` is unordered: the oldest goes first
+    for (const entity_id bid : standing)
+        if (std::find(claimed.begin(), claimed.end(), bid) == claimed.end() && skip-- <= 0)
+            return bid;
+    return null_entity;
+}
+
+entity_id quoted_trade_in(const world& w, const recipe_registry& reg, entity_id tile,
+                          building_type type, resource_type target, std::uint16_t recipe)
+{
+    if (!reg.is_upgrade_method(type, recipe))
+        return null_entity;
+    // Every queued order ahead that could claim one of the same buildings holds one: a
+    // Tooled and a Mechanised order over one hand-dug mine cannot both trade it in.
+    const auto competes = [&](std::uint16_t other) {
+        if (other == recipe)
+            return true;
+        if (!reg.is_upgrade_method(type, other))
+            return false;
+        for (const auto& [bid, b] : w.buildings)
+            if (b.tile == tile && b.type == type
+                && (type != building_type::extraction_site || b.target_resource == target)
+                && reg.is_upgrade_of(recipe, b.recipe) && reg.is_upgrade_of(other, b.recipe))
+                return true;
+        return false;
+    };
+    int ahead = 0;
+    for (const world::queued_build& q : w.build_queue)
+        if (q.tile == tile && q.type == type
+            && (type != building_type::extraction_site || q.target == target) && competes(q.recipe))
+            ++ahead;
+    return trade_in_building(w, reg, tile, type, target, recipe, ahead);
+}
+
 float construction_capex(const world& w, const recipe_registry& reg, entity_id tile,
                          building_type type, resource_type target, std::uint16_t recipe)
 {
-    return capex_at(w, reg, tile, type, target, reg.live_build_credits(type, target, recipe),
-                    reg.resource_build_cost_for(type, target, recipe));
+    const bool traded = quoted_trade_in(w, reg, tile, type, target, recipe) != null_entity;
+    return live_capex(w, reg, tile, type, target, recipe, traded ? reg.trade_in_bill_permille() : 1000);
+}
+
+float site_capex(const world& w, const recipe_registry& reg, const building_component& b)
+{
+    return live_capex(w, reg, b.tile, b.type, b.target_resource, b.recipe, b.bill_permille);
+}
+
+std::array<float, resource_count> quoted_build_cost(const world& w, const recipe_registry& reg,
+                                                    entity_id tile, building_type type,
+                                                    resource_type target, std::uint16_t recipe)
+{
+    const bool traded = quoted_trade_in(w, reg, tile, type, target, recipe) != null_entity;
+    return recipe_registry::scaled_row(reg.resource_build_cost_for(type, target, recipe),
+                                       traded ? static_cast<float>(reg.trade_in_bill_permille()) / 1000.0f : 1.0f);
 }
 
 float construction_founding_capex(const world& w, const recipe_registry& reg, entity_id tile,
@@ -197,9 +280,20 @@ construction_result construct_for(world& w, const recipe_registry& reg,
         return construction_result::era_locked;
 
     // An extraction method is a site's, never a works' recipe (PRODUCTION.md § Extraction
-    // methods, BL-1867): refused here, the one door, so no wire order can seat one.
+    // methods, BL-1867): refused here, the one door, so no wire order can seat one. A mine is
+    // built on its method (Ben, 2026-12-17), one this campaign's era runs; the root is stored
+    // as no method, as a site that never left it.
     if (const ::recipe* rc = reg.get_recipe(recipe); rc != nullptr && rc->extraction)
-        return construction_result::invalid_tile;
+    {
+        const std::vector<std::uint16_t> era = reg.extraction_methods();
+        if (type != building_type::extraction_site
+            || std::find(era.begin(), era.end(), recipe) == era.end())
+            return construction_result::invalid_tile;
+        if (recipe == reg.extraction_root_id())
+            recipe = no_recipe;
+    }
+    else if (type == building_type::extraction_site && recipe != no_recipe)
+        return construction_result::invalid_tile; // a works' recipe names no mine
 
     // ONE METHOD PER STACK (Ben, 2026-11-11; PRODUCTION.md § One building per product):
     // a processing building joining a stack of its product on this tile runs the
@@ -209,7 +303,7 @@ construction_result construct_for(world& w, const recipe_registry& reg,
     {
         const std::uint16_t asked = (recipe != no_recipe) ? recipe : reg.default_recipe_id_at(w, tile);
         if (const ::recipe* rc = reg.get_recipe(asked); rc != nullptr)
-            if (const std::uint16_t m = product_stack_method(w, reg, tile, rc->group); m != no_recipe)
+            if (const std::uint16_t m = product_stack_method(w, reg, tile, asked); m != no_recipe)
                 recipe = m;
     }
 
@@ -272,6 +366,15 @@ construction_result construct_for(world& w, const recipe_registry& reg,
         }
     }
 
+    // UPGRADES ARE BUILDINGS (Ben, 2026-12-17): an upgrade placed where the building below it
+    // stands trades that building in - it pays the difference, and takes its room. A
+    // founding is generation's: it stands beside what the ground already has.
+    const bool founding = funds == std::numeric_limits<float>::max();
+    const entity_id replaced = founding ? null_entity
+                             : queueing ? quoted_trade_in(w, reg, tile, type, target, recipe)
+                                        : trade_in_building(w, reg, tile, type, target, recipe);
+    const int bill_permille = replaced != null_entity ? reg.trade_in_bill_permille() : 1000;
+
     // World-level checks: coastal (Port), body-count cap (Launchpad), and the
     // BL-323 S2 logistics-reach budget. The reach field is built HERE rather than
     // inside the check, because the check takes a const world and must not trigger
@@ -285,7 +388,8 @@ construction_result construct_for(world& w, const recipe_registry& reg,
                                             // building — the type's authored gate, with a
                                             // processing recipe's own radius override.
                                             reg.placement_gate_for(type, recipe),
-                                            queueing);
+                                            queueing, /*assume_road=*/false,
+                                            /*trading_in=*/replaced != null_entity);
     if (!pr)
     {
         if (pr.reason == placement_rules::placement_reason::out_of_logistics_range)
@@ -316,7 +420,7 @@ construction_result construct_for(world& w, const recipe_registry& reg,
     // (Ben, 2026-09-23): "the whole build" is what the build will DRAW — flat cost
     // plus materials, times the site multiplier (PRODUCTION.md § Construction site
     // time). Pricing the authored cost admitted builds the corp could not finish.
-    const float total_cost = construction_capex(w, reg, tile, type, target, recipe);
+    const float total_cost = live_capex(w, reg, tile, type, target, recipe, bill_permille);
     if (funds < total_cost)
         return construction_result::insufficient_funds;
     if (queueing)
@@ -348,9 +452,11 @@ construction_result construct_for(world& w, const recipe_registry& reg,
     if (type == building_type::extraction_site)
     {
         bc.target_resource = target;
-        // ONE METHOD PER STACK (PRODUCTION.md § Extraction methods, BL-1867): a site joining
-        // a worked deposit digs as its stack does.
-        bc.recipe = extraction_stack_method(w, reg, tile, target);
+        // A mine digs by the method it was built on (Ben, 2026-12-17; PRODUCTION.md
+        // § Extraction methods), whatever its neighbours on the deposit dig by.
+        bc.recipe        = recipe;
+        bc.replaces      = replaced;
+        bc.bill_permille = bill_permille;
     }
     else if (type == building_type::processing_facility)
     {
@@ -362,6 +468,8 @@ construction_result construct_for(world& w, const recipe_registry& reg,
         // The default asks the body's air too (default_recipe_id_at), so no
         // path seeds a route the wrong_air gate above would refuse.
         bc.recipe = (recipe != no_recipe) ? recipe : reg.default_recipe_id_at(w, tile); // BL-429
+        bc.replaces      = replaced;
+        bc.bill_permille = bill_permille;
     }
 
     // CREDITS UP FRONT, MATERIALS IN ARREARS (Ben, 2026-10-25): the site pays its
@@ -370,7 +478,7 @@ construction_result construct_for(world& w, const recipe_registry& reg,
     // materials are drawn at the next economy tick. A founding site (unpriced
     // `funds`) is priced by generation and pays nothing here.
     begin_construction_on_placement(w, reg, corp, bc,
-                                    /*founding=*/funds == std::numeric_limits<float>::max());
+                                    founding);
 
     w.buildings[bld_id]  = bc;
     w.stockpiles[bld_id] = stockpile_component{};
@@ -875,12 +983,52 @@ bool recipe_mechanic_held_at_tile(const world& w, const recipe& rc, entity_id ti
     return hn != w.tile_to_nation.end() && nation_has_mechanic(w, hn->second, rc.mechanic);
 }
 
+void complete_trade_in(world& w, entity_id building)
+{
+    const auto bit = w.buildings.find(building);
+    if (bit == w.buildings.end() || bit->second.replaces == null_entity)
+        return;
+    building_component& b = bit->second;
+    const entity_id old = b.replaces;
+    b.replaces = null_entity;
+    const auto oit = w.buildings.find(old);
+    if (oit == w.buildings.end() || oit->second.tile != b.tile)
+        return; // dismantled or lost while the site was building
+    // The new building takes over what the player set on the old one, and what it held.
+    b.workforce_target   = oit->second.workforce_target;
+    b.workforce_assigned = oit->second.workforce_assigned;
+    b.workforce_auto     = oit->second.workforce_auto;
+    if (const auto from = w.stockpiles.find(old); from != w.stockpiles.end())
+    {
+        stockpile_component& to = w.stockpiles[building];
+        for (std::size_t r = 0; r < resource_count; ++r)
+            to.quantities[r] += from->second.quantities[r];
+    }
+    if (!demolish_state_building(w, owner_nation_of(w, old), old))
+    {
+        w.buildings.erase(old); // in no nation's assets: taken down all the same
+        w.stockpiles.erase(old);
+    }
+}
+
+int complete_pending_trade_ins(world& w)
+{
+    std::vector<entity_id> done; // ascending id, never the map's own order
+    for (const auto& [bid, b] : w.buildings)
+        if (b.replaces != null_entity && b.ticks_remaining <= 0)
+            done.push_back(bid);
+    std::sort(done.begin(), done.end());
+    for (const entity_id bid : done)
+        complete_trade_in(w, bid);
+    return static_cast<int>(done.size());
+}
+
 // ONE BUILDING PER PRODUCT (Ben, 2026-11-11; PRODUCTION.md § One building per
-// product). Declared beside `method_step` in recipe_registry.hpp. A product stack is
-// every processing building on one tile whose recipe names the same building
-// (`recipe::group`); walked in ascending id, never `world::buildings`' own order.
+// product). Declared beside `method_step` in recipe_registry.hpp. A stack is every
+// processing building on one tile that is the same building - one product, one tier
+// (`same_building`); walked in ascending id, never `world::buildings`' own order.
 std::vector<entity_id> product_stack_members(const world& w, const recipe_registry& reg,
-                                             entity_id tile, const std::string& group,
+                                             entity_id tile, std::uint16_t recipe,
                                              entity_id except)
 {
     std::vector<entity_id> members;
@@ -888,8 +1036,7 @@ std::vector<entity_id> product_stack_members(const world& w, const recipe_regist
     {
         if (bid == except || b.tile != tile || b.type != building_type::processing_facility)
             continue;
-        const recipe* rc = reg.get_recipe(b.recipe);
-        if (rc != nullptr && rc->group == group)
+        if (reg.same_building(b.recipe, recipe))
             members.push_back(bid);
     }
     std::sort(members.begin(), members.end());
@@ -897,9 +1044,9 @@ std::vector<entity_id> product_stack_members(const world& w, const recipe_regist
 }
 
 std::uint16_t product_stack_method(const world& w, const recipe_registry& reg,
-                                   entity_id tile, const std::string& group, entity_id except)
+                                   entity_id tile, std::uint16_t recipe, entity_id except)
 {
-    const std::vector<entity_id> members = product_stack_members(w, reg, tile, group, except);
+    const std::vector<entity_id> members = product_stack_members(w, reg, tile, recipe, except);
     return members.empty() ? no_recipe : w.buildings.at(members.front()).recipe;
 }
 
@@ -915,7 +1062,7 @@ int unify_product_stack_methods(world& w, const recipe_registry& reg)
     for (const entity_id bid : ids) // ascending: a stack's oldest member is met first
     {
         building_component& b = w.buildings.at(bid);
-        const std::uint16_t m = product_stack_method(w, reg, b.tile, reg.get_recipe(b.recipe)->group);
+        const std::uint16_t m = product_stack_method(w, reg, b.tile, b.recipe);
         if (m != no_recipe && m != b.recipe)
         {
             b.recipe              = m;
@@ -939,7 +1086,9 @@ float queued_credit(const world& w, const recipe_registry& reg, entity_id tile,
     const int   days     = construction_build_days(w, reg, tile, type, target);
     if (duration <= 0.0f || days <= 0)
         return 0.0f;
-    return reg.live_build_credits(type, target, recipe) * static_cast<float>(days)
+    const bool traded = quoted_trade_in(w, reg, tile, type, target, recipe) != null_entity;
+    const float share = traded ? static_cast<float>(reg.trade_in_bill_permille()) / 1000.0f : 1.0f;
+    return reg.live_build_credits(type, target, recipe) * share * static_cast<float>(days)
          / (duration * static_cast<float>(k_construction_quarter_days));
 }
 
@@ -955,14 +1104,6 @@ void move_escrow(world& w, entity_id nation, float amount)
     w.state_ledger[nation].construction += amount;
 }
 
-/// True when two processing recipes make the same product (the recipe's group).
-bool same_product(const recipe_registry& reg, std::uint16_t a, std::uint16_t b)
-{
-    const ::recipe* ra = reg.get_recipe(a);
-    const ::recipe* rb = reg.get_recipe(b);
-    return ra != nullptr && rb != nullptr && ra->group == rb->group;
-}
-
 } // namespace
 
 bool same_build_kind(const recipe_registry& reg,
@@ -974,7 +1115,7 @@ bool same_build_kind(const recipe_registry& reg,
     if (a_type == building_type::extraction_site)
         return a_target == b_target;
     if (a_type == building_type::processing_facility)
-        return a_recipe == b_recipe || same_product(reg, a_recipe, b_recipe);
+        return a_recipe == b_recipe || reg.same_building(a_recipe, b_recipe);
     return true;
 }
 

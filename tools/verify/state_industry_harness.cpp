@@ -565,21 +565,15 @@ void run_seed(lua_state& lua, std::uint32_t seed)
 
         bool any_law = false;
         for (const law& l : t.laws) any_law |= l.enacted;
-        // State retools this tick, priced at the switch cost (the scorer's
-        // set_recipe is the one treasury-paid verb it issues).
-        std::map<entity_id, int> retools;
-        if (t.ai_decisions.total - dec0 <= corp_decision_ring::capacity)
-            for (const corp_decision& d : t.ai_decisions.entries)
-                if (d.tick == tick && d.command.as_nation != null_entity
-                    && d.command.verb == corp_verb::set_recipe)
-                    ++retools[d.command.as_nation];
+        // No method switch is paid any more: a method is a building (Ben, 2026-12-17), its
+        // price the construction line's.
 
         bool econ_ok = true, clear_ok = true, budget_ok = true, nonneg = true;
         float sold = 0.0f, bought = 0.0f;
         for (const entity_id nid : state_nations(t))
         {
             const world::state_tick_ledger& L = t.state_ledger.at(nid);
-            const float switch_cost = static_cast<float>(retools[nid]) * reg.recipe_switch().switch_cost;
+            constexpr float switch_cost = 0.0f;
             // BL-1843 (LOGISTICS.md rule 6, "Surfaced"): the Logistic Point bill the step charged
             // - its buildings' haul and its units' supplies and recruits' - is a ledger line too.
             if (!near(T1.at(nid) - T0.at(nid), -(L.construction + switch_cost + L.haul), T0.at(nid)))

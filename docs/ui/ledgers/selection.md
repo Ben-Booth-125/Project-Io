@@ -42,7 +42,7 @@ I'd fix the lens **on selection** (not follow a sub-view), and only when the kin
 - Build front door: `placement_rules::can_place[_in_world]`, `recipe_registry::economics` (cost), `market_for_tile` (material pricing), the player nation's treasury (afford gate).
 - Terrain and Resources sections: `tile_component` habitability / hazard / `resource_deposit`, `placement_rules::k_extractable`, the body-wide top-decile reference. Buildings: `stack_capacity` summed over province member tiles through `can_place_in_world`, over `province_buildings_standing` / `province_building_ceiling`. Deposits: `resource_deposit` summed over the province's member tiles. Population: `world::population_centres` / `population_centre_tile` / `population_centre_name`, filtered to the tile's province.
 - Survey: `survey.phase`, `survey_knowledge_of`, `survey_province_counts`, `space_prospect_rate`.
-- Profitability: `estimate_building_profit(w, reg, report, id)` (needs one economy tick to have run, else "Run an economy tick to estimate."); Production method: `recipe_registry` era-allowed recipes, `try_switch_recipe`.
+- Profitability: `estimate_building_profit(w, reg, report, id)` (needs one economy tick to have run, else "Run an economy tick to estimate."); Production method: `recipe_registry::building_name` and the method card, read only (a method is a building, Ben 2026-12-17).
 - Commercial activity: `body_activity_visibility` + per-market throughput.
 - Unit: `unit_component::strength`, `count`, `type`, `owner`; Battle: `active_battle` state and `params.rounds_per_day`.
 

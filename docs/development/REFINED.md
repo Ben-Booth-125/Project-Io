@@ -1,5 +1,17 @@
 # REFINED — active worklist
 
+## BL-1931 (building tiers) — opened 2026-12-17
+
+Ben, 2026-12-17: a method is a building; an upgrade is built over the tier below at 1.5x, with a trade-in;
+no building changes its method. Requirements: building-tiers. Answers NR-1435.
+
+- [x] Tiers and the price in the registry; the trade-in site, its completion and cancel; save v124.
+- [x] set_recipe refused; the retool, its cooldown and the reflex rescue retired; stacks per method.
+- [x] Rivals build the upgrade (AI_OPPONENT.md § 11); the method dial retired.
+- [x] Build-list rows per method and per mine method; the method dropdowns and grid removed.
+- [x] Harnesses: extraction_methods (M6, M7, M12, W), recipe_switch_harness (T), corp_ai R8 and R9, save_roundtrip QF.
+- [ ] Cold review; the 16-seed gate; the visual run; Ben's live click.
+
 ## BL-1867 (engines and extraction methods) — opened 2026-12-15
 
 Ben, 2026-12-11, built 2026-12-15 on claude/extraction-methods-b67cf9: mines draw engines and fuel and dig

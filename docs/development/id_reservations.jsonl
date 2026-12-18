@@ -132,3 +132,4 @@
 {"id":"BL-1748","name":"LAND_UNIT_THOUSAND_MEN","ts":"2026-11-25T21:30:00Z","branch":"claude/combat-battle-viewer-design-565456"}
 {"id":"BL-1749","name":"SUBUNIT_BATTLES","ts":"2026-11-25T21:30:00Z","branch":"claude/combat-battle-viewer-design-565456"}
 {"id":"BL-1750","name":"BATTLE_VIEWER","ts":"2026-11-25T21:30:00Z","branch":"claude/combat-battle-viewer-design-565456"}
+{"id":"BL-1931","name":"BUILDING_TIERS","ts":"2026-12-17T23:30:00.000Z","branch":"claude/extraction-methods-b67cf9"}

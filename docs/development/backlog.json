@@ -2227,6 +2227,40 @@
    ],
    "title": "Rivals weigh a month of new output against a month of demand, with a brake on building past inputs and power",
    "design": "Ben, 2026-12-16: 'Yes, save it' - the month-for-month forecast saved as its own item; no design below is ruled. TODAY: forecast_glut_multiplier (AI_OPPONENT.md, Predictive spending) sets a candidate's output over its whole build plus one clearing month (seven months for a works) against ONE month of demand, so a good with a thin market is refused; no nation builds an Engine Works (NR-1417). TESTED in a side copy, not shipped (readings in NR-1417 and NR-1419): counting one month of output gets works built, but nations overbuild. G1t50 on the four quick seeds: 0 92.9->88.9, 12 84.9->91.0, 28 89.3->69.7 (FAILS 80.1; 11 plants unsupplied from 1, 4 short of power, 6 closed from 2), 46 87.7->83.4. Income over play ticks 26-50 up 34% to 72% on three seeds, down 2% on seed 28; one seed 0 opening major goes from 0 to 14 red ticks of 20. THE WORK: (1) one month of output against one month of demand; (2) a brake on building past what inputs and power can carry, its shape still to be designed - an in-world cause, not a handicap inside the agent; (3) a quarter-size Engine Works (batch 0.25, same engine price), since a full works makes 2.7 engines a month against a largest bid near 1.2, and something that stops works once the market is served (tested works made about 1.6 times the engines wanted); (4) NR-1419 option B: a mine's short shelf tops up by import, which kept mines 98% to 100% fed against 76% and 96% without it. NEEDS BEN: the brake's design, and the taper row of corp_ai_predictive_harness R3, whose fixture assumes the build-time sum. DONE WHEN: nations build Engine Works without piling up stock, the full 16-seed market_viability gate passes with no seed below target, opening_parity shows no major newly in the red, and the digest movers are listed. Moves every world; changes a scorer reading inside the existing grant, adds no new agency."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "sprint": 77,
+   "version_goal": "v0.5.0",
+   "written": "2026-12-17",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-17); filed by Claude",
+   "requires": [
+    "BL-1867"
+   ],
+   "category": "Economy",
+   "priority": "B",
+   "difficulty": 5,
+   "id": "BL-1931",
+   "short_name": "BUILDING_TIERS",
+   "authority_doc": "docs/economy/PRODUCTION.md",
+   "files": [
+    "src/world/recipe_registry.hpp",
+    "src/world/construction.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/corp_ai.cpp",
+    "src/world/corp_command.cpp",
+    "src/world/world_save.cpp",
+    "src/ui/selection_panel.cpp",
+    "src/ui/construction_panel.cpp",
+    "src/ui/construction_sites.cpp",
+    "tools/verify/extraction_methods.cpp",
+    "tools/verify/recipe_switch_harness.cpp"
+   ],
+   "title": "A method is a building: upgrades are built over the tier below, with a trade-in; no building changes its method",
+   "design": "Settled 2026-12-17 (Ben): PRODUCTION.md § A method is a building, § Upgrades are buildings, § Extraction methods, § No building changes its method; AI_OPPONENT.md § 11 (rivals build upgrades with the trade-in; method steps retired); GLOSSARY.md Tier. Answers NR-1435 and supersedes NR-1434. WORK: tiers and the 1.5x price in the registry; the trade-in site (replaces, its share of the bill, no room taken, completion hands over workforce and stock, cancel keeps the old building) with a save section; set_recipe refused; the retool, its cooldown and the reflex rescue retired; per-method stacks; the rival upgrade candidate; build-list rows per method and per mine method; the method dropdowns and grid removed; harnesses. Requirements: building-tiers. OWED: Ben's live click of the build list's method and upgrade rows; the 16-seed gate and the digest movers for the merge."
   }
  ]
 }

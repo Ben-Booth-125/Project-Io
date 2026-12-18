@@ -105,12 +105,12 @@ list of inputs and outputs."* Every hover on a production method is one card (`d
 the method's **name**, then **In** and **Out**, each a list of rows of item glyph (ICONS.md § 2b),
 good and figure a month. It carries no sentence about the method.
 
-- **The figures are at full supply**, for every building the choice would move, and a count beside
-  the name says how many when it is more than one. A site's deposit running thin is counted. A
+- **The figures are at full supply**, for every building of the stack it describes, and a count
+  beside the name says how many when it is more than one. A site's deposit running thin is counted. A
   building not working yet, or mothballed, is read as if it were.
-- **One closing line at most**, and only where it says what the list cannot: the technology a locked
-  method waits on, or a step's price on the ledger's profit grid, which shows none of its own.
-- **It stands beside the list that opened it**, level with the row, never over the choices.
+- **One closing line at most**, and only where it says what the list cannot: on the levers' method
+  line, that a better method is a building of its own (Ben, 2026-12-17).
+- **It stands beside the line that opened it**, level with the row.
 
 ### The symbols
 

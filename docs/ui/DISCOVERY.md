@@ -190,7 +190,7 @@ The lift is **strictly presentational**: the flag lives in `ui_state`, is read a
 call only, and `world/*`, `survey_tile_visible`, `body_activity_visibility` and
 `export_corp_blackboard` never see it — the AI stays exactly as visibility-honest as before
 (Ben, 2026-08-06: *"No additional information for the AI."*). God view grants **sight,
-never hands**: rival controls (Mothball / Dismantle / Auto, Method's recipe switch) stay
+never hands**: rival controls (Mothball / Dismantle / Auto) stay
 disabled under it. With the flag off, every gated surface renders byte-identical to a
 played session.
 

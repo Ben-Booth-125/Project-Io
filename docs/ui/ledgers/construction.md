@@ -337,36 +337,26 @@ The lens is live only while the Construction view draws (switching to Buildings 
 plain), and **closing the ledger clears the choice**, the disarm-on-close every ledger-lens pair
 takes. A row press is a door, not a toggle: it selects and frames.
 
-### The method column (Ben, 2026-12-16)
+### A method is a row of its own (Ben, 2026-12-17)
 
-*"We should improve the QOL for changing many production methods at the same time, so the user
-doesn't have to find each building … production methods appear next to each building, changeable
-from there not just in the selection element."*
-
-- **Beside each building, its method.** Inside an expanded type, a dropdown stands between the
-  building's name and its net: the Selection card's own control (`draw_method_combo`), so the two
-  cannot disagree. A building with no choice of method shows none and its name keeps the width.
-  Choosing moves the building's whole stack (`../../economy/PRODUCTION.md` § One method per stack),
-  so its stack mates' rows change with it. It does not change the selection.
-- **Above them, "All".** Where a type holds two or more such buildings, its first row sets the
-  method for the whole type at once. Its face is the method they all run, or *Mixed*. A choice steps
-  every stack that can take it and leaves the rest as they stand. A step that costs money shows the
-  sum and the count of buildings it moves before the press. The hover counts the buildings the
-  choice would move, or all of them on a method it moves none to. A building under construction
-  has no dropdown.
-- **A refusal is said under the row** it was made on, one row of a whole-type choice at most.
-- **The hover is the method card** (`../TOOLTIP.md` § The method card).
+*"Let's make variants different buildings"*: each method is a building of its own
+(`../../economy/PRODUCTION.md` § A method is a building), so the Buildings view lists a Steel Mill and
+a Bessemer Converter as two types, and no row carries a method control. The Construction view's
+build list gives every method a row: the variant beside its root, the upgrade at its tier's price,
+the deeper mine ("Mechanised Iron Mine") beside the hand-dug one. Where the row's upgrade would trade
+in a building of the tier below on the tile, its price is the trade-in price, the row passes a full
+tile, and its hover says what it trades in and that the old building works on until it is built.
+The 2026-12-16 method column and its "All" row are retired with the switch.
 
 ### The levers
 
-**Method** (`draw_production_method_section`) and **Workforce** (`draw_building_workforce_page`)
+**Method** (`draw_production_method_section`, which names the method and changes nothing) and **Workforce** (`draw_building_workforce_page`)
 draw below the roster for `ui_state::selected_entity`, when that is a player-owned building.
 They live here because they act across the estate as well as on one building (`SELECTION.md`
 § The centre may operate). **The same function
 bodies** the card's accordion used to host are called from here — never a second set of controls
-writing `workforce_target` and `try_switch_recipe`, because two sets of controls on one field is
-how two surfaces come to disagree. A building still under construction shows "Under construction."
-instead: there is no method to switch and no workforce to set yet.
+writing `workforce_target`, because two sets of controls on one field is how two surfaces come to
+disagree. A building still under construction shows "Under construction." instead.
 
 **The two selectors compose.** Selecting a building on the map and pressing its row here both set
 the same `selected_entity`, so both reach the same levers. The building Selection card's action
@@ -502,7 +492,7 @@ than a best-of-everything field.
 - **Shelf runway** — `shelf_runway_for` (§ The site ledger): `market_component::inventory`, the recipe's `inputs` at `judged_batches`, and the `shelf` series of `market_plot_history`.
 - **Site ledger and building grid** — `construction_sites.cpp` (§ The site ledger; one gate and one quote serve both): `provinces.province_of` for the scope, `can_place_in_world`, `construction_capex`, `construction_site_multiplier`, `quote_for_tile` (`world/site_quote.hpp`) with the tile's `lp_route_to` cover, `market_for_tile` / `market_city_name`, the tile's deposit and reserve, and the row's place from `population_centre_tile` / `population_centre_name` through `provinces.province_of`.
 - **Progress circle and site card** — `read_construction_site` (`construction_panel.cpp`): `construction_build_days`, `construction_days_left`, `build_arrears_milli`, `resource_build_cost_for`, and `read_construction`'s per-good `short_of`.
-- **Per-building configuration** — `building_component::workforce_target`, `active_recipe_index` / `recipe`, written through `try_switch_recipe` and the workforce verbs from this ledger's levers. `decommissioned` is written from the building Selection card's action grid.
+- **Per-building configuration** — `building_component::workforce_target`, written through the workforce verbs from this ledger's levers; `recipe` is read, set only when the building is built (Ben, 2026-12-17). `decommissioned` is written from the building Selection card's action grid.
 
 **Maps to mock `buildings.csv`:** `type`, `output`, `active`, `exhausted`, `corp` / `body` — enough to mock a built-inventory roster (filter to the player's owner id, 30310 in the pre-2026-10-23 mock). The CSV rows are the *built* estate, not a queue; it carries no `workforce_target` / `recipe` / `decommissioned` / `maintenance` column and no progress or ticks-left, so neither the live queue nor a Buildings roster can be reproduced from it without extending the exporter. There is no per-tile margin or output export for an `opportunity` / `production` mock either.
 

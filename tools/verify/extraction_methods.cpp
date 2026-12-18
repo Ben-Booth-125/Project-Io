@@ -11,10 +11,12 @@
 //                     that cannot serve it leaves it at the hand rate, never below and never
 //                     idle; an empty shelf imports, as a processor's input does.
 //   M5 demand         a site posts its method's want, supplied or not.
-//   M6 both ways      the step moves the whole stack, costs nothing, sets no lock and goes back;
-//                     a works' recipe on a site and a method on a works are refused whole.
+//   M6 a building     no site switches its method (Ben, 2026-12-17): a Mechanised mine is built
+//                     over a hand-dug one at 1.5x less the hand mine, which digs until it is done
+//                     and then goes; a cancelled one refunds; a works' recipe on a mine and a
+//                     method on a works are refused whole.
 //   M7 the gate       Mechanised is refused until the nation holds Offshore Drilling; no other
-//                     era's method is ever offered; construction joins a stack's method.
+//                     era's method is ever built.
 //   M8 forecast       the quote and the prospective estimate read next month's revenue and
 //                     input cost, at full, half and no supply.
 //   M9 no world       the shipped world opens with no site on a method.
@@ -22,8 +24,8 @@
 //                     the stack then makes and draws.
 //   M11 a shared shelf a site beside a hungrier works ends the month with no stock stranded,
 //                     and the fuel billed is the fuel the two used.
-//   M12 rivals        a rival nation steps its own site; a player's nation, seated or
-//                     spectated, is never stepped; nor is a site whose ore will not pay.
+//   M12 rivals        a rival nation builds a Mechanised mine over its own; a player's nation,
+//                     seated or spectated, is never built for; nor a mine whose ore will not pay.
 //
 // --census <seed> <years> [steps]: the shipped world run forward with every nation on the
 // rival layer: how many sites, stacks and nations mechanise, what engines are made and cost,
@@ -163,6 +165,17 @@ fixture stage(const recipe_registry& reg, const world_gen_config& cfg, int sites
     (void)reg;
     return f;
 }
+// A logistics hub on the fixture's tile, so the build door finds it in reach (BL-323 S2).
+void anchor(fixture& f)
+{
+    const entity_id hub = f.w.create_entity();
+    building_component b{};
+    b.tile = f.tile;
+    b.type = building_type::inland_logistics_hub;
+    f.w.buildings[hub] = b;
+    f.w.nations.at(f.nation).state_assets.push_back(hub);
+    invalidate_logistics_caches(f.w);
+}
 struct month { building_report row; float drained = 0.0f, wage = 0.0f, engines = 0.0f, fuel = 0.0f, imported = 0.0f; economy_report rep; };
 month run(world w, const recipe_registry& reg, const fixture& f) // a copy: each row starts clean
 {
@@ -265,111 +278,219 @@ void run_rules(recipe_registry& reg, const world_gen_config& cfg)
               mb.row.output_quantity, ma.row.output_quantity);
     }
 
-    // M6/M7: the door.
+    // M6/M7: A MINE'S METHOD IS ITS BUILDING (Ben, 2026-12-17; PRODUCTION.md § A method is a
+    // building). No site switches its method. A deeper one is a mine of its own, built over a
+    // hand-dug mine on the deposit, at 1.5x a hand mine less the hand mine it trades in; the
+    // old mine digs until the new one is done, which then takes its place.
     const int ex_a = node_index("DG-PR-EX-A");
     check(ex_a >= 0 && recipe_unlock_node_name("extraction_mechanised") == "Offshore Drilling",
           "M7 the tree opens Mechanised at Offshore Drilling");
-    fixture d = stage(reg, cfg, 3);
-    const auto press = [&](entity_id s, std::uint16_t to) {
-        return try_switch_recipe(d.w, reg, d.nation, d.w.buildings.at(s), to);
-    };
-    const float purse = d.w.nations.at(d.nation).treasury;
-    const std::string shut = [&] {
-        const auto r = press(d.site, mech);
-        return r == recipe_switch_result::tech_locked && d.w.buildings.at(d.site).recipe == no_recipe
-               && d.w.nations.at(d.nation).treasury == purse ? "" : "open";
-    }();
-    check(shut.empty(), "M7 before the technology the step is refused whole, nothing spent");
-    if (ex_a >= 0) d.w.nation_tech[d.nation].held.set(static_cast<std::size_t>(ex_a));
-    check(press(d.site, tooled) == recipe_switch_result::invalid, "M7 the ancient band's Tooled is no step in the industrial band");
-    check(press(d.site, reg.recipe_id("steel")) != recipe_switch_result::applied
-              && d.w.buildings.at(d.site).recipe == no_recipe, "M6 a works' recipe is refused on a site");
-    check(press(d.site, mech) == recipe_switch_result::applied, "M6 with it the step applies");
-    // FREE AND BOTH WAYS (Ben, 2026-12-16; PRODUCTION.md § Extraction methods).
     const std::uint16_t hand_id = reg.extraction_root_id();
-    const auto stack_on = [&](std::uint16_t stored) {
-        int members = 0; bool all = true;
-        for (const auto& [id, b] : d.w.buildings) { (void)id; ++members; all = all && b.recipe == stored && b.recipe_switch_cooldown == 0; }
-        return all && members == 3;
-    };
-    check(stack_on(mech), "M6 the whole stack steps together, with no retool lock");
-    check(press(d.site, mech) == recipe_switch_result::invalid, "M6 the running method is no step");
-    check(press(d.site, hand_id) == recipe_switch_result::applied && stack_on(no_recipe),
-          "M6 it goes back to the hand method the same month, stored as no recipe");
-    check(press(d.site, hand_id) == recipe_switch_result::invalid && stack_on(no_recipe), "M6 a hand-dug site pressed to Hand is no step");
-    check(press(d.site, mech) == recipe_switch_result::applied && stack_on(mech), "M6 and forward again");
-    check(d.w.nations.at(d.nation).treasury == purse, "M6 and none of it costs anything",
-          purse - d.w.nations.at(d.nation).treasury, 0.0);
-    {
-        // Toggling ties up no money: a treasury that can pay for one month of the method's
-        // inputs can be asked any number of times, and each way back returns what was held.
-        fixture t = d;
-        building_component& b = t.w.buildings.at(t.site);
-        (void)try_switch_recipe(t.w, reg, t.nation, b, hand_id);
-        t.w.state_ledger[t.nation].committed = 0.0f;
-        const float free0 = state_uncommitted_treasury(t.w, t.nation);
-        check(try_switch_recipe(t.w, reg, t.nation, b, mech) == recipe_switch_result::applied, "M6 the step forward applies");
-        const float held = free0 - state_uncommitted_treasury(t.w, t.nation);
-        check(held > 0.0f, "M6 and holds a month of the new inputs", held, 0.0);
-        check(try_switch_recipe(t.w, reg, t.nation, b, hand_id) == recipe_switch_result::applied
-                  && near(state_uncommitted_treasury(t.w, t.nation), free0, 1e-4), "M6 the step back returns it");
-        t.w.nations.at(t.nation).treasury = held * 1.5f;
-        bool ok = true;
-        for (int i = 0; i < 20; ++i)
-            ok = ok && try_switch_recipe(t.w, reg, t.nation, b, mech) == recipe_switch_result::applied
-                 && try_switch_recipe(t.w, reg, t.nation, b, hand_id) == recipe_switch_result::applied;
-        check(ok, "M6 so twenty toggles in a month are as good as one");
-    }
-    {
-        // A spent treasury cannot hold a nation to a method it can no longer feed.
-        fixture broke = d;
-        broke.w.nations.at(broke.nation).treasury = 0.0f;
-        building_component& b = broke.w.buildings.at(broke.site);
-        check(try_switch_recipe(broke.w, reg, broke.nation, b, hand_id) == recipe_switch_result::applied && b.recipe == no_recipe,
-              "M6 the way back is open to an empty treasury");
-        // The command seam says the same of both presses, and a hand-dug site makes its hand rate again.
-        fixture c2 = d;
-        corp_command c;
-        c.corp = c2.nation; c.verb = corp_verb::set_recipe; c.subject = c2.site; c.recipe = hand_id;
-        check(apply_corp_command(c2.w, reg, c) == corp_command_result::applied && c2.w.buildings.at(c2.site).recipe == no_recipe,
-              "M6 the command seam steps back");
-        check(apply_corp_command(c2.w, reg, c) == corp_command_result::rejected_state, "M6 and refuses the method it runs");
-        fixture never = stage(reg, cfg, 3);
-        const month back = run(c2.w, reg, c2), hand3 = run(never.w, reg, never);
-        check(near(back.row.output_quantity, hand3.row.output_quantity, 1e-3) && back.row.output_quantity > 0.0f,
-              "M6 a site back on Hand digs as one that never left it", back.row.output_quantity, hand3.row.output_quantity);
-    }
+    fixture d = stage(reg, cfg, 3);
+    anchor(d);
+    const float purse = d.w.nations.at(d.nation).treasury;
     {
         corp_command c;
         c.corp = d.nation; c.verb = corp_verb::set_recipe; c.subject = d.site;
-        for (const std::uint16_t bad : {reg.recipe_id("steel"), no_recipe, static_cast<std::uint16_t>(60000)})
+        for (const std::uint16_t to : {mech, tooled, hand_id, reg.recipe_id("steel"), no_recipe,
+                                       static_cast<std::uint16_t>(60000)})
         {
-            c.recipe = bad;
-            check(apply_corp_command(d.w, reg, c) != corp_command_result::applied && d.w.buildings.at(d.site).recipe == mech,
-                  "M6 the command seam refuses recipe " + std::to_string(bad) + " on a site");
+            c.recipe = to;
+            check(apply_corp_command(d.w, reg, c) != corp_command_result::applied
+                      && d.w.buildings.at(d.site).recipe == no_recipe && d.w.nations.at(d.nation).treasury == purse,
+                  "M6 no site switches its method: recipe " + std::to_string(to) + " is refused, nothing moves");
         }
-        const entity_id mill = d.w.create_entity();
-        building_component b{};
-        b.tile = d.tile; b.type = building_type::processing_facility; b.recipe = reg.recipe_id("steel");
-        d.w.buildings[mill] = b;
-        d.w.nations.at(d.nation).state_assets.push_back(mill);
-        c.subject = mill; c.recipe = mech;
-        check(apply_corp_command(d.w, reg, c) != corp_command_result::applied && d.w.buildings.at(mill).recipe == reg.recipe_id("steel"),
-              "M6 the command seam refuses an extraction method on a works");
-        // ... and the build door, with the technology held: no works stands, nothing is spent.
-        const std::size_t stood = d.w.buildings.size();
-        const float       cash  = d.w.nations.at(d.nation).treasury;
-        for (const std::uint16_t bad : {reg.extraction_root_id(), tooled, mech})
+    }
+    const std::size_t stood = d.w.buildings.size();
+    const auto build = [&](fixture& f, building_type type, std::uint16_t m, entity_id& made) {
+        return construct_nation(f.w, reg, f.nation, f.tile, type, resource_type::iron_ore, m, made);
+    };
+    entity_id made = null_entity;
+    check(build(d, building_type::extraction_site, mech, made) == construction_result::tech_locked
+              && d.w.buildings.size() == stood && d.w.nations.at(d.nation).treasury == purse,
+          "M7 before the technology a Mechanised mine is refused whole, nothing spent");
+    if (ex_a >= 0) d.w.nation_tech[d.nation].held.set(static_cast<std::size_t>(ex_a));
+    check(build(d, building_type::extraction_site, tooled, made) == construction_result::invalid_tile
+              && d.w.buildings.size() == stood, "M7 the ancient band's Tooled is not built in the industrial band");
+    for (const std::uint16_t bad : {hand_id, tooled, mech})
+    {
+        corp_command o;
+        o.corp = d.nation; o.verb = corp_verb::build; o.tile = d.tile;
+        o.type = building_type::processing_facility; o.recipe = bad;
+        check(apply_corp_command(d.w, reg, o) != corp_command_result::applied
+                  && build(d, building_type::processing_facility, bad, made) == construction_result::invalid_tile
+                  && d.w.buildings.size() == stood && d.w.nations.at(d.nation).treasury == purse,
+              "M6 the build door refuses a works on extraction method " + std::to_string(bad));
+    }
+    check(build(d, building_type::extraction_site, reg.recipe_id("steel"), made) == construction_result::invalid_tile
+              && d.w.buildings.size() == stood, "M6 and a mine on a works' recipe");
+    {
+        // The price, on bare ground and over a hand-dug mine.
+        fixture bare0 = stage(reg, cfg, 0);
+        anchor(bare0);
+        const float h0 = construction_capex(bare0.w, reg, bare0.tile, building_type::extraction_site, resource_type::iron_ore, no_recipe);
+        const float m0 = construction_capex(bare0.w, reg, bare0.tile, building_type::extraction_site, resource_type::iron_ore, mech);
+        check(h0 > 0.0f && near(m0, 1.5 * h0, 1e-4), "M6 on bare ground a Mechanised mine costs 1.5x a hand-dug one", m0, 1.5 * h0);
+        const float h3 = construction_capex(d.w, reg, d.tile, building_type::extraction_site, resource_type::iron_ore, no_recipe);
+        const float m3 = construction_capex(d.w, reg, d.tile, building_type::extraction_site, resource_type::iron_ore, mech);
+        check(near(m3, 0.5 * h3, 2e-3), "M6 over a hand-dug mine it costs that less the hand mine: 0.5x", m3, 0.5 * h3);
+    }
+    {
+        fixture twin = d; // the same ground, full: three mines is the deposit's stack
+        entity_id hand_made = null_entity;
+        const construction_result twin_r = build(twin, building_type::extraction_site, no_recipe, hand_made);
+        check(twin_r != construction_result::placed && twin.w.buildings.size() == stood,
+              "M6 the deposit's stack is full: a fourth hand-dug mine is refused", static_cast<int>(twin_r), 1);
+    }
+    const construction_result up_r = build(d, building_type::extraction_site, mech, made);
+    check(up_r == construction_result::placed && made != null_entity && d.w.buildings.at(made).recipe == mech
+              && d.w.buildings.at(made).replaces == d.site
+              && d.w.buildings.at(made).bill_permille == reg.trade_in_bill_permille(),
+          "M6 but a Mechanised mine is placed over the full stack, trading in its oldest hand-dug mine",
+          static_cast<int>(up_r), 0);
+    if (up_r != construction_result::placed)
+        return;
+    {
+        const building_component& s = d.w.buildings.at(made);
+        const float dur  = reg.economics(building_type::extraction_site).build_duration_ticks;
+        const float hand_credits = reg.live_build_credits(building_type::extraction_site, resource_type::iron_ore, no_recipe)
+                                 * static_cast<float>(s.days_remaining) / (dur * k_construction_quarter_days);
+        check(near(s.build_credit_paid, 0.5 * hand_credits, 2e-3) && near(purse - d.w.nations.at(d.nation).treasury, s.build_credit_paid, 1e-3),
+              "M6 and pays half a hand mine's credits up front", s.build_credit_paid, 0.5 * hand_credits);
+    }
+    {
+        // The day it completes, the old mine's stock passes to the new one.
+        fixture done = d;
+        building_component& s = done.w.buildings.at(made);
+        s.ticks_remaining = 0; s.days_remaining = 0;
+        done.w.stockpiles[done.site].quantities[iron] = 4.5f;
+        done.w.stockpiles[made].quantities[iron]      = 1.0f;
+        done.w.buildings.at(done.site).workforce_target = 137;
+        complete_trade_in(done.w, made);
+        check(done.w.buildings.at(made).workforce_target == 137 && !done.w.buildings.at(made).workforce_auto,
+              "M6 the new mine takes the old one's staffing dial");
+        check(done.w.buildings.count(done.site) == 0 && done.w.stockpiles.count(done.site) == 0
+                  && done.w.stockpiles.at(made).quantities[iron] == 5.5f && done.w.buildings.at(made).replaces == null_entity,
+              "M6 the old mine's stock passes to the new one, and the old one goes");
+        const auto& assets = done.w.nations.at(done.nation).state_assets;
+        check(std::find(assets.begin(), assets.end(), done.site) == assets.end(), "M6 and leaves the nation's books");
+    }
+    {
+        fixture cut = d; // a cancelled upgrade: the hand mine stays, the credits come back
+        const float paid = cut.w.buildings.at(made).build_credit_paid;
+        const float owed = cut.w.nations.at(cut.nation).refund_unbooked;
+        check(demolish_state_building(cut.w, cut.nation, made) && cut.w.buildings.count(cut.site) != 0
+                  && near(cut.w.nations.at(cut.nation).refund_unbooked - owed, paid, 1e-4),
+              "M6 a cancelled upgrade keeps the hand-dug mine and refunds its credits", paid, 0.0);
+    }
+    {
+        // The hand-dug mine digs on while the new one is built; the day it completes it goes,
+        // its staffing and its stock passing to the Mechanised mine.
+        world& w = d.w;
+        market_component& mk = w.markets.at(d.market);
+        const auto row = reg.resource_build_cost_for(building_type::extraction_site, resource_type::iron_ore, mech);
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (row[r] > 0.0f) mk.inventory[r] += 1.0e5f;
+        bool dug_meanwhile = false, dug_last = false;
+        int  months = 0;
+        while (w.buildings.count(made) != 0 && w.buildings.at(made).ticks_remaining > 0 && months < 12)
         {
-            corp_command o;
-            o.corp = d.nation; o.verb = corp_verb::build; o.tile = d.tile;
-            o.type = building_type::processing_facility; o.recipe = bad;
-            entity_id made = null_entity;
-            const construction_result cr = construct_nation(d.w, reg, d.nation, d.tile, building_type::processing_facility,
-                                                            resource_type::iron_ore, bad, made);
-            check(apply_corp_command(d.w, reg, o) != corp_command_result::applied && cr == construction_result::invalid_tile
-                      && d.w.buildings.size() == stood && d.w.nations.at(d.nation).treasury == cash,
-                  "M6 the build door refuses a works on extraction method " + std::to_string(bad));
+            const economy_report rep = run_economy_step(w, reg);
+            ++months;
+            dug_last = false;
+            for (const building_report& r : rep.buildings)
+                if (r.building == d.site && r.output_quantity > 0.0f) dug_meanwhile = dug_last = true;
+            if (w.buildings.count(made) != 0 && w.buildings.at(made).ticks_remaining > 0)
+                check(w.buildings.count(d.site) != 0, "M6 month " + std::to_string(months) + ": the hand-dug mine still stands");
+        }
+        int mines = 0;
+        for (const auto& [id, b] : w.buildings) { (void)id; mines += b.type == building_type::extraction_site; }
+        check(dug_meanwhile, "M6 the hand-dug mine digs while the new one is built");
+        // Review fix: the quarter the upgrade opens, the old mine still digs its days before.
+        check(dug_last, "M6 the hand-dug mine digs its days in the quarter its upgrade opens");
+        check(w.buildings.count(made) != 0 && w.buildings.at(made).ticks_remaining <= 0 && w.buildings.count(d.site) == 0
+                  && w.buildings.at(made).replaces == null_entity && mines == 3,
+              "M6 on completion the hand-dug mine is gone and the stack is three mines again", mines, 3);
+    }
+
+    // W: A WORKS' UPGRADE IS A BUILDING (Ben, 2026-12-17; PRODUCTION.md § A method is a building).
+    // The Steel Mill: the Bessemer Converter is its upgrade, the iron-nickel mill its variant.
+    {
+        const std::uint16_t mill = reg.recipe_id("steel"), bess = reg.recipe_id("steel_bessemer"),
+                            nick = reg.recipe_id("steel_from_iron_nickel");
+        const auto works = [&](fixture& f, std::uint16_t m, entity_id& made) {
+            return construct_nation(f.w, reg, f.nation, f.tile, building_type::processing_facility,
+                                    resource_type::steel, m, made);
+        };
+        const auto finish = [&](fixture& f, entity_id b) { // stands complete, as a month of building leaves it
+            f.w.buildings.at(b).ticks_remaining = 0;
+            f.w.buildings.at(b).days_remaining  = 0;
+        };
+        const auto quote = [&](const fixture& f, std::uint16_t m) {
+            return construction_capex(f.w, reg, f.tile, building_type::processing_facility, resource_type::steel, m);
+        };
+        fixture g = stage(reg, cfg, 0);
+        anchor(g);
+        {
+            const entity_id town = g.w.create_entity(); // a works draws its hands from a centre near it
+            g.w.population_centres[town] = population_centre_component{};
+            g.w.population_centre_tile[town] = g.tile;
+        }
+        check(near(quote(g, bess), 1.5 * quote(g, mill), 1e-4) && near(quote(g, nick), quote(g, mill), 1e-4),
+              "W1 on bare ground the Bessemer Converter costs 1.5x a Steel Mill; the variant costs the same",
+              quote(g, bess), 1.5 * quote(g, mill));
+        entity_id m1 = null_entity, b1 = null_entity, v1 = null_entity;
+        const construction_result r1 = works(g, mill, m1);
+        check(r1 == construction_result::placed, "W2 a Steel Mill is built", static_cast<int>(r1), 0);
+        if (r1 != construction_result::placed)
+            return;
+        finish(g, m1);
+        check(near(quote(g, bess), 0.5 * quote(g, mill), 2e-3), "W2 over it the converter costs half a mill",
+              quote(g, bess), 0.5 * quote(g, mill));
+        fixture h = g; // the variant beside it instead
+        const construction_result rv = works(h, nick, v1);
+        check(rv == construction_result::placed && h.w.buildings.at(v1).replaces == null_entity
+                  && h.w.buildings.at(v1).recipe == nick && h.w.buildings.at(m1).recipe == mill,
+              "W3 a variant is a building of its own: built beside the mill, trading nothing in", static_cast<int>(rv), 0);
+        if (rv == construction_result::placed)
+        {
+            finish(h, v1);
+            check(product_stack_members(h.w, reg, h.tile, mill).size() == 1
+                      && product_stack_members(h.w, reg, h.tile, nick).size() == 1,
+                  "W3 the mill and the variant are two stacks");
+            entity_id b2 = null_entity;
+            check(works(h, bess, b2) == construction_result::placed && h.w.buildings.at(b2).replaces == m1,
+                  "W4 an upgrade trades in the oldest building of the tier below");
+            entity_id b3 = null_entity;
+            fixture k = h;
+            k.w.buildings.at(b2).ticks_remaining = 0; // the converter stands; the variant is left below it
+            k.w.buildings.at(b2).days_remaining  = 0;
+            complete_trade_in(k.w, b2);
+            check(works(k, bess, b3) == construction_result::placed && k.w.buildings.at(b3).replaces == v1,
+                  "W4 and the variant is the tier below too");
+        }
+        const float purse = g.w.nations.at(g.nation).treasury;
+        const construction_result rb = works(g, bess, b1);
+        check(rb == construction_result::placed && g.w.buildings.at(b1).replaces == m1 && g.w.buildings.at(b1).recipe == bess
+                  && near(purse - g.w.nations.at(g.nation).treasury, g.w.buildings.at(b1).build_credit_paid, 1e-3),
+              "W5 the converter placed over the mill trades it in, and pays its credits", static_cast<int>(rb), 0);
+        if (rb == construction_result::placed)
+        {
+            // While the converter builds, the mill is claimed: a second converter finds nothing
+            // below it to trade in, and is quoted whole.
+            check(near(quote(g, bess), 1.5 * quote(g, mill), 2e-3) && trade_in_building(g.w, reg, g.tile,
+                      building_type::processing_facility, resource_type::steel, bess) == null_entity,
+                  "W5 the mill, claimed by its converter, is not traded in twice", quote(g, bess), 1.5 * quote(g, mill));
+            fixture done = g;
+            finish(done, b1);
+            complete_trade_in(done.w, b1);
+            check(done.w.buildings.count(m1) == 0 && done.w.buildings.at(b1).replaces == null_entity
+                      && product_stack_members(done.w, reg, done.tile, bess).size() == 1
+                      && product_stack_members(done.w, reg, done.tile, mill).empty(),
+                  "W6 on completion the mill is gone and the converter stands in its place");
+            fixture cut = g;
+            check(demolish_state_building(cut.w, cut.nation, b1) && cut.w.buildings.count(m1) != 0,
+                  "W7 a cancelled converter leaves the mill standing");
         }
     }
 
@@ -518,124 +639,63 @@ void run_rules(recipe_registry& reg, const world_gen_config& cfg)
         check(more >= bill * 0.999, "M8 the funding gate reserves what the method's inputs will bill, imports included", more, bill);
     }
 
-    // M12: the rival layer's step.
+    // M12: the rival layer builds the upgrade (Ben, 2026-12-17; AI_OPPONENT.md § 11).
     {
-        int steps = 0; // how often the last run changed method
-        const auto after = [&](bool seated, bool spectating, float steep, std::uint16_t start = no_recipe,
-                               float dear = 1.0f) {
+        const auto after = [&](bool seated, bool spectating, float steep, float dear = 1.0f) {
             fixture r = full;
+            anchor(r);
             world&  w = r.w;
-            steps = 0;
-            w.buildings.at(r.site).recipe = start;
+            w.buildings.at(r.site).recipe = no_recipe;
             for (auto& [id, bc] : w.bodies) { (void)id; bc.survey.phase = survey_phase::surveyed; }
             if (ex_a >= 0) w.nation_tech[r.nation].held.set(static_cast<std::size_t>(ex_a));
             if (seated) w.player_entity = r.nation;
             market_component& mk = w.markets.at(r.market);
             mk.demand[iron] = 1.0e4f; // a market that takes all it is sent
+            const auto row = reg.resource_build_cost_for(building_type::extraction_site, resource_type::iron_ore, mech);
+            for (std::size_t m = 0; m < resource_count; ++m)
+                if (row[m] > 0.0f) mk.inventory[m] += 1.0e5f; // what a mine is built of
             mk.inventory[EN] = mk.inventory[RF] = 0.0f; // imported: the first mine's case
             mk.price[iron] = mk.base_price[iron] *= steep;
             for (const std::size_t in : {EN, RF}) mk.price[in] = mk.base_price[in] *= dear;
             corp_ai_params p{};
             p.spectating = spectating;
-            for (int t = 1; t <= 12; ++t)
+            for (int t = 1; t <= 18; ++t)
             {
                 w.current_econ_tick = t;
-                const std::uint16_t was = w.buildings.at(r.site).recipe; // the economy step runs the rival layer too
                 economy_report rep = run_economy_step(w, reg);
                 w.markets.at(r.market).demand[iron] = 1.0e4f;
                 run_corp_strategic_step(w, reg, rep, t, p);
-                if (w.buildings.count(r.site) == 0) return false;
-                steps += w.buildings.at(r.site).recipe != was;
             }
-            return w.buildings.at(r.site).recipe == mech;
+            int mechanised = 0, hand = 0;
+            for (const auto& [id, b] : w.buildings)
+                if (b.type == building_type::extraction_site && b.ticks_remaining <= 0)
+                    (b.recipe == mech ? mechanised : hand) += 1;
+            return mechanised >= 1 && hand == 0; // a paying deposit may take a second mine, upgraded too
         };
-        check(after(false, false, 10.0f), "M12 a rival nation mechanises its own site");
-        check(!after(true, false, 10.0f), "M12 the player's seated nation is never stepped");
+        check(after(false, false, 10.0f), "M12 a rival nation builds Mechanised mines over its own hand-dug ones");
+        check(!after(true, false, 10.0f), "M12 the player's seated nation is never built for");
         check(!after(true, true, 10.0f), "M12 nor the player's nation under spectate");
-        check(!after(false, false, 0.02f), "M12 a rival leaves a site by hand where the ore will not pay for the inputs");
-        // The way back (Ben, 2026-12-17, NR-1434), and the margin between the two steps.
-        // Dear inputs, at a mine that pays by hand: where the ore is the cheap part the mine loses
-        // either way, and staffing it down is the better move.
-        bool on = after(false, false, 2.0f, mech, 20.0f);
-        check(!on && steps == 1, "M12 and steps a mechanised one back there, once", steps, 1);
-        on = after(false, false, 10.0f, mech);
-        check(on && steps == 0, "M12 but keeps the method where it pays", steps, 0);
-        on = after(true, false, 2.0f, mech, 20.0f) && steps == 0 && after(true, true, 2.0f, mech, 20.0f);
-        check(on && steps == 0, "M12 the player's nation is never stepped back, seated or spectated", steps, 0);
-        int both = 0, held = 0, flips = 0, backs = 0; // by input price: what a hand-dug and a mechanised mine end on
-        for (float dear = 1.0f; dear < 40.0f; dear *= 1.08f)
-        {
-            const bool up = after(false, false, 2.0f, no_recipe, dear); flips += steps > 1;
-            const bool still = after(false, false, 2.0f, mech, dear);   flips += steps > 1;
-            held += !up && still; // the dead band: each stays as it was
-            both += up && !still;
-            backs += !still;
-        }
-        check(flips == 0 && both == 0 && backs > 0, "M12 no input price makes a mine flip", flips + both, 0);
-        check(held > 0, "M12 and between the steps each mine stays as it is", held, 1);
-
-        // A stack of three, the months' input prices and shelf set by @p month. Returns the months
-        // it changed method in; `split` where its members ever disagree.
-        bool split = false;
-        const auto stack_run = [&](std::uint16_t start, float steep, const auto& month) {
-            fixture r = stage(reg, cfg, 3);
-            world&  w = r.w;
-            for (auto& [id, b] : w.buildings) { (void)id; b.recipe = start; }
-            for (auto& [id, bc] : w.bodies) { (void)id; bc.survey.phase = survey_phase::surveyed; }
-            if (ex_a >= 0) w.nation_tech[r.nation].held.set(static_cast<std::size_t>(ex_a));
-            market_component& mk = w.markets.at(r.market);
-            mk.price[iron] = mk.base_price[iron] *= steep;
-            const std::array<float, resource_count> base = mk.base_price;
-            std::vector<int> when;
-            std::uint16_t was = start;
-            for (int t = 1; t <= 30; ++t)
-            {
-                w.current_econ_tick = t;
-                mk.demand[iron] = 1.0e4f;
-                month(t, mk, base);
-                (void)run_economy_step(w, reg);
-                for (const auto& [id, b] : w.buildings)
-                    if (b.type == building_type::extraction_site && b.target_resource == resource_type::iron_ore
-                        && b.recipe != w.buildings.at(r.site).recipe) split = true;
-                if (w.buildings.at(r.site).recipe != was) { was = w.buildings.at(r.site).recipe; when.push_back(t); }
-            }
-            return when;
-        };
-        // Prices that swing between the two answers every month: the stack is held between steps.
-        const std::vector<int> swung = stack_run(no_recipe, 2.0f, [&](int t, market_component& mk, const auto& base) {
-            mk.inventory[EN] = mk.inventory[RF] = 0.0f;
-            for (const std::size_t in : {EN, RF}) mk.price[in] = mk.base_price[in] = base[in] * (t % 2 ? 1.0f : 20.0f);
-        });
-        int gap = 1000;
-        for (std::size_t i = 1; i < swung.size(); ++i) gap = std::min(gap, swung[i] - swung[i - 1]);
-        check(swung.size() >= 2 && gap >= corp_ai_params{}.cooldown_evals && !split,
-              "M12 a stack in a swinging market rests between steps, and moves as one", gap, corp_ai_params{}.cooldown_evals);
-        // A shelf that feeds it part of its need, bought at a price the method earns at.
-        // Several shares: whether the draw leaves nothing or a rounding's trace varies by it.
-        int priced_out = 0;
-        for (const float share : {0.2f, 0.25f, 0.3f, 0.4f, 0.5f, 0.6f, 0.75f, 0.8f})
-            priced_out += !stack_run(mech, 1.6f, [&](int, market_component& mk, const auto& base) {
-                for (const std::size_t in : {EN, RF})
-                {
-                    mk.price[in] = mk.base_price[in] = base[in] * 6.0f;
-                    mk.inventory[in] = share * 3.0f * M.inputs[in] * 2.0f * root;
-                }
-            }).empty();
-        check(priced_out == 0, "M12 a short shelf the stack draws out is not priced as imports", priced_out, 0);
+        check(!after(false, false, 0.02f), "M12 a rival keeps a hand-dug mine where the ore will not pay for the inputs");
+        check(!after(false, false, 2.0f, 20.0f), "M12 or where the inputs are dear");
     }
 
-    // Tooled, in its own band.
+    // Tooled, in its own band: built over a hand-dug mine with no technology, x1.5 once standing.
     reg.set_era(era_band::ancient);
-    fixture ta = stage(reg, cfg);
-    const month t0 = run(ta.w, reg, ta);
-    ta.w.markets.at(ta.market).inventory[ri(resource_type::tools)] = 1.0e4f;
-    const float before = ta.w.nations.at(ta.nation).treasury;
-    const recipe_switch_result tr = try_switch_recipe(ta.w, reg, ta.nation, ta.w.buildings.at(ta.site), tooled);
-    const float paid_after = ta.w.nations.at(ta.nation).treasury;
-    const month t1 = run(ta.w, reg, ta);
-    check(tr == recipe_switch_result::applied && before == paid_after
-              && t0.row.output_quantity > 0.0f && near(t1.row.output_quantity, 1.5 * t0.row.output_quantity),
-          "M1 the ancient band: Tooled opens free, with no technology, and makes x1.5", t1.row.output_quantity, 1.5 * t0.row.output_quantity);
+    {
+        fixture ta = stage(reg, cfg);
+        anchor(ta);
+        entity_id tm = null_entity;
+        check(construct_nation(ta.w, reg, ta.nation, ta.tile, building_type::extraction_site, resource_type::iron_ore,
+                               tooled, tm) == construction_result::placed && ta.w.buildings.at(tm).replaces == ta.site,
+              "M1 the ancient band: a Tooled mine is built over a hand-dug one with no technology");
+        fixture tb = stage(reg, cfg);
+        const month t0 = run(tb.w, reg, tb);
+        tb.w.buildings.at(tb.site).recipe = tooled; // as it stands once built
+        tb.w.markets.at(tb.market).inventory[ri(resource_type::tools)] = 1.0e4f;
+        const month t1 = run(tb.w, reg, tb);
+        check(t0.row.output_quantity > 0.0f && near(t1.row.output_quantity, 1.5 * t0.row.output_quantity),
+              "M1 a Tooled mine makes x1.5", t1.row.output_quantity, 1.5 * t0.row.output_quantity);
+    }
     reg.set_era(era_band::industrial);
 }
 
@@ -930,7 +990,8 @@ int main(int argc, char** argv)
         return g_fail ? 1 : 0;
     }
     if (!is_census)
-        run_rules(reg, cfg);
+        try { run_rules(reg, cfg); }
+        catch (const std::exception& e) { check(false, std::string("the rules threw: ") + e.what()); }
     world_params p = arc_params(world_arc::shipped);
     p.seed = static_cast<std::uint32_t>(seed);
     generation_report rep{};

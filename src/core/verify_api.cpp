@@ -7058,13 +7058,11 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // of the chosen recipe). Keys on tile like the panel does (buildings key on their
     // own id; the panel scans for tile == selection). Returns the recipe name applied,
     // or "" if the tile has no building. Non-economic — the next econ_step honours it.
-    // ONE BUILDING PER PRODUCT (BL-1641): only the building's own methods, and only a
-    // legal step from the running one (`method_step_between`: a variant, or the
-    // running method's upgrade) - another product, the way down an upgrade or an
-    // unrelated method is REFUSED ("" back, nothing written) - and the step is written
-    // to every building of the product stack on the tile, so a fixture can never
-    // change what a building makes or leave a mixed stack. The same method is a no-op
-    // that answers its name. Free and instant, unlike the seam (no cost, no cooldown).
+    // A STAGING call: since no building changes its method (Ben, 2026-12-17; PRODUCTION.md
+    // § A method is a building) this stands a fixture's building up as another method of
+    // the SAME product, as if built so - another product is REFUSED ("" back, nothing
+    // written), so a fixture can never change what a building makes. Only this building
+    // is written: each method is a building, and a stack is one method's.
     v.set_function("set_building_recipe", [this](unsigned tile_u, int index) -> std::string {
         const entity_id tile = static_cast<entity_id>(tile_u);
         for (auto& [bid, b] : m_world.buildings)
@@ -7104,20 +7102,12 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             if (b.type == building_type::processing_facility && to != b.recipe)
             {
                 const recipe* cur = m_registry.get_recipe(b.recipe);
-                if (cur != nullptr && m_registry.method_step_between(b.recipe, to) == method_step::none)
+                if (cur != nullptr && cur->group != r.group)
                 {
-                    SDL_Log("verify.set_building_recipe: tile=%u index=%d recipe=%s REFUSED (%s)",
-                            tile_u, i, r.name.c_str(),
-                            cur->group != r.group ? "another product" : "not a step from the running method");
+                    SDL_Log("verify.set_building_recipe: tile=%u index=%d recipe=%s REFUSED (another product)",
+                            tile_u, i, r.name.c_str());
                     return std::string("");
                 }
-                if (cur != nullptr)
-                    for (const entity_id m : product_stack_members(m_world, m_registry, tile, cur->group, bid))
-                    {
-                        building_component& mb = m_world.buildings.at(m);
-                        mb.recipe              = to;
-                        mb.active_recipe_index = i;
-                    }
             }
             b.active_recipe_index = i;
             b.recipe              = to;
@@ -8320,57 +8310,9 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         return out;
     });
 
-    // The method grid's OFFER for building `id` — `ui::method_grid_candidates`, the
-    // one list draw_production_method_section draws its rows from — plus the status
-    // line the grid draws under them (`ui::method_grid_status`, "" for none) and the
-    // building's active recipe. Read-only.
-    v.set_function("method_grid", [this](unsigned id_u) {
-        sol::state& st  = m_lua.state();
-        sol::table  out = st.create_table();
-        sol::table  names = st.create_table();
-        const entity_id id = static_cast<entity_id>(id_u);
-        const auto bit = m_world.buildings.find(id);
-        out["found"] = (bit != m_world.buildings.end());
-        int n = 0;
-        if (bit != m_world.buildings.end())
-        {
-            for (const int i : ui::method_grid_candidates(m_world, m_registry, bit->second))
-                names[++n] = m_registry.play_recipe_at(bit->second.type, i).name;
-            const recipe* cur = m_registry.get_recipe(bit->second.recipe);
-            out["active"] = cur ? cur->name : std::string();
-        }
-        out["recipes"] = names;
-        out["count"]   = n;
-        out["status"]  = std::string(ui::method_grid_status(id));
-        // Whether the grid DREW that line on its last frame — a recorded refusal the
-        // grid never shows is not a refusal the player can read.
-        out["status_drawn"] = (id != null_entity && ui::method_grid_status_drawn_for() == id);
-        return out;
-    });
-
-    // Press the method grid's Switch for building `id` onto recipe `name` — the
-    // grid button's own body (`ui::method_grid_press`: try_switch_recipe for the
-    // player, the refusal recorded for the status line). Aimed at any recipe,
-    // including one the grid does not offer, so a check can prove the seam refuses
-    // what the grid hides. Returns the recipe_switch_result as a string; an
-    // unknown recipe name refuses as "invalid" without pressing.
-    v.set_function("method_grid_press", [this](unsigned id_u, const std::string& name) -> std::string {
-        const std::uint16_t rid = m_registry.recipe_id(name);
-        if (rid == no_recipe)
-            return "invalid";
-        switch (ui::method_grid_press(m_world, m_registry, static_cast<entity_id>(id_u), rid))
-        {
-            case recipe_switch_result::applied:            return "applied";
-            case recipe_switch_result::on_cooldown:        return "on_cooldown";
-            case recipe_switch_result::insufficient_funds: return "insufficient_funds";
-            case recipe_switch_result::invalid:            return "invalid";
-            case recipe_switch_result::cross_group:        return "cross_group";
-            case recipe_switch_result::tech_locked:        return "tech_locked";
-            case recipe_switch_result::wrong_air:          return "wrong_air";
-            case recipe_switch_result::one_way:            return "one_way";
-        }
-        return "invalid";
-    });
+    // `method_grid` and `method_grid_press` retired with the method grid: A METHOD IS A
+    // BUILDING (Ben, 2026-12-17; PRODUCTION.md § A method is a building) - no building
+    // changes its method, so there is no offer to read and no press to make.
 
     // Every body that has a tile grid, with its atmosphere class and whether it is
     // airless (`atmosphere_is_airless`, the codebase's one definition). Body-level
@@ -8494,14 +8436,6 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                 {
                     last = "wrong_air";
                     break;
-                }
-                // ONE METHOD PER STACK (BL-1641): never stage a mixed stack - a tile
-                // standing this product on another method is passed over.
-                if (const std::uint16_t sm = product_stack_method(m_world, m_registry, tid, rc->group);
-                    sm != no_recipe && sm != rid)
-                {
-                    last = "mixed_stack";
-                    continue;
                 }
                 const entity_id bid = m_world.create_entity();
                 building_component b{};

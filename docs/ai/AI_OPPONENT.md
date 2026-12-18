@@ -659,21 +659,21 @@ where a processor genuinely differs from a mine:
   seed 0 one steel shelf of 6,313 units with negative spare admitted 63 builds in eight ticks and
   was empty by the tenth, and 97% of the settle's starved processors were admitted that way. Stock
   still counts where a plant already stands and keeps its recipe — a resume — because there the
-  question is whether to run what exists, not whether to add a draw (a recipe switch adds one:
+  question is whether to run what exists, not whether to add a draw (an upgrade adds one:
   below). **A plant under construction
   has already claimed its draw:** spare is net of every processor standing **or under
   construction** in reach, charged at the draw it will take when it stands, so nations deciding in
   the same ticks do not all count on the same spare; and a new plant is priced at the landed cost
   of the supply that admitted it, not at a local shelf it will eat through. The shared reading
-  reaches every use of spare — a resume, a recipe switch, the reflex rescue — so a rival's plant
+  reaches every use of spare — a resume and an upgrade — so a rival's plant
   mid-build can hold back another's resume on the same producers, as the draw it has committed.
-  **A recipe switch is judged on supply too (Ben, 2026-10-09; BL-1217, G1b).** Switching a plant
-  onto a new recipe adds a draw it did not have, exactly as a build does, so the switch's inputs
-  are obtainable only by the supply clause; the opening shelf no longer admits it. That holds for
-  every switch — the strategic recipe chase and the reflex rescue alike. A resume keeps the stock
-  clause: it runs the recipe the plant already drew for. Measured before the ruling: 121 of the
-  314 plants starved at the handoff had been switched in the settle (116 by the strategic chase,
-  70 of them onto consumer goods off a shelf households were already emptying; 5 by the rescue).
+  **An upgrade is judged on supply too (Ben, 2026-10-09; BL-1217, G1b; carried to upgrades
+  2026-12-17).** Building a deeper method over a plant adds a draw it did not have, exactly as a
+  build does, so the upgrade's inputs are obtainable only by the supply clause; the opening shelf
+  does not admit it. A resume keeps the stock clause: it runs the recipe the plant already drew for.
+  Measured in 2026-10, when a plant could still switch its recipe: 121 of the 314 plants starved at
+  the handoff had been switched in the settle (116 by the strategic chase, 70 of them onto consumer
+  goods off a shelf households were already emptying; 5 by the rescue).
   **A new plant buys at its own market's price (BL-1442, post-capacity starvation).** The fair-price ceiling is retired (Ben, 2026-12-11; `MARKETS.md` § Settled: every draw BUYS), so every price passes the check this names. Spare in
   reach feeds a plant only through its own market's shelf, and a plant buys there only at or under
   the fair-price ceiling (`../economy/MARKETS.md`; `../economy/PRODUCTION.md` § Output and the
@@ -683,7 +683,7 @@ where a processor genuinely differs from a mine:
   starving there. It reads one public price against the ceiling every draw reads. Measured at play
   tick 50 on the curated set before the rule: 268 of 344 input-starved plants had their scarcest
   input priced over the ceiling at their own market, while the supply clause still found spare in
-  reach for most of them. Resume and recipe switch keep their clauses unchanged: applied there too,
+  reach for most of them. Resume and upgrade keep their clauses unchanged: applied there too,
   the measured share of running plants fell.
   **A plant the treasury cannot run is not built (BL-1442, post-capacity starvation).** A nation
   funds its buildings each tick through the funding gate, in its list's order, and a building
@@ -707,7 +707,7 @@ under-earns extraction) and deliberately not hidden by the scorer.
 
 ### Build only what runs (BL-1187)
 
-**A processor decision — build, recipe switch, resume — is taken only on inputs the building can
+**A processor decision — build, upgrade, resume — is taken only on inputs the building can
 obtain, and its margin is priced on what those inputs would cost it, not on a posted price it may
 not be able to pay.**
 
@@ -795,8 +795,10 @@ a different altitude is the same defect.
 
 ### A dial tunes; it does not repurpose
 
-**A recipe switch is a tune within a facility's group. Becoming a different facility is a build**
-**decision, and it is scored as one.**
+**Becoming a different facility is a build decision, and it is scored as one.** Since Ben,
+2026-12-17, so is every other method: no building changes its method, and the recipe chase this
+section was written for is retired (`../economy/PRODUCTION.md` § No building changes its method).
+The rule below stands for any dial that could reach past its seam.
 
 `recipe::group` is what a processing facility IS — a Metal Foundry, a Power Generation plant, a
 Refinery — and the seam has enforced this since Ben's BL-434 retraction (2026-08-16): a
@@ -2238,7 +2240,7 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   market in reach — the draws those channels made at the last clear, an aggregate market fact like
   demand. It reaches every use of the supply clause: generation's sized rule
   (`../generation/CORPORATION_GENERATION.md` § Pass 3, "Sized to its inputs"), the scorer's build,
-  and the recipe switch.
+  and its upgrade.
 
   **What it admits.** One more term in a test the scorer already runs; no new verb, no motive, no
   read of another corporation's plan or stock. It is not a visibility change: households' and the
@@ -2772,6 +2774,21 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   its extra ore sold for, hauls included. A step either way must beat `theta` of the stack's own net,
   and the whole stack then rests for the cooldown, so it does not flip month by month. **Not admitted:** the
   step back down a works' upgrade, which no nation has; everything the grant above refuses.
+  **Rivals build upgrades with the trade-in; method steps retired — granted (Ben, 2026-12-17;
+  NR-1435; BL-1931, building tiers; `../economy/PRODUCTION.md` § Upgrades are buildings).** A new
+  action: a build that trades in a building of the rival's own, where every build before it only
+  added one. Raised with the design (*"Upgrades generally should require building a new (more
+  expensive) building, which is discounted if the previous level is present on the tile"*) and
+  granted with it: rivals get the same rule and the same discount. A rival nation's scorer may build
+  an upgrade — a works' deeper method, or a deeper extraction method — over its own building of the
+  tier below, through the build verb the player uses, at the price the player pays. It is proposed
+  by the building it would trade in, scored on the net it adds against the bill left to pay, past
+  the scorer's margin gate, and asked the glut, materials, supply and power questions any build
+  asks. **Retired with it:** `dial_recipe`'s method steps on works and on extraction stacks (the
+  2026-12-11 extraction step above, and NR-1434's step back to Hand), and the reflex rescue's
+  variant switch: no building changes its method. **Not admitted:** an upgrade on the player's
+  nation's buildings, seated or spectated; another nation's buildings; a chain of tiers planned
+  ahead. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.
   **A dropped human's nation is run by the rival layer — granted (Ben, 2026-12-11;
   `../multiplayer/MULTIPLAYER_PRINCIPLES.md` § A dropped seat).** A new subject: a nation a human
   holds, where every grant before it acted only on nations no human held. Raised with the

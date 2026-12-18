@@ -1417,6 +1417,7 @@ int main()
             a_lo.outputs[ri(resource_type::steel)]    = 1.0f;
             recipe a_hi = a_lo;
             a_hi.name  = "alpha_high";
+            a_hi.upgrade_of = "alpha_low"; // A METHOD IS A BUILDING (Ben, 2026-12-17): the deeper tier
             a_hi.outputs[ri(resource_type::steel)] = 3.0f;   // same group, fatter
             recipe b_rich;
             b_rich.name  = "beta_rich";
@@ -1440,6 +1441,7 @@ int main()
             mc.price = mc.base_price;
 
             const entity_id t = make_tile(s.w, s.body, 1, 1, terrain_substrate::rocky, 0.0f);
+            s.w.tile_to_nation[t] = s.ai_corp; // its own ground: an upgrade is a build (BL-1399)
             const entity_id f = s.w.create_entity();
             building_component b{};
             b.tile               = t;
@@ -1468,18 +1470,29 @@ int main()
             }
         };
 
+        // A METHOD IS A BUILDING (Ben, 2026-12-17; AI_OPPONENT.md § 11): no facility changes
+        // its method at all now. The better tier is BUILT over it - a site trading it in -
+        // and the fatter other product is never a trade-in.
         {
             const recipe_registry reg = staged_registry();
             auto  st = staged_scene(reg, "alpha_low");
             scene s  = std::move(st.first);
             settle(s, reg);
             const uint16_t held = s.w.buildings.at(st.second).recipe;
-            check(held != reg.recipe_id("beta_rich"),
-                  "BL-712 R8: a facility is NEVER dragged across groups by a fatter "
-                  "absolute margin - becoming a different facility is a build decision");
-            check(held == reg.recipe_id("alpha_high"),
-                  "BL-712 R8: and the chase still WORKS - the better sibling inside "
-                  "its own group is taken, so the row above is not vacuous");
+            entity_id up = null_entity;
+            bool rich_over = false;
+            for (const auto& [bid, b] : s.w.buildings)
+            {
+                if (b.replaces != st.second) continue;
+                if (b.recipe == reg.recipe_id("alpha_high")) up = bid;
+                if (b.recipe == reg.recipe_id("beta_rich")) rich_over = true;
+            }
+            check(held == reg.recipe_id("alpha_low") && !rich_over,
+                  "BL-712 R8: a facility is NEVER moved off its method, nor traded in for another "
+                  "product by a fatter absolute margin - becoming a different facility is a build decision");
+            check(up != null_entity,
+                  "BL-712 R8: and the better tier of its own product is built over it, trading it in, "
+                  "so the row above is not vacuous");
         }
     }
 
@@ -1519,6 +1532,7 @@ int main()
             recipe a_coal;
             a_coal.name  = "alpha_coal";
             a_coal.group = "Alpha";
+            a_coal.upgrade_of = "alpha_iron"; // the deeper tier, built over the plant (Ben, 2026-12-17)
             a_coal.inputs [ri(resource_type::coal)]  = 1.0f;
             a_coal.outputs[ri(resource_type::steel)] = 3.0f;
             reg.add_recipe(a_iron);
@@ -1529,7 +1543,8 @@ int main()
         enum class coal_source { none, producer, pool };
         struct walked
         {
-            std::vector<uint16_t> held; ///< the plant's recipe after each eval, ticks 1..12
+            std::vector<uint16_t> held; ///< the method the plant's tile is headed for after each eval, ticks 1..12
+            bool moved = false;         ///< whether the plant itself ever changed method (never)
             uint16_t iron = 0;
             uint16_t coal = 0;
         };
@@ -1542,6 +1557,7 @@ int main()
             mc.price = mc.base_price;
 
             const entity_id t = make_tile(s.w, s.body, 1, 1, terrain_substrate::rocky, 0.0f);
+            s.w.tile_to_nation[t] = s.ai_corp; // its own ground: an upgrade is a build (BL-1399)
             const entity_id f = s.w.create_entity();
             building_component b{};
             b.tile               = t;
@@ -1585,7 +1601,13 @@ int main()
             {
                 economy_report rep;
                 run_corp_strategic_step(s.w, reg, rep, tk);
-                out.held.push_back(s.w.buildings.at(f).recipe);
+                // What the plant's tile will run: the plant's own method, or the upgrade
+                // ordered over it. The plant itself never changes (Ben, 2026-12-17).
+                uint16_t h = s.w.buildings.at(f).recipe;
+                for (const auto& [bid, ob] : s.w.buildings)
+                    if (ob.replaces == f) h = ob.recipe;
+                out.held.push_back(h);
+                out.moved = out.moved || s.w.buildings.at(f).recipe != out.iron;
             }
             return out;
         };
@@ -1596,14 +1618,14 @@ int main()
             for (const uint16_t h : r.held)
                 if (h != r.iron) never = false;
             check(never,
-                  "BL-1187 R9: a switch onto a recipe whose input is UNOBTAINABLE (no stock, "
+                  "BL-1187 R9: an upgrade onto a recipe whose input is UNOBTAINABLE (no stock, "
                   "no producer within reach) is refused on every one of 12 evaluations");
         }
         {
             const walked r = walk(coal_source::producer);
-            check(!r.held.empty() && r.held.back() == r.coal,
-                  "BL-1187 R9: the same switch is TAKEN once a producer of the input stands "
-                  "in the plant's market (obtainable by supply)");
+            check(!r.held.empty() && r.held.back() == r.coal && !r.moved,
+                  "BL-1187 R9: the same upgrade is BUILT over the plant once a producer of the input "
+                  "stands in the plant's market (obtainable by supply), the plant itself unmoved");
         }
         {
             // BL-1217 G1b R1 (AI_OPPONENT.md, "A recipe switch is judged on

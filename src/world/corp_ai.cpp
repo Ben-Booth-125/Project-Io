@@ -251,7 +251,7 @@ construction_draw_map standing_construction_draws(const world& w, const recipe_r
         const entity_id mid = market_for_tile(w, b.tile);
         if (mid == null_entity)
             continue;
-        const auto& row = reg.resource_build_cost_for(b.type, b.target_resource, b.recipe);
+        const auto row = reg.site_build_cost(b);
         auto& acc = out[mid];
         for (std::size_t r = 0; r < resource_count; ++r)
             if (row[r] > 0.0f)
@@ -281,7 +281,7 @@ bool construction_materials_obtainable(world& w, const recipe_registry& reg, inp
     const entity_id mid = market_for_tile(w, tile);
     if (mid == null_entity)
         return true;
-    const auto& row = reg.resource_build_cost_for(type, target, recipe);
+    const auto  row = quoted_build_cost(w, reg, tile, type, target, recipe); // a trade-in draws its share
     const auto  sit = standing.find(mid);
     for (std::size_t r = 0; r < resource_count; ++r)
     {
@@ -341,6 +341,7 @@ struct candidate
     /// pick can be re-asked after an earlier build of the SAME evaluation landed - with
     /// no build limit, two plants scored against one spare would both draw it.
     float                 glut_rate    = 0.0f; ///< its primary output per tick (the glut forecast's added rate)
+    std::uint16_t         upgrades_from = no_recipe; ///< an upgrade's build: the method of the plant it trades in
     bool                  grid_fed     = false; ///< a generator on a short grid: the grid measure is its forecast
     int                   glut_horizon = 0;    ///< the forecast horizon it was scored at
     float                 batches      = 0.0f; ///< a processor's batches (its draw = inputs x batches)
@@ -615,7 +616,7 @@ product_stack_retool product_stack_retool_speaker(const world& w, const recipe_r
         return out;
     const std::vector<entity_id> mates = site
         ? placement_rules::stack_members(w, me.tile, me.type, me.target_resource)
-        : product_stack_members(w, reg, me.tile, rc->group);
+        : product_stack_members(w, reg, me.tile, me.recipe);
     out.billed = mates.size();
     for (const entity_id m : mates) // ascending: the first eligible is the lowest id
     {
@@ -5725,9 +5726,9 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 const float stack_scalar  = placement_rules::stack_output_scalar(
                     static_cast<int>(mates.size()) + 1);
                 const float price         = local_price(w, s.tile, ri);
-                // BL-1867: a site joining a stack on a method digs at it (construct_for), so
-                // it is priced at that yield and that bill. A hand-dug stack takes no arithmetic.
-                const recipe* const joined = reg.extraction_method(extraction_stack_method(w, reg, mates));
+                // A new mine is dug by hand (Ben, 2026-12-17: a method is a mine of its own, built
+                // over a hand-dug one by the upgrade candidate), so it takes no method's arithmetic.
+                const recipe* const joined = nullptr;
                 float joined_scalar = 1.0f, joined_cost = 0.0f, joined_weight = 0.0f;
                 if (joined != nullptr)
                     if (const auto jm = w.markets.find(market_for_tile(w, s.tile)); jm != w.markets.end())
@@ -5905,6 +5906,58 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         // The seam was never the problem: corp_command/construct_building build
         // a processor, recipe and all, when a command asks for one (BL-388). The
         // scorer simply never asked.
+        // The grid measure, shared by the build walk below and the upgrade candidate.
+        // BL-1485 (power grid measure; Ben, 2026-11-04: "fix the measure,
+        // keep the rule") under BL-1232 (power plants per grid;
+        // AI_OPPONENT.md, "A power-plant candidate is priced against its
+        // grid's shortfall"). Power moves only within its grid (LOGISTICS.md
+        // § 3a), so a generator is a candidate only where the grid its
+        // listings FEED is short: the grid's actual draw over the output of
+        // the plants feeding it, standing and under construction. The
+        // measure is the charter walk's own (`body_power_grid_gap`,
+        // corporation_generation.hpp), read as the grid runs - not a second
+        // copy. Without it the forecast never vetoes a power build: power
+        // carries no posted demand (its draw is an upkeep bid), so the glut
+        // test reads "a buyer exists" and stops there. Read fresh for each
+        // evaluating actor (an earlier actor's build this tick is a plant
+        // under construction by now), memoised per body for this actor
+        // only. The candidate stands on the actor's own ground, so the grid
+        // it asks after is the one its own listings would feed. Where power
+        // is not sized per grid nothing here is read.
+        std::map<entity_id, std::set<std::uint32_t>> short_grids_of;
+        // Each counted grid's gap (need less output), read with the set above: a
+        // generator's forecast is sized at what its grid is short of (below).
+        std::map<std::pair<entity_id, std::uint32_t>, float> grid_gap_of;
+        // A GENERATOR'S FORECAST IS ITS GRID (AI_OPPONENT.md, "A power-plant candidate is
+        // priced against its grid's shortfall"; Ben 2026-12-11, power is an input): power
+        // stores only to a cap, so a plant whose grid draws less than it makes runs down
+        // to the draw (store_run_limit) and never piles a glut on a shelf. The glut
+        // forecast - listed supply plus a run over a horizon, against posted demand - is a
+        // storable good's test; for a generator on a grid the measure above counts short,
+        // that measure (plants under construction included) is the whole forecast. Read
+        // only after grid_is_short has filled the memo for this body.
+        const auto feeds_short_grid = [&](entity_id gbody, entity_id gtile, resource_type out) -> bool {
+            return power_per_grid && out == resource_type::power
+                && grid_gap_of.count(std::make_pair(gbody, tile_feed_power_grid(w, gtile))) != 0;
+        };
+        const auto grid_is_short = [&](entity_id gbody, entity_id gtile) -> bool {
+            auto it = short_grids_of.find(gbody);
+            if (it == short_grids_of.end())
+            {
+                std::set<std::uint32_t> grids;
+                std::map<std::uint32_t, std::pair<float, float>> need_out;
+                (void)body_power_grid_gap(w, reg, gbody, power_plant_output, grids, nullptr, &need_out,
+                                          actor.is_nation ? actor.id : null_entity); // own buildings live
+                // A dark grid (no generator feeding it) is short however small - the
+                // measure's own rule since 2026-12-11 (PRODUCTION.md § Power is an input).
+                for (const std::uint32_t g : grids)
+                    if (const auto nit = need_out.find(g); nit != need_out.end())
+                        grid_gap_of[std::make_pair(gbody, g)] = std::max(0.0f, nit->second.first - nit->second.second);
+                it = short_grids_of.emplace(gbody, std::move(grids)).first;
+            }
+            const std::uint32_t g = tile_feed_power_grid(w, gtile); // the grid its listings feed
+            return g != 0 && it->second.count(g) != 0;
+        };
         {
             const building_economics& pe = reg.economics(building_type::processing_facility);
 
@@ -5945,58 +5998,6 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             const int   n_recipes = reg.play_recipe_count(building_type::processing_facility);
             const float wf        = 0.5f; // construct_building staffs at 0.5, as above
             const float batches   = pe.base_rate * wf;
-
-            // BL-1485 (power grid measure; Ben, 2026-11-04: "fix the measure,
-            // keep the rule") under BL-1232 (power plants per grid;
-            // AI_OPPONENT.md, "A power-plant candidate is priced against its
-            // grid's shortfall"). Power moves only within its grid (LOGISTICS.md
-            // § 3a), so a generator is a candidate only where the grid its
-            // listings FEED is short: the grid's actual draw over the output of
-            // the plants feeding it, standing and under construction. The
-            // measure is the charter walk's own (`body_power_grid_gap`,
-            // corporation_generation.hpp), read as the grid runs - not a second
-            // copy. Without it the forecast never vetoes a power build: power
-            // carries no posted demand (its draw is an upkeep bid), so the glut
-            // test reads "a buyer exists" and stops there. Read fresh for each
-            // evaluating actor (an earlier actor's build this tick is a plant
-            // under construction by now), memoised per body for this actor
-            // only. The candidate stands on the actor's own ground, so the grid
-            // it asks after is the one its own listings would feed. Where power
-            // is not sized per grid nothing here is read.
-            std::map<entity_id, std::set<std::uint32_t>> short_grids_of;
-            // Each counted grid's gap (need less output), read with the set above: a
-            // generator's forecast is sized at what its grid is short of (below).
-            std::map<std::pair<entity_id, std::uint32_t>, float> grid_gap_of;
-            // A GENERATOR'S FORECAST IS ITS GRID (AI_OPPONENT.md, "A power-plant candidate is
-            // priced against its grid's shortfall"; Ben 2026-12-11, power is an input): power
-            // stores only to a cap, so a plant whose grid draws less than it makes runs down
-            // to the draw (store_run_limit) and never piles a glut on a shelf. The glut
-            // forecast - listed supply plus a run over a horizon, against posted demand - is a
-            // storable good's test; for a generator on a grid the measure above counts short,
-            // that measure (plants under construction included) is the whole forecast. Read
-            // only after grid_is_short has filled the memo for this body.
-            const auto feeds_short_grid = [&](entity_id gbody, entity_id gtile, resource_type out) -> bool {
-                return power_per_grid && out == resource_type::power
-                    && grid_gap_of.count(std::make_pair(gbody, tile_feed_power_grid(w, gtile))) != 0;
-            };
-            const auto grid_is_short = [&](entity_id gbody, entity_id gtile) -> bool {
-                auto it = short_grids_of.find(gbody);
-                if (it == short_grids_of.end())
-                {
-                    std::set<std::uint32_t> grids;
-                    std::map<std::uint32_t, std::pair<float, float>> need_out;
-                    (void)body_power_grid_gap(w, reg, gbody, power_plant_output, grids, nullptr, &need_out,
-                                              actor.is_nation ? actor.id : null_entity); // own buildings live
-                    // A dark grid (no generator feeding it) is short however small - the
-                    // measure's own rule since 2026-12-11 (PRODUCTION.md § Power is an input).
-                    for (const std::uint32_t g : grids)
-                        if (const auto nit = need_out.find(g); nit != need_out.end())
-                            grid_gap_of[std::make_pair(gbody, g)] = std::max(0.0f, nit->second.first - nit->second.second);
-                    it = short_grids_of.emplace(gbody, std::move(grids)).first;
-                }
-                const std::uint32_t g = tile_feed_power_grid(w, gtile); // the grid its listings feed
-                return g != 0 && it->second.count(g) != 0;
-            };
 
             // STARTUPS (Ben, 2026-11-16; NATIONS.md § 3, "A rival starts new industries"): the
             // products this nation's own ground already makes, standing or building - a method of
@@ -6077,6 +6078,13 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 // roster, not of iteration.
                 std::map<std::string, std::pair<uint16_t, float>> product_best;
                 std::set<uint16_t> startup_rids; // methods admitted on this tile as a startup
+                // Ben, 2026-12-17: an upgrade's building costs more than the one below it, so
+                // a product's methods are ranked on net per credit of their tier, not on net.
+                const auto beats = [&reg](uint16_t rid, float net, const std::pair<uint16_t, float>& held) {
+                    const float a = net / reg.tier_cost_factor(rid);
+                    const float b = held.second / reg.tier_cost_factor(held.first);
+                    return a > b || (a == b && rid < held.first);
+                };
                 for (int i = 0; i < n_recipes; ++i)
                 {
                     const recipe&  rc  = reg.play_recipe_at(building_type::processing_facility, i);
@@ -6124,8 +6132,13 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     {
                         // The glut-eater (above): the stack's own method where its product
                         // already stands here, and an input its own market holds in glut.
-                        if (const std::uint16_t m = product_stack_method(w, reg, tile, abs->group);
+                        if (const std::uint16_t m = product_stack_method(w, reg, tile, rid);
                             m != no_recipe && m != rid)
+                            continue;
+                        // UPGRADES ARE BUILDINGS (Ben, 2026-12-17): where one would trade a
+                        // plant in, the upgrade candidate below weighs it, on the gain.
+                        if (trade_in_building(w, reg, tile, building_type::processing_facility,
+                                              primary_output(*abs), rid) != null_entity)
                             continue;
                         const auto gm = mid != null_entity ? w.markets.find(mid) : w.markets.end();
                         if (gm == w.markets.end())
@@ -6269,8 +6282,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                             const float sn = sbp.net();
                             auto slot = product_best.find(abs->group);
                             if (slot == product_best.end()
-                                || sn > slot->second.second
-                                || (sn == slot->second.second && rid < slot->second.first))
+                                || beats(rid, sn, slot->second))
                             {
                                 product_best[abs->group] = std::make_pair(rid, sn);
                                 startup_rids.insert(rid);
@@ -6353,8 +6365,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     }
                     // Same tie-break as the single argmax had, now applied
                     // within the group: lowest absolute id wins a draw.
-                    if (n > slot->second.second
-                        || (n == slot->second.second && rid < slot->second.first))
+                    if (beats(rid, n, slot->second))
                         slot->second = std::make_pair(rid, n);
                 }
                 if (product_best.empty())
@@ -7134,295 +7145,173 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             if (held_proposed >= 0)
                 continue;
 
-            // THE METHOD STEP ON AN EXTRACTION STACK (BL-1867; AI_OPPONENT.md § 11, Ben
-            // 2026-12-11): the same dial on the actor's own sites, priced as a processing
-            // step is - the gain a month of running the stack at the method against running
-            // it as it stands, each input judged by the supply clause and costed at what it
-            // lands or posts at. Never on the player's nation, spectated or seated. The
-            // extra output meets the build candidates' own glut forecast, because a method
-            // adds supply exactly as a new site does. The way BACK to the hand rate (Ben,
-            // 2026-12-17, NR-1434: "Yes, with a margin") is judged on the month just run, not
-            // on a forecast: what the method drew, against the ore it added. Either way the
-            // gain must clear `theta` of the stack's own net, and the whole stack is then held
-            // for the cooldown, so between the two steps a stack stays as it is.
-            if (b.type == building_type::extraction_site && !actor.is_player)
-            {
-                const uint16_t now_id = reg.extraction_method_id(b.recipe);
-                const recipe*  now_r  = reg.get_recipe(now_id);
-                std::vector<uint16_t> steps; // the legal, researched steps forward: none is the common case
-                uint16_t hand_id = no_recipe; // the way back, where the stack is on a method
-                for (const uint16_t rid : reg.extraction_methods())
-                {
-                    if (now_r == nullptr || reg.method_step_between(now_id, rid) == method_step::none)
-                        continue;
-                    const recipe& m = *reg.get_recipe(rid);
-                    if (m.output_multiplier > now_r->output_multiplier && recipe_unlocked(w, reg, corp, rid))
-                        steps.push_back(rid);
-                    else if (m.upgrade_of.empty())
-                        hand_id = rid;
-                }
-                if (steps.empty() && hand_id == no_recipe)
-                    continue;
-                const product_stack_retool st = product_stack_retool_speaker(w, reg, bid, dial_set);
-                const auto site_tile = w.tiles.find(b.tile);
-                const entity_id mid  = market_for_tile(w, b.tile);
-                const auto site_mkt  = w.markets.find(mid);
-                if (st.speaker == bid && site_tile != w.tiles.end() && site_mkt != w.markets.end())
-                {
-                    const std::size_t ri = static_cast<std::size_t>(b.target_resource);
-                    // The stack's hand rate at full labour, and what the reserve lets it run at.
-                    // Beside it, the month just run: the hand rate it was staffed for, what it
-                    // dug, the units its method drew inputs for, and what those cost.
-                    float stack_root = 0.0f, ran_root = 0.0f, ran_made = 0.0f, ran_bill = 0.0f, ran_units = 0.0f, ran_scaled = 0.0f;
-                    float stack_net = 0.0f; // the margin is the stack's, as the gain is
-                    for (const entity_id m : placement_rules::stack_members(w, b.tile, b.type, b.target_resource))
-                    {
-                        const building_component& mb = w.buildings.at(m);
-                        if (mb.ticks_remaining > 0 || mb.decommissioned || mb.state_idle)
-                            continue;
-                        stack_root += std::max(0.0f, extraction_nominal(w, reg, mb, 1.0f, act_nation));
-                        if (const building_profit mp = estimate_building_profit(w, reg, report, m); mp.has_data)
-                            stack_net += std::fabs(mp.net());
-                        const auto row = report.building_row.find(m);
-                        if (hand_id == no_recipe || row == report.building_row.end() || !(mb.workforce_assigned > 0.0f))
-                            continue;
-                        const building_report& br = report.buildings[row->second];
-                        const float root = std::max(0.0f, extraction_nominal(
-                            w, reg, mb, br.effective_workforce / mb.workforce_assigned, act_nation));
-                        ran_root   += root;
-                        ran_scaled += root * br.method_scalar;
-                        ran_made   += br.output_quantity;
-                        ran_units  += br.method_units;
-                        ran_bill   += br.method_bill;
-                    }
-                    const float stack_gate = p.theta * std::max(1.0f, stack_net);
-                    const bool  well      = placement_rules::is_depositless_site(w, b.tile, b.target_resource);
-                    const float remaining = site_tile->second.resource_remaining[ri];
-                    const auto  taper_at  = [&](float draw) { // what a deposit this deep yields of a draw
-                        const float t = well ? 1.0f : std::clamp(remaining / (deposit_taper_ticks * draw), 0.0f, 1.0f);
-                        return t < deposit_min_taper ? 0.0f : draw * t;
-                    };
-                    uint16_t best_id   = now_id;
-                    float    best_gain = 0.0f;
-                    // BL-1843: the extra ore and the inputs are hauled, and billed, like any.
-                    const lp_haul_quote haul = lp_quote_tile(
-                        w, lp_bill_routes, corp, mid, b.tile,
-                        placement_rules::is_offshore_rig(site_tile->second.substrate, b.type, b.target_resource));
-                    if (stack_root > 0.0f && haul.reachable)
-                        for (const uint16_t rid : steps)
-                        {
-                            const recipe& m = *reg.get_recipe(rid);
-                            const float made  = taper_at(stack_root * m.output_multiplier);
-                            const float extra = made - taper_at(stack_root);
-                            if (!(extra > 0.0f))
-                                continue;
-                            float cost   = 0.0f;
-                            float weight = extra * lp_haul_weight(b.target_resource);
-                            bool  have   = true;
-                            for (std::size_t r = 0; r < resource_count && have; ++r)
-                            {
-                                const float need = m.inputs[r] * made;
-                                if (!(need > 0.0f))
-                                    continue;
-                                weight += need * lp_haul_weight(static_cast<resource_type>(r));
-                                if (input_imports(w, reg, mid, r)) // MARKETS.md § An empty shelf imports
-                                {
-                                    cost += need * import_unit_cost(w, reg, mid, r);
-                                    continue;
-                                }
-                                float landed = 0.0f;
-                                have = shelf_admits(site_mkt->second, r, reg.price_band().reservation_mult, true)
-                                    && input_supply_covers(w, reg, reach(), mid, r, need, bid, &landed);
-                                cost += need * std::max(landed, posted_price(site_mkt->second, r));
-                            }
-                            if (!have)
-                                continue;
-                            const float glut = forecast_glut_multiplier(w, b.tile, b.target_resource, extra,
-                                                                        p.forecast_clearing_ticks, p, &pending_out());
-                            const float gain = extra * local_price(w, b.tile, ri) * glut - cost
-                                             - lp_bill_for(haul, weight);
-                            if (gain > best_gain) { best_gain = gain; best_id = rid; }
-                        }
-                    if (hand_id != no_recipe && ran_root > 0.0f)
-                    {
-                        // The ore the method added, off what it dug: a deposit running out yields
-                        // the hand rate nearly as much, so there the method adds little, and one
-                        // it has stopped (deposit_min_taper) may still be dug by hand.
-                        const float planned = taper_at(ran_scaled);
-                        const float lost    = planned > 0.0f
-                            ? ran_made * (1.0f - taper_at(ran_root) / planned) : -taper_at(ran_root);
-                        float saved = ran_bill, weight = lost * lp_haul_weight(b.target_resource);
-                        for (std::size_t r = 0; r < resource_count; ++r)
-                            weight += now_r->inputs[r] * ran_units * lp_haul_weight(static_cast<resource_type>(r));
-                        if (haul.reachable)
-                            saved += lp_bill_for(haul, weight);
-                        const float gain = saved - lost * local_price(w, b.tile, ri);
-                        if (gain > best_gain) { best_gain = gain; best_id = hand_id; }
-                    }
-                    if (best_id != now_id && best_gain > stack_gate)
-                    {
-                        candidate c;
-                        c.cmd.tick = tick; c.cmd.corp = corp; c.cmd.as_nation = dial_nation;
-                        c.cmd.verb = corp_verb::set_recipe; c.cmd.subject = bid;
-                        c.cmd.recipe = best_id;
-                        c.spend  = static_cast<float>(st.billed)
-                                 * reg.method_step_cost(reg.method_step_between(now_id, best_id), best_id);
-                        c.score  = best_gain * jitter;
-                        c.reason = corp_decision_reason::dial_recipe;
-                        c.bucket = bucket_for_reason(c.reason);
-                        cands.push_back(c);
-                    }
-                }
-                continue; // a site has no recipe chase below
-            }
+            // ---- UPGRADE CANDIDATES (Ben, 2026-12-17; AI_OPPONENT.md § 11; PRODUCTION.md
+            // § A method is a building). No building changes its method; a nation may build
+            // the tier above one of its own works or mines where it stands. The build door
+            // trades the old one in, so the candidate is judged on what the upgrade ADDS -
+            // over the building it replaces - per credit of the traded-in price, and asked what
+            // any new building is: its inputs on supply, its materials, its buyer. Only the
+            // building the door would trade in proposes it, one site a tile at a time. Never on
+            // the player's nation, spectated or seated.
+            if (dial_nation == null_entity || actor.is_player
+                || placement_rules::tile_has_site_under_construction(w, b.tile)
+                || tile_has_queued_build(w, b.tile))
+                continue;
+            const auto      tt  = w.tiles.find(b.tile);
+            const entity_id mid = market_for_tile(w, b.tile);
+            const auto      mit = w.markets.find(mid);
+            if (tt == w.tiles.end() || mit == w.markets.end())
+                continue;
+            candidate up;
+            float     up_score = 0.0f;
+            const auto offer = [&](uint16_t rid, resource_type out, float extra, float gain, float weight,
+                                   float batches) {
+                const auto src = source_capex(b.tile, b.type, out, std::max(0.0f, weight));
+                if (!src.reachable)
+                    return;
+                gain -= src.bill;
+                if (gain <= margin_gate
+                    || !construction_materials_obtainable(w, reg, reach(), standing(), b.tile, b.type, out, rid))
+                    return;
+                const float capex = std::max(1.0f, construction_capex(w, reg, b.tile, b.type, out, rid));
+                const float score = gain / capex * focus_weight(actor.focus, corp_verb::build) * jitter;
+                if (score <= up_score)
+                    return; // ascending roster: the first keeps a tie
+                up_score = score;
+                up = candidate{};
+                up.cmd.tick = tick; up.cmd.corp = corp;
+                up.cmd.verb = corp_verb::build;
+                up.cmd.tile = b.tile;
+                up.cmd.type = b.type;
+                up.cmd.target = out;
+                up.cmd.recipe = rid;
+                up.glut_rate    = extra;
+                up.glut_horizon = authored_build_ticks(reg.economics(b.type)) + p.forecast_clearing_ticks;
+                up.batches      = batches;
+                up.upgrades_from = b.recipe;
+                up.score  = score;
+                up.spend  = capex;
+                up.reason = corp_decision_reason::best_build;
+                up.bucket = bucket_for_reason(up.reason);
+            };
 
-            // Recipe margin-chase (generalises the tier-0 floored-output rescue).
-            // BL-430 DECISION: `gain` below is not offset by economy.recipe_switch's
-            // one-off cost, and this candidate is not gated on the cooldown before it
-            // is scored — the seam (corp_command's set_recipe verb, via
-            // try_switch_recipe) still enforces both at APPLY time, so a bad chase
-            // just gets rejected rather than mutating anything; it is not a new
-            // planner, just an unpriced one. Stated explicitly (not a silent gap) —
-            // see NEEDS_REVIEW.json.
-            const recipe* cur_rc = (b.type == building_type::processing_facility && b.recipe != no_recipe)
-                                       ? reg.get_recipe(b.recipe) : nullptr;
-            // ONE METHOD PER STACK (Ben, 2026-11-11; PRODUCTION.md § One building per
-            // product): a method change is the whole stack's, so the stack proposes it
-            // once - from its lowest-id member ELIGIBLE this pass (`retool_active`
-            // above) - and its gain is every ACTIVE member's. Its spend is every
-            // member's: the seam moves and bills the whole stack, idled members too.
-            std::size_t stack_active = 1; // members whose output the step changes
-            std::size_t stack_billed = 1; // members the seam charges for the step
-            if (cur_rc != nullptr)
+            if (b.type == building_type::extraction_site)
             {
-                const product_stack_retool st = product_stack_retool_speaker(w, reg, bid, dial_set);
-                if (st.speaker != bid)
-                    cur_rc = nullptr; // another member speaks for the stack this pass
-                stack_active = std::max<std::size_t>(1, st.active);
-                stack_billed = std::max<std::size_t>(1, st.billed);
-            }
-            if (cur_rc != nullptr)
-            {
-                // BL-1187 (build only what runs): every margin in this chase is
-                // priced on OBTAINABLE input cost (input_reach.hpp), and a recipe
-                // is proposed only when each of its inputs is obtainable here.
-                // The base-price chase moved plants onto siblings whose inputs
-                // nothing supplied (coal-route mills onto iron-nickel ore no
-                // body digs; the BL-1186 diagnosis). The INCUMBENT is priced the
-                // same way but not gated: a building whose own inputs are out of
-                // reach may still move to one that runs — which is why seed 0's
-                // clean-water plants still leave for consumer goods at tick 3
-                // (no water is dug on that seed, so clean water is the recipe
-                // that cannot run; BL-1193 H5 is that fix, not this one).
-                const stockpile_component* sw_pool = nullptr; // BL-1265: the shelf alone
-                // BL-1206: judged at the staffing it would run at, never a zero
-                // need (input_reach.hpp § judged_batches).
-                const float sw_batches = judged_batches(reg, b);
-                float cur_margin = 0.0f;
-                (void)recipe_margin_obtainable(w, reg, reach(), b.tile, b.recipe, sw_pool,
-                                               sw_batches, bid, cur_margin);
-                const int   n          = reg.play_recipe_count(building_type::processing_facility);
-                uint16_t best_id = b.recipe;
-                float    best_m  = cur_margin;
-                for (int i = 0; i < n; ++i)
+                // A MINE: Hand to the deeper method of its era, for the ore it adds.
+                const std::size_t ri = static_cast<std::size_t>(b.target_resource);
+                const bool  well      = placement_rules::is_depositless_site(w, b.tile, b.target_resource);
+                const float remaining = tt->second.resource_remaining[ri];
+                const auto  taper_t   = [&](float draw) { // the share of a draw a deposit this deep yields
+                    const float t = well ? 1.0f : std::clamp(remaining / (deposit_taper_ticks * draw), 0.0f, 1.0f);
+                    return t < deposit_min_taper ? 0.0f : t;
+                };
+                float stack_root = 0.0f; // the deposit's draw at the hand rate, every working mine on it
+                for (const entity_id m : placement_rules::stack_members(w, b.tile, b.type, b.target_resource))
                 {
-                    // BL-712, the two defects this walk carried.
-                    //
-                    // (1) ID SPACE. `i` was used AS an absolute recipe id, but the
-                    // loop bound is the BROWSE count — recipe_registry.hpp keeps the
-                    // two apart, and the build candidate above crosses them through
-                    // recipe_id(name) precisely because NR-254 caught the Build door
-                    // getting this wrong. So the chase was scoring a set that is
-                    // neither this era's roster nor the whole registry: it could
-                    // propose an out-of-band recipe and could never see one whose
-                    // absolute id sits past the browse count.
-                    const recipe&  rc  = reg.play_recipe_at(building_type::processing_facility, i);
-                    const uint16_t rid = reg.recipe_id(rc.name);
-                    if (reg.get_recipe(rid) == nullptr)
-                        continue; // the name did not round-trip; never propose it
-                    if (!recipe_unlocked(w, reg, corp, rid))
-                        continue; // the retool door refuses it; never let it take the argmax
-                    //
-                    // (2) SCALE-BLINDNESS, the same defect as the build candidate
-                    // (AI_OPPONENT.md § Selection must be scale-free) — but here it
-                    // was also proposing something the SEAM HAS REFUSED SINCE
-                    // 2026-08-16. try_switch_recipe returns `cross_group` outright
-                    // for a switch that changes group: Ben's BL-434 retraction, on
-                    // the grounds that "switching methods can mean changing to a
-                    // different building type" and the only route to a different
-                    // type is dismantle-and-rebuild (economy_system.cpp, that
-                    // branch's own comment).
-                    //
-                    // Margins in the shipped roster span three orders, so an
-                    // unrestricted argmax over ABSOLUTE per-batch margin lands on
-                    // an out-of-group recipe nearly every time. The chase then
-                    // spent its one proposal per building on a command that could
-                    // not apply, and — because only the single argmax is ever
-                    // proposed — STARVED the legal within-group switch that would
-                    // have. Asserted by corp_ai_harness R8, whose second row goes
-                    // red without this guard for exactly that reason.
-                    //
-                    // So this is not a new rule, it is the scorer being told what
-                    // the seam already decided: a dial tunes within a group;
-                    // becoming a different facility is a build decision, scored as
-                    // one, above.
-                    if (rc.group != cur_rc->group)
-                        continue;
-                    // ONE BUILDING PER PRODUCT (Ben, 2026-11-11): and within the
-                    // building, only a legal STEP - a variant, or the upgrade of the
-                    // running method; never the way back down an upgrade, which the
-                    // seam refuses as `one_way`.
-                    if (reg.method_step_between(b.recipe, rid) == method_step::none)
-                        continue;
-                    // BL-1401: no strategic-sector limit on a nation's retool —
-                    // BL-1399 retired it at the seam (Ben, 2026-10-23), so the
-                    // scorer no longer predicts a refusal that cannot happen.
-                    if (rid == b.recipe)
-                        continue; // the incumbent is best_m's starting point
-                    if (!recipe_runs_at_tile(w, rc, b.tile))
-                        continue; // the body's air (Ben, 2026-10-09): the seam refuses it
-                    // BL-1217 G1b R1 (AI_OPPONENT.md, "A recipe switch is judged
-                    // on supply too", Ben 2026-10-09): a switch adds a draw the
-                    // plant did not have, exactly as a build does, so the
-                    // candidate's inputs are judged by the SUPPLY clause alone
-                    // and priced at its landed cost — the opening shelf no
-                    // longer admits it (116 of the settle's 121 switched-and-
-                    // starved plants came this way). The incumbent above keeps
-                    // the stock reading: it is what the plant already draws for.
-                    float m = 0.0f;
-                    if (!recipe_margin_obtainable(w, reg, reach(), b.tile, rid, sw_pool,
-                                                  sw_batches, bid, m, /*allow_stock=*/false))
-                        continue; // BL-1187: never switch onto inputs it cannot get
-                    if (m > best_m) { best_m = m; best_id = rid; }
+                    const building_component& mb = w.buildings.at(m);
+                    if (mb.ticks_remaining <= 0 && !mb.decommissioned && !mb.state_idle)
+                        stack_root += std::max(0.0f, extraction_nominal(w, reg, mb, 1.0f, act_nation));
                 }
-                if (best_id != b.recipe)
-                {
-                    // BL-1206 review: the gain is judged at the same staffing the
-                    // gate judged the inputs at (judged_batches).
-                    const float batches = sw_batches;
-                    // The whole stack moves (one method per stack), so the gain is
-                    // every member's.
-                    const float gain    = (best_m - cur_margin) * batches * static_cast<float>(stack_active);
-                    if (gain > margin_gate)
+                const float root = std::max(0.0f, extraction_nominal(w, reg, b, 1.0f, act_nation));
+                const lp_haul_quote haul = lp_quote_tile(
+                    w, lp_bill_routes, corp, mid, b.tile,
+                    placement_rules::is_offshore_rig(tt->second.substrate, b.type, b.target_resource));
+                if (root > 0.0f && haul.reachable && reg.extraction_method(b.recipe) == nullptr)
+                    for (const uint16_t rid : reg.extraction_methods())
                     {
-                        candidate c;
-                        c.cmd.tick = tick; c.cmd.corp = corp; c.cmd.as_nation = dial_nation;
-                        c.cmd.verb = corp_verb::set_recipe; c.cmd.subject = bid;
-                        c.cmd.recipe = best_id;
-                        // BL-1296 fix round: a state retool's switch cost is
-                        // the TREASURY's spend, gated against it below.
-                        // Per building of the stack: the variant's switch cost or
-                        // the upgrade's, as try_switch_recipe charges it.
-                        if (dial_nation != null_entity)
-                            c.spend = static_cast<float>(stack_billed)
-                                    * reg.method_step_cost(reg.method_step_between(b.recipe, best_id), best_id);
-                        c.score = gain * jitter;
-                        c.reason = corp_decision_reason::dial_recipe;
-                        c.bucket = bucket_for_reason(c.reason);
-                        cands.push_back(c);
+                        if (!reg.is_upgrade_of(rid, b.recipe) || !recipe_unlocked(w, reg, corp, rid)
+                            || trade_in_building(w, reg, b.tile, b.type, b.target_resource, rid) != bid)
+                            continue;
+                        const recipe& m = *reg.get_recipe(rid);
+                        const float made  = root * m.output_multiplier
+                                          * taper_t(stack_root + root * (m.output_multiplier - 1.0f));
+                        const float extra = made - root * taper_t(stack_root);
+                        if (!(extra > 0.0f))
+                            continue;
+                        float cost   = 0.0f;
+                        float weight = extra * lp_haul_weight(b.target_resource);
+                        bool  have   = true;
+                        for (std::size_t r = 0; r < resource_count && have; ++r)
+                        {
+                            const float need = m.inputs[r] * made;
+                            if (!(need > 0.0f))
+                                continue;
+                            weight += need * lp_haul_weight(static_cast<resource_type>(r));
+                            if (input_imports(w, reg, mid, r)) // MARKETS.md § An empty shelf imports
+                            {
+                                cost += need * import_unit_cost(w, reg, mid, r);
+                                continue;
+                            }
+                            float landed = 0.0f;
+                            have = shelf_admits(mit->second, r, reg.price_band().reservation_mult, true)
+                                && input_supply_covers(w, reg, reach(), mid, r, need, bid, &landed);
+                            cost += need * std::max(landed, posted_price(mit->second, r));
+                        }
+                        if (!have)
+                            continue;
+                        const float glut = forecast_glut_multiplier(w, b.tile, b.target_resource, extra,
+                                                                    p.forecast_clearing_ticks, p, &pending_out());
+                        const float gain = extra * local_price(w, b.tile, ri) * glut - cost;
+                        offer(rid, b.target_resource, extra, gain, weight, 1.0f);
                     }
+            }
+            else if (b.type == building_type::processing_facility && b.recipe != no_recipe)
+            {
+                // A WORKS: the tier above its method, for the margin over the one it replaces.
+                const recipe* run = reg.get_recipe(b.recipe);
+                const float sw_batches = judged_batches(reg, b); // BL-1206: at the staffing it runs at
+                float cur_margin = 0.0f;
+                (void)recipe_margin_obtainable(w, reg, reach(), b.tile, b.recipe, nullptr,
+                                               sw_batches, bid, cur_margin);
+                const int n = reg.play_recipe_count(building_type::processing_facility);
+                for (int i = 0; i < n && run != nullptr; ++i)
+                {
+                    const uint16_t rid = reg.recipe_id(reg.play_recipe_at(building_type::processing_facility, i).name);
+                    if (!reg.is_upgrade_of(rid, b.recipe))
+                        continue;
+                    const recipe& nr = *reg.get_recipe(rid); // is_upgrade_of found it
+                    if (!recipe_unlocked(w, reg, corp, rid) || !recipe_runs_at_tile(w, nr, b.tile)
+                        || trade_in_building(w, reg, b.tile, b.type, primary_output(nr), rid) != bid)
+                        continue;
+                    // A switch onto inputs is judged on supply (Ben, 2026-10-09), as a build is.
+                    float m = 0.0f;
+                    if (!recipe_margin_obtainable(w, reg, reach(), b.tile, rid, nullptr,
+                                                  sw_batches, bid, m, /*allow_stock=*/false))
+                        continue;
+                    // As the build walk: a price a plant pays, and supply that arrives.
+                    bool fed = true;
+                    for (std::size_t r = 0; r < resource_count && fed; ++r)
+                        if (nr.inputs[r] > run->inputs[r] && !input_imports(w, reg, mid, r))
+                            fed = shelf_admits(mit->second, r, reg.price_band().reservation_mult, /*off_buys=*/true)
+                               && mit->second.supply[r] >= market_plant_draw(reach(), mid, r)
+                                                           + (nr.inputs[r] - run->inputs[r]) * sw_batches;
+                    if (!fed)
+                        continue;
+                    const resource_type out = primary_output(nr);
+                    const float extra = std::max(0.0f, nr.outputs[static_cast<std::size_t>(out)]
+                                                           - run->outputs[static_cast<std::size_t>(out)]) * sw_batches;
+                    // BL-1485: a grid that is not short wants no more power; a short one is its forecast.
+                    const bool generator = power_per_grid && out == resource_type::power && extra > 0.0f;
+                    if (generator && !grid_is_short(tt->second.body, b.tile))
+                        continue;
+                    const bool  grid_fed = generator && feeds_short_grid(tt->second.body, b.tile, out);
+                    const int   horizon  = authored_build_ticks(reg.economics(b.type)) + p.forecast_clearing_ticks;
+                    const float glut = grid_fed || extra <= 0.0f ? 1.0f
+                                     : forecast_glut_multiplier(w, b.tile, out, extra, horizon, p, &pending_out());
+                    if (glut <= 0.0f)
+                        continue;
+                    float weight = 0.0f; // the haul it adds, in resource order: a fixed sum
+                    for (std::size_t r = 0; r < resource_count; ++r)
+                        weight += sw_batches * (nr.outputs[r] + nr.inputs[r] - run->outputs[r] - run->inputs[r])
+                                * lp_haul_weight(static_cast<resource_type>(r));
+                    const float before = up_score;
+                    offer(rid, out, extra, (m - cur_margin) * sw_batches * glut, weight, sw_batches);
+                    if (up_score != before)
+                        up.grid_fed = grid_fed;
                 }
             }
+            if (up_score > 0.0f)
+                cands.push_back(up);
         }
         };
         emit_dials(*actor.assets, act_nation);
@@ -8164,7 +8053,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             // pending supply (the glut forecast) and as a pending draw (the supply clause), the
             // same public facts a later actor reads. Scored against one spare, two plants would
             // otherwise both draw it, and the second starve.
-            if (is_build && actor.is_nation && builds > 0 && c.glut_rate > 0.0f
+            if (is_build && actor.is_nation && builds > 0 && (c.glut_rate > 0.0f || c.upgrades_from != no_recipe)
                 && (c.cmd.type == building_type::extraction_site
                     || c.cmd.type == building_type::processing_facility))
             {
@@ -8174,7 +8063,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     pending_ctx.reset();
                     eval_dirty = false;
                 }
-                bool still = c.grid_fed || forecast_glut_multiplier(w, c.cmd.tile, c.cmd.target, c.glut_rate,
+                bool still = c.grid_fed || !(c.glut_rate > 0.0f) || forecast_glut_multiplier(w, c.cmd.tile, c.cmd.target, c.glut_rate,
                                                       c.glut_horizon, p, &pending_out()) > 0.0f;
                 if (still && c.cmd.type == building_type::processing_facility && !c.startup)
                     if (const recipe* rc = reg.get_recipe(c.cmd.recipe); rc != nullptr)
@@ -8184,14 +8073,19 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         if (mid != null_entity)
                             if (const auto omit = w.markets.find(mid); omit != w.markets.end())
                                 own_mkt = &omit->second;
+                        // An upgrade draws only what it needs over the plant it trades in.
+                        const recipe* const was = reg.get_recipe(c.upgrades_from);
+                        const auto draw = [&](std::size_t r) {
+                            return (rc->inputs[r] - (was != nullptr ? was->inputs[r] : 0.0f)) * c.batches;
+                        };
                         for (std::size_t r = 0; r < resource_count && still; ++r)
-                            if (rc->inputs[r] > 0.0f && !input_imports(w, reg, mid, r))
+                            if (draw(r) > 0.0f && !input_imports(w, reg, mid, r))
                                 still = input_supply_covers(w, reg, reach(), mid, r,
-                                                            rc->inputs[r] * c.batches, null_entity)
+                                                            draw(r), null_entity)
                                      // and the supply that arrives, as the pick asked it
                                      && (own_mkt == nullptr
                                          || own_mkt->supply[r] >= market_plant_draw(reach(), mid, r)
-                                                                  + rc->inputs[r] * c.batches);
+                                                                  + draw(r));
                     }
                 if (!still)
                 { if (bt != nullptr) ++bt->rechecked; forgo(c); continue; }
@@ -8404,12 +8298,6 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 if (const auto tb = w.buildings.find(touched); tb != w.buildings.end())
                 {
                     tb->second.ai_cooldown = p.cooldown_evals;
-                    // An extraction step moves the whole stack, so the whole stack is held: else
-                    // the next member off cooldown would speak for it and step it back (BL-1867).
-                    if (c.cmd.verb == corp_verb::set_recipe && tb->second.type == building_type::extraction_site)
-                        for (const entity_id m : placement_rules::stack_members(
-                                 w, tb->second.tile, tb->second.type, tb->second.target_resource))
-                            w.buildings.at(m).ai_cooldown = p.cooldown_evals;
                 }
                 touched_this_eval.push_back(touched);
             }

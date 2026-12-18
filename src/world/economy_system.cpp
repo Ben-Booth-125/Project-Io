@@ -221,7 +221,9 @@ float extraction_stack_root(const world& w, const recipe_registry& reg, entity_i
     for (const entity_id m : placement_rules::stack_members(w, tile, building_type::extraction_site, target))
     {
         const auto it = w.buildings.find(m);
+        // Only the mines that draw what @p except draws: a mine on another method buys other goods.
         if (it == w.buildings.end() || &it->second == except || it->second.decommissioned
+            || (except != nullptr && it->second.recipe != except->recipe)
             || it->second.ticks_remaining > 0 || it->second.state_idle)
             continue;
         root += std::max(0.0f, extraction_nominal(w, reg, it->second, 1.0f));
@@ -1397,7 +1399,7 @@ void run_construction(world& w, const recipe_registry& reg, economy_report& repo
     // BL-590: the material cost of THIS named building, over its duration in
     // quarters.
     auto row_for = [&](const building_component& b, float duration, float share) {
-        const auto& material_cost_row = reg.resource_build_cost_for(b.type, b.target_resource, b.recipe);
+        const auto material_cost_row = reg.site_build_cost(b);
         std::array<float, resource_count> row{};
         for (std::size_t r = 0; r < resource_count; ++r)
             row[r] = material_cost_row[r] / duration * share;
@@ -1854,7 +1856,7 @@ std::array<float, resource_count> construction_claims_on(const world& w, const r
             ? static_cast<float>(std::max(0, b.build_paid_days)) * static_cast<float>(std::clamp(b.build_rate_permille, 0, 1000))
                   / (1000.0f * static_cast<float>(q))
             : 0.0f;
-        const auto& row = reg.resource_build_cost_for(b.type, b.target_resource, b.recipe);
+        const auto row = reg.site_build_cost(b);
         for (std::size_t r = 0; r < resource_count; ++r)
         {
             if (!construction_admits(m, r, res_mult)) // a site buys over the ceiling
@@ -1875,7 +1877,7 @@ float construction_credit_cost(const recipe_registry& reg, const building_compon
     const float duration = reg.economics(b.type).build_duration_ticks;
     if (duration <= 0.0f || b.days_remaining <= 0)
         return 0.0f;
-    return reg.live_build_credits(b.type, b.target_resource, b.recipe) * static_cast<float>(b.days_remaining)
+    return reg.site_build_credits(b) * static_cast<float>(b.days_remaining)
          / (duration * static_cast<float>(k_construction_quarter_days));
 }
 
@@ -1936,7 +1938,7 @@ void begin_construction_on_placement(world& w, const recipe_registry& reg, entit
         return (m != nullptr && construction_admits(*m, r, res_mult)) // over the ceiling buys
                    ? std::max(0.0f, m->inventory[r] - claimed[r]) : 0.0f;
     };
-    const auto& row = reg.resource_build_cost_for(b.type, b.target_resource, b.recipe);
+    const auto row = reg.site_build_cost(b);
     float rate = 1.0f;
     for (std::size_t r = 0; r < resource_count; ++r)
     {
@@ -2077,6 +2079,13 @@ void close_construction_quarter(world& w, const recipe_registry& reg,
     // step runs under - the one base the app's day loop stamps with too (it hands in
     // the counter its next step will run under), so the two paths seed alike.
     advance_quarter_to(w, reg, q, military_quarter_day_base(w.current_econ_tick), dispatches, rocket_losses);
+    // BL-1931 (PRODUCTION.md § Upgrades are buildings): a building an upgrade trades in
+    // works until the upgrade completes, so it produces the days before that one; it is
+    // taken down after this quarter's production (complete_pending_trade_ins).
+    std::vector<std::pair<entity_id, int>> traded_shares;
+    for (const auto& [bid, b] : w.buildings)
+        if (b.replaces != null_entity && b.ticks_remaining <= 0)
+            traded_shares.emplace_back(b.replaces, b.completion_day > 0 ? std::clamp(b.completion_day, 0, q) : 0);
     for (auto& [bid, b] : w.buildings)
     {
         if (b.completion_day > 0)
@@ -2088,148 +2097,14 @@ void close_construction_quarter(world& w, const recipe_registry& reg,
         else if (b.output_share_permille != 1000)
             b.output_share_permille = 1000;
     }
+    for (const auto& [old, days] : traded_shares) // each old building is claimed once
+        if (const auto oit = w.buildings.find(old); oit != w.buildings.end())
+            oit->second.output_share_permille = std::min(oit->second.output_share_permille, days * 1000 / q);
     w.construction_quarter_day = 0;
 }
 
 } // namespace
 
-// BL-430: see the declaration in economy_system.hpp for the full rationale —
-// the single implementation shared by corp_command's set_recipe verb (also the
-// AI's dial_recipe margin-chase path) and construction_panel's method dropdown.
-recipe_switch_result try_switch_recipe(world& w, const recipe_registry& reg,
-                                       entity_id corp, building_component& b,
-                                       uint16_t new_recipe_id)
-{
-    if (reg.get_recipe(new_recipe_id) == nullptr)
-        return recipe_switch_result::invalid;
-    const bool site = b.type == building_type::extraction_site;
-    if ((site ? reg.extraction_method_id(b.recipe) : b.recipe) == new_recipe_id)
-        return recipe_switch_result::invalid; // no-op (a hand-dug site stores no recipe)
-
-    // BL-1296: @p corp may name a NATION switching one of its own buildings
-    // (NATIONS.md § What a nation owns). Then the cost comes out of the
-    // treasury's uncommitted part. BL-1399 (Ben, 2026-10-23): the nation is its
-    // own actor - the tech gate reads its own tree, so a minor with no champion
-    // retools too.
-    const auto nit = w.nations.find(corp); // BL-1407: every owner is a nation
-    if (nit == w.nations.end())
-        return recipe_switch_result::invalid;
-    const entity_id gate_corp = corp;
-
-    const recipe_switch_params& sw = reg.recipe_switch();
-
-    // ONE BUILDING PER PRODUCT (Ben, 2026-11-11; PRODUCTION.md § One building per
-    // product). A method is a way the one building makes its one product, so a
-    // switch to another building's method is REFUSED (`cross_group`, the BL-434
-    // retraction's refusal: another building is dismantle and rebuild). Within the
-    // building the step must be legal: a VARIANT (both ways, `switch_cost`) or the
-    // UPGRADE of the running method (one way, `upgrade_cost`, paid in place); the way
-    // back down from an upgrade is `one_way`. A building with no method set keeps the
-    // old fallback - permitted at the variant cost, alone - so this seam never
-    // crashes on missing data.
-    //
-    // AN EXTRACTION SITE'S METHOD (BL-1867; PRODUCTION.md § Extraction methods) takes the same
-    // door: its stack is the tile's sites on the same deposit, its root is Hand (stored as
-    // no recipe at all). Its steps are its era's methods, both ways, and they cost nothing
-    // and set no retool lock (Ben, 2026-12-16).
-    const recipe* old_r = reg.get_recipe(site ? reg.extraction_method_id(b.recipe) : b.recipe);
-    const recipe* new_r = reg.get_recipe(new_recipe_id);
-    if (new_r->extraction != site)
-        return recipe_switch_result::cross_group;
-    if (site && (old_r == nullptr || !era_permits(reg.era(), new_r->era)))
-        return recipe_switch_result::invalid;
-    method_step step = method_step::variant;
-    if (site)
-    {
-        step = reg.method_step_between(reg.extraction_method_id(b.recipe), new_recipe_id);
-        if (step == method_step::none)
-            return recipe_switch_result::one_way;
-    }
-    else if (old_r != nullptr)
-    {
-        if (old_r->group != new_r->group)
-            return recipe_switch_result::cross_group;
-        step = reg.method_step_between(b.recipe, new_recipe_id);
-        if (step == method_step::none)
-            return recipe_switch_result::one_way;
-    }
-
-    // ONE METHOD PER STACK: the switch is the whole stack's - every building of this
-    // product on the tile - and none of them may be mid-retool.
-    std::vector<building_component*> stack;
-    if (site)
-        for (const entity_id m : placement_rules::stack_members(w, b.tile, b.type, b.target_resource))
-            stack.push_back(&w.buildings.at(m));
-    else if (old_r != nullptr)
-        for (const entity_id m : product_stack_members(w, reg, b.tile, old_r->group))
-            stack.push_back(&w.buildings.at(m));
-    if (std::find(stack.begin(), stack.end(), &b) == stack.end())
-        stack.push_back(&b); // a building outside w.buildings (a harness's own) still switches
-    for (const building_component* m : stack)
-        if (m->recipe_switch_cooldown > 0)
-            return recipe_switch_result::on_cooldown;
-
-    // BL-692 (2026-08-29): chain depth no longer gates a retool; tech is the only
-    // method lock. BL-588's tech-recipe gate, mirroring construct_building's.
-    if (!recipe_unlocked(w, reg, gate_corp, new_recipe_id))
-        return recipe_switch_result::tech_locked;
-
-    // Propellant routes follow the body's air (Ben, 2026-10-09; PRODUCTION.md
-    // § Propellant Plant): the build door's gate, mirrored at the retool door - its
-    // key half first (BL-1604), as the build door asks it.
-    if (!recipe_mechanic_held_at_tile(w, *new_r, b.tile))
-        return recipe_switch_result::tech_locked;
-    if (!recipe_runs_at_tile(w, *new_r, b.tile))
-        return recipe_switch_result::wrong_air;
-
-    const std::uint16_t stored       = site && new_recipe_id == reg.extraction_root_id() ? no_recipe : new_recipe_id;
-    const float         per_building = reg.method_step_cost(step, new_recipe_id);
-    const float cost         = per_building * static_cast<float>(stack.size());
-    // BL-1296 fix round: a state retool must also fund what the NEW recipe's
-    // inputs add to this tick's bill (the gate priced the old recipe), so the
-    // switch cost and that increase both come out of the uncommitted treasury,
-    // and the increase is committed when the retool applies - for every member.
-    float bill_rise = 0.0f;
-    float bill_fall = 0.0f;
-    for (const building_component* m : stack)
-    {
-        if (m->state_idle)
-            continue;
-        building_component after = *m;
-        after.recipe = stored;
-        const float change = (state_building_cost_bound(w, reg, after)
-                              - state_building_cost_bound(w, reg, *m)) * 1.0005f;
-        bill_rise += std::max(0.0f, change);
-        bill_fall += std::max(0.0f, -change);
-    }
-    if (!std::isfinite(bill_rise) || !std::isfinite(bill_fall))
-        return recipe_switch_result::insufficient_funds;
-    // A step that asks for no money is never refused for the want of it: the way back to the
-    // hand method stays open to a nation whose treasury is spent.
-    const float funds = state_uncommitted_treasury(w, corp) - bill_rise;
-    if (cost + bill_rise > 0.0f && funds < cost)
-        return recipe_switch_result::insufficient_funds;
-    if (bill_rise > 0.0f)
-        w.state_ledger[corp].committed += bill_rise;
-    // An extraction method goes back as freely as it came (Ben, 2026-12-16), so the step back
-    // returns what the step forward committed: toggling ties up no money. A works' switch
-    // releases nothing, as before.
-    if (site && bill_fall > 0.0f)
-        if (const auto lit = w.state_ledger.find(corp); lit != w.state_ledger.end())
-            lit->second.committed = std::max(0.0f, lit->second.committed - bill_fall);
-
-    nit->second.treasury -= cost; // a one-off retool, paid from the treasury
-
-    for (building_component* m : stack)
-    {
-        m->recipe                 = stored;
-        if (!site)
-            m->active_recipe_index = static_cast<int>(new_recipe_id); // registry index == id (recipe_at)
-        m->loss_streak            = 0;                                // give the new recipe a chance
-        m->recipe_switch_cooldown = site ? 0 : sw.cooldown_ticks;
-    }
-    return recipe_switch_result::applied;
-}
 
 economy_step_phase_clock*& economy_step_phase_clock_sink()
 {
@@ -4452,21 +4327,6 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // composes with the deposit-depletion throttle already live in run_extraction.
     {
         constexpr int   loss_streak_to_idle = k_loss_streak_to_idle; // consecutive loss ticks before idling.
-        constexpr float floored_frac        = 0.30f; // output within ~30% of the price floor reads as "floored".
-        // BL-1206: the reach context the recipe rescue asks "is this input
-        // obtainable here?" of — built on first use, shared by every corp this
-        // tick, and reading this tick's production (corp_ai.cpp's `reach`, the
-        // same construction): a snapshot taken at a fixed point of the sorted
-        // corp walk, so it is replayable.
-        std::unique_ptr<input_reach> rescue_reach_ctx;
-        const auto rescue_reach = [&]() -> input_reach& {
-            if (!rescue_reach_ctx)
-            {
-                rescue_reach_ctx = std::make_unique<input_reach>(make_input_reach(w, reg));
-                rescue_reach_ctx->report = &report;
-            }
-            return *rescue_reach_ctx;
-        };
         for (const entity_id owner : corp_ids)
         {
             // BL-1296 (AI_OPPONENT.md § 11, the 2026-10-11 grant): a rival
@@ -4499,131 +4359,9 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 if (b.type == building_type::railway_station)
                     continue;
 
-                // (1) Recipe rescue: a processor whose current output is floored
-                // switches to the recipe with the healthiest output, if better.
-                if (b.type == building_type::processing_facility)
-                {
-                    const entity_id mid       = market_for_tile(w, b.tile);
-                    const market_component* m = (mid != null_entity) ? &w.markets.at(mid) : nullptr;
-                    auto output_ratio = [&](uint16_t recipe_id) -> float {
-                        const recipe* rc = reg.get_recipe(recipe_id);
-                        if (!rc || !m)
-                            return 1.0f;
-                        float worst = 1.0f; // lowest price/base over the recipe's outputs
-                        for (std::size_t r = 0; r < resource_count; ++r)
-                        {
-                            if (rc->outputs[r] <= 0.0f)
-                                continue;
-                            const float base = m->base_price[r];
-                            // BL-1217 D4 (AI_OPPONENT.md, "The reflex rescue
-                            // reads an unpriced output as floored", Ben
-                            // 2026-10-09): an output with no base price is no
-                            // evidence of health. It reads as floored -- at
-                            // zero, not at the band's floor_mult, so that no
-                            // float rounding of a floored incumbent's price/base
-                            // (which sits at ~floor_mult) can let a recipe the
-                            // rescue cannot price beat it (strictly greater,
-                            // below). An incumbent with an unpriced output reads
-                            // as floored too (<= floored_frac), as ruled.
-                            if (!(base > 0.0f))
-                            {
-                                worst = 0.0f;
-                                continue;
-                            }
-                            worst = std::min(worst, m->price[r] / base);
-                        }
-                        return worst;
-                    };
-                    if (output_ratio(b.recipe) <= floored_frac)
-                    {
-                        const int n      = reg.play_recipe_count(building_type::processing_facility);
-                        int   best_i     = -1;
-                        float best_ratio = output_ratio(b.recipe);
-                        // BL-1206 (seat day-1 profit): the rescue proposes only a
-                        // recipe whose every input is OBTAINABLE here — AI_OPPONENT.md
-                        // § Build only what runs: "a processor decision — build,
-                        // recipe switch, resume — is taken only on inputs the
-                        // building can obtain". The same test the scorer's switch
-                        // asks (`recipe_inputs_obtainable`, input_reach.hpp), with
-                        // the scorer's batches and pool. Ungated, the rescue chased
-                        // the dearest output and moved own-fed refined-fuel plants
-                        // onto steel with no coal in reach (seeds 40, 43) or onto
-                        // food rations with no produce (seed 37) at settle tick 4,
-                        // and the seat was handed a plant that never ran again.
-                        // The incumbent is not gated (a floored plant whose own
-                        // inputs are gone may still leave for one that runs). The
-                        // run is judged at `judged_batches` (an unstaffed plant at
-                        // its authored staffing, never a zero need), and its own
-                        // output is never its own stock cover (input_reach.cpp
-                        // § STOCK) — one rule for the reflex and the scorer.
-                        const float sw_batches = judged_batches(reg, b);
-                        // BL-1217 G1b R1 (AI_OPPONENT.md, "A recipe switch is
-                        // judged on supply too", Ben 2026-10-09): the rescue's
-                        // switch adds a draw the plant did not have, so it is
-                        // judged by the SUPPLY clause alone, as a build is — the
-                        // opening shelf no longer admits it (so no pool is read).
-                        for (int i = 0; i < n; ++i)
-                        {
-                            const recipe& cand = reg.play_recipe_at(building_type::processing_facility, i);
-                            const float ratio  = output_ratio(reg.recipe_id(cand.name));
-                            // ONE BUILDING PER PRODUCT (Ben, 2026-11-11): the rescue
-                            // takes only a VARIANT of the running method - never
-                            // another building's method, never an upgrade for free.
-                            // THE RESCUE IS THEREFORE INERT: it switches only on an
-                            // output ratio STRICTLY greater than the incumbent's, and
-                            // a variant makes the same product, so its ratio is equal
-                            // and it never fires; a floored plant idles by its loss
-                            // streak instead. The path is kept, not redesigned: what a
-                            // failing plant should do is Ben's pending ruling (the
-                            // BL-1641 report). PRODUCTION.md § One building per product.
-                            if (ratio > best_ratio
-                                && reg.method_step_between(b.recipe, reg.recipe_id(cand.name)) == method_step::variant
-                                && recipe_unlocked(w, reg, corp, reg.recipe_id(cand.name)) // this writes b.recipe past the retool door
-                                && recipe_runs_at_tile(w, cand, b.tile) // the body's air (Ben, 2026-10-09)
-                                // BL-1399: a nation's building takes any recipe; the
-                                // strategic-sector limit retired (Ben, 2026-10-23).
-                                && recipe_inputs_supplied(w, reg, rescue_reach(), mid, cand,
-                                                          sw_batches, bid))
-                            {
-                                best_ratio = ratio;
-                                best_i     = i;
-                            }
-                        }
-                        // BL-1296 fix round: a state plant's rescue retool adds
-                        // its new inputs to this tick's bill — funded, or not taken.
-                        if (best_i >= 0 && nation_owner)
-                        {
-                            building_component after = b;
-                            after.recipe = reg.recipe_id(reg.play_recipe_at(building_type::processing_facility, best_i).name);
-                            if (!state_commit_change(w, reg, owner, b, after))
-                                best_i = -1;
-                        }
-                        if (best_i >= 0)
-                        {
-                            const recipe& chosen  = reg.play_recipe_at(building_type::processing_facility, best_i);
-                            // One method per stack: the whole stack takes it.
-                            if (const recipe* was = reg.get_recipe(b.recipe); was != nullptr)
-                                for (const entity_id m : product_stack_members(w, reg, b.tile, was->group, bid))
-                                {
-                                    building_component& mb = w.buildings.at(m);
-                                    mb.recipe              = reg.recipe_id(chosen.name);
-                                    mb.active_recipe_index = static_cast<int>(mb.recipe);
-                                    mb.loss_streak         = 0;
-                                }
-                            b.recipe              = reg.recipe_id(chosen.name);
-                            b.active_recipe_index = best_i;
-                            b.loss_streak         = 0; // give the new recipe a chance before idling
-                            report.agency_events.push_back(
-                                {corp, bid, agency_event::kind::recipe_switch, b.recipe});
-                            log_reflex_agency(w, corp, building_body(w, b), "switched recipe (floored output)");
-                            // The producer index no longer describes this plant:
-                            // forget it so the next question sees the switch.
-                            if (rescue_reach_ctx)
-                                input_reach_invalidate(*rescue_reach_ctx);
-                            continue;
-                        }
-                    }
-                }
+                // (1) The recipe rescue is retired (Ben, 2026-12-17; PRODUCTION.md § A method is a
+                // building): no building changes its method, and the rescue only ever took a
+                // variant, whose output ratio is its root's, so it never fired.
 
                 // (2) Idle a persistent loser (composes with the depletion throttle:
                 // an exhausted deposit drives extraction losses that end in an idle).
@@ -4642,15 +4380,6 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                     if (++b.loss_streak >= loss_streak_to_idle)
                     {
                         b.decommissioned = true;
-                        // An idled building supplies nothing: forget the index
-                        // the rescue reads (BL-1206 cold review). An idled port
-                        // or hub also stops anchoring supply, so the node set and
-                        // the haul memo are stale too: drop the whole context and
-                        // let the next question rebuild it.
-                        if (building_affects_logistics(b.type))
-                            rescue_reach_ctx.reset();
-                        else if (rescue_reach_ctx)
-                            input_reach_invalidate(*rescue_reach_ctx);
                         // Hold the strategic tier off this building for the same
                         // span its own state changes hold for (AI_OPPONENT.md
                         // § "Hysteresis & action budget": a building that changed
@@ -4684,6 +4413,12 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
         }
     }
     phase_stamp(8); // reflex_agency (BL-079)
+
+    // BL-1931 (PRODUCTION.md § Upgrades are buildings): an upgrade that completed in the
+    // quarter just produced takes down the building it trades in, now that the old one
+    // has produced its days; its workforce dial and stock pass on. Before the rivals
+    // decide, so they see the tile as it stands.
+    complete_pending_trade_ins(w);
 
     // BL-202: strategic tier — the scored utility layer. Runs AFTER the BL-079
     // reflex tier (tier 0, unchanged above): due non-player corps evaluate a

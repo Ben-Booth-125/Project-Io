@@ -10107,6 +10107,73 @@
      "evidence": "Captures inspected: the card's locked list, the ledger row, the All list, a steel mill's list. Ben's live click passed, 2026-12-16."
     }
    ]
+  },
+  {
+   "brief": "building-tiers",
+   "title": "BL-1931: a method is a building - upgrades built over the tier below",
+   "difficulty": 5,
+   "importance": "B",
+   "evaluated_difficulty": 5,
+   "status": "in_progress",
+   "written": "2026-12-17",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Each method is its own building: tiers count the upgrade tags, a variant costs its root, an upgrade 1.5x its tier below, credits and materials alike.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "recipe_switch_harness T1 (0 failures); extraction_methods W1, M6 (1.5x on bare ground)."
+    },
+    {
+     "id": "R2",
+     "text": "An upgrade built where its tier below stands trades in the oldest such building of the builder's: a third of the bill, no room taken (a full tile upgrades), the old building works until completion and then goes, its workforce dial and stock passing on; a cancel refunds and keeps it; a claimed building is not traded twice. The old building produces its days of the quarter the upgrade opens, and is taken down after that quarter's production.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "extraction_methods M6 (mine, full deposit; the old mine digs its days the quarter its upgrade opens) and W2-W7 (Steel Mill to Bessemer Converter): 0 failures. Cold review: nine findings, the six real ones fixed (the old building lost its last quarter; a site in progress priced at the next order's quote; two upgrades quoting one trade-in in the queue; the finder's room check unqueued; an unowned old building never taken down; a completed site with a trade-in pending refused on load)."
+    },
+    {
+     "id": "R3",
+     "text": "No building changes its method: set_recipe is refused for every method on works and mines and mutates nothing; a mine's method is chosen at the build door, tech-gated and era-checked; a works recipe on a mine and a method on a works are refused whole.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "recipe_switch_harness T2; extraction_methods M6, M7: 0 failures."
+    },
+    {
+     "id": "R4",
+     "text": "Stacks are per method: a variant beside its root is two stacks; unify leaves each method alone.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "recipe_switch_harness T3, T4; extraction_methods W3."
+    },
+    {
+     "id": "R5",
+     "text": "The upgrade sites persist: world save v124 carries replaces and the bill share in a trailing section, refused whole when malformed; v123 reads.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "save_roundtrip QF rows (a completed site awaiting its trade-in round-trips) and every byte-sum row: SAVE ROUND TRIP OK."
+    },
+    {
+     "id": "R6",
+     "text": "Rivals build the upgrade over their own building under the same price and trade-in, never for the player's nation, and only where the inputs pay and can be had.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "extraction_methods M12; corp_ai_harness BL-712 R8, BL-1187 R9 (rewritten to the ruling). corp_ai_harness keeps main's 8 reds, no more."
+    },
+    {
+     "id": "R7",
+     "text": "The build list gives each method a row - variants, upgrades and deeper mines named as buildings - priced at the trade-in where one applies, its hover saying what it trades in; no method control remains on the card or the ledger.",
+     "kind": "visual",
+     "status": "pending",
+     "evidence": "Release app builds (BUILD_REL_EXIT 0). scripts/verify/extraction_method_card.lua: 11 pass, 0 fail (a Mechanised row on the player's own mine whose hover says it trades it in; set_recipe rejected_invalid). air_gate.lua: its three A4 control rows fail as on main (the Electrolysis row is tech-locked in the verify world). Owed: Ben's live click."
+    },
+    {
+     "id": "R8",
+     "text": "The world moves only as a method change should: the 16-seed market_viability gate against the pre-change reading.",
+     "kind": "headless",
+     "status": "pending",
+     "evidence": "Owed."
+    }
+   ]
   }
  ]
 }

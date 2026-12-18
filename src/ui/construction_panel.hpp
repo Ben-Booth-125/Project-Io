@@ -173,13 +173,21 @@ void construction_site_card(const world& w, const recipe_registry& reg, entity_i
 /// `extraction_building_name(target_resource)` for an extraction site ("Quarry";
 /// "Well" where `placement_rules::is_well_site` holds, BL-1198, and "Fishing
 /// Wharf" where `placement_rules::is_wharf_site` does, BL-1199 — so it needs @p w),
-/// the active recipe's own `group` for a processing facility (its product building, "Steel Mill", the
-/// BL-434 grouping vocabulary), and `building_type_name` for everything else.
+/// the method's own building for a processing facility (`recipe_registry::building_name`: the
+/// Steel Mill, the Bessemer Converter - a method is a building, Ben 2026-12-17), a deeper
+/// extraction method's prefix on a site ("Mechanised Iron Mine"), and `building_type_name`
+/// for everything else.
 ///
 /// The grouping key is the display name itself, deliberately: two buildings the
 /// player would call the same thing belong on the same row, and nothing finer is
 /// visible to them.
 std::string building_group_name(const world& w, const recipe_registry& reg, const building_component& b);
+
+/// A MINE'S METHOD IS ITS BUILDING (Ben, 2026-12-17): what a site worked by extraction
+/// method @p method is called, from @p base, the hand-dug site's own name ("Iron Mine" ->
+/// "Mechanised Iron Mine"). The hand-dug root, and no method, return @p base.
+std::string extraction_method_building_name(const recipe_registry& reg, std::uint16_t method,
+                                            const std::string& base);
 
 /// BL-1708 (Ben, 2026-11-19; PROVINCES.md § A province's name): a building's NAME — its
 /// province's name, then `building_group_name` (the good it works or makes, then what it
