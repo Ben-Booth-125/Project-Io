@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*264 entries — 111 open, 153 resolved.*
+*267 entries — 112 open, 155 resolved.*
 
 ---
 
@@ -1252,7 +1252,7 @@ A unit's monthly supply takes each good from the SHQ with the cheapest haul quot
 ### NR-1443 — SHQ: the defaults and the opening stock
 *decision taken on your behalf · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18*
 
-Defaults chosen (economy.military.shq): target six months of the army's camp draw split over the SHQs, cap three times base price, the capital's SHQ adding 12 small arms, 8 armoured vehicles and 6 artillery pieces. The opening lays three months of rations, ordnance and fuel on the SHQs at generation, made from nothing as the old shelf reserve was. Ordnance's monthly basis is one full ammunition stock, since a unit in camp spends none. Measured against base d11cf169a, 16 seeds: market_viability pooled G1 81.6 -> 83.8, G1t50 82.7 -> 82.9, G1b 2.9 -> 2.1, G2 166.6 -> 172.8, G3 99.7 -> 99.8, all PASS both sides. Opening parity 20:4: majors losing money 4 -> 5 of 64, under 100 credits 4 -> 4, end treasury median 2931 -> 3359, minors' median treasury 93 -> 325. Rivals in the red at the seat (NR-1261) fall from 3-27 per seed to 0-1. Units starved to death in ticks 1-50 on seeds 0/12/28/46: 117 -> 161 (+38%), none hungry at the handoff on either side. After the cold-review fix that lets a capital SHQ feed its units by route: 163 (seeds 0/12/28/46: 43/39/30/51), so the rise is the purse (NR-1446), not routing. Gates were not rerun after that fix: it changes only capital-SHQ draws, and market-centre quotes are unchanged by construction. The parity harness's curve-materials FAIL is pre-existing (16/16 shards on both sides).
+Defaults chosen (economy.military.shq): target six months of the army's camp draw split over the SHQs, cap three times base price, the capital's SHQ adding 12 small arms, 8 armoured vehicles and 6 artillery pieces. The opening lays three months of rations, ordnance and fuel on the SHQs at generation, made from nothing as the old shelf reserve was. Ordnance's monthly basis is one full ammunition stock, since a unit in camp spends none. Measured against base d11cf169a, 16 seeds: market_viability pooled G1 81.6 -> 83.8, G1t50 82.7 -> 82.9, G1b 2.9 -> 2.1, G2 166.6 -> 172.8, G3 99.7 -> 99.8, all PASS both sides. Opening parity 20:4: majors losing money 4 -> 5 of 64, under 100 credits 4 -> 4, end treasury median 2931 -> 3359, minors' median treasury 93 -> 325. Rivals in the red at the seat (NR-1261) fall from 3-27 per seed to 0-1. Units starved to death in ticks 1-50 on seeds 0/12/28/46: 117 -> 161 (+38%), none hungry at the handoff on either side. After the cold-review fix that lets a capital SHQ feed its units by route: 163 (seeds 0/12/28/46: 43/39/30/51), so the rise was not routing; it was mostly the intake buying fuel before rations, since fixed (NR-1446). Gates were not rerun after that fix: it changes only capital-SHQ draws, and market-centre quotes are unchanged by construction. The parity harness's curve-materials FAIL is pre-existing (16/16 shards on both sides).
 
 **Why it matters.** The opening stock is a gift outside the economy, and the target sets how much of the treasury the strategic reserve line pulls into goods.
 
@@ -1279,36 +1279,47 @@ Each month a rival nation re-reads its SHQs' defaults from its army's draw and s
 
 *Files: `src/world/nation_ai.cpp`, `src/world/shq.cpp`*
 
-### NR-1446 — SHQ: a nation with no free treasury buys no rations, and its garrisons starve
+### NR-1448 — SHQ: a minor that can feed nobody opens with no army, which overturns the 20-man token
 *question · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18*
 
-The intake spends only the strategic_reserve line: the treasury above the reserve fraction, times the line's weight. A nation with nothing above its reserve gets a line of 0, so its SHQs buy nothing. Before the SHQ its units bought rations off the shelf with no purse check (NR-1438: nations opened in debt that way). Measured over ticks 1-50 after the handoff (carried_supplies_census, four seeds, base d11cf169a -> this branch): units starved to death 30->43, 29->36, 20->31, 38->51 (117->161, +38%); 163 after the capital-route fix; men alive at tick 60 31984->17252, 23242->15182, 8114->4000, 15769->17161. On seed 0 every hungry unit by month 12 belongs to a nation whose SHQs hold no rations, and every no-purse bind is the line, never the treasury.
+Two rulings meet. 2026-11-09: a minor with no income keeps a 20-man token garrison at its capital. 2026-12-18 (NR-1446): an opening army is sized to what it can be fed. Built to the newer one: a minor whose SHQs cannot buy a month of food for 20 men opens with no army.
 
-**Why it matters.** The design makes army food money-backed, as written. Its cost is minor nations' garrisons starving in peace where they once ran into debt. That is a real change to the opening, and it is the player's neighbours who lose men.
+**Why it matters.** Over seeds 0, 12, 28 and 46, 85 of 140 nations (all minors) open with no army; on the base none do. With the token kept none do, but 72,157 men starve over 60 months instead of 47,177, and by month 60 about as many nations are without an army either way (118 of 140 with the token, 116 without it; 117 on the base). Men alive at month 60: 71,250 with the token, 72,562 without.
 
-- A) Keep: an army a nation cannot pay for starves (the honest constraint; minors trim garrisons through starvation)
-- B) Rations, and only rations, may be bought into debt up to one month of the army's draw (the old behaviour, bounded)
-- C) Raise the strategic_reserve line's default weight for nations with an army, so the line covers its ration draw before other lines
-- D) Garrisons to income trims further at the handoff, so no minor opens with an army its free treasury cannot feed
+- A) Keep as built: a nation that can feed nobody opens with nobody.
+- B) Keep the unfed token: `nation_garrison_params::token_needs_food = false`.
 
-> **Recommendation:** D, if the trim already exists for this purpose; else A. B reopens the debt path NR-1438 flags, and C is a handicap-shaped term inside the budget.
+> **Recommendation:** A. The token starves within the year anyway, so it only delays the same map. B if an undefended neighbour on day one reads badly.
 
-*Files: `src/world/shq.cpp`, `docs/economy/MARKETS.md`, `docs/politics/NATIONS.md`*
+*Files: `src/world/nation_generation.hpp`, `src/world/nation_generation.cpp`, `docs/military/MILITARY.md`*
 
-### NR-1447 — SHQ: a capital SHQ's stock is lost when its nation takes its first market centre
-*question · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, cold review, 2026-12-18*
+### NR-1449 — SHQ: three calls taken in the intake and the trim
+*decision taken on your behalf · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18*
 
-A capital SHQ stands only while its nation holds no market centre (NR-1445). The moment the nation founds or captures one, sync_shqs erases the capital SHQ and its stock, and the new centre's SHQ opens empty. So a minor that wins its first centre in a war, or founds one, loses its whole reserve. MARKETS.md says capture destroys a stockpile; it does not say the captor loses its own.
+1) The month's line buys rations at every SHQ first, then fuel, ordnance and kit. 2) An SHQ buys through the settle on the nation's whole uncommitted treasury less the garrison wage, not only on the settle's surplus, which is a cap on building. 3) The trim reads the price and the purse, never the shelf: a nation that could pay but whose market has no rations keeps its army.
 
-**Why it matters.** Growing or winning reads as a punishment, and the minors who hold capital SHQs are the nations most likely to be short already (NR-1446).
+**Why it matters.** Call 1 removed the majors' starvation the first build caused (45,926 men over the four seeds before it, 3,566 after; 11,058 on the base). Call 3 leaves the remaining starvation to ration supply: at the first live month on seed 0, 11 SHQs meet an empty or short shelf and 3 a price over the cap, and none lacks money.
 
-- A) Keep: the capital SHQ is a stopgap and its stock goes when it does.
-- B) Move the stock to the new centre's SHQ (one exception to stock never moving between SHQs).
-- C) Keep the capital SHQ standing beside the new centre's until it is drawn empty, then erase it.
+- A) Keep all three.
+- B) Also cut the opening army to what the shelf holds.
 
-> **Recommendation:** C: no stock moves and nothing is lost, and the draw already takes the nearest SHQ holding a good. Built as A until ruled.
+> **Recommendation:** A. The shelf at one moment is a noisy reading, and scarce rations are the market's to fix.
 
-*Files: `src/world/shq.cpp`, `docs/economy/MARKETS.md`*
+*Files: `src/world/shq.cpp`, `src/world/nation_generation.cpp`, `docs/economy/MARKETS.md`*
+
+### NR-1450 — SHQ: a nation cut to what it can feed may hire the army straight back
+*question · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18, cold review*
+
+A rival's hiring (`score_nation_force`) reads income and surplus, never whether its SHQs can feed the men. A minor whose army was cut for food is under its income target by definition, so it hires when it has a base, the kit and the credits.
+
+**Why it matters.** The trim is undone in play. Over 60 months minors raised or refilled 15,832 men on the four seeds, and most minors still end without an army.
+
+- A) Keep: hiring an army it cannot feed is the nation's mistake to make.
+- B) The scorer hires only what `shq_feeds` passes. This changes a rival's decision, so it needs Ben's word.
+
+> **Recommendation:** B, as its own item.
+
+*Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
 
 ---
 
@@ -3336,7 +3347,42 @@ An SHQ stands only where a nation holds a market centre. On seed 0, 22 of 41 nat
 
 > **Recommendation:** A. It keeps the SHQ the only source and gives every nation one, at the cost of an SHQ that does not stand on its owner's own centre.
 
-> **RESOLVED.** Ben, 2026-12-18: "Nations with no market centre should use their capital as the SHQ location." Built: an SHQ keyed by the capital tile, buying on the market the capital clears against; it closes (stock lost) once the nation holds a centre, and is lost with the capital. Written into MARKETS.md § The one held stock.
+> **RESOLVED.** Ben, 2026-12-18: "Nations with no market centre should use their capital as the SHQ location." Built: an SHQ keyed by the capital tile, buying on the market the capital clears against; once the nation holds a centre it buys nothing more and closes when drawn empty (NR-1447), and is lost with the capital. Written into MARKETS.md § The one held stock.
+
+*Files: `src/world/shq.cpp`, `docs/economy/MARKETS.md`*
+
+### NR-1446 — SHQ: a nation with no free treasury buys no rations, and its garrisons starve
+*question · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18*
+
+The intake spends only the strategic_reserve line: the treasury above the reserve fraction, times the line's weight. A nation with nothing above its reserve gets a line of 0, so its SHQs buy nothing. Before the SHQ its units bought rations off the shelf with no purse check (NR-1438: nations opened in debt that way). Measured over ticks 1-50 after the handoff (carried_supplies_census, four seeds, base d11cf169a -> this branch): units starved to death 30->43, 29->36, 20->31, 38->51 (117->161, +38%); 163 after the capital-route fix; men alive at tick 60 31984->17252, 23242->15182, 8114->4000, 15769->17161. On seed 0 every hungry unit by month 12 belongs to a nation whose SHQs hold no rations, and every no-purse bind is the line, never the treasury.
+
+**Why it matters.** The design makes army food money-backed, as written. Its cost is minor nations' garrisons starving in peace where they once ran into debt. That is a real change to the opening, and it is the player's neighbours who lose men.
+
+- A) Keep: an army a nation cannot pay for starves (the honest constraint; minors trim garrisons through starvation)
+- B) Rations, and only rations, may be bought into debt up to one month of the army's draw (the old behaviour, bounded)
+- C) Raise the strategic_reserve line's default weight for nations with an army, so the line covers its ration draw before other lines
+- D) Garrisons to income trims further at the handoff, so no minor opens with an army its free treasury cannot feed
+
+> **Recommendation:** D, if the trim already exists for this purpose; else A. B reopens the debt path NR-1438 flags, and C is a handicap-shaped term inside the budget.
+
+> **RESOLVED.** Ben, 2026-12-18 (relayed by the session that started this one): "Make both fixes". Option D built: `size_garrisons_to_income` also cuts a minor's garrisons to the most men its SHQs can buy a month's rations for (`shq_feeds`), on the strategic_reserve line at the handoff's prices. Written into MILITARY.md § Nation garrisons. THE DIAGNOSIS ABOVE WAS WRONG IN PART: most of the men lost beyond the base were the majors', and the cause was this build's own buying order - the line went on the fleet's fuel before the army's rations. The intake now buys rations first. What still starves men is the market: an empty ration shelf or a price over the cap, never the line.
+
+*Files: `src/world/shq.cpp`, `docs/economy/MARKETS.md`, `docs/politics/NATIONS.md`*
+
+### NR-1447 — SHQ: a capital SHQ's stock is lost when its nation takes its first market centre
+*question · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, cold review, 2026-12-18*
+
+A capital SHQ stands only while its nation holds no market centre (NR-1445). The moment the nation founds or captures one, sync_shqs erases the capital SHQ and its stock, and the new centre's SHQ opens empty. So a minor that wins its first centre in a war, or founds one, loses its whole reserve. MARKETS.md says capture destroys a stockpile; it does not say the captor loses its own.
+
+**Why it matters.** Growing or winning reads as a punishment, and the minors who hold capital SHQs are the nations most likely to be short already (NR-1446).
+
+- A) Keep: the capital SHQ is a stopgap and its stock goes when it does.
+- B) Move the stock to the new centre's SHQ (one exception to stock never moving between SHQs).
+- C) Keep the capital SHQ standing beside the new centre's until it is drawn empty, then erase it.
+
+> **Recommendation:** C: no stock moves and nothing is lost, and the draw already takes the nearest SHQ holding a good. Built as A until ruled.
+
+> **RESOLVED.** Ben, 2026-12-18 (relayed by the session that started this one): "Make both fixes". Option C built: the capital SHQ stands beside the new centre's, buys nothing and takes no setting, and closes once drawn empty (`shq_closing`); losing the capital still destroys the stock. Written into MARKETS.md § The one held stock. Worth knowing: the kit reserve (12 small arms, 8 armoured vehicles, 6 artillery pieces) is only drawn by units of those classes, so a closing SHQ can stand a long time.
 
 *Files: `src/world/shq.cpp`, `docs/economy/MARKETS.md`*
 

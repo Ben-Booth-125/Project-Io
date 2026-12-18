@@ -1652,13 +1652,16 @@ void draw_goods(const world& w, ui_state& s)
         char line[128];
         // NR-1445: a nation holding no market centre keeps its SHQ at its capital.
         const std::string place = market_city_name(w, shq_site_market(w, mid))
-                                + (shq_site_is_capital(w, mid) ? " (capital)" : "");
+                                + (shq_closing(w, mid) ? " (closing)" : shq_site_is_capital(w, mid) ? " (capital)" : "");
         std::snprintf(line, sizeof line, "%s  ·  %s held", place.c_str(), fmt::sig3(held).c_str());
         ImGui::PushID(static_cast<int>(mid));
         if (ImGui::Selectable(line, m.shq_market == mid)) // a target selector: exempt from the toggle rule
             m.shq_market = mid;
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Show this SHQ's goods");
+            ImGui::SetTooltip(shq_closing(w, mid)
+                ? "Your capital's SHQ. You hold a market centre now, so it buys nothing more and closes "
+                  "once your units have drawn it empty."
+                : "Show this SHQ's goods");
         ImGui::PopID();
     }
     ImGui::Spacing();
@@ -1694,6 +1697,8 @@ void draw_goods(const world& w, ui_state& s)
         "Last month: what it bought, and what units, refits and hires drew off it.",
     };
     int rows = 0;
+    const bool closing = shq_closing(w, m.shq_market); // NR-1447: it takes no setting
+    static const char* const k_closing_tip = "This SHQ is closing: it buys nothing more.";
     for (const resource_type rt : k_shq_goods)
     {
         const std::size_t r = static_cast<std::size_t>(rt);
@@ -1719,14 +1724,18 @@ void draw_goods(const world& w, ui_state& s)
         float target = q->target[r], cap = q->cap[r];
         ImGui::TableSetColumnIndex(2);
         ImGui::SetNextItemWidth(in_w);
+        ImGui::BeginDisabled(closing);
         ImGui::InputFloat("##target", &target, 0.0f, 0.0f, "%.0f");
+        ImGui::EndDisabled();
         bool send = ImGui::IsItemDeactivatedAfterEdit();
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", k_head_tips[2]);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", closing ? k_closing_tip : k_head_tips[2]);
         ImGui::TableSetColumnIndex(3);
         ImGui::SetNextItemWidth(in_w);
+        ImGui::BeginDisabled(closing);
         ImGui::InputFloat("##cap", &cap, 0.0f, 0.0f, "%.0f");
+        ImGui::EndDisabled();
         send = send || ImGui::IsItemDeactivatedAfterEdit();
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", k_head_tips[3]);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", closing ? k_closing_tip : k_head_tips[3]);
         if (send)
         {
             corp_command cmd;

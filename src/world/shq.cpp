@@ -10,7 +10,6 @@
 #include "nation_budget.hpp"
 #include "recipe_registry.hpp"
 #include "shq_params.hpp"
-#include "state_industry.hpp"   // state_uncommitted_treasury: the intake leaves committed money alone
 #include "world.hpp"
 
 #include <algorithm>
@@ -85,9 +84,30 @@ bool shq_site_is_capital(const world& w, entity_id site)
     return w.markets.find(site) == w.markets.end() && w.tiles.find(site) != w.tiles.end();
 }
 
+bool shq_closing(const world& w, entity_id site)
+{
+    if (!shq_site_is_capital(w, site))
+        return false;
+    const entity_id holder = shq_holder(w, site);
+    if (holder == null_entity)
+        return false;
+    for (const auto& [sid, s] : w.shqs) // ascending
+        if (s.nation == holder && !shq_site_is_capital(w, sid) && shq_holder(w, sid) == holder)
+            return true;
+    return false;
+}
+
+std::vector<entity_id> shq_buying_sites_of(const world& w, entity_id nation)
+{
+    std::vector<entity_id> sites = shq_markets_of(w, nation);
+    sites.erase(std::remove_if(sites.begin(), sites.end(), [&w](entity_id s) { return shq_closing(w, s); }),
+                sites.end());
+    return sites;
+}
+
 entity_id shq_capital_site(const world& w, entity_id nation)
 {
-    const std::vector<entity_id> sites = shq_markets_of(w, nation);
+    const std::vector<entity_id> sites = shq_buying_sites_of(w, nation);
     if (sites.empty())
         return null_entity;
     const auto nit = w.nations.find(nation);
@@ -201,8 +221,10 @@ int sync_shqs(world& w)
         w.shqs.emplace(mid, s);
     }
     // NR-1445 (Ben, 2026-12-18): A NATION HOLDING NO MARKET CENTRE keeps its SHQ at its capital.
-    // A capital SHQ of a nation that now holds a centre closes, its stock lost as a closed
-    // centre's is; a nation with none and a capital it holds stands one there.
+    // A capital SHQ of a nation that now holds a centre is CLOSING (Ben, 2026-12-18, NR-1447): it
+    // stands, its settings cleared so it buys nothing, until it is drawn empty, and is then gone;
+    // nothing is lost. If the nation holds no centre again first, it is a standing capital SHQ
+    // again, unset. A nation with none and a capital it holds stands one there.
     std::vector<entity_id> nids;
     for (const auto& [nid, nc] : w.nations)
         nids.push_back(nid);
@@ -215,9 +237,14 @@ int sync_shqs(world& w)
     {
         if (shq_site_is_capital(w, it->first) && holds_centre.count(it->second.nation) != 0)
         {
-            destroyed += any_stock(it->second) ? 1 : 0;
-            it = w.shqs.erase(it);
-            continue;
+            if (!any_stock(it->second))
+            {
+                it = w.shqs.erase(it);
+                continue;
+            }
+            it->second.target.fill(0.0f);
+            it->second.cap.fill(0.0f);
+            it->second.settled = false;
         }
         ++it;
     }
@@ -348,7 +375,13 @@ shq_intake_tick run_shq_intake(world& w, const recipe_registry& reg, economy_rep
         const float treasury = nit->second.treasury;
         // Held goods wait; a funded building does not (cold review, 2026-12-18): the intake
         // spends only what the tick's funded buildings have not committed, as the rocket bid does.
-        const float uncommitted = std::min(treasury, state_uncommitted_treasury(w, n));
+        // The settle's surplus cap (`purse_room_of`) is not read here (NR-1449, a call taken): it
+        // is there to stop BUILDING on the opening chest, and an army's supply is a running cost,
+        // so the chest pays for it through the settle too, less the garrison wage falling due. Under that cap a minor with no surplus bought nothing for
+        // the whole settle, and opened on empty SHQs it could have paid to fill.
+        float uncommitted = purse_room_ungated_of(w, n);
+        if (const auto wage = w.settle_wage.find(n); w.settle_build_gate && wage != w.settle_wage.end())
+            uncommitted = std::max(0.0f, uncommitted - wage->second);
         // What the clear already bills this nation this tick, at the posted price (the pad
         // intake's reading): the intake spends only what is left.
         float committed = 0.0f;
@@ -364,19 +397,21 @@ shq_intake_tick run_shq_intake(world& w, const recipe_registry& reg, economy_rep
         }
         const float line = strategic_reserve_share(w, n, treasury);
         // An SHQ stood unset (a new or captured centre, a v123 load) takes the defaults now.
+        // A closing capital SHQ (NR-1447) is never set and never buys.
         bool any_unset = false;
-        for (const entity_id mid : mids)
+        const std::vector<entity_id> buying = shq_buying_sites_of(w, n);
+        for (const entity_id mid : buying)
             any_unset = any_unset || !w.shqs.at(mid).settled;
         if (any_unset)
         {
             const std::array<float, resource_count> monthly = shq_monthly_army_draw(w, reg, n);
             const entity_id cap_mid = shq_capital_site(w, n);
-            for (const entity_id mid : mids)
+            for (const entity_id mid : buying)
             {
                 shq_component& s = w.shqs.at(mid);
                 if (s.settled)
                     continue;
-                shq_default_settings(w, reg, n, mid, static_cast<int>(mids.size()), mid == cap_mid, monthly,
+                shq_default_settings(w, reg, n, mid, static_cast<int>(buying.size()), mid == cap_mid, monthly,
                                      s.target, s.cap);
                 s.settled = true;
             }
@@ -388,15 +423,21 @@ shq_intake_tick run_shq_intake(world& w, const recipe_registry& reg, economy_rep
             s.drawn_last = s.drawn;
             s.drawn.fill(0.0f);
             s.intake.fill(0.0f);
-            const entity_id buy_at = shq_site_market(w, mid); // NR-1445: a capital SHQ buys where it clears
-            const auto mit = w.markets.find(buy_at);
-            if (mit == w.markets.end())
-                continue;
-            market_component& m = mit->second;
-            ++out.shqs;
-            for (const resource_type rt : k_shq_goods)
+        }
+        // FOOD FIRST, AT EVERY SHQ, THEN THE REST (2026-12-18): the line is one purse, and in enum
+        // order a fleet's fuel took all of it while the army starved beside a full shelf of rations.
+        for (const resource_type rt : k_shq_buy_order)
+        {
+            const std::size_t r = static_cast<std::size_t>(rt);
+            for (const entity_id mid : buying) // a closing one's draws rolled above; it buys nothing
             {
-                const std::size_t r = static_cast<std::size_t>(rt);
+                shq_component& s = w.shqs.at(mid);
+                const entity_id buy_at = shq_site_market(w, mid); // NR-1445: a capital SHQ buys where it clears
+                const auto mit = w.markets.find(buy_at);
+                if (mit == w.markets.end())
+                    continue;
+                market_component& m = mit->second;
+                out.shqs += rt == k_shq_buy_order[0] ? 1 : 0;
                 const float gap = s.target[r] - std::max(0.0f, s.stock[r]);
                 if (!(gap > 0.0f) || !(m.base_price[r] > 0.0f)) // unpriced == unbuyable
                     continue;
@@ -452,11 +493,20 @@ shq_intake_tick run_shq_intake(world& w, const recipe_registry& reg, economy_rep
     return out;
 }
 
+std::array<float, resource_count> shq_unit_monthly_draw(const world& w, const recipe_registry& reg,
+                                                        const unit_component& u)
+{
+    const carried_supply_params& sp = reg.military().supplies;
+    const std::array<int, 4> drain = carried_month_drain(sp, u);
+    // A peace month spends no ammunition, so the ordnance basis is one full ammunition
+    // stock - what a unit refills after a fight (MILITARY.md § Carried supplies).
+    return carried_stock_goods(w, sp, u, drain[0], 1000, drain[2], unit_carries_fuel(u) ? drain[3] : 0);
+}
+
 std::array<float, resource_count> shq_monthly_army_draw(const world& w, const recipe_registry& reg,
                                                         entity_id nation)
 {
     std::array<float, resource_count> out{};
-    const carried_supply_params& sp = reg.military().supplies;
     std::vector<entity_id> ids;
     for (const auto& [uid, u] : w.units)
         if (u.owner == nation && u.count > 0)
@@ -464,12 +514,7 @@ std::array<float, resource_count> shq_monthly_army_draw(const world& w, const re
     std::sort(ids.begin(), ids.end());
     for (const entity_id uid : ids)
     {
-        const unit_component& u = w.units.at(uid);
-        const std::array<int, 4> drain = carried_month_drain(sp, u);
-        // A peace month spends no ammunition, so the ordnance basis is one full ammunition
-        // stock - what a unit refills after a fight (MILITARY.md § Carried supplies).
-        const std::array<float, resource_count> g =
-            carried_stock_goods(w, sp, u, drain[0], 1000, drain[2], unit_carries_fuel(u) ? drain[3] : 0);
+        const std::array<float, resource_count> g = shq_unit_monthly_draw(w, reg, w.units.at(uid));
         for (std::size_t r = 0; r < resource_count; ++r)
             out[r] += g[r];
     }
@@ -513,6 +558,51 @@ void shq_default_settings(const world& w, const recipe_registry& reg, entity_id 
         target[static_cast<std::size_t>(resource_type::armoured_vehicles)] += p.kit_reserve_armoured_vehicles;
         target[static_cast<std::size_t>(resource_type::artillery_pieces)]  += p.kit_reserve_artillery_pieces;
     }
+}
+
+float shq_cap_factor(const world& w, const recipe_registry& reg, entity_id nation, float treasury,
+                     const std::array<float, resource_count>& monthly)
+{
+    float month_cost = 0.0f;
+    if (const auto cm = w.markets.find(shq_site_market(w, shq_capital_site(w, nation))); cm != w.markets.end())
+        for (const resource_type rt : k_shq_goods)
+            month_cost += monthly[static_cast<std::size_t>(rt)] * cm->second.base_price[static_cast<std::size_t>(rt)];
+    const float mult = std::max(1.0f, reg.military().shq.default_cap_mult);
+    if (!(month_cost > 0.0f) || !std::isfinite(month_cost))
+        return 1.0f;
+    return std::clamp(std::max(0.0f, treasury) / (12.0f * month_cost), 1.0f / mult, 1.0f);
+}
+
+bool shq_feeds(const world& w, const recipe_registry& reg, entity_id nation, float treasury,
+               const std::array<float, resource_count>& monthly)
+{
+    constexpr std::size_t food = static_cast<std::size_t>(resource_type::food_rations);
+    if (!(monthly[food] > 0.0f))
+        return true;
+    const std::vector<entity_id> sites = shq_buying_sites_of(w, nation);
+    float purse = std::max(0.0f, std::min(strategic_reserve_share(w, nation, treasury), treasury));
+    if (sites.empty() || !(purse > 0.0f))
+        return false;
+    const entity_id cap_site = shq_capital_site(w, nation);
+    const float factor = shq_cap_factor(w, reg, nation, treasury, monthly);
+    float owed = monthly[food];
+    for (const entity_id site : sites) // ascending, as the intake walks them
+    {
+        const auto mit = w.markets.find(shq_site_market(w, site));
+        if (mit == w.markets.end() || !(mit->second.base_price[food] > 0.0f))
+            continue;
+        std::array<float, resource_count> target{}, cap{};
+        shq_default_settings(w, reg, nation, site, static_cast<int>(sites.size()), site == cap_site, monthly, target, cap);
+        const float price = posted_price(mit->second, food);
+        float buy = std::min(owed, target[food] * shq_intake_rate(price, cap[food] * factor));
+        if (price > 0.0f)
+            buy = std::min(buy, purse / price);
+        if (!(buy > 0.0f))
+            continue;
+        owed -= buy;
+        purse = std::max(0.0f, purse - buy * price);
+    }
+    return owed <= 1.0e-4f * monthly[food];
 }
 
 int seed_shq_opening(world& w, const recipe_registry& reg)
@@ -566,5 +656,5 @@ bool shq_setting_legal(const world& w, entity_id nation, entity_id market, std::
         return false;
     if (!std::isfinite(cap) || !(cap >= 0.0f) || !(cap <= k_shq_cap_max))
         return false;
-    return shq_of(w, market, nation) != nullptr;
+    return shq_of(w, market, nation) != nullptr && !shq_closing(w, market); // a closing one buys nothing (NR-1447)
 }

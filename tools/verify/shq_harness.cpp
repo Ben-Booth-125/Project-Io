@@ -15,6 +15,7 @@
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
 #include "world/lp_bill.hpp"
+#include "world/nation_ai.hpp"
 #include "world/shq.hpp"
 #include "world/world.hpp"
 #include "world/world_save.hpp"
@@ -24,7 +25,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <map>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -231,6 +234,65 @@ int main(int argc, char** argv)
         check(got > 0.0f, "I3 a cap far over the price, a target far over the stock: the SHQs buy");
     }
 
+    // ---- T: THE OPENING ARMY IS SIZED TO WHAT ITS SHQs CAN FEED (NR-1446) ----
+    {
+        int fed_minors = 0, unfed_minors = 0, empty_minors = 0;
+        std::set<long long> major_men;
+        bool resettled = true;
+        float fed_stock = 0.0f, fed_need = 0.0f;
+        std::map<entity_id, long long> men;
+        for (const auto& [uid, u] : w.units) if (u.count > 0) men[u.owner] += u.count;
+        for (const auto& [nid, nc] : w.nations)
+        {
+            if (nc.ended) continue;
+            if (nc.is_major) { major_men.insert(men[nid]); continue; }
+            if (men[nid] == 0) { ++empty_minors; continue; }
+            const std::array<float, resource_count> draw = shq_monthly_army_draw(w, reg, nid);
+            const bool ok = shq_feeds(w, reg, nid, nc.treasury, draw);
+            (ok ? fed_minors : unfed_minors)++;
+            resettled = resettled && choose_shq_settings(w, reg, nid).empty();
+            for (const entity_id s : shq_buying_sites_of(w, nid)) fed_stock += w.shqs.at(s).stock[idx(resource_type::food_rations)];
+            fed_need += draw[idx(resource_type::food_rations)];
+        }
+        std::printf("  OPENING ARMIES: minors fed %d, not fed %d, with no army %d; the fed ones hold %.2f rations against %.2f a month\n",
+                    fed_minors, unfed_minors, empty_minors, static_cast<double>(fed_stock), static_cast<double>(fed_need));
+        check(fed_minors > 0 && unfed_minors == 0, "T1 every minor opens on an army its SHQs can buy a month's food for");
+        check(resettled, "T2 every minor's SHQs are set for the army left after the cut, not the one before");
+        check(major_men.size() == 1 && *major_men.begin() > 0, "T3 the majors' fixed armies are untouched, and equal");
+        entity_id any = null_entity;
+        for (const auto& [nid, nc] : w.nations) if (!nc.is_major && men[nid] > 0) { any = nid; break; }
+        check(any != null_entity && !shq_feeds(w, reg, any, 0.0f, shq_monthly_army_draw(w, reg, any)),
+              "T4 an empty treasury feeds nobody");
+    }
+
+    // ---- P: FOOD IS BOUGHT FIRST - the month's line never goes on fuel while rations wait ----
+    {
+        world f = w;
+        const std::size_t ra = idx(resource_type::food_rations), fu = idx(resource_type::refined_fuel);
+        bool pass = false;
+        for (const auto& [nid, nc] : w.nations)
+        {
+            const auto sites = shq_buying_sites_of(f, nid);
+            if (!nc.is_major || sites.size() < 2) continue;
+            // Every SHQ wants both goods without end; each shelf is full of both at a low price.
+            for (const entity_id s : sites)
+            {
+                market_component& m = f.markets.at(shq_site_market(f, s));
+                shq_component& q = f.shqs.at(s);
+                q.settled = true; q.target.fill(0.0f); q.cap.fill(0.0f);
+                for (const std::size_t r : { ra, fu }) { q.target[r] = q.stock[r] + 1.0e5f; q.cap[r] = 1.0e3f; m.inventory[r] = 1.0e6f; }
+            }
+            f.nations.at(nid).treasury = 1000.0f;
+            economy_report rp;
+            (void)run_shq_intake(f, reg, rp);
+            float food = 0.0f, fuel = 0.0f;
+            for (const entity_id s : sites) { food += f.shqs.at(s).intake[ra]; fuel += f.shqs.at(s).intake[fu]; }
+            pass = food > 0.0f && fuel <= 1.0e-3f;
+            break;
+        }
+        check(pass, "P1 a line too small for both buys rations, not fuel");
+    }
+
     // ---- F: AN UNSET SHQ (A NEW CENTRE, A CAPTURE, A v123 LOAD) TAKES THE DEFAULTS ----
     {
         world f = w;
@@ -326,6 +388,67 @@ int main(int argc, char** argv)
                 check(destroyed >= 1 && empty && shq_nation_stock(c, nation, ra) < before,
                       "C2 capture destroys the stock: the taker opens an empty SHQ there");
             }
+        }
+    }
+
+    // ---- K: A CAPITAL SHQ CLOSES EMPTY, NEVER WITH STOCK IN IT (NR-1447) ----
+    {
+        world k = w;
+        const std::size_t ra = idx(resource_type::food_rations);
+        entity_id nation = null_entity, cap = null_entity, centre_market = null_entity;
+        for (const auto& [site, s] : k.shqs)
+            if (shq_site_is_capital(k, site)) { cap = site; nation = s.nation; break; }
+        for (const auto& [site, s] : k.shqs)
+            if (nation != null_entity && !shq_site_is_capital(k, site) && s.nation != nation
+                && k.tiles.at(centre_of(k, site)).body == k.tiles.at(cap).body) { centre_market = site; break; }
+        check(cap != null_entity && centre_market != null_entity, "K0 a capital SHQ and a centre to take stand on one body");
+        if (cap != null_entity && centre_market != null_entity)
+        {
+            for (float& q : k.shqs.at(cap).stock) q = 0.0f;
+            k.shqs.at(cap).stock[ra] = 40.0f;
+            k.nations.at(nation).treasury = 1.0e5f;
+            k.tile_to_nation[centre_of(k, centre_market)] = nation; // the nation takes its first centre
+            (void)sync_shqs(k);
+            check(k.shqs.count(cap) == 1 && k.shqs.at(cap).stock[ra] == 40.0f && shq_closing(k, cap)
+                      && shq_of(k, centre_market, nation) != nullptr,
+                  "K1 the capital SHQ stands, its stock whole, beside the new centre's");
+            check(!shq_setting_legal(k, nation, cap, ra, 100.0f, 5.0f)
+                      && shq_setting_legal(k, nation, centre_market, ra, 100.0f, 5.0f)
+                      && shq_capital_site(k, nation) == centre_market,
+                  "K2 a closing SHQ takes no setting; the centre's does, and is the nation's main one");
+            economy_report rk;
+            (void)run_shq_intake(k, reg, rk);
+            float bought = 0.0f, want = 0.0f;
+            for (const float q : k.shqs.at(cap).intake) bought += q;
+            for (const float q : k.shqs.at(cap).target) want += q;
+            check(bought == 0.0f && want == 0.0f && k.shqs.at(cap).stock[ra] == 40.0f,
+                  "K3 a closing SHQ buys nothing");
+            // Losing the capital still destroys what it holds.
+            {
+                world lost = k;
+                entity_id taker = null_entity;
+                for (const auto& [n, nc] : lost.nations) if (n != nation && (taker == null_entity || n < taker)) taker = n;
+                lost.tile_to_nation[cap] = taker;
+                check(sync_shqs(lost) >= 1 && lost.shqs.count(cap) == 0, "K4 losing the capital destroys a closing SHQ's stock");
+            }
+            {
+                world back = k; // it loses the centre again before the stock is gone
+                back.tile_to_nation[centre_of(back, centre_market)] = w.tile_to_nation.at(centre_of(w, centre_market));
+                (void)sync_shqs(back);
+                economy_report rb;
+                (void)run_shq_intake(back, reg, rb);
+                check(back.shqs.count(cap) == 1 && !shq_closing(back, cap) && back.shqs.at(cap).settled,
+                      "K5 with no centre again, the capital SHQ stands and buys again");
+            }
+            {
+                std::istringstream in(to_bytes(k), std::ios::binary);
+                world back;
+                check(read_world_snapshot(back, in) && back.state_hash(1) == k.state_hash(1) && shq_closing(back, cap),
+                      "K6 a closing SHQ round-trips a save");
+            }
+            const float took = shq_take(k, nullptr, nation, cap, ra, 40.0f, false);
+            const int destroyed = sync_shqs(k);
+            check(took == 40.0f && destroyed == 0 && k.shqs.count(cap) == 0, "K7 drawn empty, it closes, and nothing is destroyed");
         }
     }
 

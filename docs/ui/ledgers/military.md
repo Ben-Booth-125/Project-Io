@@ -55,7 +55,7 @@ two or more of your units and press Form group.").
 ### Goods (BL-1868 (MILITARY_STANDING_WANTS))
 
 **The Goods tab lists the player's own SHQs, and one SHQ's goods at a time.** The picker is one line
-per SHQ: its market's place (marked *(capital)* for a nation that holds no market centre) and what it
+per SHQ: its market's place (marked *(capital)* for a nation that holds no market centre, *(closing)* for a capital's SHQ that buys nothing more, its inputs greyed) and what it
 holds in all. It is a target selector, exempt from the toggle
 rule. The table below has one row per military good: the good's item glyph (its name on hover),
 **stock**, **target**, **cap**, the market's **price**, and last month's **in/out** as one cell:

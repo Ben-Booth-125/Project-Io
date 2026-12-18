@@ -5904,7 +5904,7 @@
    "preconditions": [
     "The Military ledger is open."
    ],
-   "expected_output": "Lists 'Strategic Headquarters (N)' - the player's own SHQs only, one at each market centre it holds - as a picker, one line each: the market's place ('(capital)' for a nation holding no market centre, NR-1445) and what it holds in all. The chosen SHQ's table follows: one row per military good: its item glyph (the name on hover), Stock, Target (an input), Cap (an input), the market's Price, and In/out '+bought -drawn' for last month (drawn by units, refits and hires). A stock under last month's draws, and a price at or over the cap, read in the loss colour. With no SHQ, the heading alone. No rival's SHQ is ever listed. No world change.",
+   "expected_output": "Lists 'Strategic Headquarters (N)' - the player's own SHQs only, one at each market centre it holds - as a picker, one line each: the market's place ('(capital)' for a nation holding no market centre, NR-1445; '(closing)' for a capital's SHQ once the nation holds a centre: its inputs are greyed, NR-1447) and what it holds in all. The chosen SHQ's table follows: one row per military good: its item glyph (the name on hover), Stock, Target (an input), Cap (an input), the market's Price, and In/out '+bought -drawn' for last month (drawn by units, refits and hires). A stock under last month's draws, and a price at or over the cap, read in the loss colour. With no SHQ, the heading alone. No rival's SHQ is ever listed. No world change.",
    "reason_to_select": "See whether the army's goods are held where its units stand, and whether each SHQ is buying enough."
   },
   {
@@ -5955,7 +5955,7 @@
    ],
    "preconditions": [
     "BL-1407 (the player IS its nation): the input files as the seat and app::player_command re-points it to the nation; on the wire `COMMAND corp=<nation> nation=<nation> ...`.",
-    "The market has a live SHQ and it is the actor's own: its centre stands on the actor's ground (rejected_invalid; no oracle says whether another nation's exists).",
+    "The market has a live SHQ and it is the actor's own: its centre stands on the actor's ground (rejected_invalid; no oracle says whether another nation's exists), and it is not a closing capital SHQ (NR-1447).",
     "The good is a military good (rejected_invalid).",
     "Target and cap are finite and in [0, 1e7] (rejected_invalid). The whole command is refused; nothing is clamped."
    ],

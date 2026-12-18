@@ -20,7 +20,7 @@
 // holding cost. Private: another nation reads neither stock nor settings.
 //
 // DETERMINISM. `world::shqs` is a std::map (ascending market id); every walk below is
-// over it or over nations ascending, goods in enum order. No RNG, no clock.
+// over it or over nations ascending, goods in enum order (the intake: `k_shq_buy_order`). No RNG, no clock.
 // ---------------------------------------------------------------------------
 
 #include "components.hpp"
@@ -28,6 +28,7 @@
 
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <vector>
 
 struct world;
@@ -44,6 +45,17 @@ inline constexpr resource_type k_shq_goods[] = {
     resource_type::guided_weapons, resource_type::drones, resource_type::airframes,
     resource_type::ship_hulls,
 };
+
+/// The order the intake spends the month's line in, over every SHQ of a nation good by good:
+/// what an army dies without first, then fuel, ammunition and kit. The same goods as
+/// `k_shq_goods`.
+inline constexpr resource_type k_shq_buy_order[] = {
+    resource_type::food_rations, resource_type::refined_fuel, resource_type::ordnance,
+    resource_type::small_arms, resource_type::armoured_vehicles, resource_type::artillery_pieces,
+    resource_type::guided_weapons, resource_type::drones, resource_type::airframes,
+    resource_type::ship_hulls,
+};
+static_assert(std::size(k_shq_buy_order) == std::size(k_shq_goods));
 
 /// Is @p r a military good, held and drawn only at an SHQ?
 bool shq_good(std::size_t r);
@@ -69,7 +81,13 @@ entity_id shq_site_tile(const world& w, entity_id site);
 entity_id shq_site_market(const world& w, entity_id site);
 /// Is @p site a capital SHQ's (a tile, not a market)?
 bool shq_site_is_capital(const world& w, entity_id site);
-/// @p nation's capital SHQ among its live sites: the one standing on its capital tile, else the
+/// CLOSING (Ben, 2026-12-18, NR-1447): a capital SHQ whose nation now holds a market centre. It
+/// stands beside the centre's SHQ and units draw on it, but it buys nothing and takes no
+/// setting; `sync_shqs` erases it once it is empty. Derived, never saved.
+bool shq_closing(const world& w, entity_id site);
+/// @p nation's live sites that buy - every one but a closing capital SHQ - ascending.
+std::vector<entity_id> shq_buying_sites_of(const world& w, entity_id nation);
+/// @p nation's capital SHQ among its live sites that buy: the one standing on its capital tile, else the
 /// one buying on its capital's market, else its lowest site; null with none.
 entity_id shq_capital_site(const world& w, entity_id nation);
 
@@ -89,7 +107,8 @@ float shq_nation_stock(const world& w, entity_id nation, std::size_t r);
 /// closed one loses it"; "capture destroys it"): one record per market whose centre a
 /// nation holds. A record whose holder changed is reset - stock and settings gone, the new
 /// holder's opening empty; a record for a closed market, or one whose centre no nation
-/// holds, is erased. Returns how many stockpiles were destroyed with any stock in them.
+/// holds, is erased. A capital SHQ whose nation takes a centre is kept, set to buy nothing,
+/// until it is drawn empty (`shq_closing`). Returns how many stockpiles were destroyed with any stock in them.
 /// Idempotent; called at the top of the economy step, after each military day, and by the
 /// verbs that found and close markets.
 int sync_shqs(world& w);
@@ -132,7 +151,7 @@ struct shq_intake_tick
 };
 
 /// THE INTAKE (MARKETS.md § The one held stock): every live SHQ, nations ascending, SHQs
-/// ascending market id, goods in enum order. Each good's want is the gap to its target x
+/// good by good in `k_shq_buy_order`, each over its SHQs ascending market id. Each good's want is the gap to its target x
 /// `shq_intake_rate`, posted on its market's book (`report.wants`); what the shelf holds of
 /// it is drawn onto the stockpile and billed at the posted price by the clear
 /// (`report.purchases`), no more than the nation's `strategic_reserve` line share this tick
@@ -140,6 +159,9 @@ struct shq_intake_tick
 /// `drawn_last`.
 shq_intake_tick run_shq_intake(world& w, const recipe_registry& reg, economy_report& report);
 
+/// One unit's part of `shq_monthly_army_draw`, not yet masked to military goods.
+std::array<float, resource_count> shq_unit_monthly_draw(const world& w, const recipe_registry& reg,
+                                                        const unit_component& u);
 /// What @p nation's units draw of each military good in a month at their camp drain: rations,
 /// ordnance, refined fuel and their kit's wear (`carried_month_drain` through
 /// `carried_stock_goods`), ascending unit id. The basis of the default targets and of the
@@ -154,6 +176,23 @@ std::array<float, resource_count> shq_monthly_army_draw(const world& w, const re
 void shq_default_settings(const world& w, const recipe_registry& reg, entity_id nation, entity_id market,
                           int n_shqs, bool capital, const std::array<float, resource_count>& monthly,
                           std::array<float, resource_count>& target, std::array<float, resource_count>& cap);
+
+/// The rival scorer's factor on its price caps: @p treasury over a year of @p monthly at its
+/// capital site's base prices, from 1 / `default_cap_mult` to 1. One rule, read by the scorer
+/// (`choose_shq_settings`) and by `shq_feeds`.
+float shq_cap_factor(const world& w, const recipe_registry& reg, entity_id nation, float treasury,
+                     const std::array<float, resource_count>& monthly);
+
+/// CAN ITS SHQs BUY WHAT AN ARMY EATS? (Ben, 2026-12-18, NR-1446; MILITARY.md § Nation
+/// garrisons.) True when a month's rations of @p monthly can be bought in a month by @p nation's
+/// SHQs at this moment's posted prices and @p treasury, read as `run_shq_intake` reads them: the
+/// strategic_reserve line's share is the purse, each SHQ buys its gap times its rate under the
+/// cap a rival would set for that army, site by site. Rations alone: the intake buys them before
+/// any other good. The shelf is NOT read: a price is the nation's to pay, an empty shelf is the
+/// market's shortage. True for an army that eats nothing. NOT monotone in the army's size with
+/// two SHQs or more (a larger army's lower cap can skip a dear SHQ for a cheap one).
+bool shq_feeds(const world& w, const recipe_registry& reg, entity_id nation, float treasury,
+               const std::array<float, resource_count>& monthly);
 
 /// GENERATION (NR-1440: the opening military reserve opens on the SHQ stockpiles): stand every
 /// SHQ (`sync_shqs`), give every nation's SHQs their default settings, and lay down the opening

@@ -2118,10 +2118,21 @@ Generation has no income to read, so BL-543's (value anchor) unit-equipment-cost
 anchor prices each garrison's count off the nation's own `nation_component::treasury`, as a ceiling.
 At the handoff, once the settle's returns are filed, the garrisons are cut to what income pays: the
 nation's operating surplus (§ Force sizing) at the force ceiling share pays the men. The capital
-garrison is served first and never falls below the **20-man token**, so a minor with no income keeps
-one token garrison at its capital. The rest is split evenly across the border posts, and a post that
+garrison is served first and income alone never takes it below the **20-man token**, so a minor with
+no income, but food for twenty men (below), keeps one token garrison at its capital. The rest is split evenly across the border posts, and a post that
 cannot keep 20 men stands down. This only ever shrinks a garrison; a minor grows past it by hiring
 under § Force sizing. The opening chest is asked to carry only the token's pay.
+
+**And to what it can feed (Ben, 2026-12-18).** The same cut holds a minor's garrisons to the most
+men its Strategic Headquarters can buy a month's rations for, at the handoff's prices and on the
+handoff's treasury. The purse is the `strategic_reserve` line's share of its treasury, and the rate
+and cap are those its SHQs buy at (`../economy/MARKETS.md` § The one held stock). Nothing is bought
+on debt and the line's weight does not move. What its other units eat comes first.
+**A minor that can feed not even the 20-man token opens with no army**, and arms by hiring when it
+can pay. The test reads what food costs, never whether the shelf has any: a market short of rations
+can still starve an army its nation could have paid to feed. A major's opening army is fixed and is
+never cut by it.
+
 A garrison holds its seeded tile until it is
 assigned to a front (§ Fronts). A rival assigns its border garrisons and keeps its capital's home.
 

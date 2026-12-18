@@ -92,9 +92,15 @@ a government stockpile."* It is the one stock any owner holds; every other good 
   road). Each good is chosen apart: rations may come from one SHQ and fuel from another.
 - **A nation with no market centre keeps its SHQ at its capital (Ben, 2026-12-18).** Ben: *"Nations
   with no market centre should use their capital as the SHQ location."* It buys on the market its
-  capital clears against and feeds the nation's units as any SHQ does. It stands only while the
-  nation holds no market centre: once it holds one, the capital SHQ closes and its stock is lost, as
-  a closed centre's is. Losing the capital loses it.
+  capital clears against and feeds the nation's units as any SHQ does. **Once the nation holds a
+  market centre, the capital SHQ closes when it is empty (Ben, 2026-12-18).** It stands beside the
+  new centre's SHQ, buys nothing more and takes no setting, and units draw on it as on any other
+  until it is dry; then it is gone, and nothing is lost. A nation that loses its last centre before
+  then has it back as its SHQ, buying again on the default intake. Losing the capital destroys its stock.
+- **Food first.** An SHQ's month of buying is one purse, the nation's line. It goes on rations at
+  every SHQ the nation holds, then refined fuel, ordnance and kit, so a fleet's fuel never leaves an
+  army hungry beside a full shelf of rations. It buys through the settle as in play: the settle's
+  surplus cap is on building, not on running.
 - **Capture destroys it.** When the centre passes to another nation, the stockpile is destroyed.
   The new holder's SHQ there opens empty, and takes the default intake until its owner sets one.
 - **No holding cost.** Stock held does not wear, spoil or charge upkeep.

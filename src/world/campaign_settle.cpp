@@ -8,6 +8,7 @@
 #include "world/market_clearing.hpp"   // clear_markets
 #include "world/nation_generation.hpp" // BL-1452: repost_garrisons_on_cover, at the handoff
 #include "world/fronts.hpp" // BL-1504: open_capital_defence, at the handoff
+#include "world/nation_ai.hpp"         // run_nation_shq_ai: the SHQs set again after the garrison cut
 #include "world/nation_step.hpp"       // run_nation_step
 #include "world/unit_roster.hpp"       // BL-1452: resolve_unit_upkeep - the settle cap keeps the wage back
 #include "world/nation_tech.hpp"       // clear_research_at_handover (BL-1273)
@@ -151,6 +152,9 @@ settle_tick_result run_settle_tick(world& w, const recipe_registry& live_reg, in
     if (econ_step == k_campaign_settle_ticks - 1 && !w.gen_garrisons.empty())
     {
         print_garrison_income(size_garrisons_to_income(w, reg)); // BL-1617: its returns are filed
+        // NR-1446: the nation step above set every SHQ for the army before the cut. Set them again
+        // for the one that stands, or the first month buys under a cap priced for men now gone.
+        run_nation_shq_ai(w, reg);
         print_garrison_repost(repost_garrisons_on_cover(w, &reg.military()));
         // BL-1501: THE SHARE THE FIRST QUARTER LIVES ON. The daily pass reads
         // `lp_share_permille` (`stocks_after_day`) for the ninety days before the first live

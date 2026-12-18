@@ -2632,21 +2632,13 @@ std::vector<shq_setting_pick> choose_shq_settings(const world& w, const recipe_r
     const auto nit = w.nations.find(nation);
     if (nit == w.nations.end() || nit->second.ended)
         return out;
-    const std::vector<entity_id> mids = shq_markets_of(w, nation);
+    const std::vector<entity_id> mids = shq_buying_sites_of(w, nation); // never a closing one (NR-1447)
     if (mids.empty())
         return out;
-    const shq_params& p = reg.military().shq;
     const std::array<float, resource_count> monthly = shq_monthly_army_draw(w, reg, nation);
     const entity_id cap_mid = shq_capital_site(w, nation);
     // The treasury's factor on the caps: a year of the army's goods at base prices.
-    float month_cost = 0.0f;
-    if (const auto cm = w.markets.find(shq_site_market(w, cap_mid)); cm != w.markets.end()) // NR-1445: a capital SHQ's market
-        for (const resource_type rt : k_shq_goods)
-            month_cost += monthly[static_cast<std::size_t>(rt)] * cm->second.base_price[static_cast<std::size_t>(rt)];
-    const float mult  = std::max(1.0f, p.default_cap_mult);
-    float factor = 1.0f;
-    if (month_cost > 0.0f && std::isfinite(month_cost))
-        factor = std::clamp(std::max(0.0f, nit->second.treasury) / (12.0f * month_cost), 1.0f / mult, 1.0f);
+    const float factor = shq_cap_factor(w, reg, nation, nit->second.treasury, monthly);
     const auto moved = [](float was, float now) {
         if ((was > 0.0f) != (now > 0.0f))
             return true;
