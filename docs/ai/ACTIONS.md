@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*330 entries — 92 gameplay · 47 canvas · 15 lens · 124 ledger · 52 chrome.*
+*333 entries — 93 gameplay · 47 canvas · 15 lens · 126 ledger · 52 chrome.*
 
 ---
 
@@ -120,7 +120,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 - `tile` names a real tile (rejected_invalid otherwise).
 - That tile carries a military_base owned by the acting corporation, COMPLETE (ticks_remaining <= 0) and not decommissioned. A base still under construction does not qualify — BL-325 S2 moved hire onto the base and superseded BL-324's hire-anywhere (rejected_placement otherwise).
 - BL-1463 (MILITARY.md § Recruits, Ben 2026-10-30): the nation's LAND recruit pool holds the hire's recruits - its class's establishment x recruits per element, 1000 for a rifle unit and 200 for a tank unit (row_hire_recruits, BL-1748) - or the hire is refused rejected_no_recruits BEFORE any money moves, and nothing is mutated. The Military ledger's Raise is disabled with the shelf's words ('Needs 1000 recruits; the pool holds 200.'), and a refused press says the same. Read-only twin: hire_unit_check (corp_command.hpp), which runs every check before the payment legs in the seam's order. Recruits are made by the nation's military bases, 1000 a quarter each (granted month by month), from the people of each base's province, into one land pool capped at fifteen quarters of output.
-- The corporation can pay the row's hire cost, BOTH legs (rejected_funds otherwise): a credit cost of hire_base_cost + hire_cost_per_power × the row's power_mod (economy.lua § military, BL-394 — a floor, so even an ungated row is never free), plus a flat resource draw per gated axis of the row's gate from the corp's (corp, market) pools — corp-wide, lowest pool key first. A refusal on either leg leaves the corporation wholly uncharged.
+- The nation can pay the row's hire cost, BOTH legs (rejected_funds otherwise): a credit cost of hire_base_cost + hire_cost_per_power × the row's power_mod (economy.lua § military, BL-394 — a floor, so even an ungated row is never free), plus a flat resource draw per gated axis of the row's gate and its design's kit. BL-1868 (MARKETS.md § The one held stock): a MILITARY good (kit goods, ordnance, food rations, refined fuel) is taken off the nation's Strategic Headquarters, nearest the hire tile first, at no further price - the SHQ bought it; any other good (steel, ore, coal, produce) is bought off the nation's shelves at the posted price. A refusal on either leg leaves the nation wholly uncharged.
 
 **Expected output.** The hire is PAID NOW and QUEUED (BL-1435; MILITARY.md § The muster interface): the credit cost is debited, each gated axis draws its flat resource cost and the land recruit pool gives the unit's recruits (BL-1463; row_hire_recruits, BL-1748), and a muster_order joins world::musters at the base with the row's muster days (90 for infantry, motorised and light armour, 135 for artillery and air defence, 180 for mechanised and armour). No unit exists yet and the out-param is null_entity. Each economy tick takes 90 days off; at zero a unit appears on the base's tile, owned by the acting nation, with count and establishment its class's (row_establishment, BL-1748: 1000 men, 50 tanks, 24 guns, 12 launchers) and `type` the roster index. An order whose base is demolished or decommissioned is dropped with no unit, and its recruits return to the land pool, not held to the pool's cap; the credits are not returned (Ben, 2026-10-31). An agency_event::kind::hired is reported.
 
@@ -1695,6 +1695,27 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 **Expected output.** The transport sails to the water beside the tile and lands its units over the authored days. On hostile ground those days run only while its side holds that sea province. A hostile stack on the tile opens the ordinary campaign battle, fought from the surf.
 
 **Reason to select.** Put an army ashore where the road does not go, once the water is won.
+
+### `gameplay.set_shq_intake` — Military ledger, Goods tab: a good's Target and Cap inputs in the chosen SHQ's table. Issued the same way against the corp-command seam, or over --serve; a rival nation's scorer issues it for its own SHQs under the AI_OPPONENT.md § 11 grant (2026-12-18).
+
+**Press.** Type a value in a good's Target or Cap input and leave it (Enter, Tab or a click away); the edit issues the verb with both figures. Over the seam: verb set_shq_intake with subject = the market, target = the good, quantity = the target stock, floor_price = the price cap.
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `market` | `entity_id` | The market whose SHQ is set, carried in `subject`. |
+| `good` | `resource_type` | A military good (small arms, armoured vehicles, artillery pieces, guided weapons, drones, airframes, ship hulls, ordnance, food rations, refined fuel), carried in `target`. |
+| `target` | `float in [0, 1e7]` | The stock the SHQ buys toward, carried in `quantity`. |
+| `cap` | `float in [0, 1e7]` | The highest price it pays, carried in `floor_price`. 0 buys nothing. |
+
+**Valid when:**
+- BL-1407 (the player IS its nation): the input files as the seat and app::player_command re-points it to the nation; on the wire `COMMAND corp=<nation> nation=<nation> ...`.
+- The market has a live SHQ and it is the actor's own: its centre stands on the actor's ground (rejected_invalid; no oracle says whether another nation's exists).
+- The good is a military good (rejected_invalid).
+- Target and cap are finite and in [0, 1e7] (rejected_invalid). The whole command is refused; nothing is clamped.
+
+**Expected output.** That SHQ's target and cap for the good are set. From the next economy tick it buys toward the target at a rate of (cap - price) / cap of the gap: nothing at or over the cap, the whole gap at a price of nothing; its spend comes from the strategic_reserve budget line, no more than the line's share and the treasury allow. A refusal mutates nothing.
+
+**Reason to select.** Raise a target where units stand and draw, lower one where stock sits idle; raise a cap when the army is short and the price is high, lower it to stop buying in a dear market.
 
 ### `gameplay.stock_missiles` — A launcher's card, Buy beside a missile kind (ledger.selection_missile_buy). Also a corp_verb (corp_verb::stock_missiles, 61) on the command seam.
 
@@ -4204,7 +4225,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 - The hull has a saved design and the nation holds its research and every module's (else 'No saved design' / 'Not researched: <node>').
 - A pad: the hull launches from a surface (else 'Built at a Shipyard only.'); the pad is the body's working (staffed, not idled) pad; the body is not blockaded; the pad has banked the climb's boost.
 - A Shipyard: at least one of the station's Shipyards is working.
-- The shelf sells the kit and a full tank (a pad: the pad's market; a Shipyard: the home shelf), the treasury pays, and the astronaut pool holds the crew. Each failing check greys Raise with its reason.
+- The shelf sells the kit and a full tank (a pad: the pad's market; a Shipyard: the home shelf), the treasury pays, and the astronaut pool holds the crew. BL-1868: a warship's ordnance is a military good, taken off the nation's SHQs on that market's body at no price (MARKETS.md § The one held stock); with too little held there the raise is refused as shelf-short. Each failing check greys Raise with its reason.
 
 **Expected output.** BL-1828: the raise is checked and paid whole now - kit and tank off the shelf, the climb's boost off the pad, the crew drawn from the pool - and the hull is UNDER CONSTRUCTION at the site for its build days: it shows under 'Under construction' with its days left, and is no unit yet (not drawn, not orderable, no upkeep). The tab's result line reads 'Raise: under construction, joins in N days.'; a refusal is the pressed row's Raise tooltip. On its last build day it joins to the hull's saved design: at a pad, idle in the body's low orbit with a full tank; at a Shipyard, docked at the station. A pad-built hull whose body is blockaded that day waits, built, until the orbit opens; a site lost first drops it and returns its crew to the pool.
 
@@ -4281,6 +4302,33 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Expected output.** Pins the group to the pinned-items panel as a watch card: 'Army group', its name, units and tiles, men over establishment and its front; pressed again, unpins it. The same list as chrome.pin_toggle's, so the band's pin on the group's card reads the same state. Pins travel in the save; a group that ends drops off. Issues no command.
 
 **Reason to select.** Watch an army's strength while working elsewhere.
+
+### `ledger.military_goods_tab` — Military ledger (nav rail slot 7): the 'Goods' tab, fourth after Recruit, Design and Groups (docs/ui/ledgers/military.md § Goods).
+
+**Press.** Click 'Goods'. Re-clicking it while active closes the ledger (the toggle rule).
+
+**Valid when:**
+- The Military ledger is open.
+
+**Expected output.** Lists 'Strategic Headquarters (N)' - the player's own SHQs only, one at each market centre it holds - as a picker, one line each: the market's place ('(capital)' for a nation holding no market centre, NR-1445) and what it holds in all. The chosen SHQ's table follows: one row per military good: its item glyph (the name on hover), Stock, Target (an input), Cap (an input), the market's Price, and In/out '+bought -drawn' for last month (drawn by units, refits and hires). A stock under last month's draws, and a price at or over the cap, read in the loss colour. With no SHQ, the heading alone. No rival's SHQ is ever listed. No world change.
+
+**Reason to select.** See whether the army's goods are held where its units stand, and whether each SHQ is buying enough.
+
+### `ledger.military_goods_pick_shq` — Military ledger, Goods tab: an SHQ's line in the picker.
+
+**Press.** Click an SHQ's line. A target selector, exempt from the toggle rule: re-clicking the chosen one does nothing.
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `market` | `entity_id (market)` | The market whose SHQ is shown. |
+
+**Valid when:**
+- The Military ledger is open on Goods.
+- Only the player's own SHQs are listed.
+
+**Expected output.** The table shows that SHQ's goods. No world change.
+
+**Reason to select.** Compare one SHQ's stock and intake with another's.
 
 ### `ledger.military_open_ship_designer` — Military ledger, Design, Sea tab: one row per ship class with its numbers.
 

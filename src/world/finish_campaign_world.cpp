@@ -178,22 +178,14 @@ std::int64_t finish_campaign_weight_ms(const world_params& params)
          + generation_step_cost_ms(k_label_settle, params);
 }
 
-void seed_arms_reserve(world& w)
+void seed_arms_reserve(world& w, const recipe_registry& reg)
 {
-    int stocked = 0;
-    for (const auto& [nid, nc] : w.nations)
-    {
-        (void)nid;
-        const entity_id mid = nc.capital_tile != null_entity ? market_for_tile(w, nc.capital_tile) : null_entity;
-        const auto mit = w.markets.find(mid);
-        if (mit == w.markets.end())
-            continue;
-        mit->second.inventory[static_cast<std::size_t>(resource_type::small_arms)]        += 12.0f;
-        mit->second.inventory[static_cast<std::size_t>(resource_type::armoured_vehicles)] += 8.0f;
-        mit->second.inventory[static_cast<std::size_t>(resource_type::artillery_pieces)]  += 6.0f;
-        ++stocked;
-    }
-    std::printf("[arms reserve] %d nation(s) stocked at their capital market\n", stocked);
+    // BL-1868 (MARKETS.md § The one held stock; NR-1440): the reserve - 12 small arms, 8
+    // armoured vehicles and 6 artillery pieces at the capital, as it was on the capital's
+    // shelf - now opens on the capital's SHQ stockpile, beside months of consumables over
+    // every SHQ and each nation's default intake settings (`seed_shq_opening`).
+    const int stocked = seed_shq_opening(w, reg);
+    std::printf("[arms reserve] %d nation(s) stocked on their SHQ stockpiles\n", stocked);
 }
 
 finish_campaign_result finish_campaign_world(world& w, generation_report& report,
@@ -628,7 +620,9 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     // the fleet the handoff carries.
     if (kit != nullptr && kit->has_fleet())
         print_opening_fleets(seed_major_opening_fleets(w, kit->fleet, kit->fleet_per_port, kit->sea_recruits));
-    seed_arms_reserve(w);
+    // BL-1868 (NR-1440): the opening military reserve opens on the SHQ stockpiles, with
+    // every nation's default intake set, so no army starves at the handoff.
+    seed_arms_reserve(w, reg);
     out.ms_search = ms_between(t_search, fin_clock::now());
     report_step_ms(progress, k_label_search, out.ms_search);
 

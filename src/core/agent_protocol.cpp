@@ -217,6 +217,7 @@ bool wire_nation_verb(corp_verb v)
         case corp_verb::return_to_neutral:
         case corp_verb::found_market:
         case corp_verb::close_market:
+        case corp_verb::set_shq_intake: // BL-1868: the seat's own SHQ; good rides target=, figures quantity= / floor_price=
             return true;
         default:
             return false;

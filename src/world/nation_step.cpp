@@ -227,6 +227,10 @@ void run_nation_step(world& w, const recipe_registry& reg, economy_report& repor
     // ---- 6a''. The pad settings (BL-1927) — each rival pad's boost method and arrivals
     // setting, for the month of rocket trade that follows. Never a seated nation's.
     run_nation_pad_ai(w, reg, &report.pad_setting_picks);
+    // ---- 6a'''. The SHQ intake (BL-1868, AI_OPPONENT.md § 11, 2026-12-18) - each rival's own
+    // SHQs' targets and caps, re-read from its units' draw and its treasury, for the intake that
+    // runs in next month's economy step. Never a seated nation's.
+    run_nation_shq_ai(w, reg);
     // ---- 6a'''. Food and water for a rival's own bases (BL-1929): standing orders, flown
     // by the next month's rockets. Never a seat's, held or not.
     run_nation_base_supply_ai(w, reg, &report.base_supply_picks);

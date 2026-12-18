@@ -350,8 +350,8 @@ The first five are Ben's (2026-08-22); the next four were proposed alongside the
 `space_programme` is Ben's, 2026-08-26.
 
 **Two of these lines are how a NATION becomes a demand channel** ([`MARKETS.md`](../economy/MARKETS.md)
-§ Demand channels). `strategic_reserve` already names goods-buying and no consumer claims on it yet;
-`space_programme` is the new one. State demand behaves unlike household demand and that is
+§ Demand channels). `strategic_reserve` is the SHQ intake's goods-buying;
+`space_programme` is the other. State demand behaves unlike household demand and that is
 deliberate — it arrives in lumps and follows a weight the nation sets, so a rival's demand can be read and
 anticipated rather than merely scaled into.
 The spend mechanics are generic over the enum, and a line no consumer claims on is simply skipped.

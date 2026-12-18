@@ -6,6 +6,7 @@
 #include <sol/sol.hpp>
 
 #include <algorithm> // std::find_if -- the march-days key check (BL-1445)
+#include <tuple>     // BL-1868: the SHQ keys
 #include <cmath>     // std::isfinite -- the nation_ai loader's own rejection (Sprint N3 T1)
 #include <limits>
 #include <utility>
@@ -1057,6 +1058,39 @@ void recipe_registry::load_from_lua(lua_state& lua)
                     throw std::runtime_error(ctx + "." + key + " = " + std::to_string(v)
                                              + " is not an integer per-mille in [0, 1000]");
                 *it->second = static_cast<int>(v);
+            }
+        }
+
+        // BL-1868 (MARKETS.md § The one held stock): the SHQ's default intake. Untrusted
+        // authored data: every key must name a field and every value be a finite number
+        // in its range - an unknown key or a bad value throws, naming it.
+        if (sol::optional<sol::table> sq = (*military)["shq"])
+        {
+            const std::string ctx = "military.shq";
+            const std::vector<std::tuple<const char*, float*, double>> keys = {
+                { "default_months",                &mp.shq.default_months, 120.0 },
+                { "default_cap_mult",              &mp.shq.default_cap_mult, 100.0 },
+                { "kit_reserve_small_arms",        &mp.shq.kit_reserve_small_arms, 1.0e6 },
+                { "kit_reserve_armoured_vehicles", &mp.shq.kit_reserve_armoured_vehicles, 1.0e6 },
+                { "kit_reserve_artillery_pieces",  &mp.shq.kit_reserve_artillery_pieces, 1.0e6 },
+                { "opening_months",                &mp.shq.opening_months, 120.0 },
+            };
+            for (const auto& kv : *sq)
+            {
+                if (kv.first.get_type() != sol::type::string)
+                    throw std::runtime_error(ctx + " has a non-string key");
+                const std::string key = kv.first.as<std::string>();
+                const auto it = std::find_if(keys.begin(), keys.end(),
+                                             [&](const auto& k) { return key == std::get<0>(k); });
+                if (it == keys.end())
+                    throw std::runtime_error("Unknown key '" + key + "' in " + ctx);
+                if (kv.second.get_type() != sol::type::number)
+                    throw std::runtime_error(ctx + "." + key + " must be a number");
+                const double v = kv.second.as<double>();
+                if (!std::isfinite(v) || v < 0.0 || v > std::get<2>(*it))
+                    throw std::runtime_error(ctx + "." + key + " = " + std::to_string(v)
+                                             + " is out of range");
+                *std::get<1>(*it) = static_cast<float>(v);
             }
         }
 

@@ -10,6 +10,7 @@
 #include "space_bombard.hpp"    // BL-1599: space_blockaded, prune_space_bombard_orders
 #include "space_tech_keys.hpp"
 #include "world.hpp"
+#include "shq.hpp"             // BL-1868: a warship's ordnance comes off its nation's SHQs
 
 #include <algorithm>
 #include <cmath>
@@ -172,8 +173,31 @@ struct lot_quote
     float credits  = 0.0f;
 };
 
+/// BL-1868 (MARKETS.md § The one held stock): what @p nation's live SHQs on @p market's body
+/// hold of military good @p r - the stock a raise at that market may draw.
+float shq_stock_on_body(const world& w, entity_id nation, entity_id market, std::size_t r)
+{
+    const auto mit = w.markets.find(market);
+    if (mit == w.markets.end() || nation == null_entity)
+        return 0.0f;
+    const auto ct = w.tiles.find(mit->second.centre_tile);
+    if (ct == w.tiles.end())
+        return 0.0f;
+    float held = 0.0f;
+    for (const entity_id mid : shq_markets_of(w, nation))
+    {
+        const auto t = w.tiles.find(shq_site_tile(w, mid)); // NR-1445: a capital SHQ stands on its tile
+        if (t != w.tiles.end() && t->second.body == ct->second.body)
+            held += std::max(0.0f, w.shqs.at(mid).stock[r]);
+    }
+    return held;
+}
+
+/// @p shq_nation non-null: a HULL RAISE - its military goods (a warship's ordnance) come off
+/// that nation's SHQs on the market's body at no price (the SHQ bought them); the rest off
+/// the shelf as before. Null: every good off the shelf (the off-world base's lots).
 lot_quote quote_lot(const world& w, const space_unit_params& p, entity_id market,
-                    const std::array<float, resource_count>& lot)
+                    const std::array<float, resource_count>& lot, entity_id shq_nation = null_entity)
 {
     lot_quote q;
     const auto mit = w.markets.find(market);
@@ -186,6 +210,12 @@ lot_quote quote_lot(const world& w, const space_unit_params& p, entity_id market
         const float need = lot[r];
         if (!(need > 0.0f))
             continue;
+        if (shq_nation != null_entity && shq_good(r))
+        {
+            if (!(shq_stock_on_body(w, shq_nation, market, r) >= need))
+                return q;
+            continue;
+        }
         const float price = posted_price(m, r);
         if (!shelf_admits(m, r, p.reservation_mult, true) || !(price > 0.0f) || !std::isfinite(price)
             || !(m.inventory[r] >= need))
@@ -202,12 +232,21 @@ lot_quote quote_lot(const world& w, const space_unit_params& p, entity_id market
 /// Draw a quoted lot: the goods leave the shelf (consumed — the market-direct
 /// purchase, as the space programme's BL-742 fallback) and the treasury pays.
 void take_lot(world& w, entity_id nation, entity_id market, const std::array<float, resource_count>& lot,
-              float credits)
+              float credits, bool from_shq = false)
 {
     market_component& m = w.markets.at(market);
+    const entity_id centre = m.centre_tile;
     for (std::size_t r = 0; r < resource_count; ++r)
-        if (lot[r] > 0.0f)
-            m.inventory[r] = std::max(0.0f, m.inventory[r] - lot[r]);
+    {
+        if (!(lot[r] > 0.0f))
+            continue;
+        if (from_shq && shq_good(r))
+        {
+            (void)shq_take(w, nullptr, nation, centre, r, lot[r], /*any_body=*/false); // quoted above
+            continue;
+        }
+        m.inventory[r] = std::max(0.0f, m.inventory[r] - lot[r]);
+    }
     w.nations.at(nation).treasury -= credits;
 }
 
@@ -247,7 +286,7 @@ space_unit_op raise_at(world& w, const space_unit_params& p, entity_id nation, s
     std::array<float, resource_count> lot = st.goods;
     const float prop = st.tank; // the tank aboard; the climb is the pad's boost
     lot[static_cast<std::size_t>(rt::propellant)] += prop;
-    const lot_quote q = quote_lot(w, p, market, lot);
+    const lot_quote q = quote_lot(w, p, market, lot, nation); // BL-1868: ordnance off the SHQs
     if (!q.shelf_ok)
     {
         op.result = space_unit_result::rejected_shelf_short;
@@ -277,7 +316,7 @@ space_unit_op raise_at(world& w, const space_unit_params& p, entity_id nation, s
     }
 
     // Every check passed: write.
-    take_lot(w, nation, market, lot, q.credits);
+    take_lot(w, nation, market, lot, q.credits, /*from_shq=*/true);
     if (climb_boost > 0.0f)
         space_spend_boost(w, pad, climb_boost); // checked above
     if (pad != null_entity)

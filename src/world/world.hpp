@@ -488,6 +488,11 @@ struct world
     /// folded into `state_hash`: generation output no tick moves (the partition's
     /// footing, below).
     market_carve_pricing                                   carve_pricing;
+    /// BL-1868 (MARKETS.md § The one held stock): each market centre's Strategic
+    /// Headquarters, by market id (`shq_component`; shq.hpp owns every read and write).
+    /// SERIALISED (v124), folded into `state_hash`. A market with no centre, or whose
+    /// centre no nation holds, has none.
+    std::map<entity_id, shq_component>                     shqs;
     /// BL-1255 (LOGISTICS.md § 4c, railways): RAIL TRACK, a network of its own —
     /// NOT a road rung. Track tile id -> its owner: a major NATION (state
     /// industry) or a CORPORATION (a background firm's, in a minor); null while

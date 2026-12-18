@@ -2438,6 +2438,24 @@
    "checks": [
     "rocket_trade_ui"
    ]
+  },
+  {
+   "id": "UI-162",
+   "name": "Military Ledger: Goods tab (SHQ stockpiles)",
+   "kind": "view",
+   "parent": null,
+   "source": [
+    "docs/ui/ledgers/military.md § Goods",
+    "docs/economy/MARKETS.md § The one held stock",
+    "src/ui/military_ledger.cpp",
+    "src/world/shq.hpp"
+   ],
+   "summary": "The Military ledger's fourth tab: the viewing nation's own Strategic Headquarters as a picker (place and total held), then the chosen SHQ's table - one row per military good with stock, target and cap (inputs that issue set_shq_intake), the market's price, last month's intake and last month's draws. A stock under last month's draws and a price at or over the cap read in the loss colour.",
+   "interesting_question": "The stockpile is private, but the table is drawn from world state the UI could read for any nation. What keeps a rival's SHQ off it?",
+   "resolution": "The tab lists shq_markets_of(viewing_nation) only, and the verify read reports counts and the tab's position, never another nation's stock.",
+   "checks": [
+    "military_goods"
+   ]
   }
  ]
 }

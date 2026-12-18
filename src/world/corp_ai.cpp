@@ -3050,7 +3050,8 @@ float goods_at_price(const world& w, entity_id nation, const std::array<float, r
 
 /// The running cost of ONE land unit of @p heads REFERENCE men (BL-1748: a full unit of any
 /// class is k_reference_men): its wage and its goods at posted prices.
-/// BL-1678 (Ben, 2026-11-19): the goods are what the unit BUYS - a month's peace drain of its
+/// BL-1678 (Ben, 2026-11-19): the goods are what the unit DRAWS - BL-1868: off its SHQs, which
+/// buy them at the posted price, so the price is still the cost - a month's peace drain of its
 /// four carried stocks (`carried_month_drain`), turned into goods by the one conversion the
 /// monthly draw uses (`carried_stock_goods`), at the base kit a hire of this row takes.
 float land_unit_running(const world& w, const recipe_registry& reg, entity_id nation, uint16_t type, int heads)
@@ -4034,7 +4035,9 @@ war_hub_pick score_nation_war_hub(world& w, const recipe_registry& reg, entity_i
         const lp_unit_quote uq = lp_quote_unit(w, bill_routes, nation, u.position);
         if (!uq.quote.reachable)
             continue;
-        const float bill = lp_bill_for(uq.quote, unit_supply_weight(u, upk));
+        // BL-1868: the bill as charged - each military good hauled from its nearest SHQ.
+        const float bill = unit_supplies_haul_bill(w, bill_routes, nation, u.position, unit_supply_goods(u, upk),
+                                                   uq.quote.per_weight);
         if (!(bill > 0.0f) || !std::isfinite(bill))
             continue;
         front_bill[u.front] += bill;

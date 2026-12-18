@@ -284,6 +284,11 @@ enum class corp_verb : uint8_t
     // market_found.hpp owns the checks.
     found_market,         ///< `corp` founds a market centred on population centre `subject`'s tile: a Town or larger (scale 2+), on the body the carve priced, on `corp`'s own ground, where no standing market is centred. Priced like a carve market. Pays `found_market_goods()` bought off its shelves. Its id through `out_building`. rejected_invalid (no such centre) / rejected_placement (a village, foreign ground, another body) / rejected_state (a market already centred there; no carve pricing) / rejected_funds (the shelves or the purse short) - see `found_market_check`. A refusal mutates nothing.
     close_market,         ///< `corp` closes market `subject`, whose centre tile is its own ground. Its shelf stock is lost, every trade to or from it cancelled, cargo bound for it lost; it leaves no routing record, so its tiles join the nearest remaining markets. rejected_invalid (no such market) / rejected_not_owner (another nation's centre) / rejected_state (a major's capital market, the body's last market, a space haul names it) - see `close_market_check`. A refusal mutates nothing.
+    // --- BL-1868 (MILITARY_STANDING_WANTS; MARKETS.md § The one held stock, Ben 2026-12-18) ---
+    // Appended after close_market, same append-only rule. A nation sets its OWN SHQ's intake;
+    // a rival's scorer issues it for its own SHQs under the 2026-12-18 grant (AI_OPPONENT.md § 11).
+    // shq.hpp owns the checks (`shq_setting_legal`).
+    set_shq_intake,       ///< `corp` sets the intake of its own SHQ at market `subject` for military good `target`: target stock `quantity` and price cap `floor_price` (each finite, in [0, 1e7]; a cap of 0 buys nothing). rejected_invalid when the market has no live SHQ of `corp`'s, the good is not a military good, or a figure is out of range; nothing changes on a refusal.
 };
 
 /// One past the highest verb — the wire parser's range gate (BL-396: run_serve
@@ -293,7 +298,7 @@ enum class corp_verb : uint8_t
 /// appending a verb means moving this with it — and only this, since existing
 /// values never renumber.
 inline constexpr uint8_t corp_verb_count =
-    static_cast<uint8_t>(corp_verb::close_market) + 1;
+    static_cast<uint8_t>(corp_verb::set_shq_intake) + 1; // BL-1868
 
 /// `unqueue_research`'s "the last entry" sentinel for `corp_command::order`
 /// (the MCP boundary's -1). UINT32_MAX, never a node index.

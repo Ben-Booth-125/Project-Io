@@ -1753,6 +1753,31 @@ struct market_component
     bool  trade_value_known = false;
 };
 
+/// BL-1868 (MILITARY_STANDING_WANTS; MARKETS.md § The one held stock, Ben 2026-12-18) —
+/// A STRATEGIC HEADQUARTERS' MILITARY STOCKPILE: the one stock any owner holds. One per
+/// market centre (`world::shqs`, keyed by market id), the nation's whose ground the
+/// centre stands on (`shq_holder`). Its intake buys military goods off its own market's
+/// shelf toward `target`, faster the further the posted price is under `cap`
+/// (`run_shq_intake`); every military draw comes off these stocks (shq.hpp). When the
+/// centre passes to another nation the record is reset: the stock is destroyed and the
+/// new holder's SHQ opens empty, with no settings. SERIALISED (world_save v124), folded
+/// into `state_hash`. Arrays indexed by `resource_type`; only the military goods
+/// (`shq_good`) are ever nonzero.
+struct shq_component
+{
+    entity_id nation = null_entity; ///< The holder the stock belongs to; reset on capture.
+    /// Whether its intake has been set (by generation, the verb, or the defaults at its first
+    /// intake pass). An SHQ stood since - a new centre, a capture, a v123 load - opens unset and
+    /// takes `shq_default_settings` at its first pass, so it never sits at a cap of 0 unasked.
+    bool settled = false;
+    std::array<float, resource_count> stock  = {}; ///< Held, off the shelf, private.
+    std::array<float, resource_count> target = {}; ///< Intake buys toward this.
+    std::array<float, resource_count> cap    = {}; ///< Price cap: no intake at or over it; 0 buys nothing.
+    std::array<float, resource_count> intake = {}; ///< Bought at the last intake pass (a reading).
+    std::array<float, resource_count> drawn  = {}; ///< Drawn since the last intake pass (a reading).
+    std::array<float, resource_count> drawn_last = {}; ///< Drawn in the month the last intake pass closed (a reading).
+};
+
 /// BL-1172 — THE POSTED PRICE of good `r` on market `m`: the price that stands
 /// on the shelf while the tick's draws are made — the last clearing's price,
 /// or the base price on a market that has never resolved one. Every shelf draw

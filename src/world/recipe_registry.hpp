@@ -16,6 +16,7 @@
 #include "nation_tax.hpp"       // BL-1335: tax_params — the tax tiers and Discontent dials
 #include "air_params.hpp"  // BL-1449: air_params — the air theatre's authored numbers
 #include "sea_params.hpp"  // BL-1430: sea_params — the sea theatre's authored numbers
+#include "shq_params.hpp"  // BL-1868: shq_params — the SHQ's default intake
 #include "missile_params.hpp" // BL-1431: missile_params — missiles' first-cut numbers
 #include "artillery_params.hpp" // BL-1643: artillery_params — artillery's range and fire
 #include "land_recon_params.hpp" // BL-1453: land_recon_params — land recon's authored rates
@@ -1001,6 +1002,11 @@ struct military_capability_params
     /// BL-1430 (MILITARY.md § Sea): the sea theatre's numbers, authored under
     /// `economy.military.sea`. Defaults equal the Lua values.
     sea_params sea = default_sea_params();
+
+    /// BL-1868 (MARKETS.md § The one held stock): the Strategic Headquarters' default
+    /// intake and opening stock, authored under `economy.military.shq`. Defaults equal
+    /// the Lua values.
+    shq_params shq = {};
 
     /// BL-1431 (MILITARY.md § Missiles): the missile kinds, interceptors and the rival
     /// strike dials. C++ defaults only; Lua authoring is owed (missile_params.hpp).

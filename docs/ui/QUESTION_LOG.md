@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**116 surfaces** — 6 settled, 110 awaiting Ben's wording.
+**117 surfaces** — 6 settled, 111 awaiting Ben's wording.
 
 ---
 
@@ -361,6 +361,14 @@ THE POTENTIAL TRADE IS ONE PRESS FROM A REAL ONE, BUT NOT THE PRESS ITSELF. BOTH
 THE SEAM'S ANSWER IS SHOWN, because set_trade validates what the form cannot (both markets must trade the good; the corporation's trades are capped at 64) and a refusal mutates nothing; the player is told why under the form. THE HISTORY COLUMN IS STILL REVENUE, NEVER PROFIT (no cost basis exists anywhere in the model), and an absent counterparty is still the market.
 
 *Demanded by BL-1516, BL-687, BL-1269, BL-1699 · `src/ui/market_ledger.cpp`, `src/ui/market_ledger.hpp`, `src/ui/selection_panel.cpp`, `src/core/app.cpp` · id `market_ledger_trades`*
+
+### Military ledger - Goods tab: the player's Strategic Headquarters, a picker, then one SHQ's goods
+
+**Answers:** What does my army hold, where, and is it buying enough?
+
+**Because:** Ben, 2026-12-18 (MARKETS.md § The one held stock): every military draw - a unit's monthly supply, a refit, a hire, the campaign gate - now comes off a Strategic Headquarters' stockpile at each market centre, and no unit buys off a shelf. That stockpile is state the player sets (a target and a price cap per good, per SHQ) and pays for (the strategic_reserve line), so it needs a surface where the setting and its effect sit side by side: stock against target, the market's price against the cap, last month's intake against last month's draws. Without it, a starving army abroad has no visible cause - the SHQ nearest it may be empty or priced out - and the verb has no door. A picker shows one SHQ at a time because a nation holds several and each is set apart; stock never moves between them. Only the player's own SHQs are listed: a rival's stockpile is private, as its production is.
+
+*Demanded by BL-1868 · `src/ui/military_ledger.cpp`, `src/world/shq.hpp`, `docs/ui/ledgers/military.md` · id `military_goods`*
 
 ### Military ledger - Groups tab: one row per army group of the player's
 

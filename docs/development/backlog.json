@@ -1353,8 +1353,8 @@
    "design": "Settled 2026-12-11 (Ben, sketch form): PRODUCTION.md § Extraction methods (Hand root; Tooled draws tools x1.5 ancient; Mechanised draws engines + refined fuel x2.0 industrial; same labour, reserve drawn with output, a short input scales back toward the root), RESOURCES.md § Tier 3 (engines: steel + machinery + refined copper at an Engine Works; automobiles: engines + steel + electronics at an Automobile Works), POPULATION.md stratum 4 (automobiles beside refined fuel). WORK: append engines and automobiles to resource_type (save bump), author the two recipes and their base prices off the margin anchor, extraction methods in recipe data with the upgrade tags and a per-site method field (save bump), the tick's input draw and shortfall scaling, the card's method control on an extraction site, haul weights, chain_depth rows, the stratum-4 rung volume. A world-mover: market_viability before and after; re-bless. Rivals step their own extraction stacks through dial_recipe (granted 2026-12-11, NR-1373; AI_OPPONENT.md section 11). BUILT 2026-12-15 on claude/extraction-methods-b67cf9, unmerged (Ben merges it): requirements engines-extraction-methods. Mechanised opens at Offshore Drilling (DG-PR-EX-A; Ben, 2026-12-15: an early extraction technology, not day one). 2026-12-16, after Ben's live click: the extraction step is free and goes both ways, the Buildings ledger carries a method dropdown on each building and an All row for the type, and method hovers draw goods in and out. Ben's live click passed on all three the same day. OWED: the calls NR-1416 to NR-1420, NR-1434 and NR-1435; at the merge, the digest movers and the save numbers (world v122, envelope v36)."
   },
   {
-   "status": "designed",
-   "glyph": "○",
+   "status": "complete",
+   "glyph": "✓",
    "sprint": 77,
    "version_goal": "v0.5.0",
    "written": "2026-12-10",
@@ -1368,9 +1368,24 @@
    "id": "BL-1868",
    "short_name": "MILITARY_STANDING_WANTS",
    "authority_doc": "docs/economy/MARKETS.md",
-   "files": [],
+   "files": [
+    "src/world/shq.cpp",
+    "src/world/shq.hpp",
+    "src/world/shq_params.hpp",
+    "src/world/economy_system.cpp",
+    "src/world/corp_command.cpp",
+    "src/world/nation_ai.cpp",
+    "src/world/world_save.cpp",
+    "src/world/space_units.cpp",
+    "src/ui/military_ledger.cpp",
+    "scripts/economy.lua",
+    "tools/verify/shq_harness.cpp",
+    "scripts/verify/military_goods.lua",
+    "src/world/lp_bill.cpp",
+    "src/world/lp_bill.hpp"
+   ],
    "title": "A Strategic Headquarters at each market centre buys military supplies onto a government stockpile",
-   "design": "DESIGNED (Ben, 2026-12-18, form; MARKETS.md § The one held stock): an automatic SHQ at every market centre, no upkeep; holds kit goods, ordnance, rations and refined fuel; per-SHQ target and price cap per good, buying faster further under the cap; the ONLY military source: unit supply, refit, hire and the campaign gate all draw on the SHQ, and no unit buys off a shelf; no transfer between SHQs, but each unit takes each good from the nearest own SHQ holding it, by haul (Ben, 2026-12-18); capture destroys the stock; no holding cost; paid by strategic_reserve; private; rivals set their own intake (AI_OPPONENT.md section 11). WORK: SHQ stockpile per (nation, market) saved (save bump), the intake pass in clearing, the draw paths moved off the shelf (carried supplies, refit, hire, campaign gate), capture, the Goods tab in the Military ledger, the rival intake scorer, generation opening stock, ACTIONS entry, question log. A world-mover: market_viability, opening_parity and rebless_shape_probe before and after. Superseded text follows. Ben, 2026-12-10 (sprint 77 playtest form): shape B - no store and no order book. The player sets, per military good, a flat target and a maximum price (with a variance); the nation posts a standing want at its markets that pulls supply toward the target on the shelves, holding nothing itself. A middle ground between hiring units that cannot be fielded and waiting for kit that never pays to make. DESIGN OWED: what the target counts (shelf stock at which markets), what variance means, which budget pays, and how the want enters clearing alongside other wants. MARKETS.md carries the ruling."
+   "design": "DESIGNED (Ben, 2026-12-18, form; MARKETS.md § The one held stock): an automatic SHQ at every market centre, no upkeep; holds kit goods, ordnance, rations and refined fuel; per-SHQ target and price cap per good, buying faster further under the cap; the ONLY military source: unit supply, refit, hire and the campaign gate all draw on the SHQ, and no unit buys off a shelf; no transfer between SHQs, but each unit takes each good from the nearest own SHQ holding it, by haul (Ben, 2026-12-18); capture destroys the stock; no holding cost; paid by strategic_reserve; private; rivals set their own intake (AI_OPPONENT.md section 11). WORK: SHQ stockpile per (nation, market) saved (save bump), the intake pass in clearing, the draw paths moved off the shelf (carried supplies, refit, hire, campaign gate), capture, the Goods tab in the Military ledger, the rival intake scorer, generation opening stock, ACTIONS entry, question log. A world-mover: market_viability, opening_parity and rebless_shape_probe before and after. Superseded text follows. Ben, 2026-12-10 (sprint 77 playtest form): shape B - no store and no order book. The player sets, per military good, a flat target and a maximum price (with a variance); the nation posts a standing want at its markets that pulls supply toward the target on the shelves, holding nothing itself. A middle ground between hiring units that cannot be fielded and waiting for kit that never pays to make. DESIGN OWED: what the target counts (shelf stock at which markets), what variance means, which budget pays, and how the want enters clearing alongside other wants. MARKETS.md carries the ruling. BUILT 2026-12-18 on claude/shq-stockpile-01a09d (save v124): SHQs at every held centre and, for a nation holding none, at its capital (Ben, 2026-12-18, NR-1445); intake on the strategic_reserve line; units, refits, hires and the gate draw off the SHQs, nearest first by haul; capture destroys the stock; rivals set intake through set_shq_intake; the opening reserve sits on the SHQs. Military Ledger Goods tab. Checks: tools/verify/shq_harness, world_determinism, save_roundtrip, scripts/verify/military_goods.lua. Ben's live click on the Goods tab is owed."
   },
   {
    "status": "complete",

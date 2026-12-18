@@ -2513,6 +2513,9 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     phase_stamp(0);
 
     economy_report report;
+    // BL-1868 (MARKETS.md § The one held stock): one SHQ per held market centre, the captured
+    // emptied, before anything this step draws on them.
+    sync_shqs(w);
 
     // BL-1427 (fronts): re-anchor before anything this tick reads a front. On a
     // freshly loaded world this builds the front cache from the territory the save
@@ -4756,6 +4759,13 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // BL-1637: the staffed pads' intake - drawn now, billed at this tick's clear.
     run_pad_intake(w, reg.space_assets(), reg.price_band().reservation_mult, report, reg.rockets());
 
+    // BL-1868 (MARKETS.md § The one held stock): THE SHQ INTAKE - each Strategic Headquarters
+    // buys toward its targets off its own shelf under its caps, paid by the strategic_reserve
+    // line and billed at this tick's clear. After every draw this step makes (the units' supply
+    // above included), so the month's draws roll into `drawn_last` here and the stockpile it
+    // leaves is what the next month's draws find.
+    report.shq_intake = run_shq_intake(w, reg, report);
+
     // BL-1427 (fronts): re-anchor once more at the tick's end, after everything
     // that can move a border or kill a unit, so a save taken between ticks holds
     // keys that name live fronts and the cache (which a load drops) is current.
@@ -5139,6 +5149,54 @@ bool draw_goods_or_bid(world& w, const recipe_registry& reg, economy_report& rep
     return unmet;
 }
 
+/// BL-1868 (MARKETS.md § The one held stock; MILITARY.md § Carried supplies): THE MILITARY
+/// DRAW. A military good (`shq_good`) comes off the owner's SHQ stockpiles only, nearest
+/// first (`shq_take`): no shelf, no bid, no bill - the SHQ bought it. Every other good the
+/// draw names goes the one shelf path (`draw_goods_or_bid`). @p routes orders the SHQs by
+/// the haul the unit pays and admits only those that reach it; null orders by grid distance
+/// on the tile's body. Returns true when anything went unmet, as draw_goods_or_bid does.
+bool draw_military_or_bid(world& w, const recipe_registry& reg, economy_report& report,
+                          entity_id owner, entity_id body, entity_id tile,
+                          const std::array<float, resource_count>& need,
+                          draw_outcome* rec, lp_route_cache* routes)
+{
+    std::array<float, resource_count> shelf_need{};
+    bool any_shelf = false;
+    bool unmet = false;
+    if (rec != nullptr)
+    {
+        rec->need = need;
+        rec->met.fill(0.0f);
+    }
+    for (std::size_t r = 0; r < resource_count; ++r)
+    {
+        if (!(need[r] > 0.0f))
+            continue;
+        if (!shq_good(r))
+        {
+            shelf_need[r] = need[r];
+            any_shelf = true;
+            continue;
+        }
+        const float got = shq_take(w, routes, owner, tile, r, need[r], /*any_body=*/false);
+        if (rec != nullptr)
+            rec->met[r] = got;
+        if (got < need[r] * (1.0f - 1.0e-5f))
+            unmet = true;
+    }
+    if (any_shelf)
+    {
+        draw_outcome shelf;
+        if (draw_goods_or_bid(w, reg, report, owner, body, tile, shelf_need, &shelf))
+            unmet = true;
+        if (rec != nullptr)
+            for (std::size_t r = 0; r < resource_count; ++r)
+                if (shelf_need[r] > 0.0f)
+                    rec->met[r] = shelf.met[r];
+    }
+    return unmet;
+}
+
 /// BL-1172 — THE SUPPLY SHARE of one draw: the MEAN over the goods it names of
 /// each good's met fraction, in integer per-mille (truncated). Each good counts
 /// once, unweighted by price, so the share says "how much of what it needs it
@@ -5195,6 +5253,23 @@ int draw_goods_at_tile(world& w, const recipe_registry& reg, economy_report& rep
     return draw_share_permille(rec);
 }
 
+int draw_military_at_tile(world& w, const recipe_registry& reg, economy_report& report,
+                          entity_id owner, entity_id tile,
+                          const std::array<float, resource_count>& need)
+{
+    bool any = false;
+    for (const float q : need)
+        any = any || q > 0.0f;
+    if (!any)
+        return 1000;
+    const auto tit = w.tiles.find(tile);
+    const entity_id body = (tit != w.tiles.end()) ? tit->second.body : null_entity;
+    draw_outcome rec;
+    if (!draw_military_or_bid(w, reg, report, owner, body, tile, need, &rec, /*routes=*/nullptr))
+        return 1000;
+    return draw_share_permille(rec);
+}
+
 int step_unit_supply_toward(int factor, int target_permille, const unit_upkeep_params& up)
 {
     return step_unit_supply(factor, target_permille, up);
@@ -5228,6 +5303,7 @@ unit_upkeep_tick run_unit_upkeep(world& w, const recipe_registry& reg, economy_r
               ids.end());
 
     std::vector<entity_id> disband;
+    std::shared_ptr<lp_route_cache> unit_routes; // BL-1868: the SHQ ordering's routes, on first need
 
     for (const entity_id id : ids)
     {
@@ -5297,8 +5373,16 @@ unit_upkeep_tick run_unit_upkeep(world& w, const recipe_registry& reg, economy_r
                     std::array<int, 4> bought = { 1000, 1000, 1000, 1000 };
                     if (any)
                     {
+                        // BL-1868 (Ben, 2026-12-18; MILITARY.md § Carried supplies): A UNIT
+                        // DRAWS FROM ITS SHQs, NEVER THE SHELF - each good off the nearest of
+                        // its nation's own SHQs holding it, by the haul it pays (the tick's
+                        // route cache, the bill's own). The bought share is the share those
+                        // stockpiles held. A kit good no SHQ holds (computers) still buys.
+                        if (unit_routes == nullptr)
+                            unit_routes = lp_tick_routes(w, &reg);
                         draw_outcome rec;
-                        (void)draw_goods_or_bid(w, reg, report, u.owner, wt->second.body, u.position, need, &rec);
+                        (void)draw_military_or_bid(w, reg, report, u.owner, wt->second.body, u.position, need, &rec,
+                                                   unit_routes.get());
                         ++out.stock_draws;
                         // A good bought for two stocks is met in the same share for both.
                         for (std::size_t k = 0; k < 4; ++k)
@@ -5857,6 +5941,46 @@ float unit_supply_weight(const unit_component& u, const unit_upkeep_params& up)
     return weight;
 }
 
+std::array<float, resource_count> unit_supply_goods(const unit_component& u, const unit_upkeep_params& up)
+{
+    if (u.count <= 0)
+        return {};
+    return resolve_unit_upkeep(u, up).goods;
+}
+
+float unit_supplies_haul_bill(world& w, lp_route_cache& routes, entity_id nation, entity_id tile,
+                              const std::array<float, resource_count>& goods, float base_per_weight)
+{
+    float bill = 0.0f;
+    for (std::size_t r = 0; r < resource_count; ++r) // resource order: a fixed sum
+    {
+        if (!(goods[r] > 0.0f))
+            continue;
+        const float hw = goods[r] * lp_haul_weight(static_cast<resource_type>(r));
+        if (!shq_good(r))
+        {
+            bill += hw * base_per_weight;
+            continue;
+        }
+        // THE BILL FOLLOWS THE DRAW (cold review, 2026-12-18): walk the sources nearest first
+        // as shq_take does, each covering what it holds, so a near SHQ holding a sliver bills
+        // the sliver at its rate and the rest at the next one's; what no SHQ holds bills nothing.
+        // Per unit: two units at one SHQ may each be billed its stock (the draw serves the first).
+        const float per_unit = hw / goods[r];
+        float left = goods[r];
+        for (const shq_source& s : shq_sources(w, &routes, nation, tile, r, /*any_body=*/false))
+        {
+            if (!(left > 0.0f))
+                break;
+            const float held = std::max(0.0f, w.shqs.at(s.market).stock[r]);
+            const float q = std::min(left, held);
+            bill += q * per_unit * s.per_weight;
+            left -= q;
+        }
+    }
+    return bill;
+}
+
 std::vector<lp_supply_claim> collect_supply_claims(world& w, const recipe_registry& reg)
 {
     return collect_supply_claims(w, reg, plan_recruit_refills(w, reg), plan_wing_refills(w, reg));
@@ -5887,6 +6011,7 @@ std::vector<lp_supply_claim> collect_supply_claims(const world& w, const recipe_
         c.tile = u.position;
         c.need = unit_supply_need(u, up);
         c.weight = unit_supply_weight(u, up); // BL-1843: the bill's base
+        c.goods  = unit_supply_goods(u, up);  // BL-1868: each hauled from its own SHQ
         // BL-1463: the refill's recruits, paid at the same road as the supplies. The
         // plan is ascending unit id, as this walk is: a lower_bound finds the row.
         const auto pit = std::lower_bound(plan.begin(), plan.end(), id,
@@ -6007,7 +6132,18 @@ void bill_unit_supplies(world& w, const recipe_registry& reg, const std::vector<
             if (uq.quote.reachable && std::isfinite(uq.quote.per_weight))
             {
                 sr.cover = 1.0f;
-                const float bill = c.weight * uq.quote.per_weight;
+                // BL-1868 (MARKETS.md § The one held stock): the supplies hauled each from
+                // where they come - a military good from the nearest SHQ holding it - and the
+                // recruits (men and kit) at the unit quote's own market, as before. A claim
+                // naming no goods (a wing's refill) is the quote's alone.
+                const float recruit_w = c.recruits > 0 ? static_cast<float>(c.recruits) * c.weight_per_recruit : 0.0f;
+                bool named = false;
+                for (const float q : c.goods)
+                    named = named || q > 0.0f;
+                const float bill = named
+                    ? unit_supplies_haul_bill(w, routes, c.nation, c.tile, c.goods, uq.quote.per_weight)
+                          + recruit_w * uq.quote.per_weight
+                    : c.weight * uq.quote.per_weight;
                 sr.need = bill;
                 // NR-1370: the gate held the units' bill back before any producer; it is
                 // theirs to pay from, on top of the room the producers left.
@@ -6577,6 +6713,9 @@ military_day_result run_military_day(world& w, const recipe_registry& reg, int d
     // OUT OF CONTACT, READINESS AND MORALE RECOVER DAILY (Ben, 2026-10-28), after the
     // march, so a unit whose march opened a battle today is in contact and does not.
     recover_out_of_contact(w);
+    // BL-1868 (MARKETS.md § The one held stock): a centre that changed hands today loses its
+    // SHQ's stock today - before tomorrow's draws could reach it.
+    sync_shqs(w);
     return out;
 }
 

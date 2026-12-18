@@ -1152,7 +1152,26 @@ inline constexpr uint32_t k_world_save_version_pre_qualification_score = k_world
 /// which is what every older site stores. v122 is read too (`k_world_save_version_pre_engines`),
 /// every per-resource array 67 wide (`k_resource_count_pre_engines`), the two new goods zero and
 /// repriced from the authored table as the kit goods are.
-inline constexpr uint32_t world_save_version = 123;
+///
+/// **124 (BL-1868 (MILITARY_STANDING_WANTS); MARKETS.md § The one held stock) - THE SHQ
+/// STOCKPILES.** Appended last, after v122's rockets: a u32 count of `world::shqs` records,
+/// ascending site id, each (site - a market, or for a nation holding no market centre its capital
+/// tile, NR-1445 - nation, u8 settled 0/1, u8 good count, then per good ascending
+/// (u8 resource, f32 stock, f32 target, f32 cap, f32 intake, f32 drawn, f32 drawn_last))
+/// - only the goods with any figure nonzero. Untrusted: site ids strictly ascending, each a
+/// market of the stream or the capital tile of the record's nation; each nation a nation of the stream; goods strictly ascending, each a
+/// military good (`shq_good`); every figure finite and >= 0, target and cap at most 1e7.
+/// Refused whole otherwise. v123 is a STRICT PREFIX of v124 and is read too
+/// (`k_world_save_version_pre_shq`), as a world with no SHQ record: the next `sync_shqs`
+/// stands an empty one at every held centre (no stock, unsettled: it takes the default settings
+/// at its first intake pass).
+inline constexpr uint32_t world_save_version = 124;
+
+/// BL-1868: the first version carrying the SHQ stockpile section (see above).
+inline constexpr uint32_t k_world_save_version_shq = 124;
+
+/// BL-1868: v123, a strict prefix of v124.
+inline constexpr uint32_t k_world_save_version_pre_shq = k_world_save_version_shq - 1;
 
 /// BL-1867: the first version whose per-resource arrays are 69 wide.
 inline constexpr uint32_t k_world_save_version_engines = 123;
@@ -1668,6 +1687,8 @@ inline constexpr bool world_stream_has_seat_views(uint32_t v) { return v >= k_wo
 inline constexpr bool world_stream_has_rival_held(uint32_t v) { return v >= k_world_save_version_rival_held && !world_stream_is_space_line(v); }
 /// BL-1920: the rockets section.
 inline constexpr bool world_stream_has_rockets(uint32_t v) { return v >= k_world_save_version_rockets && !world_stream_is_space_line(v); }
+/// BL-1868: the SHQ stockpile section.
+inline constexpr bool world_stream_has_shq(uint32_t v) { return v >= k_world_save_version_shq && !world_stream_is_space_line(v); }
 /// NR-1412: the held seats' research queues section.
 inline constexpr bool world_stream_has_held_research(uint32_t v) { return v >= k_world_save_version_held_research && !world_stream_is_space_line(v); }
 
@@ -2108,6 +2129,12 @@ void write_world_snapshot_pre_rockets(const world& w, std::ostream& out);
 
 /// BL-1920: the v122 trailing section's bytes.
 std::size_t world_save_rockets_section_bytes(const world& w);
+
+/// BL-1868, VERIFICATION ONLY: the v123 stream shape - no SHQ section.
+void write_world_snapshot_pre_shq(const world& w, std::ostream& out);
+
+/// BL-1868: the v124 trailing section's bytes (4, then per record 10 + 25 per good written).
+std::size_t world_save_shq_section_bytes(const world& w);
 
 /// BL-1920: what widening the arrays from v121's 66 to today's width adds, the section apart.
 std::size_t world_save_rocket_width_bytes(const world& w);

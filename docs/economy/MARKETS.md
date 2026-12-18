@@ -90,8 +90,13 @@ a government stockpile."* It is the one stock any owner holds; every other good 
   nearest SHQ with that good."* Nearest is by the haul the unit pays, from the SHQ's market centre
   over its nation's network to the unit (`LOGISTICS.md` § A unit pays its haul from the nearest
   road). Each good is chosen apart: rations may come from one SHQ and fuel from another.
+- **A nation with no market centre keeps its SHQ at its capital (Ben, 2026-12-18).** Ben: *"Nations
+  with no market centre should use their capital as the SHQ location."* It buys on the market its
+  capital clears against and feeds the nation's units as any SHQ does. It stands only while the
+  nation holds no market centre: once it holds one, the capital SHQ closes and its stock is lost, as
+  a closed centre's is. Losing the capital loses it.
 - **Capture destroys it.** When the centre passes to another nation, the stockpile is destroyed.
-  The new holder's SHQ there opens empty.
+  The new holder's SHQ there opens empty, and takes the default intake until its owner sets one.
 - **No holding cost.** Stock held does not wear, spoil or charge upkeep.
 - **Paid from the `strategic_reserve` budget line** (`../politics/NATIONS.md` § 3), the line for
   goods bought to hold.
@@ -99,6 +104,21 @@ a government stockpile."* It is the one stock any owner holds; every other good 
   production is private.
 - **Rivals run their own** (`../ai/AI_OPPONENT.md` § 11, granted 2026-12-18): a rival nation sets
   its own SHQs' intake through the same verb.
+
+**The defaults and the opening (BL-1868 (MILITARY_STANDING_WANTS); tunables in `economy.military.shq`).**
+
+- **Default target:** six months of the nation's army's camp draw of each good (rations, ordnance,
+  fuel and kit wear, at the drain a unit in camp pays), split evenly over its SHQs. The capital's
+  SHQ adds the kit reserve: 12 small arms, 8 armoured vehicles and 6 artillery pieces.
+- **Default cap:** three times the market's base price, so an SHQ buys in an ordinary market and
+  slows as the price climbs toward three times its norm.
+- **The opening:** each nation's SHQs open with three months of its army's rations, ordnance and
+  fuel, split evenly, and the kit reserve at the capital's. Nothing military opens on a shelf.
+- **The purse:** an SHQ's buying in a month spends no more than the nation's `strategic_reserve`
+  share that month and what its treasury holds after the clear's other bills. SHQs are served in
+  ascending market order, goods in roster order.
+- **A unit no SHQ reaches draws nothing.** Its monthly supply is quoted over its nation's network
+  from each SHQ on its body; with none reaching it, it goes unfed as a unit past its roads does.
 
 The name echoes generation's capital-as-strategic-headquarters
 (`../generation/CIVILISATION.md`), but the campaign's SHQ is per market centre, not per capital.

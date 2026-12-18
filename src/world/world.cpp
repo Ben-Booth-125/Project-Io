@@ -404,6 +404,25 @@ uint64_t world::state_hash(int tick) const
         }
     }
 
+    // BL-1868 (MARKETS.md § The one held stock): the SHQ stockpiles, a saved stock every
+    // tick moves - ascending market id (std::map), only the nonzero goods, so a world with
+    // no SHQ hashes exactly as before.
+    for (const auto& [mid, s] : shqs)
+    {
+        fnv1a_u32(h, 0x5A01u);
+        fnv1a_u32(h, mid);
+        fnv1a_u32(h, s.nation);
+        fnv1a_u32(h, s.settled ? 1u : 0u);
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (s.stock[r] != 0.0f || s.target[r] != 0.0f || s.cap[r] != 0.0f)
+            {
+                fnv1a_u32(h, static_cast<uint32_t>(r));
+                fnv1a_f32(h, s.stock[r]);
+                fnv1a_f32(h, s.target[r]);
+                fnv1a_f32(h, s.cap[r]);
+            }
+    }
+
     // BL-1885 (qualification ladder): each nation's qualification score, a saved
     // stock the economy step moves — sparse and sorted, only the seeded scores, so
     // a world no economy step has touched hashes exactly as before.

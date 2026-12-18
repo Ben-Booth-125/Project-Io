@@ -496,6 +496,13 @@ struct military_ledger_state
     std::vector<drawn_base>  bases;
     std::vector<drawn_raise> raises; ///< One per roster row, drawn order.
     int       queue_rows = 0;        ///< Muster orders drawn.
+    /// BL-1868 (military.md § Goods): the Goods tab's chosen SHQ (a market id) - a target
+    /// selector, exempt from the toggle rule, re-validated each frame against the viewing
+    /// nation's own SHQs; and what the tab drew (x < 0 = absent).
+    entity_id shq_market   = null_entity;
+    float     tab_goods_x  = -1.0f, tab_goods_y = -1.0f;
+    int       shq_count    = 0;      ///< The viewing nation's SHQs listed in the picker.
+    int       goods_rows   = 0;      ///< Good rows drawn in the chosen SHQ's table.
     /// Design tab: each land class row's press (opens the designer), drawn order.
     struct drawn_class { int cls = 0; float x = -1.0f, y = -1.0f; };
     std::vector<drawn_class> class_rows;

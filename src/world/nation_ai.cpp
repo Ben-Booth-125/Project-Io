@@ -2623,6 +2623,90 @@ int run_nation_pad_ai(world& w, const recipe_registry& reg, std::vector<pad_sett
 }
 
 // ---------------------------------------------------------------------------
+// BL-1868 — a rival sets its own SHQs' intake. Contract in nation_ai.hpp.
+// ---------------------------------------------------------------------------
+
+std::vector<shq_setting_pick> choose_shq_settings(const world& w, const recipe_registry& reg, entity_id nation)
+{
+    std::vector<shq_setting_pick> out;
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end() || nit->second.ended)
+        return out;
+    const std::vector<entity_id> mids = shq_markets_of(w, nation);
+    if (mids.empty())
+        return out;
+    const shq_params& p = reg.military().shq;
+    const std::array<float, resource_count> monthly = shq_monthly_army_draw(w, reg, nation);
+    const entity_id cap_mid = shq_capital_site(w, nation);
+    // The treasury's factor on the caps: a year of the army's goods at base prices.
+    float month_cost = 0.0f;
+    if (const auto cm = w.markets.find(shq_site_market(w, cap_mid)); cm != w.markets.end()) // NR-1445: a capital SHQ's market
+        for (const resource_type rt : k_shq_goods)
+            month_cost += monthly[static_cast<std::size_t>(rt)] * cm->second.base_price[static_cast<std::size_t>(rt)];
+    const float mult  = std::max(1.0f, p.default_cap_mult);
+    float factor = 1.0f;
+    if (month_cost > 0.0f && std::isfinite(month_cost))
+        factor = std::clamp(std::max(0.0f, nit->second.treasury) / (12.0f * month_cost), 1.0f / mult, 1.0f);
+    const auto moved = [](float was, float now) {
+        if ((was > 0.0f) != (now > 0.0f))
+            return true;
+        return std::fabs(now - was) > 0.05f * std::max(was, now);
+    };
+    const int n = static_cast<int>(mids.size());
+    for (const entity_id mid : mids)
+    {
+        const shq_component* s = shq_of(w, mid, nation);
+        if (s == nullptr)
+            continue;
+        std::array<float, resource_count> target{}, cap{};
+        shq_default_settings(w, reg, nation, mid, n, mid == cap_mid, monthly, target, cap);
+        for (const resource_type rt : k_shq_goods)
+        {
+            const std::size_t r = static_cast<std::size_t>(rt);
+            const float t = std::min(target[r], k_shq_target_max);
+            const float c = std::min(cap[r] * factor, k_shq_cap_max);
+            if (!moved(s->target[r], t) && !moved(s->cap[r], c))
+                continue;
+            shq_setting_pick k;
+            k.nation = nation;
+            k.market = mid;
+            k.good   = rt;
+            k.target = t;
+            k.cap    = c;
+            out.push_back(k);
+        }
+    }
+    return out;
+}
+
+int run_nation_shq_ai(world& w, const recipe_registry& reg, std::vector<shq_setting_pick>* out)
+{
+    if (w.nations.empty() || w.shqs.empty())
+        return 0;
+    int changed = 0;
+    for (const entity_id n : sorted_nation_ids(w))
+    {
+        if (is_seated(w, n)) // any seat; a dropped human's nation is a rival's (BL-1880)
+            continue;
+        for (shq_setting_pick& k : choose_shq_settings(w, reg, n))
+        {
+            corp_command c;
+            c.corp        = n;
+            c.verb        = corp_verb::set_shq_intake;
+            c.subject     = k.market;
+            c.target      = k.good;
+            c.quantity    = k.target;
+            c.floor_price = k.cap;
+            k.result = apply_corp_command(w, reg, c);
+            changed += k.result == corp_command_result::applied ? 1 : 0;
+            if (out)
+                out->push_back(k);
+        }
+    }
+    return changed;
+}
+
+// ---------------------------------------------------------------------------
 // BL-1929 — food and water for a rival's own bases. Contract in nation_ai.hpp.
 // ---------------------------------------------------------------------------
 

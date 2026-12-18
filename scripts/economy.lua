@@ -1251,6 +1251,26 @@ economy = {
             fuel_fill_refined_fuel_per_head = 0.1,
         },
 
+        -- BL-1868 (MARKETS.md § The one held stock, Ben 2026-12-18): a Strategic
+        -- Headquarters at every market centre buys military goods onto a stockpile, toward a
+        -- target per good and only under a price cap, faster the further under it. These are
+        -- the DEFAULTS each nation opens with (the player then sets its own; a rival re-reads
+        -- its own on its scorer's cadence, AI_OPPONENT.md § 11). In band, chosen by the build:
+        --   default_months    a good's target over a nation's SHQs, in months of its units'
+        --                     camp draw (ordnance: one full ammunition stock instead)
+        --   default_cap_mult  the price cap, x base price; at base the intake buys 2/3 of the gap
+        --   kit_reserve_*     the opening arms reserve, at the capital's SHQ (was on its shelf)
+        --   opening_months    consumables laid on the SHQs at generation (NR-1440), so no
+        --                     army opens hungry before the first intake
+        shq = {
+            default_months                = 6,
+            default_cap_mult              = 3.0,
+            kit_reserve_small_arms        = 12,
+            kit_reserve_armoured_vehicles = 8,
+            kit_reserve_artillery_pieces  = 6,
+            opening_months                = 3,
+        },
+
         -- BL-1455 (Ben, 2026-10-29; MILITARY.md § Terrain and the classes): GROUND
         -- TREATS THE CLASSES DIFFERENTLY. A row per (land class, terrain). Terrain keys:
         -- mountain, canyon, rift (landforms); marsh, desert (the dunes cover), forest,

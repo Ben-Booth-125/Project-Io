@@ -7,6 +7,7 @@
 #include "space_assets.hpp"  // BL-1589: station_module_kind, k_no_station_module
 #include "space_command.hpp" // BL-1589: space_command_result
 #include "space_units.hpp"   // BL-1608: space_design (the far-space pick's design)
+#include "corp_command.hpp"  // BL-1868: corp_command_result (the SHQ pick's verb)
 
 #include <array>
 
@@ -716,6 +717,42 @@ std::vector<pad_setting_pick> choose_pad_settings(const world& w, const recipe_r
 
 /// The monthly pass, right after the far-space pick. Returns how many settings changed.
 int run_nation_pad_ai(world& w, const recipe_registry& reg, std::vector<pad_setting_pick>* out = nullptr);
+
+// ---------------------------------------------------------------------------
+// BL-1868 (MILITARY_STANDING_WANTS) — a rival sets its own SHQs' intake
+// ---------------------------------------------------------------------------
+// AI_OPPONENT.md § 11, granted 2026-12-18: a rival nation's scorer sets the target and price
+// cap of each military good at its OWN SHQs, through the verb the player's Goods tab uses
+// (`set_shq_intake`), priced from its own units' draw and its own treasury. Never the
+// player's or another nation's SHQs; never stock moved; no schedule planned ahead of a war.
+//
+// THE RULE, re-read monthly from the nation's state as it stands:
+//   target(good, SHQ) = default_months x its units' monthly draw of the good, split evenly
+//                       over its SHQs (+ the kit reserve at its capital's) - shq_default_settings;
+//   cap(good, SHQ)    = default_cap_mult x the market's base price x f, where
+//                       f = clamp(treasury / (12 x the month's draw at base prices), 1/mult, 1):
+//                       a treasury under a year of its army's goods buys only nearer the base.
+// A setting is issued only when it moves by more than 5% (or from or to zero), so the verb is
+// not churned by float noise. Pure, seeded, deterministic: nations ascending, SHQs ascending,
+// goods in enum order.
+
+/// One setting a rival's SHQ should change. Reported, never stored.
+struct shq_setting_pick
+{
+    entity_id     nation = null_entity;
+    entity_id     market = null_entity;
+    resource_type good   = resource_type::food_rations;
+    float         target = 0.0f;
+    float         cap    = 0.0f;
+    corp_command_result result = corp_command_result::rejected_invalid; ///< When issued.
+};
+
+/// The changes @p nation's SHQs want now. PURE.
+std::vector<shq_setting_pick> choose_shq_settings(const world& w, const recipe_registry& reg, entity_id nation);
+
+/// The monthly pass beside the pad settings: every unseated nation's picks through the verb.
+/// Returns how many settings changed.
+int run_nation_shq_ai(world& w, const recipe_registry& reg, std::vector<shq_setting_pick>* out = nullptr);
 
 // ---------------------------------------------------------------------------
 // BL-1929 — FOOD AND WATER FOR A RIVAL'S OWN BASES (AI_OPPONENT.md § 11, "A rival may order

@@ -260,7 +260,7 @@ void finish_tail(app_start_world& out, std::vector<stage_snap>* snaps)
     lay_site_roads_every_body(w);
     if (kit != nullptr && kit->has_fleet())
         (void)seed_major_opening_fleets(w, kit->fleet, kit->fleet_per_port, kit->sea_recruits);
-    seed_arms_reserve(w);
+    seed_arms_reserve(w, reg);
     snap("finish");
 }
 

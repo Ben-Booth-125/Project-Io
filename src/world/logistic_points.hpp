@@ -251,6 +251,10 @@ struct lp_supply_claim
     /// when the purse covers his haul AND this, holding this back for the buy after it,
     /// so it never charges the haul of a man whose kit cannot then be bought.
     float     kit_cost_per_recruit = 0.0f;
+    /// BL-1868 (MARKETS.md § The one held stock): the supplies' goods, recruits aside, so the
+    /// bill hauls each from where it comes - a military good from the nearest SHQ of the
+    /// nation holding it (`unit_supplies_haul_bill`). Zero for a wing's claim.
+    std::array<float, resource_count> goods{};
 };
 
 /// One unit's answer. BL-1843 (LP cost model): a BILL row, `bill_unit_supplies`.

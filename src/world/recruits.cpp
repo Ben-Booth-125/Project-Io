@@ -295,9 +295,12 @@ int men_equipped(const std::array<float, resource_count>& avail,
     return static_cast<int>(std::max<int64_t>(0, n));
 }
 
-/// The highest posted price @p nation could pay for @p r on its shelves.
+/// The highest posted price @p nation could pay for @p r on its shelves. BL-1868: a military
+/// good costs nothing to draw - it comes off the nation's SHQ stockpile, bought already.
 float shelf_price_bound(const world& w, entity_id nation, std::size_t r)
 {
+    if (shq_good(r))
+        return 0.0f;
     float px = 0.0f;
     for (const entity_id mid : corp_markets(w, nation))
         if (const auto mit = w.markets.find(mid); mit != w.markets.end())
@@ -313,6 +316,21 @@ float shelf_price_bound(const world& w, entity_id nation, std::size_t r)
 struct shelf_book
 {
     std::map<entity_id, std::array<float, resource_count>> left;
+    /// BL-1868: each nation's SHQ stock of the military goods, read on first use and
+    /// reserved as its units plan (a military good is never a shelf's).
+    std::map<entity_id, std::array<float, resource_count>> shq_left;
+
+    std::array<float, resource_count>& shq_of_nation(const world& w, entity_id nation)
+    {
+        auto it = shq_left.find(nation);
+        if (it != shq_left.end())
+            return it->second;
+        std::array<float, resource_count> s{};
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (shq_good(r))
+                s[r] = shq_nation_stock(w, nation, r);
+        return shq_left.emplace(nation, s).first->second;
+    }
 
     std::array<float, resource_count>& of(const world& w, entity_id mid)
     {
@@ -327,24 +345,36 @@ struct shelf_book
         return left.emplace(mid, s).first->second;
     }
 
-    /// What @p nation's markets hold of each good, unreserved.
-    std::array<float, resource_count> avail(const world& w, const std::vector<entity_id>& mids)
+    /// What @p nation's markets hold of each good, unreserved; a military good its SHQs.
+    std::array<float, resource_count> avail(const world& w, entity_id nation, const std::vector<entity_id>& mids)
     {
         std::array<float, resource_count> a{};
         for (const entity_id mid : mids)
         {
             const std::array<float, resource_count>& s = of(w, mid);
             for (std::size_t r = 0; r < resource_count; ++r)
-                a[r] += s[r];
+                if (!shq_good(r))
+                    a[r] += s[r];
         }
+        const std::array<float, resource_count>& q = shq_of_nation(w, nation);
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (shq_good(r))
+                a[r] = q[r];
         return a;
     }
 
     /// Reserve @p qty of each good, filling markets in @p mids order (the buy's order).
-    void take(const world& w, const std::vector<entity_id>& mids, const std::array<float, resource_count>& qty)
+    void take(const world& w, entity_id nation, const std::vector<entity_id>& mids,
+              const std::array<float, resource_count>& qty)
     {
         for (std::size_t r = 0; r < resource_count; ++r)
         {
+            if (shq_good(r))
+            {
+                float& q = shq_of_nation(w, nation)[r];
+                q = std::max(0.0f, q - qty[r]);
+                continue;
+            }
             float want = qty[r];
             for (const entity_id mid : mids)
             {
@@ -460,7 +490,8 @@ std::vector<recruit_refill> plan_recruit_refills(world& w, const recipe_registry
         const bool hauled = uq.quote.reachable && std::isfinite(uq.quote.per_weight);
         float& rm = room.at(u.owner);
         if (hauled)
-            rm = std::max(0.0f, rm - unit_supply_weight(u, up) * uq.quote.per_weight);
+            rm = std::max(0.0f, rm - unit_supplies_haul_bill(w, rc, u.owner, u.position, unit_supply_goods(u, up),
+                                                             uq.quote.per_weight)); // BL-1868: the bill's own
         const int lacks = unit_establishment(u) - u.count;
         if (lacks <= 0)
             continue;
@@ -474,7 +505,7 @@ std::vector<recruit_refill> plan_recruit_refills(world& w, const recipe_registry
             continue;
         const std::array<float, resource_count> per = refill_goods_per_man(w, u);
         const std::vector<entity_id> mids = corp_markets(w, u.owner);
-        planned = std::min(planned, men_equipped(shelves.avail(w, mids), per));
+        planned = std::min(planned, men_equipped(shelves.avail(w, u.owner, mids), per));
         // And the purse room: each man's kit at the highest posted price AND his haul at
         // the unit's quote, after the units before it (BL-1843).
         // A unit past its roads is planned on its kit alone: the bill grants it nothing
@@ -490,7 +521,7 @@ std::vector<recruit_refill> plan_recruit_refills(world& w, const recipe_registry
         std::array<float, resource_count> qty{};
         for (std::size_t r = 0; r < resource_count; ++r)
             qty[r] = per[r] * static_cast<float>(planned);
-        shelves.take(w, mids, qty);
+        shelves.take(w, u.owner, mids, qty);
         plan.push_back({uid, u.owner, planned});
     }
     return plan;
@@ -542,9 +573,13 @@ int apply_recruit_refills(world& w, const std::vector<recruit_refill>& plan, con
             {
                 const market_component& mc = w.markets.at(mid);
                 for (std::size_t g = 0; g < resource_count; ++g)
-                    if (per[g] > 0.0f && mc.base_price[g] > 0.0f && shelf_admits(mc, g, 0.0f, true))
+                    if (per[g] > 0.0f && !shq_good(g) && mc.base_price[g] > 0.0f && shelf_admits(mc, g, 0.0f, true))
                         avail[g] += std::max(0.0f, mc.inventory[g]);
             }
+            // BL-1868: a military good is the nation's SHQ stock, never a shelf's.
+            for (std::size_t g = 0; g < resource_count; ++g)
+                if (per[g] > 0.0f && shq_good(g))
+                    avail[g] = shq_nation_stock(w, r.nation, g);
             for (std::size_t g = 0; g < resource_count; ++g)
                 if (per[g] > 0.0f)
                     per_cost += per[g] * shelf_price_bound(w, r.nation, g);
@@ -561,7 +596,11 @@ int apply_recruit_refills(world& w, const std::vector<recruit_refill>& plan, con
         std::array<float, resource_count> bought{};
         for (std::size_t g = 0; g < resource_count; ++g)
             if (per[g] > 0.0f)
-                bought[g] = buy_from_corp_shelves(w, r.nation, g, per[g] * static_cast<float>(n), 0.0f);
+                // BL-1868 (MILITARY.md § Land — equipment, refit and manpower): a man's kit
+                // comes off his nation's SHQs nearest the unit; anything else off the shelves.
+                bought[g] = shq_good(g)
+                    ? shq_take(w, nullptr, r.nation, u.position, g, per[g] * static_cast<float>(n), /*any_body=*/true)
+                    : buy_from_corp_shelves(w, r.nation, g, per[g] * static_cast<float>(n), 0.0f);
         // The men equipped are those the goods ACTUALLY bought cover (to float noise on
         // one man's share); never more than were granted.
         n = std::min(n, men_equipped(bought, per));
@@ -647,9 +686,13 @@ int apply_wing_refills(world& w, const recipe_registry& reg, const std::vector<w
             {
                 const market_component& mc = w.markets.at(mid);
                 for (std::size_t g = 0; g < resource_count; ++g)
-                    if (per[g] > 0.0f && mc.base_price[g] > 0.0f && shelf_admits(mc, g, 0.0f, true))
+                    if (per[g] > 0.0f && !shq_good(g) && mc.base_price[g] > 0.0f && shelf_admits(mc, g, 0.0f, true))
                         avail[g] += std::max(0.0f, mc.inventory[g]);
             }
+            // BL-1868: a military good is the nation's SHQ stock, never a shelf's.
+            for (std::size_t g = 0; g < resource_count; ++g)
+                if (per[g] > 0.0f && shq_good(g))
+                    avail[g] = shq_nation_stock(w, r.nation, g);
             for (std::size_t g = 0; g < resource_count; ++g)
                 if (per[g] > 0.0f)
                     per_cost += per[g] * shelf_price_bound(w, r.nation, g);
@@ -663,7 +706,9 @@ int apply_wing_refills(world& w, const recipe_registry& reg, const std::vector<w
             std::array<float, resource_count> bought{};
             for (std::size_t g = 0; g < resource_count; ++g)
                 if (per[g] > 0.0f)
-                    bought[g] = buy_from_corp_shelves(w, r.nation, g, per[g] * static_cast<float>(n), 0.0f);
+                    bought[g] = shq_good(g) // BL-1868: a wing's military goods off its SHQs
+                        ? shq_take(w, nullptr, r.nation, r.tile, g, per[g] * static_cast<float>(n), /*any_body=*/true)
+                        : buy_from_corp_shelves(w, r.nation, g, per[g] * static_cast<float>(n), 0.0f);
             n = std::min(n, men_equipped(bought, per));
             if (n <= 0)
                 continue;

@@ -1266,6 +1266,18 @@
    "Military ledger, Groups tab: the pushpin square at the end of each row, its width reserved before the row's text."
   ],
   [
+   "ledger.military_goods_tab",
+   "Military ledger (nav rail slot 7): the 'Goods' tab, fourth after Recruit, Design and Groups (docs/ui/ledgers/military.md § Goods)."
+  ],
+  [
+   "ledger.military_goods_pick_shq",
+   "Military ledger, Goods tab: an SHQ's line in the picker."
+  ],
+  [
+   "gameplay.set_shq_intake",
+   "Military ledger, Goods tab: a good's Target and Cap inputs in the chosen SHQ's table. Issued the same way against the corp-command seam, or over --serve; a rival nation's scorer issues it for its own SHQs under the AI_OPPONENT.md § 11 grant (2026-12-18)."
+  ],
+  [
    "ledger.military_open_ship_designer",
    "Military ledger, Design, Sea tab: one row per ship class with its numbers."
   ],

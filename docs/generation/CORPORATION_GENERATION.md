@@ -455,8 +455,9 @@ steel, copper and machinery slots are one chain: iron ore and coal make steel, c
 refined copper, and the two make machinery. Ordnance, which every unit draws, is machinery and steel,
 so a major can make it as its first build. A works whose inputs are out of reach still opens, idle
 until they arrive (`../military/MILITARY.md` § What a force costs). **Every nation, major or minor, opens with a reserve
-of small arms, armoured vehicles and artillery pieces on its shelves**, so a nation can raise its first force before its works or its
-imports arrive.
+of small arms, armoured vehicles and artillery pieces at its capital's Strategic Headquarters, and months of its army's rations,
+ordnance and fuel over all its SHQs** (`../economy/MARKETS.md` § The one held stock; NR-1440), so a nation can raise and feed its
+first force before its works or its imports arrive.
 
 **Every kit placement passes § Pass 3's rules, with want read at the major's own markets (Ben,
 2026-11-03).** Own ground, `can_place`, chain-feasible and sized to spare input bind a kit building

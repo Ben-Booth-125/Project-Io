@@ -169,9 +169,10 @@ std::int64_t finish_campaign_weight_ms(const world_params& params);
 /// printed, and one `[finish_campaign_world]` line at the end -- the log proof
 /// tools/verify/begin_adopts_check.js reads.
 /// BL-1551 (Ben, 2026-11-08; MILITARY.md § What a force costs): every nation opens with a
-/// reserve of arms on the shelf of its capital's market, so it can raise a first force
-/// before its works or its imports arrive. First-cut quantities; the market's from here.
-void seed_arms_reserve(world& w);
+/// reserve of arms, so it can raise a first force before its works or its imports arrive.
+/// BL-1868 (NR-1440): it opens on the capital's SHQ stockpile, beside months of
+/// consumables and every nation's default SHQ intake (`seed_shq_opening`, shq.hpp).
+void seed_arms_reserve(world& w, const recipe_registry& reg);
 
 /// BL-1901 (STARTUP.md § The seat, "The drawn nation is previewed while generation's final
 /// steps load"): a READ of the finished-but-unsettled world, called once on the calling

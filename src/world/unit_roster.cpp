@@ -2,6 +2,7 @@
 
 #include "recipe_registry.hpp" // era_band — BL-461
 #include "settlement.hpp"
+#include "shq.hpp"         // BL-1868: a military good is read off the SHQ stockpiles
 #include "unit_designs.hpp" // BL-1434: kit_stats, the unit's recorded design
 #include "carried_supplies.hpp" // BL-1452: carried_attack_permille - strength reads the stocks
 #include "world.hpp"
@@ -193,6 +194,12 @@ float corp_stockpile_total(const world& w, entity_id corp, resource_type res)
     // another lane's file) still read a CORPORATION's markets only, so a nation
     // reads 0 here and its resource-gated rows stay closed — consistent with the
     // debit, which would buy nothing for it. Owed with that file's port.
+    // BL-1868 (MARKETS.md § The one held stock; MILITARY.md § The campaign gate): a MILITARY
+    // good is held only on the nation's SHQ stockpiles, so the gate and every hire read
+    // those for it, never a shelf; any other good (steel, coal, produce) is still what the
+    // shelves hold. NR-1441 records the call for the gate axes no military good serves.
+    if (shq_good(res))
+        return shq_nation_stock(w, corp, static_cast<std::size_t>(res));
     return corp_shelf_stock(w, corp, static_cast<std::size_t>(res));
 }
 

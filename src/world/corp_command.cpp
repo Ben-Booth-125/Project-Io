@@ -94,9 +94,20 @@ bool corp_can_afford_axis(const world& w, entity_id corp, hire_axis axis)
 /// BL-1447: the debit ASSERTS the bought amount. Every caller proved the goods on
 /// the shelves AND their price inside the purse room first, so a short buy is a
 /// broken gate, not a refusal the player should ever see as a free kit.
-void debit_from_corp(world& w, entity_id corp, resource_type res, float amount)
+void debit_from_corp(world& w, entity_id corp, resource_type res, float amount, entity_id near = null_entity)
 {
     const std::size_t r = static_cast<std::size_t>(res);
+    // BL-1868 (MARKETS.md § The one held stock): A MILITARY GOOD COMES OFF THE NATION'S SHQs,
+    // nearest @p near first, never a shelf - and costs nothing here: the SHQ bought it. The
+    // gate proved the stock (`corp_stockpile_total` reads the SHQs for these goods).
+    if (shq_good(r))
+    {
+        const float taken = shq_take(w, nullptr, corp, near, r, amount, /*any_body=*/true);
+        assert(taken >= amount * (1.0f - 1.0e-4f) - 1.0e-5f
+               && "debit_from_corp: the gate proved this SHQ stock, the SHQs refused it");
+        (void)taken;
+        return;
+    }
 #ifndef NDEBUG
     // Compared in MONEY, not units: the shelf buy caps each take at purse_room / px,
     // so with room exactly equal to the proven cost a float rounding of that room
@@ -185,7 +196,7 @@ float hire_goods_price_bound(const world& w, entity_id nation, const std::array<
     const std::vector<entity_id> mids = corp_markets(w, nation);
     for (std::size_t r = 0; r < resource_count; ++r)
     {
-        if (!(need[r] > 0.0f))
+        if (!(need[r] > 0.0f) || shq_good(r)) // BL-1868: an SHQ good is drawn, already bought
             continue;
         float px = 0.0f;
         for (const entity_id mid : mids)
@@ -211,8 +222,22 @@ std::array<float, resource_count> hire_goods_need(const world& w, entity_id nati
 /// `plan_hire_goods` chose with @p kit) and then @p kit, ascending resource — the
 /// order the hire always bought in. Only called once the plan, its quantities and
 /// its price bound have all passed.
+/// BL-1868: the tile a building stands on, or null - where a hire's SHQ goods are drawn nearest.
+entity_id building_tile_of(const world& w, entity_id b)
+{
+    const auto it = w.buildings.find(b);
+    return it == w.buildings.end() ? null_entity : it->second.tile;
+}
+
+/// BL-1868: a nation's capital tile, or null - where a magazine's goods are drawn nearest.
+entity_id capital_tile_of(const world& w, entity_id nation)
+{
+    const auto it = w.nations.find(nation);
+    return it == w.nations.end() ? null_entity : it->second.capital_tile;
+}
+
 void debit_hire_goods(world& w, entity_id nation, const roster_row* row,
-                      const std::array<float, resource_count>& kit)
+                      const std::array<float, resource_count>& kit, entity_id near = null_entity)
 {
     std::array<float, resource_count> need{};
     std::array<resource_type, hire_axis_count> axis_res{};
@@ -222,19 +247,21 @@ void debit_hire_goods(world& w, entity_id nation, const roster_row* row,
     if (row != nullptr)
         for (std::size_t i = 0; i < hire_axis_count; ++i)
             if (gate_axis_q(row->gate, static_cast<hire_axis>(i)) > 0)
-                debit_from_corp(w, nation, axis_res[i], hire_axis_cost);
+                debit_from_corp(w, nation, axis_res[i], hire_axis_cost, near);
     for (std::size_t r = 0; r < resource_count; ++r)
         if (kit[r] > 0.0f)
-            debit_from_corp(w, nation, static_cast<resource_type>(r), kit[r]);
+            debit_from_corp(w, nation, static_cast<resource_type>(r), kit[r], near);
 }
 
 /// BL-1434: buy the kit goods @p kit off @p nation's shelves, ascending resource.
-/// Only called once `hire_goods_affordable` has passed.
-void debit_kit_goods(world& w, entity_id nation, const std::array<float, resource_count>& kit)
+/// Only called once `hire_goods_affordable` has passed. BL-1868: a military good comes off
+/// its SHQs instead, nearest @p near.
+void debit_kit_goods(world& w, entity_id nation, const std::array<float, resource_count>& kit,
+                     entity_id near = null_entity)
 {
     for (std::size_t r = 0; r < resource_count; ++r)
         if (kit[r] > 0.0f)
-            debit_from_corp(w, nation, static_cast<resource_type>(r), kit[r]);
+            debit_from_corp(w, nation, static_cast<resource_type>(r), kit[r], near);
 }
 
 // hire_batch_manpower lives in unit_roster.hpp (BL-1435: the muster pass raises the unit).
@@ -400,6 +427,8 @@ bool nation_self_shared_verb(corp_verb v)
         // closes its own markets.
         case corp_verb::found_market:
         case corp_verb::close_market:
+        // BL-1868 (MARKETS.md § The one held stock): a nation sets its own SHQs' intake.
+        case corp_verb::set_shq_intake:
             return true;
         default:
             return false;
@@ -1283,7 +1312,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
                 < hire_cost + hire_goods_price_bound(w, cmd.corp, hire_goods_need(w, cmd.corp, &row, kit)))
                 return corp_command_result::rejected_funds; // BL-1452: the goods' price counts too
 
-            debit_hire_goods(w, cmd.corp, &row, kit); // BL-1447: the plan the gate priced
+            debit_hire_goods(w, cmd.corp, &row, kit, cmd.tile); // BL-1447: the plan the gate priced; BL-1868: SHQs nearest the base
             *purse_of(w, cmd.corp) -= hire_cost; // the actor exists: proven at the seam's top
             // BL-1463: A HIRE SPENDS ITS MEN from the land pool (checked above).
             w.nations.at(cmd.corp).land_recruits -= hire_unit_recruits(cmd.unit_type);
@@ -1329,7 +1358,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
                 return corp_command_result::rejected_funds;
             if (purse_room_of(w, cmd.corp) < cs.hire_cost + hire_goods_price_bound(w, cmd.corp, goods))
                 return corp_command_result::rejected_funds; // BL-1452: the goods' price counts too
-            debit_kit_goods(w, cmd.corp, goods);
+            debit_kit_goods(w, cmd.corp, goods, building_tile_of(w, base)); // BL-1868: SHQs nearest the airbase
             *purse_of(w, cmd.corp) -= cs.hire_cost;
             // BL-1463: a wing spends its crew from the air pool (hire_wing_check proved it).
             w.nations.at(cmd.corp).air_recruits -= wing_crew(reg, cmd.unit_type);
@@ -1382,7 +1411,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
                 return corp_command_result::rejected_funds;
             if (purse_room_of(w, cmd.corp) < cs.hire_cost + hire_goods_price_bound(w, cmd.corp, goods))
                 return corp_command_result::rejected_funds;
-            debit_kit_goods(w, cmd.corp, goods);
+            debit_kit_goods(w, cmd.corp, goods, building_tile_of(w, port)); // BL-1868: SHQs nearest the port
             *purse_of(w, cmd.corp) -= cs.hire_cost;
             w.nations.at(cmd.corp).sea_recruits -= ship_crew(reg, cmd.unit_type);
 
@@ -1427,7 +1456,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
                 return corp_command_result::rejected_funds;
             if (purse_room_of(w, cmd.corp) < hire_goods_price_bound(w, cmd.corp, goods))
                 return corp_command_result::rejected_funds;
-            debit_kit_goods(w, cmd.corp, goods);
+            debit_kit_goods(w, cmd.corp, goods, building_tile_of(w, s.home_port)); // BL-1868: SHQs nearest the home port
             s.kit = live;
             s.muster_days = reg.military().sea.cls[static_cast<std::size_t>(cls)].muster_days;
             s.refitting = true;
@@ -1468,7 +1497,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
             if (!hire_goods_affordable(w, cmd.corp, nullptr, goods)
                 || purse_room_of(w, cmd.corp) < hire_goods_price_bound(w, cmd.corp, goods))
                 return corp_command_result::rejected_funds;
-            debit_kit_goods(w, cmd.corp, goods);
+            debit_kit_goods(w, cmd.corp, goods, capital_tile_of(w, cmd.corp)); // BL-1868: SHQs nearest the capital
             w.missile_magazines[cmd.corp][static_cast<std::size_t>(k)] += static_cast<int32_t>(cmd.unit_type);
             return corp_command_result::applied;
         }
@@ -1483,7 +1512,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
             if (!hire_goods_affordable(w, cmd.corp, nullptr, goods)
                 || purse_room_of(w, cmd.corp) < hire_goods_price_bound(w, cmd.corp, goods))
                 return corp_command_result::rejected_funds;
-            debit_kit_goods(w, cmd.corp, goods);
+            debit_kit_goods(w, cmd.corp, goods, w.units.count(cmd.subject) ? w.units.at(cmd.subject).position : null_entity); // BL-1868: SHQs nearest the battery
             w.interceptor_stocks[cmd.subject] += static_cast<int32_t>(cmd.unit_type);
             return corp_command_result::applied;
         }
@@ -1620,8 +1649,9 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
                 return corp_command_result::rejected_funds;
             const entity_id tile = w.population_centre_tile.at(cmd.subject);
             // The check proved the carve pricing, so the open below cannot refuse.
-            debit_kit_goods(w, cmd.corp, goods);
+            debit_kit_goods(w, cmd.corp, goods, tile);
             const entity_id mid = open_market_at(w, tile);
+            sync_shqs(w); // BL-1868: the new centre's SHQ stands from the day it is founded
             assert(mid != null_entity && "found_market: the check proved the carve pricing");
             if (out_building)
                 *out_building = mid;
@@ -1634,6 +1664,23 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
             if (r != corp_command_result::applied)
                 return r;
             close_market(w, cmd.subject);
+            sync_shqs(w); // BL-1868: a closed centre loses its SHQ, and its stock with it
+            return corp_command_result::applied;
+        }
+
+        case corp_verb::set_shq_intake:
+        {
+            // BL-1868 (MARKETS.md § The one held stock; AI_OPPONENT.md § 11, 2026-12-18). AN
+            // UNTRUSTED SEAM: every field validated as the value that lands - the market's live
+            // SHQ is the actor's own (no existence oracle for another's), the good a military
+            // good, target and cap finite in range - and a refusal mutates nothing.
+            const std::size_t r = static_cast<std::size_t>(cmd.target);
+            if (!shq_setting_legal(w, cmd.corp, cmd.subject, r, cmd.quantity, cmd.floor_price))
+                return corp_command_result::rejected_invalid;
+            shq_component* s = shq_of(w, cmd.subject, cmd.corp);
+            s->target[r] = cmd.quantity;
+            s->cap[r]    = cmd.floor_price;
+            s->settled   = true; // the owner's setting stands: no default overwrites it
             return corp_command_result::applied;
         }
 
@@ -1930,7 +1977,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
             // above (refit_check). A design refit keeps the row, so it buys no row goods.
             debit_hire_goods(w, cmd.corp,
                              cmd.unit_type != u.type ? &unit_roster_table()[cmd.unit_type] : nullptr,
-                             kit);
+                             kit, u.position); // BL-1868: SHQs nearest the unit
             *purse_of(w, cmd.corp) -= credits; // the actor exists: proven at the seam's top
             u.refit_kit  = live;
             u.refit_type = cmd.unit_type;

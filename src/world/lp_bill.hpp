@@ -179,6 +179,9 @@ struct lp_route_cache
     std::map<std::tuple<entity_id, entity_id, entity_id, bool>, lp_haul_quote> quotes;
     /// (nation, unit tile) -> its unit quote (`lp_quote_unit`): one answer per cache span.
     std::map<std::pair<entity_id, entity_id>, lp_unit_quote> unit_quotes;
+    /// BL-1868: (nation, unit tile, market) -> that market's haul to the unit
+    /// (`lp_quote_unit_market`): one answer per cache span.
+    std::map<std::tuple<entity_id, entity_id, entity_id>, lp_haul_quote> unit_market_quotes;
     /// Ben, 2026-12-08 (NR-1360): the hostile depot holders, ascending -> a view of this
     /// cache whose cover leaves their depots out (`lp_owner_view`). Built on first ask.
     std::map<std::vector<entity_id>, std::shared_ptr<lp_route_cache>> hostile_views;
@@ -356,6 +359,20 @@ inline constexpr float lp_recruit_haul_weight = 0.5f;
 /// THE UNIT'S QUOTE: @p nation's supplies hauled to @p unit_tile (see above). Pure but for
 /// the cache. A unit standing on a road of its network has no off-road leg.
 lp_unit_quote lp_quote_unit(world& w, lp_route_cache& c, entity_id nation, entity_id unit_tile);
+
+/// BL-1868 (MARKETS.md § The one held stock; LOGISTICS.md § A unit pays its haul from the
+/// nearest road): the haul from ONE market's centre - an SHQ's - to @p unit_tile, by the
+/// unit quote's own road tile and off-road leg. Unreachable past the unit's roads, across
+/// bodies, for a market with no centre, or with no route. How a unit's nearest SHQ holding a
+/// good is chosen, and what that good's haul is billed at.
+lp_haul_quote lp_quote_unit_market(world& w, lp_route_cache& c, entity_id nation, entity_id unit_tile,
+                                   entity_id market);
+
+/// NR-1445 (MARKETS.md § The one held stock): the same haul from ONE TILE - a capital SHQ's,
+/// a nation holding no market centre - to @p unit_tile, over @p nation's own routes from it.
+/// Unreachable past the unit's roads, across bodies, or with no route.
+lp_haul_quote lp_quote_unit_tile(world& w, lp_route_cache& c, entity_id nation, entity_id unit_tile,
+                                 entity_id source_tile);
 
 /// BL-1843 (LOGISTICS.md rule 3, "a rival must be able to build the cut"): add ONE depot
 /// level standing on @p tile to @p cover, as `build_lp_cover` would read it once built - a

@@ -637,6 +637,9 @@ int run_rocket_launches(world& w, const recipe_registry& reg, economy_report& re
         float& agreed = committed[nid];
         if (const auto sit = report.pad_spend.find(nid); sit != report.pad_spend.end())
             agreed += sit->second;
+        // BL-1868: and what its SHQs bought this month (run_shq_intake), billed by the same clear.
+        if (const auto sit = report.shq_spend.find(nid); sit != report.shq_spend.end())
+            agreed += sit->second;
         // STANDING ORDERS FIRST, over every pair, then the paying mix. A pad whose order waits
         // for boost launches nothing else this month, so the bank fills for it.
         std::set<entity_id> held;

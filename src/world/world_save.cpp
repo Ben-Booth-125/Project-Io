@@ -17,6 +17,7 @@
 #include "debris.hpp"        // BL-1598: the debris section's ceilings
 #include "survey_system.hpp" // BL-1600: survey_knowledge_applies, survey_region_count - the v85 checks
 #include "army_groups.hpp"   // BL-1737: k_army_groups_max - the v101 section's cap
+#include "shq.hpp"           // BL-1868: shq_good and the setting caps - the v124 section's checks
 #include "unit_roster.hpp" // BL-1437: unit_roster_table — the obsolete flips' range check // BL-1407: fold_legacy_firms -- a pre-v56 stream's corporations
 
 #include <sstream>
@@ -3249,6 +3250,34 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1920 =====
+    // ===== BEGIN BL-1868 (v124): THE SHQ STOCKPILES, the last section =====
+    if (world_stream_has_shq(version))
+    {
+        w_u32(out, static_cast<uint32_t>(w.shqs.size()));
+        for (const auto& [mid, s] : w.shqs) // std::map: ascending market id
+        {
+            w_id(out, mid);
+            w_id(out, s.nation);
+            w_u8(out, s.settled ? 1 : 0);
+            std::vector<uint8_t> goods;
+            for (std::size_t r = 0; r < resource_count; ++r)
+                if (s.stock[r] != 0.0f || s.target[r] != 0.0f || s.cap[r] != 0.0f || s.intake[r] != 0.0f
+                    || s.drawn[r] != 0.0f || s.drawn_last[r] != 0.0f)
+                    goods.push_back(static_cast<uint8_t>(r));
+            w_u8(out, static_cast<uint8_t>(goods.size()));
+            for (const uint8_t r : goods)
+            {
+                w_u8(out, r);
+                w_f32(out, s.stock[r]);
+                w_f32(out, s.target[r]);
+                w_f32(out, s.cap[r]);
+                w_f32(out, s.intake[r]);
+                w_f32(out, s.drawn[r]);
+                w_f32(out, s.drawn_last[r]);
+            }
+        }
+    }
+    // ===== END BL-1868 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3544,6 +3573,26 @@ void write_world_snapshot_pre_late_chain(const world& w, std::ostream& out)
     write_world_snapshot_at(w, out, k_world_save_version_pre_late_chain);
 }
 
+void write_world_snapshot_pre_shq(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1868): the v123 stream shape - no SHQ section.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_shq);
+}
+
+std::size_t world_save_shq_section_bytes(const world& w)
+{
+    std::size_t n = 4;
+    for (const auto& [mid, s] : w.shqs)
+    {
+        n += 10;
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (s.stock[r] != 0.0f || s.target[r] != 0.0f || s.cap[r] != 0.0f || s.intake[r] != 0.0f
+                || s.drawn[r] != 0.0f || s.drawn_last[r] != 0.0f)
+                n += 25;
+    }
+    return n;
+}
+
 void write_world_snapshot_pre_engines(const world& w, std::ostream& out)
 {
     // VERIFICATION ONLY (BL-1867): the v122 stream shape - arrays 67 wide, nothing else.
@@ -3637,7 +3686,7 @@ std::size_t world_save_engines_bytes(const world& w)
     std::ostringstream wide(std::ios::binary), narrow(std::ios::binary);
     write_world_snapshot(w, wide);
     write_world_snapshot_pre_engines(w, narrow);
-    return wide.str().size() - narrow.str().size();
+    return wide.str().size() - narrow.str().size() - world_save_shq_section_bytes(w); // BL-1868 (v124)
 }
 
 void write_world_snapshot_pre_rockets(const world& w, std::ostream& out)
@@ -3662,7 +3711,8 @@ std::size_t world_save_rocket_width_bytes(const world& w)
     std::ostringstream wide(std::ios::binary), narrow(std::ios::binary);
     write_world_snapshot(w, wide);
     write_world_snapshot_pre_rockets(w, narrow);
-    return wide.str().size() - narrow.str().size() - world_save_rockets_section_bytes(w);
+    return wide.str().size() - narrow.str().size() - world_save_rockets_section_bytes(w)
+         - world_save_shq_section_bytes(w); // BL-1868 (v124)
 }
 
 std::size_t world_save_era_goods_bytes(const world& w)
@@ -3679,7 +3729,8 @@ std::size_t world_save_era_goods_bytes(const world& w)
     return wide.str().size() - narrow.str().size() - carve - world_save_seats_section_bytes(w)
          - world_save_rival_held_section_bytes(w) - world_save_held_research_section_bytes(w)
          - world_save_qualification_score_section_bytes(w) // BL-1885 (v121)
-         - world_save_rockets_section_bytes(w); // BL-1920 (v122)
+         - world_save_rockets_section_bytes(w) // BL-1920 (v122)
+         - world_save_shq_section_bytes(w);    // BL-1868 (v124)
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4521,6 +4572,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_qualification_score, world_save_qualification_score_section_bytes }, // v121
         // BL-1920: after the qualification score in writer order.
         { 2 * k_space_key + k_world_save_version_rockets, world_save_rockets_section_bytes }, // v122
+        // BL-1868: after the rockets in writer order.
+        { 2 * k_space_key + k_world_save_version_shq, world_save_shq_section_bytes }, // v124
     };
     // BL-1891: v113 adds no section either (it widens the arrays: world_save_era_goods_bytes).
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
@@ -4548,7 +4601,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1885: v121 the qualification score.
     // BL-1920: v122 the rockets, and widens the arrays (world_save_rocket_width_bytes).
     // BL-1867: v123 widens the arrays (engines, automobiles), no section.
-    static_assert(world_save_version == k_world_save_version_engines
+    // BL-1868: v124 the SHQ stockpiles.
+    static_assert(world_save_version == k_world_save_version_shq
+                      && k_world_save_version_shq == k_world_save_version_engines + 1
                       && k_world_save_version_engines == k_world_save_version_rockets + 1
                       && k_world_save_version_rockets == k_world_save_version_qualification_score + 1
                       && k_world_save_version_qualification_score == k_world_save_version_held_research + 1
@@ -4694,6 +4749,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_seats // BL-1899: v116, one seat or none
             && version != k_world_save_version_pre_seat_views // BL-1882: v117, no seat's own views
             && version != k_world_save_version_pre_rival_held // BL-1880: v118, no seat held by the rival layer
+            && version != k_world_save_version_pre_shq // BL-1868: v123, no SHQ record
             && version != k_world_save_version_pre_rockets // BL-1920: v121, 66 wide, no rocket
             && version != k_world_save_version_pre_held_research // NR-1412: v119, no held seat's research queue
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
@@ -8798,6 +8854,58 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
     }
     // ===== END BL-1920 =====
+    // ===== BEGIN BL-1868 (v124): the SHQ stockpiles. Untrusted, refused whole on any breach
+    // of world_save.hpp's v124 paragraph. A v123 (and older) stream ends before it: no record,
+    // and the next sync_shqs stands an empty SHQ at every held centre. =====
+    if (world_stream_has_shq(version))
+    {
+        uint32_t n = 0;
+        if (!r_u32(in, n) || n > s.markets.size() + s.nations.size()) // a site per centre, or a capital per nation
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id mid = null_entity, nation = null_entity;
+            uint8_t goods = 0, settled = 0;
+            if (!r_id(in, mid) || !r_id(in, nation) || !r_u8(in, settled) || settled > 1 || !r_u8(in, goods))
+                return false;
+            // A site is a market (its centre's SHQ) or a tile, a capital's (NR-1445). Structure
+            // only: a peace verb can move or clear a capital between syncs, and a record whose
+            // holder has changed is screened out by `shq_holder` and dropped by `sync_shqs`,
+            // as a captured market's is - never a reason to refuse the save.
+            const bool capital_site = s.markets.find(mid) == s.markets.end();
+            if ((k > 0 && mid <= prev) || (capital_site && s.tiles.find(mid) == s.tiles.end())
+                || s.nations.find(nation) == s.nations.end() || goods > resource_count)
+                return false;
+            shq_component rec;
+            rec.nation  = nation;
+            rec.settled = settled != 0;
+            int last = -1;
+            for (uint8_t g = 0; g < goods; ++g)
+            {
+                uint8_t rb = 0;
+                float f[6] = {};
+                if (!r_u8(in, rb) || static_cast<int>(rb) <= last || !shq_good(static_cast<std::size_t>(rb)))
+                    return false;
+                for (float& x : f)
+                    if (!r_f32(in, x) || !std::isfinite(x) || x < 0.0f)
+                        return false;
+                if (f[1] > k_shq_target_max || f[2] > k_shq_cap_max)
+                    return false;
+                const std::size_t r = rb;
+                rec.stock[r]      = f[0];
+                rec.target[r]     = f[1];
+                rec.cap[r]        = f[2];
+                rec.intake[r]     = f[3];
+                rec.drawn[r]      = f[4];
+                rec.drawn_last[r] = f[5];
+                last = rb;
+            }
+            s.shqs.emplace(mid, rec);
+            prev = mid;
+        }
+    }
+    // ===== END BL-1868 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

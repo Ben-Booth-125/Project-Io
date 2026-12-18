@@ -106,6 +106,7 @@
 #include "world/digitisation_tree_data.hpp" // space_ledger_fixture: hold every Digitisation node
 #include "world/early_space_tree_data.hpp" // BL-1613: tech_tree_node / tech_tree_queue name Early Space ids
 #include "world/space_tech_keys.hpp"        // space_ledger_fixture: keep far-space keys closed
+#include "world/shq.hpp"                   // grant_stock: military goods go onto the capital SHQ (BL-1868)
 #include "world/stations.hpp"               // space_ledger(): the designer's slot kinds
 
 #include <algorithm>
@@ -3674,6 +3675,10 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["tab_recruit_y"] = m.tab_y[0];
         out["tab_design_x"]  = m.tab_x[1];
         out["tab_design_y"]  = m.tab_y[1];
+        out["tab_goods_x"]   = m.tab_goods_x; // BL-1868: the Goods tab, the player's own SHQs only
+        out["tab_goods_y"]   = m.tab_goods_y;
+        out["shq_count"]     = m.shq_count;
+        out["goods_rows"]    = m.goods_rows;
         out["no_base_x"]  = m.no_base_x;
         out["no_base_y"]  = m.no_base_y;
         out["queue_rows"] = m.queue_rows;
@@ -4972,7 +4977,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         else if (name == "ages_year")     m_ui.ages_year = view;
         else if (name == "market")        m_ui.market_ledger_view = view;
         else if (name == "tech_tree")     m_ui.tech_tree_view = view;   // 0 = Inspect, 1 = Plan (BL-1276)
-        else if (name == "military")      m_ui.military.view = view;    // 0 = Recruit, 1 = Design
+        else if (name == "military")      m_ui.military.view = view;    // 0 = Recruit, 1 = Design, 2 = Groups, 3 = Goods (BL-1868)
         else if (name == "diplomacy")     m_ui.diplomacy.view = view;   // 0 = Nations, 1 = Wars
     });
 
@@ -9750,11 +9755,23 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         // BL-1265: onto the SHELF of the player's home market on the home body
         // (the HQ's market) — where a hire buys its kit. Corporations hold no
         // pools, so a lent good is stock the hire then BUYS at the posted price.
+        const std::size_t r = static_cast<std::size_t>(resource_from_name(res));
+        // BL-1868: a military good is drawn off the SHQs alone (MARKETS.md § The one held stock),
+        // so a lent military good goes onto the player's capital SHQ, not a shelf no hire reads.
+        if (shq_good(r))
+        {
+            (void)sync_shqs(m_world);
+            const entity_id site = shq_capital_site(m_world, viewing_seat(m_world));
+            const auto sit = m_world.shqs.find(site);
+            if (sit == m_world.shqs.end())
+                return false;
+            sit->second.stock[r] += static_cast<float>(qty);
+            return true;
+        }
         const entity_id mid = corp_home_market(m_world, viewing_seat(m_world), m_world.home_body);
         if (mid == null_entity)
             return false;
-        m_world.markets.at(mid).inventory[static_cast<std::size_t>(resource_from_name(res))] +=
-            static_cast<float>(qty);
+        m_world.markets.at(mid).inventory[r] += static_cast<float>(qty);
         return true;
     });
 
