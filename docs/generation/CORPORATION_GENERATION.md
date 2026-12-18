@@ -154,7 +154,8 @@ small and thematically tight — a foothold in one slice of one chain.
   ranked deposits before they stack (below).
 - **On own ground, every rung.** No anchor rung and no cluster slot leaves the nation's tiles (§ Design
   principles). A charter that finds no ground there is counted unspent, never scattered.
-- **Mix follows focus.** An extraction charter places extractors on its best-served rich deposits (above), a
+- **Mix follows focus.** An extraction charter places extractors on the best-served rich deposits of the
+  raw it was bought for (above; § Pass 6), or, for a specialist, of any raw, a
   processing charter pairs processors with feed, a trade charter a depot. The patterns themselves
   are an open item to ground in post-war industrial history (§ Open items).
 - **Validity-gated.** Every placement is gated by `placement_rules::can_place` (the shared
@@ -322,10 +323,16 @@ way is passed over at that centre until the centre places a charter that produce
 inputs; an unrelated charter changes nothing. Where nothing feasible is left, the points book as
 `chain_infeasible`.
 
-**A water-gap or produce-gap charter digs its good** (Ben, 2026-10-05, NR-973; BL-1197, gap firm
-digs the gap; BL-1208, generation sites wharves). The two goods with a **depositless tier**
-(`../economy/PRODUCTION.md` § Extraction buildings) each have a dig ladder, and an extraction
-charter for either gap stands only on that ladder's ground:
+**A charter for a raw digs that raw** (Ben, 2026-10-05, NR-973, for water and produce; Ben,
+2026-12-18, NR-1451, for every raw). A site mines its target alone, so a charter that dug the
+richest deposit of some other good would leave its own gap open. **A gap in a good the ground yields
+is always an extraction charter**, even where a recipe makes the good too: a produce gap asks for a
+Farm, never a Hydroponics Bay (Ben, 2026-12-18). The charter stands only on its good's ground: its
+first site and every later one dig that raw. Later sites take the anchor's surroundings first, then
+the nearest such ground anywhere in the nation; where the nation has no more, the charter opens with
+fewer sites, and may lose its works, at the same price. The two goods with a **depositless tier**
+(`../economy/PRODUCTION.md` § Extraction buildings) have a dig ladder of two rungs; every other raw
+has its deposit alone:
 
 - **Water** — a **Well** site (fresh-water adjacent, no ice deposit) first, so the water tends to
   land where people live; else an **ice deposit**.
@@ -336,7 +343,7 @@ A depositless site is drawn at random with each site weighted by its habitabilit
 deposit is ranked by richness × cover (§ Pass 3). Each tier is tried across every window the charter may anchor in before the
 next. Where its windows hold no ground for the good at all it places **nothing** — no fallback to
 another deposit, which would spend the slot on a good nobody chose. The good is passed over for the
-rest of that centre and the next good is taken. Every other gap good keeps the richest-deposit rule.
+rest of that centre and the next good is taken.
 The ladder reaches exactly the ground `body_producible` counts (below).
 
 **A processor's inputs are wanted too (Ben, 2026-10-05; derived demand).** What the walk fills is

@@ -4577,7 +4577,7 @@
    "title": "The walk spends half its charters on stone and timber and gets neither",
    "raised": "2026-12-18",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "BL-1932 (WALK_LAYS_FARMS) trace, 2026-12-18",
    "what": "CORPORATION_GENERATION.md § Pass 6 says a charter for any raw but water and produce digs the richest deposit in reach. Since 2026-11-27 a site mines its target alone. So a charter bought for stone digs iron or fibre, stone stays short, and the walk buys it again. On seeds 0, 12, 28 and 46, 176 of 348 firm charters were for stone or timber; they laid 3 stone or timber sites for them, and mostly iron ore and fibre instead.",
    "why_it_matters": "Minors open on iron mines nobody buys from. Trialled with the farm fix: minors' men alive at month 60 10,739 without this, 51,359 with it (2,118 today).",
@@ -4590,7 +4590,7 @@
     "src/world/corporation_generation.cpp",
     "docs/generation/CORPORATION_GENERATION.md"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-12-18: \"Build it\", on the fix where every mine and farm digs the good it was bought for: A, at every site of the charter. Built as BL-1932 (WALK_LAYS_FARMS); CORPORATION_GENERATION.md § Pass 6 carries the rule."
   }
  ]
 }

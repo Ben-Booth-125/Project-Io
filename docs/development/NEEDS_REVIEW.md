@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*268 entries — 113 open, 155 resolved.*
+*268 entries — 112 open, 156 resolved.*
 
 ---
 
@@ -1320,20 +1320,6 @@ A rival's hiring (`score_nation_force`) reads income and surplus, never whether 
 > **Recommendation:** B, as its own item.
 
 *Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
-
-### NR-1451 — The walk spends half its charters on stone and timber and gets neither
-*question · raised 2026-12-18 · from BL-1932 (WALK_LAYS_FARMS) trace, 2026-12-18*
-
-CORPORATION_GENERATION.md § Pass 6 says a charter for any raw but water and produce digs the richest deposit in reach. Since 2026-11-27 a site mines its target alone. So a charter bought for stone digs iron or fibre, stone stays short, and the walk buys it again. On seeds 0, 12, 28 and 46, 176 of 348 firm charters were for stone or timber; they laid 3 stone or timber sites for them, and mostly iron ore and fibre instead.
-
-**Why it matters.** Minors open on iron mines nobody buys from. Trialled with the farm fix: minors' men alive at month 60 10,739 without this, 51,359 with it (2,118 today).
-
-- A) Every raw charter digs the good it was bought for.
-- B) Keep the richest-deposit rule, and stop counting stone and timber as short once the repair line lays them.
-
-> **Recommendation:** A. The old rule rested on a site yielding every deposit on its tile, which ended on 2026-11-27.
-
-*Files: `src/world/corporation_generation.cpp`, `docs/generation/CORPORATION_GENERATION.md`*
 
 ---
 
@@ -3399,4 +3385,20 @@ A capital SHQ stands only while its nation holds no market centre (NR-1445). The
 > **RESOLVED.** Ben, 2026-12-18 (relayed by the session that started this one): "Make both fixes". Option C built: the capital SHQ stands beside the new centre's, buys nothing and takes no setting, and closes once drawn empty (`shq_closing`); losing the capital still destroys the stock. Written into MARKETS.md § The one held stock. Worth knowing: the kit reserve (12 small arms, 8 armoured vehicles, 6 artillery pieces) is only drawn by units of those classes, so a closing SHQ can stand a long time.
 
 *Files: `src/world/shq.cpp`, `docs/economy/MARKETS.md`*
+
+### NR-1451 — The walk spends half its charters on stone and timber and gets neither
+*question · raised 2026-12-18 · from BL-1932 (WALK_LAYS_FARMS) trace, 2026-12-18*
+
+CORPORATION_GENERATION.md § Pass 6 says a charter for any raw but water and produce digs the richest deposit in reach. Since 2026-11-27 a site mines its target alone. So a charter bought for stone digs iron or fibre, stone stays short, and the walk buys it again. On seeds 0, 12, 28 and 46, 176 of 348 firm charters were for stone or timber; they laid 3 stone or timber sites for them, and mostly iron ore and fibre instead.
+
+**Why it matters.** Minors open on iron mines nobody buys from. Trialled with the farm fix: minors' men alive at month 60 10,739 without this, 51,359 with it (2,118 today).
+
+- A) Every raw charter digs the good it was bought for.
+- B) Keep the richest-deposit rule, and stop counting stone and timber as short once the repair line lays them.
+
+> **Recommendation:** A. The old rule rested on a site yielding every deposit on its tile, which ended on 2026-11-27.
+
+> **RESOLVED.** Ben, 2026-12-18: "Build it", on the fix where every mine and farm digs the good it was bought for: A, at every site of the charter. Built as BL-1932 (WALK_LAYS_FARMS); CORPORATION_GENERATION.md § Pass 6 carries the rule.
+
+*Files: `src/world/corporation_generation.cpp`, `docs/generation/CORPORATION_GENERATION.md`*
 

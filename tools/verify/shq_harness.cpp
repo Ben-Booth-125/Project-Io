@@ -172,6 +172,9 @@ int main(int argc, char** argv)
     // ---- THE SETTLE ----
     const float rations0 = total_stock(w, idx(resource_type::food_rations));
     run_app_validation_settle(w, reg, ticks);
+    // I1 is judged where the intake buys. A nation re-sets its targets AFTER the intake in the same
+    // tick, so a tick-end reading holds a legal purchase against a later, smaller army's target.
+    int i1_buys = 0, i1_over = 0;
     {
         // A READING (no check): twelve months after the settle, what binds the rations intake,
         // and whether hungry units belong to nations whose SHQs hold rations.
@@ -183,6 +186,13 @@ int main(int argc, char** argv)
             world probe = d;
             economy_report pr;
             const shq_intake_tick it = run_shq_intake(probe, reg, pr);
+            for (const auto& [mid, s] : probe.shqs)
+                for (const resource_type r : k_shq_goods)
+                {
+                    if (!(s.intake[idx(r)] > 0.0f)) continue;
+                    ++i1_buys;
+                    i1_over += s.stock[idx(r)] > s.target[idx(r)] * 1.0001f + 1e-3f ? 1 : 0;
+                }
             int hungry = 0, hungry_stocked = 0, hungry_empty = 0;
             float stock = 0.0f, target = 0.0f, need = 0.0f;
             for (const auto& [mid, s] : d.shqs) { stock += s.stock[idx(resource_type::food_rations)]; target += s.target[idx(resource_type::food_rations)]; }
@@ -200,19 +210,18 @@ int main(int argc, char** argv)
     }
     {
         float drawn = 0.0f, intake = 0.0f;
-        bool over = false;
         for (const auto& [mid, s] : w.shqs)
             for (const resource_type r : k_shq_goods)
             {
                 drawn  += s.drawn[idx(r)] + s.drawn_last[idx(r)];
                 intake += s.intake[idx(r)];
-                if (s.intake[idx(r)] > 0.0f && s.stock[idx(r)] > s.target[idx(r)] * 1.0001f + 1e-3f) over = true;
             }
         std::printf("  SETTLE: rations %.1f -> %.1f, drawn (this + last tick) %.1f, intake last tick %.1f, %zu SHQs\n",
                     static_cast<double>(rations0), static_cast<double>(total_stock(w, idx(resource_type::food_rations))),
                     static_cast<double>(drawn), static_cast<double>(intake), w.shqs.size());
         check(drawn > 0.0f, "U1 the units draw their supplies off the SHQs");
-        check(!over, "I1 the intake never buys a stock past its target");
+        std::printf("  I1: %d purchases over twelve months, %d past the target\n", i1_buys, i1_over);
+        check(i1_buys > 0 && i1_over == 0, "I1 the intake never buys a stock past its target");
     }
 
     // ---- I2: A CAP OF 0 BUYS NOTHING; I3: A HIGH CAP BUYS ----
