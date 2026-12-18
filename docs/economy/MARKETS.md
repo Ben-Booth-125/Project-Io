@@ -22,7 +22,8 @@ exchange — a counterparty, a lead time, a refusal — is a contract, not a mar
 ## The shelf economy
 
 **No owner holds a stockpile; every good is on a market's shelf (Ben, 2026-10-10).** The
-market owns its shelf. This replaced the owner's pool — the per-(owner, market) store production
+market owns its shelf. **One exception:** a nation's military stockpile at a Strategic
+Headquarters (§ The one held stock). This replaced the owner's pool — the per-(owner, market) store production
 used to land in, list from, and draw on — and with it everything that read a pool. Every seller
 and buyer at a market is a nation's building (Ben, 2026-10-23: there are no corporations).
 
@@ -51,6 +52,56 @@ and sell orders, and the sell order's floor); the pad's propellant reserve; open
 owner's convoy and the market export (`TRADE.md` § What trade replaces); the workforce
 dial's stock-fed draws (`../ai/AI_OPPONENT.md` § 11 — with no pool, a plant's whole want is
 posted demand).
+
+### The one held stock: a Strategic Headquarters' military stockpile (Ben, 2026-12-18)
+
+**A Strategic Headquarters (SHQ) stands at each market centre, and buys military supplies off
+that market's shelf onto a government stockpile.** Ben: *"include a SHQ (strategic headquarters)
+at each market centre, where we actually do buy military supplies off the market shelves and onto
+a government stockpile."* It is the one stock any owner holds; every other good stays on a shelf.
+
+- **It buys like any buyer.** An SHQ's intake is a draw on its own market's shelf at the posted
+  price (§ Settled: every draw BUYS), so it is posted demand and moves the price like any want.
+  It is a want in the **State** channel (§ The eight channels).
+- **What it holds is the nation's, not the market's.** Goods on the stockpile are off the shelf:
+  no other buyer can draw them, and they are not listed for sale.
+- **It overturns the store-less standing want (Ben, 2026-12-10).** That ruling had the nation post
+  a standing want for military goods, up to a target and under a price cap, while holding nothing
+  itself. The want's shape may carry over; its "holds nothing" does not.
+
+**The SHQ, settled (Ben, 2026-12-18, design form):**
+
+- **Automatic and free.** Every market centre has one, a nation's own wherever the centre is its
+  own, with no build, no staff and no upkeep. A new market centre has one from the day it is
+  founded; a closed one loses it.
+- **What it holds.** The kit goods (small arms, armoured vehicles, artillery pieces, guided weapons,
+  drones, airframes, ship hulls and any later kit good), ordnance, food rations and refined fuel.
+  Nothing else is a military supply.
+- **The player sets its intake, per SHQ:** for each good, a **target** stock and a **price cap**.
+  It buys toward the target only while the posted price is under the cap, and **faster the further
+  under it the price is**: nothing at the cap, its whole gap to the target at a price of nothing.
+- **It is the only source.** Every military draw comes off an SHQ's stockpile, and **no unit buys
+  off a shelf** (`../military/MILITARY.md` § Carried supplies): a unit's monthly supply (food,
+  ammunition, equipment, fuel), a wounded unit's refit, a new unit's hire, and the campaign gate on
+  which units a nation may field.
+- **No transfer, but a unit reaches (Ben, 2026-12-18).** Stock never moves from one SHQ to another.
+  A unit takes each good from **the nearest of its own nation's SHQs holding that good**, wherever
+  it stands, so an army abroad is fed from home. Ben: *"Each army should take supplies from the
+  nearest SHQ with that good."* Nearest is by the haul the unit pays, from the SHQ's market centre
+  over its nation's network to the unit (`LOGISTICS.md` § A unit pays its haul from the nearest
+  road). Each good is chosen apart: rations may come from one SHQ and fuel from another.
+- **Capture destroys it.** When the centre passes to another nation, the stockpile is destroyed.
+  The new holder's SHQ there opens empty.
+- **No holding cost.** Stock held does not wear, spoil or charge upkeep.
+- **Paid from the `strategic_reserve` budget line** (`../politics/NATIONS.md` § 3), the line for
+  goods bought to hold.
+- **Private.** Another nation sees neither the stockpile nor the intake settings, as a rival's
+  production is private.
+- **Rivals run their own** (`../ai/AI_OPPONENT.md` § 11, granted 2026-12-18): a rival nation sets
+  its own SHQs' intake through the same verb.
+
+The name echoes generation's capital-as-strategic-headquarters
+(`../generation/CIVILISATION.md`), but the campaign's SHQ is per market centre, not per capital.
 
 ---
 
@@ -786,8 +837,8 @@ both `std::map` keyed by `(owner, market)`:
   the expenditure a nation is charged. **Never pay against `wants`**: that would credit deliveries
   nobody made.
 
-**The want is the whole need (Ben, 2026-10-10).** A nation holds no stock of its own
-(§ The shelf economy), so nothing covers any part of a processor's input but the shelf, and its
+**The want is the whole need (Ben, 2026-10-10).** A nation holds no stock of its own beyond its
+SHQ military stockpiles (§ The one held stock), so nothing covers any part of a processor's input but the shelf, and its
 full-run need is its bid to the market. A nation feeding its smelter from its own mine bids
 for the ore like anyone else, and pushes its price like anyone else: the mine's output was sold to
 the market when it landed. A need the fair-price ceiling silences does not bid; it goes to the

@@ -4335,6 +4335,27 @@
    "recommendation": "A: a works' deeper method is a real investment, and the label shows the price before the press.",
    "resolved": "2026-12-17",
    "resolution": "Ben, 2026-12-17: neither - upgrades leave the recipe selection. \"Upgrades generally should require building a new (more expensive) building, which is discounted if the previous level is present on the tile\", then \"let's make variants different buildings\". No building changes its method; an upgrade is built over the tier below at 1.5x with a trade-in. Written into PRODUCTION.md § Upgrades are buildings and AI_OPPONENT.md § 11; built as BL-1931 (building tiers)."
+  },
+  {
+   "id": "NR-1440",
+   "title": "SHQ: two calls taken in writing up the form",
+   "raised": "2026-12-18",
+   "kind": "decision-taken",
+   "status": "open",
+   "source": "BL-1868 (MILITARY_STANDING_WANTS) design form, 2026-12-18",
+   "what": "(1) You chose a new stockpile budget line. The existing strategic_reserve line already reads \"buying goods to hold, off a market shelf\" and has no consumer, so the SHQ intake takes it rather than adding an eleventh line. (2) Generation opening stock: every nation opens with a reserve of small arms, armoured vehicles and artillery on its shelves (CORPORATION_GENERATION.md). With units drawing only on SHQs, that reserve must open on the SHQ stockpiles instead, or every unit starves at the handoff. Not yet written into the doc; the build decides where.",
+   "why_it_matters": "(1) keeps the budget enum unchanged. (2) decides whether the opening armies are fed.",
+   "options": [
+    "A) Keep both",
+    "B) Add a new line instead of strategic_reserve",
+    "C) Leave the opening reserve on the shelves"
+   ],
+   "recommendation": "A.",
+   "files": [
+    "docs/economy/MARKETS.md",
+    "docs/politics/NATIONS.md"
+   ],
+   "resolution": null
   }
  ]
 }

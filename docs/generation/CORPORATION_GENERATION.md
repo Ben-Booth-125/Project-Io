@@ -266,7 +266,8 @@ have materials from turn one:
   ordering. Deterministic: one draw per prototype resource in fixed order.
 
 **The opening stock goes on the shelves (Ben, 2026-10-10; `../economy/MARKETS.md` § The shelf
-economy).** No nation holds a stockpile of goods (`../politics/NATIONS.md` § What a nation is). The
+economy).** No nation holds a stockpile of goods but its SHQ military stockpiles, which buy off
+the shelf in play (`../economy/MARKETS.md` § The one held stock). The
 stock this pass generates is placed on the shelves of the markets the charter's buildings sit in. It
 is the market's from then on; nothing holds it back from sale.
 

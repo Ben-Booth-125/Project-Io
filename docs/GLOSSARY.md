@@ -332,7 +332,10 @@ A building's rung on its product's upgrade ladder (Ben, 2026-12-17): the root an
 Any tradeable good in the economy. Resources occupy one of three tiers: raw materials (extracted from tile deposits), refined goods (produced by processing buildings), or products (manufactured from refined goods). See `docs/economy/RESOURCES.md`.
 
 **Stockpile**
-**Retired as a corporation's store (Ben, 2026-10-10; `docs/economy/MARKETS.md` § The shelf economy).** Corporations hold no stockpiles: every good is on a market's **shelf**, which the market owns. The word survives only for a nation's stores in the history passes. The `(corp, market)` pool it once named (Ben, 2026-09-15) is gone.
+**Retired as a corporation's store (Ben, 2026-10-10; `docs/economy/MARKETS.md` § The shelf economy).** Corporations hold no stockpiles: every good is on a market's **shelf**, which the market owns. The word survives for a nation's stores in the history passes, and in play for one store only: a **Strategic Headquarters**' military stockpile (Ben, 2026-12-18; `docs/economy/MARKETS.md` § The one held stock). The `(corp, market)` pool it once named (Ben, 2026-09-15) is gone.
+
+**Strategic Headquarters (SHQ)**
+The building at each market centre that buys military supplies off that market's shelf onto the nation's military stockpile (Ben, 2026-12-18; `docs/economy/MARKETS.md` § The one held stock). The one stock a nation holds in play. Not the Era −1 sense, where a polity's **capital** is its strategic headquarters (`docs/generation/CIVILISATION.md`).
 
 **Shelf**
 A market's own inventory of goods for sale. Production lands on it and is paid on landing; every buyer — processor, construction site, household, trade — buys from it (`docs/economy/MARKETS.md` § The shelf economy).
