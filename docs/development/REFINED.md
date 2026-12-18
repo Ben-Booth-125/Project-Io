@@ -2053,7 +2053,7 @@ takes a cold review per item. **Wave 2:** BL-1243 (terrain variant families) aft
 
 **Closed 2026-10-10.** Every lane merged. Grown on Ben's walks: BL-1246 (ground one master), BL-1250 (lens washes ground), BL-1251 (tiles hold their own ground), BL-1253 (roads painted), BL-1254 (ground crisper), BL-1256 (ground look C-F), BL-1257 (roads thin lens), BL-1258 (towns denser), BL-1259 (ground disk cache), BL-1260 (canvas wide-rung build), BL-1291 (roads as tile sets), BL-1292 (borders hard edges). Carried to sprint 52: BL-1247 (ground benchmark), BL-1293 (anchor rings clip), BL-1255 (rail rung). Live clicks still owed are the pending rows in requirements.json.
 
-## Sprint 78 — multiplayer groundwork (opened 2026-12-11, v0.6.0)
+## Sprint 78 — multiplayer groundwork (opened 2026-12-11, v0.7.0)
 
 Ben's multiplayer rulings (2026-12-11); the design is in `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`
 and `docs/ui/STARTUP.md` § The seat. Base: `claude/multiplayer-lobbies-nations-92c630` at 28af3d568;
@@ -2075,7 +2075,7 @@ review per item.
   - [x] merged (L1 ef0e46cfe, L2 e7cc2cda1), integrating build OK, harness gate green bar the base-identical spectator_determinism rows, cold review per item (findings fixed).
   - [x] live look at the preview: Ben, release build, 2026-12-12 ("Preview looks good"; heading drops "drawn at random").
 
-## Sprint 79 — multiplayer netcode (opened 2026-12-12, v0.6.0)
+## Sprint 79 — multiplayer netcode (opened 2026-12-12, v0.7.0)
 
 Design: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md` (§ Host-ordered lockstep, § Seats, § Desync, § Preserve now 5).
 Base: `claude/multiplayer-lobbies-nations-92c630` after the sprint 78 close. Requirement group
@@ -2096,7 +2096,7 @@ on the merged branch, since it needs both.
 - [x] **Main session.** Merge L1 then L2; wire the session's connection table to the seat set; build; gate harnesses; cold review per item.
 - [x] **L3 — BL-1878 (join and resync)**, on the merged branch: snapshot join in framed pieces (R9), per-tick hash exchange (R10), reload and replay with a desync folder (R11).
 
-## Sprint 80 — multiplayer you can play (opened 2026-12-13, v0.6.0)
+## Sprint 80 — multiplayer you can play (opened 2026-12-13, v0.7.0)
 
 Ben, 2026-12-13: "Begin on these" (BL-1879, BL-1880, BL-1882; BL-1881 public lobbies stays
 blocked on the directory call). Design: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md` § Lobbies,

@@ -24,11 +24,12 @@ per-minor findings — is kept verbatim at
 ## The two arcs (2026-08-12, NR-177)
 
 **Industrial — live (re-spanned 2026-09-16, NR-807).** A standalone commercial product set at the
-**1960 epoch**, with the player as a **major nation operating its champion corporation** (Ben, 2026-10-10), built on the campaign engine as it
+**1960 epoch**, with the player as a **major nation that builds its own buildings** (Ben, 2026-10-23), built on the campaign engine as it
 stands. It was specified at 0 CE until 2026-09-16; the 2026-09-08 calendar moved the epoch and
 CONCEPT.md § Eras now names the industrial arc as live. The ancient span was not dropped — it became
 the first of the generation passes that produce the 1960 world. The identity was ruled
-separately (Ben, 2026-09-17, NR-885), retiring the mercenary company of 2026-08-12. Three rulings
+separately: NR-885 (Ben, 2026-09-17) retired the mercenary company of 2026-08-12, and the
+corporation layer retired in turn (Ben, 2026-10-23; `../CONCEPT.md` § Player identity). Three rulings
 still shape it: the space work is **stashed, not re-anchored**; the grain is **tile
 and fine tick**, with `history_sim` staying the *generator*; and the release bar is **commercial** —
 Steam or itch, paid, polish and content depth required.
@@ -42,7 +43,7 @@ space programmes in the industrial arc: satellites, rovers, crewed lunar mission
 stations, with their launch and ground infrastructure (`../economy/SPACE_ASSETS.md`).
 
 **Space comes into the product (Ben, 2026-11-10).** The space game is no longer parked for DLC:
-near space is v0.4.0 and far space v0.7.0 (§ The industrial arc's milestones). The paragraph below
+near space is v0.4.0 and far space v0.8.0 (§ The industrial arc's milestones). The paragraph below
 keeps the parked bundle's record; only the playable space game leaves it.
 
 **Space — parked for DLC.** The AI opponent, the national private militia, politics + the Era →
@@ -80,17 +81,24 @@ player can feel, not a list of items.
   economy's open faults are fixed and its open calibrations ruled: labour is held per province
   and the player can see where it comes from and goes, research paces inside its band, rivals
   start the industries a deep chain needs, and Logistic Point seeding and coverage agree.
-- **v0.6.0 — multiplayer** (Ben, 2026-12-11, inserted before far space: *"Own version first"*).
+- **v0.6.0 — politics** (Ben, 2026-12-18, inserted before multiplayer). A nation answers to its own
+  population: Discontent is felt province by province, and each law is a choice between stances,
+  changed by spending Mandate (`../politics/NATIONS.md` § Laws, stances and Mandate). Climate
+  comes with it (Ben, 2026-12-18): industry puts Load on a body, Load moves where farming pays, and
+  the Industry and climate law answers it (`../CLIMATE.md` § 3).
+- **v0.7.0 — multiplayer** (Ben, 2026-12-11, inserted before far space: *"Own version first"*;
+  renumbered from v0.6.0 on 2026-12-18).
   Humans play one world together: host-ordered lockstep with the netcode in the engine, private
   lobbies joined by address or code, a seat per human drawn at random, and the rival layer holding a
   dropped human's nation (`../multiplayer/MULTIPLAYER_PRINCIPLES.md`). Public lobbies may follow
   inside it or after it.
-- **v0.7.0 — far space** (Ben, 2026-11-10; renumbered from v0.5.0 on 2026-12-06 and from v0.6.0
-  on 2026-12-11). The whole
+- **v0.8.0 — far space** (Ben, 2026-11-10; renumbered from v0.5.0 on 2026-12-06, from v0.6.0
+  on 2026-12-11 and from v0.7.0 on 2026-12-18). The whole
   solar system with the next Eras' technology: bases on other bodies run like the home world, and
   wars span every body a nation holds.
-- **v0.8.0 — another pass on generation** (Ben, 2026-11-12, replacing the polish of
-  2026-11-10; renumbered from v0.6.0 on 2026-12-06 and from v0.7.0 on 2026-12-11). Generation takes too long, and the world it
+- **v0.9.0 — another pass on generation** (Ben, 2026-11-12, replacing the polish of
+  2026-11-10; renumbered from v0.6.0 on 2026-12-06, from v0.7.0 on 2026-12-11 and from v0.8.0 on
+  2026-12-18). Generation takes too long, and the world it
   hands over opens poorly balanced: the pass makes generation fast and the opening balanced
   (`../generation/GENERATION_STRATEGY.md`).
 
@@ -125,15 +133,14 @@ authority doc for its subject, and the work in whichever sprint opens it.
 | Theme | What it means |
 |---|---|
 | **The watch** | An agent plays a rendered session and a human watches — the live agent control seam, the spectator god view, the emergent-strategy readout, the attention director. |
-| **Economy breadth** | The growth spine is **research**: what a corp may build is a consequence of what it has unlocked, not of what it has produced. Past 20 building types, with alternate production methods that trade off rather than upgrade. |
+| **Economy breadth** | The growth spine is **research**: what a nation may build is a consequence of what it has unlocked, not of what it has produced. Past 20 building types, with alternate production methods that trade off rather than upgrade. |
 | **The economy tells the truth** | The measured pathologies, fixed — processing underearns extraction, the economy mines one resource, co-extraction is invisible, intra-catchment distance is free. |
 | **Ancient conflict & seams** | The Era −1 machinery graduates from generator to gameplay: era-keyed rosters, the strategic layer, the diplomacy seam and its battery, myth and theology. |
-| **Stance & force** | Who may fight whom, and the verbs to do it — the unit verb family, company answerability, the stance surface, formations. *(Logistic Points left this theme: pulled forward and shipped by Sprint 18 — see Cut so far.)* |
-| **The credible rival** | The scorer behaves like a competitor and every verb is reachable: build scoring, procurement, demolition and roading, the processor and mine-siting blind spots. |
+| **Stance & force** | Who may fight whom, and the verbs to do it — the unit verb family, the stance surface, formations. *(Logistic Points left this theme: pulled forward and shipped by Sprint 18 — see Cut so far.)* |
+| **The credible rival** | The scorer behaves like a competitor and every verb is reachable: build scoring, equipment buying, demolition and roading, the processor and mine-siting blind spots. |
 | **Harness truth** | The instruments measure the sim that ships — lazy-sim cost, the stale-exe gate, the world-snapshot cache, seed-invariant settlement counts. |
-| **Policy, tech meta, the nation as actor** | The player is *subject to* a law and someone else enacts it. The tech effect union and shared modifier vocabulary; a law author over a real nation treasury, so a levy is a conserved transfer. |
-| **Who owns whom** | Ownership separates from identity: a corporation has one owner and changes hands **whole**, by buyout, priced from its own filed returns. Which firms are legible and buyable is generated, not authored. |
-| **Who answers to whom** | The two-way channel between corporations and nations — a weighted national budget, lobbying as the player's first lever on law, sentiment as one derived relational quantity under declared stance. |
+| **Policy, tech meta, the nation as actor** | The player is the author of its own nation's law and its population sets the price; abroad it is *subject to* a law someone else enacts. The tech effect union and shared modifier vocabulary; a law author over a real nation treasury, so a levy is a conserved transfer. |
+| **Who answers to whom** | The channel between a nation and the parties it answers to — a weighted national budget, sentiment as one derived relational quantity under declared stance. |
 | **The channel becomes visible** | Those subsystems ship with no surface at all, and sentiment cannot work without one: its invariant is that it *informs a declaration and may never make one*, so the player is the only thing it can act through. |
 | **Generation visibility + UI alignment** | Every generation step earns a surface it can be watched through, and the UI is walked against everything the band added. Shared by both arcs. |
 | **Logistics modes** | Distance costs something in more than one way — haul-weighted payout, rail as its own mode, coastal ports and sea trade — and the Supply lens reads as *flow* rather than a uniform arrow field. |
@@ -168,8 +175,8 @@ by [`../tech/TECH_FOUNDATIONS.md`](../tech/TECH_FOUNDATIONS.md), not by this doc
 
 ## Owed
 
-- **The ancient product's own done-definition** — the commercial cut's bar, distinct from the
-  *space* game's, which stays parked with it (NR-177).
+- **The product's own done-definition** — the commercial bar (Steam or itch, paid, polish and
+  content depth) that a v1.0.0 cut must meet.
 - **The product's name.** Io is a moon of Jupiter.
 
 ---

@@ -184,7 +184,13 @@ The centre scale ladder — Outpost / Settlement / Town / City / Metropolis (sca
 A surface installation placed on a tile. Buildings are either **extraction** (harvesting raw materials from tile deposits) or **processing** (consuming inputs and producing outputs via a recipe) or **infrastructure** (affecting logistical or economic capacity). Each building holds a `building_component` and a `stockpile_component`.
 
 **Discontent**
-A nation's population mood toward its taxes (Ben, 2026-10-16): one reading per nation between 0 and 1, raised by sustained high tax tiers and lowered by low ones. Above its threshold it cuts output on every building on the nation's ground, up to 15%. Distinct from **Sentiment**, which is a relation between two actors. See `docs/politics/NATIONS.md` § Taxes and Discontent.
+A population's mood toward its nation (Ben, 2026-10-16; held per **province** since 2026-12-18): a reading between 0 and 1, raised by high taxes, shortages of food, water and medicine, war casualties, conquest and harsh laws. Above its threshold it cuts output on every building in the province, up to 15%. The nation's figure is the headcount-weighted mean, and it slows **Mandate**. Distinct from **Sentiment**, which is a relation between two actors. See `docs/politics/NATIONS.md` § Taxes and Discontent.
+
+**Mandate**
+The population's willingness to be led (Ben, 2026-12-18): a stock each nation builds slowly, up to a cap, and spends to change a law's **Stance (law)**. Discontent slows it. It is not a good and has no price. See `docs/politics/NATIONS.md` § Laws, stances and Mandate.
+
+**Stance (law)**
+The one option a nation holds in a category of law (Ben, 2026-12-18), such as Volunteers or Conscription under Service. Not the diplomatic stance of `docs/politics/RELATIONS.md`, which one nation declares toward another. See `docs/politics/NATIONS.md` § Laws, stances and Mandate.
 
 **Domain**
 The three exclusive tile sets a province is partitioned over — **land**, **coastal water**, **open ocean** — and the axis a unit's traversal is declared against. A tile's substrate names exactly one, so the domains never mix and **a province never spans two of them**. Domain is derived from the substrate of any member tile, never stored. It answers *what kind of place is this*; ownership and traversal are separate questions asked of it. See `docs/generation/PROVINCES.md` § Who owns water and `docs/military/MILITARY.md` § Domains and traversal.

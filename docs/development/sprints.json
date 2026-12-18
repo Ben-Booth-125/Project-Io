@@ -100,7 +100,7 @@
   },
   {
    "id": 66,
-   "theme": "Far space (v0.7.0)",
+   "theme": "Far space (v0.8.0)",
    "state": "open",
    "status_line": "open: every item built except BL-1611 (far-space spectator check), gated on NR-1203; four live clicks owed (NEXT_SESSION.md)",
    "opened_date": "2026-11-10",
@@ -274,7 +274,7 @@
   },
   {
    "id": 78,
-   "theme": "Multiplayer groundwork (v0.6.0)",
+   "theme": "Multiplayer groundwork (v0.7.0)",
    "state": "landed",
    "opened_date": "2026-12-11",
    "closed_date": "2026-12-12",
@@ -308,7 +308,7 @@
   },
   {
    "id": 79,
-   "theme": "Multiplayer netcode (v0.6.0)",
+   "theme": "Multiplayer netcode (v0.7.0)",
    "state": "open",
    "opened_date": "2026-12-11",
    "closed_date": null,
@@ -321,7 +321,7 @@
     "BL-1878 (MP_JOIN_AND_RESYNC)"
    ],
    "notes": [
-    "BL-1879 (private lobby), BL-1880 (dropped-seat AI) and BL-1881 (public lobbies) follow in v0.6.0, unslotted."
+    "BL-1879 (private lobby), BL-1880 (dropped-seat AI) and BL-1881 (public lobbies) follow in v0.7.0, unslotted."
    ]
   }
  ],
