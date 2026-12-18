@@ -2790,3 +2790,12 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   **Not admitted:** acting on a nation whose human is connected; a single-player session, where
   there is no drop; a sequence of actions planned ahead. Pure, seeded, deterministic, replayable, legal verbs only,
   never a planner.
+  **Rival nations set their SHQ intake — granted (Ben, 2026-12-18; BL-1868 (MILITARY_STANDING_WANTS);
+  `../economy/MARKETS.md` § The one held stock).** A new subject: a held stock, where every grant
+  before it spent at the posted price and held nothing. Raised in the SHQ design form and granted:
+  *"rivals set their own SHQ intake, same verbs, never a planner."* A rival nation's scorer may set
+  the target and price cap of each military good at its own SHQs, through the verb the player's
+  Goods tab uses, priced from its own units' draw and its own treasury. **Not admitted:** setting
+  the player's or another nation's intake; moving stock between SHQs, which no nation may do; a
+  stockpiling schedule planned ahead of a war. Pure, seeded, deterministic, replayable, legal verbs
+  only, never a planner.

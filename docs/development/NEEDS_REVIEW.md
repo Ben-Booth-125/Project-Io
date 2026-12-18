@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*256 entries — 104 open, 152 resolved.*
+*257 entries — 105 open, 152 resolved.*
 
 ---
 
@@ -1203,6 +1203,21 @@ Your change was read as the extraction methods you had just tried. A works' upgr
 - B) Free and reversible everywhere
 
 > **Recommendation:** A: a works' deeper method is a real investment, and the label shows the price before the press.
+
+### NR-1440 — SHQ: two calls taken in writing up the form
+*decision taken on your behalf · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) design form, 2026-12-18*
+
+(1) You chose a new stockpile budget line. The existing strategic_reserve line already reads "buying goods to hold, off a market shelf" and has no consumer, so the SHQ intake takes it rather than adding an eleventh line. (2) Generation opening stock: every nation opens with a reserve of small arms, armoured vehicles and artillery on its shelves (CORPORATION_GENERATION.md). With units drawing only on SHQs, that reserve must open on the SHQ stockpiles instead, or every unit starves at the handoff. Not yet written into the doc; the build decides where.
+
+**Why it matters.** (1) keeps the budget enum unchanged. (2) decides whether the opening armies are fed.
+
+- A) Keep both
+- B) Add a new line instead of strategic_reserve
+- C) Leave the opening reserve on the shelves
+
+> **Recommendation:** A.
+
+*Files: `docs/economy/MARKETS.md`, `docs/politics/NATIONS.md`*
 
 ---
 

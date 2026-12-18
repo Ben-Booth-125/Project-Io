@@ -777,7 +777,8 @@ prices power on — never its own market's alone.
 ## Output and the shelf
 
 **A nation holds no stock; its buildings' output lands on a market's shelf and is sold there (Ben,
-2026-10-10).** `MARKETS.md` § The shelf economy owns the rule; this section is production's side
+2026-10-10).** Its one held stock is an SHQ's military stockpile, which buys off the shelf
+(`MARKETS.md` § The one held stock). `MARKETS.md` § The shelf economy owns the rule; this section is production's side
 of it.
 
 **A building clears in its own tile's market.** Its output lands on the shelf of the market whose

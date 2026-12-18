@@ -262,7 +262,12 @@ nothing more. Food takes rations, ammunition ordnance, equipment the goods of th
 his class's equipment and his design's — and fuel refined fuel; a coal-burning economy can raise
 armour but not run it. The purchase is one bid on the market the unit's tile clears against, by the
 one goods path (§ Upkeep): the whole want is posted, and what the shelf holds is sold and billed to
-the nation. Each stock's **bought share** is the share of its goods the shelf sold. Every tile of
+the nation. Each stock's **bought share** is the share of its goods the shelf sold.
+**A unit draws from its SHQ, never the shelf (Ben, 2026-12-18; `../economy/MARKETS.md` § The one held
+stock).** This overturns the shelf purchase above: a unit's monthly supply comes off the
+stockpile of the Strategic Headquarters of the market its tile clears against, which bought it in
+advance. The **bought share** becomes the share that stockpile held. A unit standing where no SHQ of
+its own nation serves draws nothing. Every tile of
 the home body belongs to a market (MARKETS.md § Market centres and seeding), so a unit there always has a shelf; an
 off-world body has none until its first building completes, and a unit standing there buys nothing. **A stock refills
 at the lower of its road share and its bought share** (Ben, 2026-11-19): a road that reaches the
@@ -436,7 +441,7 @@ Each is made in an Arms Works from the goods below it: small arms and artillery 
 and machinery, armoured vehicles from steel, machinery and alloys, guided weapons from computers
 and ordnance, drones from computers and alloys, airframes from alloys, machinery and computers
 (`../economy/RESOURCES.md` § The kit goods).
-Ordnance stays every unit's per-tick draw. **Refit**: a wounded unit regains HP by drawing equipment off the shelf and men from its nation's
+Ordnance stays every unit's per-tick draw. **Refit**: a wounded unit regains HP by drawing equipment off its SHQ's stockpile (Ben, 2026-12-18; `../economy/MARKETS.md` § The one held stock) and men from its nation's
 recruit pool (§ Recruits). A unit whose kit cannot be bought, or whose pool is empty, stays
 wounded; the economy is the war's ceiling.
 
@@ -1423,7 +1428,9 @@ in what it *does* is `docs/economy/LOGISTICS.md`'s question, not this document's
 ## The muster interface
 
 **The nation musters (Ben, 2026-10-10; `../CONCEPT.md` § Development through ages).** The player is a
-major nation, and a nation **raises its own units and buys their equipment off the market's shelf**,
+major nation, and a nation **raises its own units and buys their equipment off the market's shelf**
+— through its SHQs: a hire draws its kit off the stockpile of the base's market's SHQ, which bought
+it off the shelf (Ben, 2026-12-18; `../economy/MARKETS.md` § The one held stock) —
 made by its own works or another nation's (Ben, 2026-10-23). So the hirer at a base is the nation. The
 nation buys the equipment **as a real buyer on the order book** (Ben, 2026-10-10, NR-1028), so a nation's war
 demand moves the prices of the goods it arms with (`../politics/NATIONS.md` § 2. Conservation).
@@ -1578,7 +1585,8 @@ separately and *resolves into* combat's types.
 **Two gate paths, one table.** `available_rows(const region&, band)` is the Era −1 path, gated on
 authored region endowment. `available_rows(const world&, actor, band)` is the campaign path, gated
 on the stock standing on the shelves of the markets the nation's buildings sit in — the `stockpile`
-subject's reading, since a nation holds no goods of its own.
+subject's reading. **The gate reads the nation's SHQ stockpiles (Ben, 2026-12-18;
+`../economy/MARKETS.md` § The one held stock)**, its one held goods, not the shelves.
 
 The campaign gate is **binary by design** — each axis is 1000 or 0, the table's own max threshold.
 "You may field rifles because you can buy steel" is a yes/no supply-chain question here, not a
