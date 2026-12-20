@@ -2521,6 +2521,78 @@
    ],
    "title": "The oasis: one tile of water and palms inside dunes, with rules of its own",
    "design": "Ben, 2026-12-20, from the tile mocks: \"Oasis: Add\". What it does is not settled: NR-1452 (what an oasis does) carries the choices. It moves generation and the tile record, so it is its own change and waits on that answer. Its look is mock new_oasis."
+  },
+  {
+   "status": "designed",
+   "glyph": "✓",
+   "version_goal": null,
+   "written": "2026-12-20",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-20); filed by Claude",
+   "requires": [],
+   "category": "Generation",
+   "priority": "A",
+   "difficulty": 4,
+   "id": "BL-1950",
+   "short_name": "BIOME_REGIONS",
+   "authority_doc": "docs/generation/TILE_GENERATION.md",
+   "files": [
+    "src/world/tile_generation.cpp",
+    "tools/verify/biome_patches.cpp"
+   ],
+   "title": "Ground in regions: neighbours choose their biome together, and climate edges wander",
+   "design": "Ben, 2026-12-20: TILE_GENERATION.md § Pass 4, Regions, not single tiles, and § Pass 3, the wandering edge. A world-mover: the gates are read with and without it, and the digests and seed library re-bless on his go."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "version_goal": null,
+   "written": "2026-12-20",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-20); filed by Claude",
+   "requires": [],
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 2,
+   "id": "BL-1951",
+   "short_name": "WHOLE_FIELDS",
+   "authority_doc": "docs/ui/RENDERING.md",
+   "files": [
+    "src/ui/tile_sets.hpp",
+    "src/ui/ground_bake.cpp",
+    "src/core/ground_slice_3d.cpp",
+    "tools/verify/ground_bake_check.cpp"
+   ],
+   "title": "Farm groups meet along hedges, never through a crop",
+   "design": "Ben, 2026-12-20: RENDERING.md § Tile sets, the whole-field bullet. Check: ground_bake_check P37."
+  },
+  {
+   "status": "proposed",
+   "glyph": "○",
+   "version_goal": null,
+   "written": "2026-12-20",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-20); filed by Claude",
+   "requires": [
+    "BL-1950"
+   ],
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 5,
+   "id": "BL-1952",
+   "short_name": "TOWNS_IN_THEIR_GROUND",
+   "authority_doc": "docs/ui/RENDERING.md",
+   "files": [
+    "src/ui/structure_stamps.cpp",
+    "src/ui/tile_sets.hpp",
+    "src/core/ground_slice_3d.cpp",
+    "tools/art/tile_mocks/mocks.mjs"
+   ],
+   "title": "Towns and buildings blended into the ground they stand on",
+   "design": "Ben, 2026-12-20: \"the natural next step is to blend cities and buildings into the tiles\". PROPOSED, not ruled: shared parts in place of one drawing per town size and ground - edges (what the ground does as it meets the houses), materials (walls and roofs by ground and climate), a few landmarks per ground. Farmland, rocky, savanna, marsh and ice hold 92% of the home world's towns and are mocked first for his rulings; then mines, farms and works. A city stays on its one tile (Ben, 2026-11-19) unless he rules otherwise. After BL-1950 (biome regions), which changes the ground towns stand on."
   }
  ]
 }

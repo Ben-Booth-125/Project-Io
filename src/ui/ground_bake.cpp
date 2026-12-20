@@ -1358,7 +1358,7 @@ void stamp_trees(const bake_source& src, const geometry& g, const bake_params& p
                     continue; // the coast wandered in past it
                 // The 3D ground's woods thin where their group has a glade, and where a form is bare.
                 if (!p.standing && src.set[i] != sets::k_none
-                    && (sets::growth_at(src.set[i], sets::spot_at(src.gw, tx, ty).a, dens).share < 0.12f
+                    && (sets::growth_at(src.set[i], sets::drawn_at(src.set[i], src.gw, tx, ty, sets::spot_at(src.gw, tx, ty)).a, dens).share < 0.12f
                         || forms::relief_at(src, tx, ty, false).bare > 0.5f))
                     continue;
                 // BL-1253: no tree stands on a road or its verges, nor inside a
@@ -2642,7 +2642,7 @@ void bake_window(const bake_source& src, const geometry& g, const bake_params& p
                             sp.b.ease = sp.a.ease;
                         }
                     }
-                    const sets::rgb c = sets::paint(kind, forms::spot_for(src, kind, static_cast<int>(mc[k].i), sp, x0_, y0_ + hlift),
+                    const sets::rgb c = sets::paint(kind, sets::drawn_at(kind, src.gw, x0_, y0_ + hlift, forms::spot_for(src, kind, static_cast<int>(mc[k].i), sp, x0_, y0_ + hlift)),
                                                     static_cast<float>(1.0 / g.s));
                     mr += w * c.r;
                     mg += w * c.g;

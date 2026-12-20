@@ -481,6 +481,10 @@ each tile picked a variant by a hash of its own cell.
 - **A large run is split into groups.** Open country can run for thousands of tiles, and one look
   across all of it would be the wallpaper again. The split follows the ground and has no drawn
   edge; the size of a group is calibration, set by eye against captures.
+- **Where two groups of farmland meet, every field is whole** (Ben, 2026-12-20: he saw "edges where
+  tile groups blend together for the farmland"). A field belongs to the group its middle lies in,
+  so the border follows the field edges: a double hedge, and a copse in any gap. A marsh's pools
+  end in a shore there. Other grounds run into each other over about a quarter of a tile.
 - **A group is stable.** It comes from the world's own ground, so it looks the same in every
   session and at every zoom. A tile that turns urban leaves its group's look unchanged.
 - **Tiles stay readable inside a group** by their own tone and the close-zoom seam (§ Tiles hold

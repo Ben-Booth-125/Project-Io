@@ -1909,7 +1909,7 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
                     // neighbour's across the side they share.
                     const float dens = at < src.density.size() ? src.density[at] / 255.0f : 1.0f;
                     const ts::spot sp = ts::spot_at(src.gw, px, py);
-                    gr = ts::growth_at(kind, ui::ground::forms::spot_for(src, kind, static_cast<int>(at), sp, px, py).a, dens);
+                    gr = ts::growth_at(kind, ts::drawn_at(kind, src.gw, px, py, ui::ground::forms::spot_for(src, kind, static_cast<int>(at), sp, px, py)).a, dens);
                     own_set = true;
                     p = gr.share;
                     if (chance < std::max(p, 0.65f) && src.near_form[at] & 1u)

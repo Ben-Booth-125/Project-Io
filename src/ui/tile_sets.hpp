@@ -182,13 +182,17 @@ struct group
     float ca = 1, sa = 0;  ///< The group's direction.
     float ease = 1;        ///< 0 beside a road or a river, where steep ground gives way.
     float size = 4;        ///< Tiles in the run, for a kind that has one form to a run.
+    bool  march = false;   ///< The nearest side of this field is another group's: a double hedge.
+    bool  waste = false;   ///< Between two groups' fields, in neither: a copse.
     /// The point in the group's own turned frame.
     float u() const { return ca * x + sa * y; }
     float v() const { return ca * y - sa * x; }
 };
 
 /// The group a point lies in, and the next one where they meet: @p t its share, 0..0.5.
-struct spot { group a, b; float t = 0.0f; };
+/// @p gap is the way to the line between them; @c b is filled within k_reach of it.
+struct spot { group a, b; float t = 0.0f, gap = 1e9f; };
+constexpr float k_reach = 1.25f; ///< Past this from the line, every field is its own group's.
 
 inline spot spot_at(int gw, double px, double py)
 {
@@ -244,11 +248,11 @@ inline spot spot_at(int gw, double px, double py)
     };
     spot s;
     s.a = fill(b1, c1);
-    const float e = static_cast<float>(0.5 * (std::sqrt(d2) - std::sqrt(d1)) / (0.5 * k_seam)); // 0 on the line
-    if (e < 1.0f)
+    s.gap = static_cast<float>(0.5 * (std::sqrt(d2) - std::sqrt(d1)));
+    if (s.gap < k_reach)
     {
         s.b = fill(b2, c2);
-        s.t = 0.5f * (1.0f - step3(0.0f, 1.0f, e));
+        s.t = 0.5f * (1.0f - step3(0.0f, 0.5f * k_seam, s.gap));
     }
     return s;
 }
@@ -273,6 +277,8 @@ struct field
     float edge = 1.0f;      ///< Canonical units to its bound.
     float along = 0.0f;     ///< Across its rows.
     float wood = 0.0f;      ///< 0..1 how far inside one of the group's small woods.
+    float mx = 0, my = 0;   ///< Its middle, in the bent patchwork.
+    float ox = 0, oy = 0;   ///< The way out over its nearest side, in the bent patchwork.
 };
 
 /// The shape of each look's fields: their size, how far the patchwork bends, and the share
@@ -303,14 +309,19 @@ inline field field_at(const group& g)
     f.ix = ifl(qx);
     const float fx = qx - f.ix;
     float fy = qy - f.iy, h = L.h;
+    f.mx = (f.ix + 0.5f - 3.0f * rnd(f.iy, 5, g.seed)) * L.w;
+    f.my = (f.iy + 0.5f) * L.h;
     if (rnd(f.ix, f.iy, g.seed + 3u) > 0.6f) // a field cut in two
     {
         const int half = fy > 0.5f ? 1 : 0;
         fy = 2.0f * fy - half;
         h *= 0.5f;
         f.ix = f.ix * 2 + half + 4096;
+        f.my += (half - 0.5f) * h;
     }
-    f.edge = std::min(std::min(fx, 1.0f - fx) * L.w, std::min(fy, 1.0f - fy) * h);
+    const float ex = std::min(fx, 1.0f - fx) * L.w, ey = std::min(fy, 1.0f - fy) * h;
+    (ex < ey ? f.ox : f.oy) = (ex < ey ? fx : fy) < 0.5f ? -1.0f : 1.0f;
+    f.edge = std::min(ex, ey);
     f.along = rnd(f.ix, f.iy, g.seed + 5u) > 0.62f ? (fx - 0.5f) * L.w : (fy - 0.5f) * h;
     if (L.wood > 0.0f)
         f.wood = step3(L.wood - 0.04f, L.wood + 0.02f, fbm(g.x * 0.62f, g.y * 0.62f, g.seed + 31u, 3));
@@ -318,6 +329,75 @@ inline field field_at(const group& g)
 }
 
 constexpr float k_hedge = 0.030f; ///< A hedge's half-width, canonical units.
+
+/// Whether @p f, a field of group @p g, is that group's to draw: its middle lies in the group.
+/// One answer for the whole field, so a border between two groups runs along hedges and
+/// never through a crop. @p px, @p py is any point of it, @p g the group as seen from there.
+inline bool holds_field(int gw, double px, double py, const group& g, const field& f)
+{
+    struct kept { std::uint64_t key = ~0ull; bool own = false; };
+    static thread_local kept memo[1024];
+    const std::uint64_t key = (static_cast<std::uint64_t>(g.seed) << 32)
+                            ^ (static_cast<std::uint64_t>(static_cast<std::uint16_t>(f.ix)) << 16)
+                            ^ static_cast<std::uint16_t>(f.iy) ^ (static_cast<std::uint64_t>(gw) << 50);
+    kept& k = memo[mix32(static_cast<std::uint32_t>(key ^ (key >> 32))) & 1023u];
+    if (k.key == key)
+        return k.own;
+    // The bend undone, a few steps from the middle itself.
+    const float bend = k_fields_look[g.look].bend;
+    float gx = 0.0f, gy = 0.0f;
+    for (int i = 0; i < 4; ++i)
+    {
+        const float u = f.mx - (i ? bend * (fbm(gx * 0.55f, gy * 0.55f, g.seed + 11u, 2) - 0.5f) : 0.0f);
+        const float v = f.my - (i ? bend * (fbm(gx * 0.55f, gy * 0.55f, g.seed + 23u, 2) - 0.5f) : 0.0f);
+        gx = g.ca * u - g.sa * v;
+        gy = g.sa * u + g.ca * v;
+    }
+    k.key = key;
+    k.own = spot_at(gw, px - g.x + gx, py - g.y + gy).a.seed == g.seed;
+    return k.own;
+}
+
+/// Farmland where groups meet: every field whole, and one group's. Where the two patchworks
+/// overlap the same group always wins; ground in neither's fields is a copse.
+inline spot whole_fields(int gw, double px, double py, const spot& s)
+{
+    if (s.gap >= k_reach)
+        return s;
+    spot o = s;
+    o.t = 0.0f;
+    const field fa = field_at(s.a), fb = field_at(s.b);
+    const bool  a = holds_field(gw, px, py, s.a, fa), b = holds_field(gw, px, py, s.b, fb);
+    if (!a && !b)
+    {
+        o.a.waste = true;
+        return o;
+    }
+    const bool   take_b = b && (!a || s.b.seed > s.a.seed);
+    const field& f = take_b ? fb : fa;
+    o.a = take_b ? s.b : s.a;
+    if (f.edge < 3.0f * k_hedge)
+    {
+        // Whose field lies over the nearest side.
+        group       n = o.a;
+        const float d = f.edge + 0.04f, dx = d * (n.ca * f.ox - n.sa * f.oy), dy = d * (n.sa * f.ox + n.ca * f.oy);
+        n.x += dx;
+        n.y += dy;
+        o.a.march = !holds_field(gw, px + dx, py + dy, n, field_at(n));
+    }
+    return o;
+}
+/// The spot a kind draws at: farmland's groups share no field, a marsh's pools end in a
+/// shore at the line (half a pool is no colour of water), the others run together.
+inline spot drawn_at(std::uint8_t kind, int gw, double px, double py, const spot& s)
+{
+    if (kind == k_fields)
+        return whole_fields(gw, px, py, s);
+    spot o = s;
+    if (kind == k_pools && o.t > 0.0f)
+        o.t = 0.5f * (1.0f - step3(0.0f, 0.04f, s.gap));
+    return o;
+}
 
 /// @p w one baked pixel, canonical units: the rows ease to an even tone as they near it.
 inline rgb paint_fields(const group& g, float w)
@@ -333,8 +413,9 @@ inline rgb paint_fields(const group& g, float w)
                       + 0.16f * (noise(g.x * 1.7f, g.y * 1.7f, g.seed + 15u) - 0.5f));
     // The hedge and the rough strip along it.
     const float soft = std::max(0.010f, w);
-    const float hedge = step3(k_hedge + soft, k_hedge - soft * 0.5f, f.edge);
-    const float verge = step3(k_hedge * 2.4f + soft, k_hedge, f.edge);
+    const float thick = g.march ? 1.9f * k_hedge : k_hedge;
+    const float hedge = g.waste ? 1.0f : step3(thick + soft, thick - soft * 0.5f, f.edge);
+    const float verge = step3(thick * 2.4f + soft, thick, f.edge);
     c = lerp3(c, { 58, 64, 32 }, 0.55f * verge);
     c = lerp3(c, { 30, 40, 19 }, 0.85f * hedge);
     return lerp3(c, { 34, 43, 21 }, 0.9f * f.wood);
@@ -783,10 +864,14 @@ inline growth growth_at(std::uint8_t k, const group& g, float dens)
     {
         const field f = field_at(g);
         o.a = { 38, 50, 25 }; o.b = { 58, 74, 36 };
-        if (f.wood > 0.5f)
+        if (f.wood > 0.5f || g.waste)
         { o.share = 0.80f; o.h = 0.085f; o.dh = 0.060f; o.wide = 0.46f; o.dwide = 0.16f; o.conifer = 0.25f; }
         else
-        { o.share = f.edge < 0.8f * k_hedge ? 0.85f : f.edge < 1.3f * k_hedge ? 0.25f : 0.0f; o.h = 0.034f; o.dh = 0.026f; o.wide = 0.80f; }
+        {
+            const float thick = g.march ? 1.9f * k_hedge : k_hedge;
+            o.share = f.edge < 0.8f * thick ? 0.85f : f.edge < 1.3f * thick ? 0.25f : 0.0f;
+            o.h = g.march ? 0.050f : 0.034f; o.dh = g.march ? 0.045f : 0.026f; o.wide = g.march ? 0.62f : 0.80f;
+        }
         return o;
     }
     case k_savanna:

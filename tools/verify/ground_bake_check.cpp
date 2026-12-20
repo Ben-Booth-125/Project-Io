@@ -4020,6 +4020,26 @@ int main(int argc, char** argv)
         }
         std::printf("P37: the nearest pair is kind %d's\n", nearest_kind);
         check(nearest > 8.0f, "P37", "a kind's looks are distinct colours");
+        // Farmland: where the group drawn changes, a hedge or a copse stands.
+        long cross = 0, cut = 0, waste = 0, near_line = 0;
+        for (double y = 2.0; y < 1.5 * src.gh - 2.0; y += 0.43)
+            for (double x = 0.0; x < period; x += 0.43)
+            {
+                const ts::spot s = ts::spot_at(src.gw, x, y);
+                if (s.gap >= ts::k_reach)
+                    continue;
+                ++near_line;
+                const ts::group p = ts::whole_fields(src.gw, x, y, s).a;
+                const ts::group q = ts::whole_fields(src.gw, x + 0.03, y, ts::spot_at(src.gw, x + 0.03, y)).a;
+                waste += p.waste;
+                if (p.seed == q.seed || p.waste || q.waste)
+                    continue;
+                ++cross;
+                cut += ts::field_at(p).edge > 0.05f && ts::field_at(q).edge > 0.05f;
+            }
+        std::printf("P37: farmland, %ld crossings of a border, %ld through a crop; %.1f%% of the ground near a border is copse\n",
+                    cross, cut, 100.0 * waste / std::max(1L, near_line));
+        check(cross > 100 && cut * 50 < cross, "P37", "a border between two farm groups follows their hedges");
         check(too_high == 0, "P37", "no set raises the ground past k_rise_max (the pick and shadow bound)");
         long held = 0, hidden = 0;
         for (std::size_t i = 0; i < src.set.size(); ++i)
