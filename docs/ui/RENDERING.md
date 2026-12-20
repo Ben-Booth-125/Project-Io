@@ -297,11 +297,11 @@ about a tile and a half, so neighbouring tiles melted together. Three changes an
   references show none, but the honeycomb tone is wanted). The palette moves toward the
   target (§ Art direction and palette) while each tile keeps its own tone:
 - **Each tile keeps its own ground.** A tile's body carries its own material colour, its
-  own variant and its own texture undiluted; it blends into a neighbour only in a **narrow
+  own tone and its own texture undiluted; it blends into a neighbour only in a **narrow
   band at the shared edge** — **0.13 canonical units each side of it**, 15% of the hex's
-  0.866 inradius, the two tiles a 50/50 mix on the edge itself. The variant cross-fade
-  (§ Mountains, rivers and terrain variety) narrows to the same band, the dramatic forms'
-  variants included. The material edge sits on the hex — frayed by at most 0.07 — so a tile's
+  0.866 inradius, the two tiles a 50/50 mix on the edge itself. Two
+  groups of one type (§ Tile sets) meet in the same band; inside a group the pattern runs on.
+  The material edge sits on the hex — frayed by at most 0.07 — so a tile's
   body is where its seam is drawn; the land|water boundary keeps the full domain warp, so
   coasts stay organic. Terrain *shape* (height, slope, the oblique lift) is continuous ground,
   not material, and keeps its smooth interpolation; water keeps its wide blend too, so
@@ -341,9 +341,8 @@ about a tile and a half, so neighbouring tiles melted together. Three changes an
   ground holds the same crispness as what stands on it.
 - **More texture per family.** Each terrain family carries finer, higher-contrast grain
   and its own **pattern**: furrows on cultivated ground, scree on rock, ripples on dunes,
-  tussocks on grass and scrub, with forest read through its canopy as now. Grass is both
-  cultivated and grassland: half its variants are furrowed fields (one furrow direction per
-  tile), the rest tussock sward. Patterns are procedural on the stamp seam, hash-placed from
+  tussocks on grass and scrub, with forest read through its canopy as now. What each family's
+  ground is made of is § Tile sets. Patterns are procedural on the stamp seam, hash-placed from
   grid coordinates, keyed on the nominal scale like every pass (close rungs only — the far
   levels are downsamples, so they cannot alias). **The master bakes at 2×** where the pre-bake still fits its
   budget (TECH_FOUNDATIONS.md § Target hardware); otherwise at 1×.
@@ -464,15 +463,68 @@ and both read as annotation laid on a painting. They move into the bake.
   shelving and a wet margin blended into the ground either side. The canvas stroke and
   its chevrons retire: the width gradient says which way the water flows. Province
   borders drawn against a river edge keep following it (TILES.md, edge features).
-- **More tile sets — variant families.** Every terrain family — a substrate × cover pair,
-  and each dramatic landform — carries **several procedural variants** (different noise
-  seeds, brush scatter, rock and erosion patterns), and each tile picks one by a hash of
-  its grid coordinates, so neighbouring tiles of one terrain do not repeat and a wide
-  plain does not read as wallpaper. Variants **cross-fade** across the tile boundary within
-  the base ground's edge band (§ Tiles hold their own ground), so no variant edge is ever
-  drawn (the grid rule). The count per family is set by eye against captures, not
-  here; an authored raster set replaces a family's procedural variants on the same seam
-  structures use.
+- **Each group of tiles is its own place** — § Tile sets.
+
+### Tile sets: each group is its own place
+
+Ben, 2026-12-20: the tile sets need "more detail", and groups of tiles must "stand out as
+distinct, rather than appearing to be the same texture pasted again". He ruled from mocks of
+every type; the ruled set is `docs/ui/design/renders/map/tile_sets_ruled.jpg`, drawn by
+`tools/art/tile_mocks/`. Each mock shows two groups of one type. This replaces the rule that
+each tile picked a variant by a hash of its own cell.
+
+- **The group carries the variety, not the tile.** A group is a contiguous run of one tile type.
+  It has its own **palette, direction, layout and landmark**, all from one seed, and its pattern
+  runs unbroken across every tile in it: a field, a gully or a dune crosses a hex side freely.
+- **Two groups differ strongly** (Ben: "Strong, as mocked"): in colour, in shape and in the
+  landmark each one holds. Two groups of one type near each other never draw the same palette.
+- **A large run is split into groups.** Open country can run for thousands of tiles, and one look
+  across all of it would be the wallpaper again. The split follows the ground and has no drawn
+  edge; the size of a group is calibration, set by eye against captures.
+- **A group is stable.** It comes from the world's own ground, so it looks the same in every
+  session and at every zoom. A tile that turns urban leaves its group's look unchanged.
+- **Tiles stay readable inside a group** by their own tone and the close-zoom seam (§ Tiles hold
+  their own ground), not by breaking the pattern.
+- **It reads at every rung.** Palette and large shapes carry the far rungs; fine detail joins at
+  the close ones. It is one world, not a close-up skin.
+- **Drawn water is decoration.** A woodland lake, a meltwater pool or a gorge's stream is not a
+  river or lake tile, and no rule reads it. Where a real river crosses, the real one is drawn.
+- **Drawn fields are not a Farm.** Grassland's fields are low and plain beside an installation's
+  own, so a player never takes open country for a building.
+
+| Tile type | The set (Ben, 2026-12-20) | How its groups differ |
+|---|---|---|
+| Grassland | **Patchwork farms**: ploughed strips, hedges, small woods | golden strip fields; green pasture with woods |
+| Scrub | **Bushy gullies**: bare slopes, bushes thick along dry gullies | soil colour; the gullies' direction |
+| Forest | **Old woodland**: large mixed crowns, clearings, a small lake | green or olive; how much is clearing |
+| Marsh | **Pools and reedbeds**: open water, lily pads, tall reed edges | reed colour; share of water |
+| Rocky | **Crags in turf**: clusters of standing rock on grass | grey spires; broad brown blocks |
+| Barren | **Low mesas**: flat-topped hills with banded cliffs | one large mesa; several low ones; rock colour |
+| Dunes | **Crescent dunes**: separate curved dunes on hard ground | dune size; sand colour; wind direction |
+| Salt | **Shrinking lake**: old shorelines ringed round the last water | lake size and colour |
+| Volcanic | **Cone and flow**: one volcano with a lava flow | active and bare; old and wooded |
+| Ash | **Gullied ash**: soft ash cut by rain | grey; reddish |
+| Metallic | **Nodule field**: scattered metal lumps in dust | ground colour; lump size and share |
+| Regolith | **Cratered plain**: craters of every size | crater count; dust colour |
+| Snow | **Snow, rock and firs**: rock and snowy trees through the snow | open snow; dense firs |
+| Icy | **Melt pools**: white ice with blue pools and streams | many small pools; few large ones |
+| Mountain | **Single peak**: the group is one mountain | snowy grey; bare red |
+| Highland | **Wooded tables**: flat-topped steps with cliffs and trees | green with firs; red cliffs with broadleaf |
+| Canyon | **River gorge**: one deep stepped gorge with a stream | rock colour; the gorge's course |
+| Crater | **Dry crater**: stepped walls and a bare floor | central peak; dark lava floor |
+| Rift | **Open fissure**: a deep stepped split in the ground | lava at the bottom; water at the bottom |
+
+**Two looks come from climate, not from a new terrain value** (Ben, 2026-12-20: "Add"). Both read
+the tile's latitude, which every tile already has, so neither changes a rule or a save:
+
+- **Rainforest** is forest in the tropical band: a tall uneven canopy, flowering trees, brown
+  water, mist.
+- **Savanna** is grass in the subtropical and tropical bands: golden grass, scattered flat-topped
+  trees, termite mounds. Grassland's fields stay in the cooler bands.
+
+An **oasis** is a tile with rules of its own (TILES.md § What is deliberately NOT on these axes);
+its look is a pool ringed by palms inside the dunes. Northern forest, tundra, badlands, mangrove
+delta, burnt forest, stone towers, hot springs and terraced hills were offered and declined.
 
 ### Roads and sea lanes — smooth curves on their own tiles
 
@@ -786,11 +838,12 @@ zoom; the two closest rungs add a draw-time detail texture (Ben, 2026-11-15, bel
     side; the mark is the coast. The draw-time land lift reads the same mark (below).
   - **Each tile reads on its own (Ben, 2026-11-16: the style "doesn't differentiate between
     different tiles very well" - both the families looking alike and neighbours running on as
-    wallpaper).** Every tile reads the textures **at its own offset**, a hash of its grid cell,
-    so no two neighbours continue one pattern, and takes its **own tone**, a small lift or dip of
+    wallpaper).** Every tile takes its **own tone**, a small lift or dip of
     the whole tile (±10% of luminance at the extremes). Each **family carries its own strength**:
-    forest and rock strongest, then arid ground, grass weakest. Across a hex side the two tiles'
-    readings blend over the lift's band, as the family does. No rotation or mirroring: the
+    forest and rock strongest, then arid ground, grass weakest. The textures read
+    **at the group's own offset** (§ Tile sets), so they run on inside a group and break between
+    two. Across a side between groups the two readings blend over the lift's band, as the family
+    does. No rotation or mirroring: the
     textures carry the bake's light direction in them.
   - **Buildings and roads draw over the detail (Ben, 2026-11-16: "draw buildings and roads over
     the detail layer, so it can still be seen in the space between buildings").** A per-tile
@@ -1064,7 +1117,7 @@ ground is retired, with no flat fallback.
   whole view. The bake keeps its own painted shading; the sun applies as a ratio against flat
   ground under the same light, so the two agree.
 - **The close-zoom detail layer draws on the mesh** (§ Level of detail): the per-family detail
-  textures, each tile's own offset and tone, the bumps as lit surface, wind and creeping sand,
+  textures, each group's offset and each tile's tone, the bumps as lit surface, wind and creeping sand,
   and the far rungs' flat map - each with the weight by drawn radius it had on the flat
   ground. Parallax and the draw-time shadow marches retire: the mesh and the shadow map are the
   depth now.
@@ -1260,5 +1313,5 @@ Design owners: BL-732 (ground bake renderer) — the mechanism; BL-733 (biome br
 structure art pipeline) — the authored assets; BL-734 (ground/chrome layer contract)
 — the fate of each analytic channel over painterly ground. The 2026-10-08 visibility
 pass: BL-1241 (structures baked) — § Installations; BL-1242 (landforms and rivers baked)
-and BL-1243 (terrain variant families) — § Mountains, rivers and terrain variety; BL-1244
+— § Mountains, rivers and terrain variety; BL-1940 (tile groups) — § Tile sets; BL-1244
 (never magnify the ground) — § Level of detail.

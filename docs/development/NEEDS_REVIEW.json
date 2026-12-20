@@ -4356,6 +4356,46 @@
     "docs/politics/NATIONS.md"
    ],
    "resolution": null
+  },
+  {
+   "id": "NR-1452",
+   "title": "What does an oasis do?",
+   "raised": "2026-12-20",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1944 (OASIS), tile set rulings 2026-12-20",
+   "what": "You ruled to add an oasis: one tile of water and palms inside dunes. It was offered as needing rules, and none are written. Dune ground takes no Farm, and a Well only where a river or lake is beside it.",
+   "why_it_matters": "It is the one new tile type that changes play, so generation and placement wait on the answer. Dunes are about 2% of the home world's land, so there would be few.",
+   "options": [
+    "A) Fresh water: the Well can be built on it and on the tiles beside it",
+    "B) A, and it is habitable ground: a farm works there and a population centre can stand on it",
+    "C) Look only, no rules"
+   ],
+   "recommendation": "B. It makes one desert tile worth holding, and uses rules the game already has for river tiles and fertile ground.",
+   "files": [
+    "docs/economy/TILES.md",
+    "docs/economy/PRODUCTION.md"
+   ],
+   "resolution": null
+  },
+  {
+   "id": "NR-1453",
+   "title": "Tile sets: three calls taken in writing up your rulings",
+   "raised": "2026-12-20",
+   "kind": "decision-taken",
+   "status": "open",
+   "source": "BL-1940 (TILE_GROUPS), tile set rulings 2026-12-20",
+   "what": "(1) A large run of one type is split into several groups, or the widest plains would be one look for thousands of tiles. (2) Water drawn inside a tile set (a woodland lake, melt pools, a gorge's stream) is decoration: no rule reads it. (3) Savanna replaces the patchwork fields in the two warm bands, so fields appear only in cooler country.",
+   "why_it_matters": "(1) sets how often the look changes as you pan. (2) means a player may see a pool and find no Well can use it. (3) decides where farmland is seen.",
+   "options": [
+    "A) Keep all three",
+    "B) Change one"
+   ],
+   "recommendation": "A.",
+   "files": [
+    "docs/ui/RENDERING.md"
+   ],
+   "resolution": null
   }
  ]
 }

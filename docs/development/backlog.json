@@ -2399,6 +2399,128 @@
    ],
    "title": "The climate system: Load per body, and what it does to ground and people",
    "design": "Ben, 2026-12-18: 'we should sketch the climate system so that our industry law has something to work with'. Settled 2026-12-18: CLIMATE.md § 3 The loop; Load is always recoverable (Ben). WORK: a Load figure per recipe and per extraction unit; the monthly stock per body, with each nation's share; absorption by living land; the band shift scaling farm output and centre habitability at the point of reading; save section; Load, trend, shares and the band lens on a surface. Sizes are dials, measured over a whole campaign before they are set. Buildable remediation is open and out of this item (§ 8). FOUND 2026-12-18: arable_share is read by generation only (creeds, history ladder, settlement), so moving it in play would change nothing; the bite has to act where farm output and centre habitability are read."
+  },
+  {
+   "status": "designed",
+   "glyph": "✓",
+   "version_goal": null,
+   "written": "2026-12-20",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-20); filed by Claude",
+   "requires": [],
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 4,
+   "id": "BL-1940",
+   "short_name": "TILE_GROUPS",
+   "authority_doc": "docs/ui/RENDERING.md",
+   "files": [
+    "src/ui/ground_bake.cpp",
+    "src/ui/ground_bake.hpp",
+    "src/shaders/slice3d.frag.hlsl",
+    "tools/verify/ground_bake_check.cpp"
+   ],
+   "title": "Tile groups: each run of one tile type gets its own seed, palette, direction and layout",
+   "design": "Ben, 2026-12-20: RENDERING.md § Tile sets. The foundation the looks stand on. WORK: partition the body's land into groups (contiguous runs, large ones split), each with a seed, palette, direction, centre and size; carry the group to the bake, the mesh and the detail shader; retire the per-tile variant pick and the per-tile texture offset. Two near groups of one type never share a palette. FOUND 2026-12-20: bare ground is 30% of home-world land and its widest runs fill the whole view, so the split matters most there. A group must hold still when one of its tiles turns urban, and must show nothing of unsurveyed ground. Presentation only: nothing in world/* reads it."
+  },
+  {
+   "status": "designed",
+   "glyph": "✓",
+   "version_goal": null,
+   "written": "2026-12-20",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-20); filed by Claude",
+   "requires": [
+    "BL-1940"
+   ],
+   "category": "UI",
+   "priority": "A",
+   "difficulty": 5,
+   "id": "BL-1941",
+   "short_name": "TILE_SETS_LAND_COVERS",
+   "authority_doc": "docs/ui/RENDERING.md",
+   "files": [
+    "src/ui/ground_bake.cpp",
+    "src/shaders/slice3d.frag.hlsl",
+    "tools/art/tile_mocks/mocks.mjs"
+   ],
+   "title": "The new looks for open ground: grassland, scrub, forest, marsh, rocky, barren, dunes, snow and ice, with rainforest and savanna by climate",
+   "design": "Ben, 2026-12-20: RENDERING.md § Tile sets, the table and the two climate looks. The mocks in tools/art/tile_mocks are the recipes (grass_a, scrub_b, forest_a, marsh_b, rocky_a, barren_c, dunes_a, snow_b, ice_c, new_rainforest, new_savanna); they are a separate renderer, so shapes port and colours are re-graded against the live map. Order by land covered: bare ground, grass, scrub and snow, forest, marsh, dunes. Trees and crags are mesh (the forest scatter exists); fields, gullies and pools are bake plus height. MEASURE chunk bake time and frame cost before and after: the mocks say nothing about either."
+  },
+  {
+   "status": "designed",
+   "glyph": "✓",
+   "version_goal": null,
+   "written": "2026-12-20",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-20); filed by Claude",
+   "requires": [
+    "BL-1940"
+   ],
+   "category": "UI",
+   "priority": "B",
+   "difficulty": 4,
+   "id": "BL-1942",
+   "short_name": "TILE_SETS_LANDFORMS",
+   "authority_doc": "docs/ui/RENDERING.md",
+   "files": [
+    "src/ui/ground_bake.cpp",
+    "src/shaders/slice3d.frag.hlsl",
+    "tools/art/tile_mocks/mocks.mjs"
+   ],
+   "title": "The new looks for mountain, highland, canyon, crater, rift, volcanic ground and ash",
+   "design": "Ben, 2026-12-20: RENDERING.md § Tile sets. Mock recipes: mountain_a, highland_a, canyon_a, crater_a, rift_a, volcanic_a, ash_b. Each is one form across its group, so the shape needs the group's centre and extent. A real river through a canyon replaces the drawn stream. Labels, units and picking read the mesh height, so check them on a taller peak."
+  },
+  {
+   "status": "designed",
+   "glyph": "✓",
+   "version_goal": null,
+   "written": "2026-12-20",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-20); filed by Claude",
+   "requires": [
+    "BL-1940"
+   ],
+   "category": "UI",
+   "priority": "B",
+   "difficulty": 3,
+   "id": "BL-1943",
+   "short_name": "TILE_SETS_OFF_WORLD",
+   "authority_doc": "docs/ui/RENDERING.md",
+   "files": [
+    "src/ui/ground_bake.cpp",
+    "src/shaders/slice3d.frag.hlsl",
+    "tools/art/tile_mocks/mocks.mjs"
+   ],
+   "title": "The new looks for regolith, metallic ground and salt flats",
+   "design": "Ben, 2026-12-20: RENDERING.md § Tile sets. Mock recipes: regolith_a, metallic_c, salt_c. The home world has none of the three, so checks need another body or a staged world."
+  },
+  {
+   "status": "proposed",
+   "glyph": "○",
+   "version_goal": null,
+   "written": "2026-12-20",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-20); filed by Claude",
+   "requires": [],
+   "category": "UI",
+   "priority": "B",
+   "difficulty": 3,
+   "id": "BL-1944",
+   "short_name": "OASIS",
+   "authority_doc": "docs/economy/TILES.md",
+   "files": [
+    "src/world/tile_generation.cpp",
+    "src/world/components.hpp",
+    "src/world/placement_rules.cpp"
+   ],
+   "title": "The oasis: one tile of water and palms inside dunes, with rules of its own",
+   "design": "Ben, 2026-12-20, from the tile mocks: \"Oasis: Add\". What it does is not settled: NR-1452 (what an oasis does) carries the choices. It moves generation and the tile record, so it is its own change and waits on that answer. Its look is mock new_oasis."
   }
  ]
 }

@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*257 entries — 104 open, 153 resolved.*
+*259 entries — 106 open, 153 resolved.*
 
 ---
 
@@ -1206,6 +1206,35 @@ Method inputs follow the import rule a works' inputs follow. Without it no mine 
 > **Recommendation:** A.
 
 *Files: `docs/economy/MARKETS.md`, `docs/politics/NATIONS.md`*
+
+### NR-1452 — What does an oasis do?
+*question · raised 2026-12-20 · from BL-1944 (OASIS), tile set rulings 2026-12-20*
+
+You ruled to add an oasis: one tile of water and palms inside dunes. It was offered as needing rules, and none are written. Dune ground takes no Farm, and a Well only where a river or lake is beside it.
+
+**Why it matters.** It is the one new tile type that changes play, so generation and placement wait on the answer. Dunes are about 2% of the home world's land, so there would be few.
+
+- A) Fresh water: the Well can be built on it and on the tiles beside it
+- B) A, and it is habitable ground: a farm works there and a population centre can stand on it
+- C) Look only, no rules
+
+> **Recommendation:** B. It makes one desert tile worth holding, and uses rules the game already has for river tiles and fertile ground.
+
+*Files: `docs/economy/TILES.md`, `docs/economy/PRODUCTION.md`*
+
+### NR-1453 — Tile sets: three calls taken in writing up your rulings
+*decision taken on your behalf · raised 2026-12-20 · from BL-1940 (TILE_GROUPS), tile set rulings 2026-12-20*
+
+(1) A large run of one type is split into several groups, or the widest plains would be one look for thousands of tiles. (2) Water drawn inside a tile set (a woodland lake, melt pools, a gorge's stream) is decoration: no rule reads it. (3) Savanna replaces the patchwork fields in the two warm bands, so fields appear only in cooler country.
+
+**Why it matters.** (1) sets how often the look changes as you pan. (2) means a player may see a pool and find no Well can use it. (3) decides where farmland is seen.
+
+- A) Keep all three
+- B) Change one
+
+> **Recommendation:** A.
+
+*Files: `docs/ui/RENDERING.md`*
 
 ---
 

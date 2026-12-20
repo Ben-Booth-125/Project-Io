@@ -167,6 +167,8 @@ Recorded so the model is not later widened to swallow them:
   terrain rather than as tiles.
 - **Point features** occupy one tile and do not tile-fill: volcano cone, oasis, spring, cave mouth,
   waterfall. Cheap, disproportionately legible, and what a player names a place after.
+  **The oasis is wanted** (Ben, 2026-12-20): one tile of water and palms standing inside dunes,
+  which changes how that tile plays.
 
 Both are their own designs, outside the three axes.
 
