@@ -57,6 +57,7 @@ constexpr float k_mountain_mul  = 2.5f;
 constexpr float k_detail_period = 4.0f;
 constexpr float k_rolling_swing = 0.25f;
 constexpr float k_rolling_period = 12.0f;
+constexpr float k_wind[2] = { 0.94299f, 0.33282f }; // where the wind blows to (slice3d.frag.hlsl's k_wind_dir)
 constexpr float k_strand = 0.075f; // canonical units: the flat strip between water and shore
 constexpr float k_sky[3] = { 0.50f, 0.57f, 0.64f }; // the haze's colour, and the backdrop's
 constexpr float k_contact_reach = 0.16f; // canonical units: the contact shade's reach
@@ -115,7 +116,7 @@ struct settings
     float contact = 1.0f;    // the contact shade where solids and ground meet (0 off)
     float haze = 0.45f;      // the most the haze covers the farthest ground (0 off)
     float clouds = 0.18f;    // how much sun a drifting cloud takes (0 off)
-    float waves = 1.0f;      // the water's ripples: the sky in them and the sun on them (0 off)
+    float waves = 2.0f;      // the water's ripples: the sky in them and the sun on them (0 off)
     float surf = 1.0f;       // foam along the shore and down a steep river (0 off)
     float rock = 1.0f;       // bare rock on ground too steep to hold soil (0 off)
 };
@@ -228,6 +229,7 @@ struct state
     // What each tile's centre stands at in the height field, and how wide its shore is
     // (lay_shores); and whether a coast can pass within reach of the tile.
     std::vector<float> stand_h, shore_w;
+    std::vector<float> offing, fetch; // a water tile's way out from land, and the open water upwind of it: 0..1
     std::vector<float> land_by; // how far over a water tile's level the land beside it stands
     std::vector<std::uint8_t> by_coast;
     float sea = 0.0f; // the sea's level, 0..1
@@ -474,6 +476,52 @@ void lay_shores()
             if (k > 0)
             { g.land_by[i] = rise / k; g.shore_w[i] = wide / k; }
         }
+    // How far out each tile lies, in rings from the nearest land, and how far the wind has run
+    // over open water to reach it: the sea's depth of colour and its roughness.
+    constexpr int k_out = 9, k_fetch = 7;
+    g.offing.assign(n, 1.0f);
+    g.fetch.assign(n, 1.0f);
+    std::vector<std::size_t> front, next;
+    for (std::size_t i = 0; i < n; ++i)
+        if (is_land(g.tiles[i]))
+        { g.offing[i] = g.fetch[i] = 0.0f; front.push_back(i); }
+    for (int step = 1; step < k_out && !front.empty(); ++step, front.swap(next))
+    {
+        next.clear();
+        for (const std::size_t i : front)
+            ring(static_cast<int>(i % g.gw), static_cast<int>(i / g.gw), [&](std::size_t j, int, int) {
+                if (g.offing[j] == 1.0f)
+                { g.offing[j] = static_cast<float>(step) / k_out; next.push_back(j); }
+            });
+    }
+    for (int r = 0; r < g.gh; ++r)
+        for (int c = 0; c < g.gw; ++c)
+        {
+            const std::size_t i = tile_index(c, r);
+            if (is_land(g.tiles[i]))
+                continue;
+            float cx, cy;
+            centre_of(c, r, cx, cy);
+            for (int k = 1; k <= k_fetch; ++k)
+            {
+                int uc, ur;
+                nearest_cell(cx - k_wind[0] * k_s3 * k, cy - k_wind[1] * k_s3 * k, uc, ur);
+                if (is_land(tile_at(uc, ur)))
+                { g.fetch[i] = static_cast<float>(k - 1) / k_fetch; break; }
+            }
+        }
+    for (std::vector<float>* f : { &g.offing, &g.fetch, &g.fetch }) // no hex steps in either
+    {
+        const std::vector<float> was = *f;
+        for (int r = 0; r < g.gh; ++r)
+            for (int c = 0; c < g.gw; ++c)
+            {
+                const std::size_t i = tile_index(c, r);
+                float sum = 2.0f * was[i], w = 2.0f;
+                ring(c, r, [&](std::size_t j, int, int) { sum += was[j]; w += 1.0f; });
+                (*f)[i] = sum / w;
+            }
+    }
     // A coast passes within the paint's warp and blend of a tile: two rings.
     for (int r = 0; r < g.gh; ++r)
         for (int c = 0; c < g.gw; ++c)
@@ -491,6 +539,32 @@ void lay_shores()
                 ring(nc, nr, [&](std::size_t m, int, int) { g.by_coast[m] = 1; });
             });
         }
+}
+
+// The sea's offing and fetch at a canonical point, smooth across tiles.
+void sea_smooth(float px, float py, float& offing, float& fetch)
+{
+    offing = fetch = 0.0f;
+    if (g.offing.empty())
+        return;
+    int c0, r0;
+    nearest_cell(px, py, c0, r0);
+    float w = 0.0f;
+    for (int r = std::max(0, r0 - 1); r <= std::min(g.gh - 1, r0 + 1); ++r)
+        for (int c = c0 - 2; c <= c0 + 2; ++c)
+        {
+            float cx, cy;
+            centre_of(c, r, cx, cy);
+            const float k = 1.0f - ((px - cx) * (px - cx) + (py - cy) * (py - cy)) / (2.0f * 2.0f);
+            if (k <= 0.0f)
+                continue;
+            const std::size_t i = tile_index(c, r);
+            offing += k * k * g.offing[i];
+            fetch += k * k * g.fetch[i];
+            w += k * k;
+        }
+    if (w > 0.0f)
+    { offing /= w; fetch /= w; }
 }
 
 // The height a tile's centre gives the land around it. A water tile beside land stands as its
@@ -1592,6 +1666,16 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
 // Builds one chunk's ground grid (and its buildings), absolute canonical coordinates.
 // The ground's distance from the painted coast in a vertex's red, for the shader's surf and
 // shallows: 128 on the coast, a canonical unit 127, less than 128 on water.
+// On water, green is the way out from land and blue the open water upwind.
+void sea_bytes(vertex& v, float d)
+{
+    if (d > 0.3f)
+        return;
+    float out, fetch;
+    sea_smooth(v.x, v.z, out, fetch);
+    v.g = static_cast<std::uint8_t>(std::lround(255.0f * std::clamp(out, 0.0f, 1.0f)));
+    v.b = static_cast<std::uint8_t>(std::lround(255.0f * std::clamp(fetch, 0.0f, 1.0f)));
+}
 std::uint8_t coast_byte(float d) { return static_cast<std::uint8_t>(std::lround(128.0f + 127.0f * std::clamp(d, -1.0f, 1.0f))); }
 
 bool build_chunk(chunk_mesh& m, const ui::ground::bake_source* src)
@@ -1616,6 +1700,7 @@ bool build_chunk(chunk_mesh& m, const ui::ground::bake_source* src)
             v.u = static_cast<float>(x) / k_grid;
             v.v = static_cast<float>(y) / k_grid;
             v.r = coast_byte(cst[static_cast<std::size_t>(y + 1) * (n + 2) + (x + 1)]);
+            sea_bytes(v, cst[static_cast<std::size_t>(y + 1) * (n + 2) + (x + 1)]);
             // Normal of the height surface y = h(x, z): (-dh/dx, 1, -dh/dz).
             const float gx = (H(x + 1, y) - H(x - 1, y)) / (2.0f * dx);
             const float gz = (H(x, y + 1) - H(x, y - 1)) / (2.0f * dy);
@@ -1691,6 +1776,7 @@ void build_far(const chunk& far, float cx, float cy, float half)
             v.z = py;
             v.y = F(x, y) - (g.stencil ? 0.0f : 0.15f);
             v.r = coast_byte(fc[static_cast<std::size_t>(y + 1) * (nf + 2) + (x + 1)]);
+            sea_bytes(v, fc[static_cast<std::size_t>(y + 1) * (nf + 2) + (x + 1)]);
             v.u = (px - far.x0) / (far.x1 - far.x0);
             v.v = (py - far.y0) / (far.y1 - far.y0);
             const float gx = (F(x + 1, y) - F(x - 1, y)) / (2.0f * dx);
@@ -2477,7 +2563,7 @@ void draw_panel()
     ImGui::SliderFloat("Contact shade", &g.s.contact, 0.0f, 1.5f, "%.2f");
     ImGui::SliderFloat("Haze", &g.s.haze, 0.0f, 0.9f, "%.2f");
     ImGui::SliderFloat("Cloud shade", &g.s.clouds, 0.0f, 0.6f, "%.2f");
-    ImGui::SliderFloat("Water ripples", &g.s.waves, 0.0f, 2.0f, "%.2f");
+    ImGui::SliderFloat("Water ripples", &g.s.waves, 0.0f, 4.0f, "%.2f");
     ImGui::SliderFloat("Surf", &g.s.surf, 0.0f, 2.0f, "%.2f");
     ImGui::SliderFloat("Cliff rock", &g.s.rock, 0.0f, 1.0f, "%.2f");
     ImGui::TextDisabled("The bake's own shading keeps its light at 40 deg from the north-west.");

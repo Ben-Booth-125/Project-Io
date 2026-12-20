@@ -1117,8 +1117,12 @@ ground is retired, with no flat fallback.
 - **Water moves in its own light** (Ben, 2026-12-20, the same pass). The 3D bake paints water
   plain, shading from shelf to deep across tiles; the rest is added at draw, on § Ambient
   animation's clock:
-  - **Waves run before the wind** in several lengths, gathered in patches, each length fading out
-    before it would shimmer. They hold the sky and a little of the sun.
+  - **The open sea is calm** (Ben, 2026-12-20: "Build both", on a quieter sea led by depth and
+    coast). Small chop crosses at every angle, so no stripe or grid forms in it. It is faint at
+    the 48 px rung, gone by the 24, and holds a little of the sky and the sun.
+  - **Depth and coast carry the interest.** The colour runs from greener shelves to bluer deeps by
+    the distance from land, with faint broad currents that follow the land's shape.
+  - **Land shelters water.** The chop dies in a lee and grows with the open water upwind.
   - **Shallows pale toward the shore, and surf breaks on it:** a ragged line at the water's edge
     and swells rolling in behind it.
   - **A river's ripples run downhill,** and it breaks white where it falls steeply.

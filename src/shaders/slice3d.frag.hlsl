@@ -235,32 +235,37 @@ float2 stream_at(float2 q, float2 drift)
     return float2(roll_tex(a + float2(e, 0)) - a0, roll_tex(a + float2(0, e)) - a0) / e * 0.075;
 }
 
-// The slope of the sea's surface at canonical point q: six trains of waves running about
-// downwind, bent and gathered into patches by the rolling texture so no repeat shows. A
-// train fades out as its length nears the pixel's.
-static const float k_wave_len[6]  = { 0.74, 0.47, 0.31, 0.205, 0.137, 0.092 };
-static const float k_wave_turn[6] = { 0.15, -0.55, 0.70, -0.20, 1.10, -0.95 };
-static const float k_wave_rise[6] = { 0.050, 0.055, 0.060, 0.062, 0.055, 0.045 };
+// One sheet of chop: the slope of the rolling texture at scale @p len, turned by @p turn,
+// its crests half as long again across the wind, carried downwind.
+float2 chop_at(float2 q, float turn, float len, float t)
+{
+    const float sn = sin(turn), cs = cos(turn);
+    const float2 d = float2(k_wind_dir.x * cs - k_wind_dir.y * sn, k_wind_dir.x * sn + k_wind_dir.y * cs);
+    const float2 u = float2(dot(q, d) - t * 0.05 * sqrt(len), dot(q, float2(-d.y, d.x)) / 1.5) / len + turn;
+    const float e = 0.012, h = roll_tex(u);
+    const float gx = roll_tex(u + float2(e, 0.0)) - h, gy = roll_tex(u + float2(0.0, e)) - h;
+    return (d * gx + float2(-d.y, d.x) * gy / 1.5) / e;
+}
+
+// The slope of the sea's surface at canonical point q: sheets of chop crossing at all angles,
+// with no train of waves in them to line up into stripes. A sheet fades as its grain nears
+// the pixel's, and the whole quietens toward the 48 px rung and is gone by the 24.
 float2 sea_at(float2 q, float t, float r_px)
 {
-    const float bend = roll_tex(q / 7.3) * 9.0, gather = roll_tex(q / 3.9 - k_wind_dir * t * 0.004);
-    float2 s = 0.0;
-    [unroll] for (int k = 0; k < 6; ++k)
-    {
-        const float sn = sin(k_wave_turn[k]), cs = cos(k_wave_turn[k]), len = k_wave_len[k];
-        const float2 d = float2(k_wind_dir.x * cs - k_wind_dir.y * sn, k_wind_dir.x * sn + k_wind_dir.y * cs);
-        const float ph = 6.2831853 * (dot(q, d) - t * 0.11 * sqrt(len)) / len + bend * (1.0 + 0.35 * k);
-        s += d * cos(ph) * k_wave_rise[k] * saturate(r_px * len / 4.0 - 1.0)
-           * (0.35 + 1.1 * smoothstep(0.35, 0.65, gather));
-    }
-    return s;
+    const float close = 0.30 * smoothstep(26.0, 46.0, r_px) + 0.70 * smoothstep(50.0, 88.0, r_px);
+    if (close <= 0.0)
+        return 0.0;
+    float2 s = chop_at(q, 0.30, 1.05, t) * 0.40 + chop_at(q, -1.05, 0.69, t) * 0.34;
+    s += chop_at(q, 2.20, 0.41, t) * 0.30 * smoothstep(44.0, 80.0, r_px);
+    return s * close * 0.105;
 }
 
 // Water at canonical p (RENDERING.md § The 3D ground, "Water lies level"): the bake's colour
 // paling into the shallows, ripples holding the sky and the sun, surf along the shore; a
 // river's ripples run down its slope and break where it is steep. @p off the distance from
 // the coast out to sea, @p n the surface's normal.
-float3 water_at(float3 c, float2 p, float3 wpos, float3 n, float off, float r_px, float sun)
+// @p out_ the way out from land and @p fetch the open water upwind, 0..1 each.
+float3 water_at(float3 c, float2 p, float3 wpos, float3 n, float off, float out_, float fetch, float r_px, float sun)
 {
     const float3 V = normalize(u_eye.xyz - wpos);
     const float river = off < -0.08 ? 1.0 : 0.0, t = u_org.z; // water inside the coast
@@ -275,7 +280,18 @@ float3 water_at(float3 c, float2 p, float3 wpos, float3 n, float off, float r_px
         s = lerp(stream_at(p, dir * k0), stream_at(p + 1.7, dir * k1), abs(k0 * 2.0 - 1.0));
     }
     else
-        s = sea_at(p, t, r_px);
+    {
+        // Broad ground to the sea's colour: greener over the shelf, deeper far out, and faint
+        // currents that follow the land's shape out from it.
+        const float wide = roll_tex(p / 31.0 + 0.17) * 0.6 + roll_tex(p.yx / 19.0) * 0.4 - 0.5;
+        const float far_out = smoothstep(0.10, 0.85, out_ + 0.35 * wide);
+        c *= lerp(float3(1.10, 1.22, 1.17), float3(0.82, 0.93, 1.02), far_out);
+        const float along = roll_tex(float2(out_ * 2.6 + 0.5 * wide, dot(p, float2(0.021, 0.013)) + 0.9 * wide - t * 0.0006));
+        c *= 1.04 + 0.36 * (along - 0.5);
+        // A lee is smooth; the open sea is roughened in broad, slow patches.
+        const float gust = smoothstep(0.30, 0.70, roll_tex(p / 9.7 - k_wind_dir * t * 0.003));
+        s = sea_at(p, t, r_px) * lerp(0.20, 1.0, fetch) * lerp(0.55, 1.0, gust);
+    }
     // A river's surface lies flatter than the ground it runs down; the sea's is level, and
     // where the mesh has begun to climb a cliff no surf climbs with it.
     const float level = river > 0.5 ? 1.0 : saturate((n.y - 0.75) * 5.0);
@@ -290,9 +306,9 @@ float3 water_at(float3 c, float2 p, float3 wpos, float3 n, float off, float r_px
     const float3 R = reflect(-V, wn);
     const float3 sky = lerp(float3(0.46, 0.53, 0.58), float3(0.20, 0.29, 0.38), saturate(R.y));
     c = lerp(c, sky * u_fwd.w, saturate(fres * 1.6) * saturate(u_water.x));
-    c *= 1.0 + clamp(dot(wn - n, u_light.xyz) * 1.3, -0.22, 0.45);
+    c *= 1.0 + clamp(dot(wn - n, u_light.xyz) * 1.1, -0.14, 0.20);
     const float spec = pow(saturate(dot(wn, normalize(u_light.xyz + V))), 90.0);
-    c += float3(1.0, 0.92, 0.78) * spec * 0.22 * sun * saturate(u_water.x);
+    c += float3(1.0, 0.92, 0.78) * spec * 0.10 * sun * saturate(u_water.x);
     // Surf: a ragged line on the shore, and swells that roll in and break along it.
     const float grain = roll_tex(p / 0.50 + float2(t * 0.012, 0.0)), patchy = roll_tex(p / 4.3 + t * 0.004);
     float foam = 0.0;
@@ -549,7 +565,7 @@ float4 main(PSIn i) : SV_Target0
         if (u_light.w < 1.0)
             c = lift(c, u_light.w, u_misc.w > 0.5 ? land_w : 1.0);
         if (wet > 0.0 && u_water.x + u_water.y > 0.0)
-            c = lerp(c, water_at(c, p, i.wpos, n, (0.501961 - i.col.r) * 2.007874, r_px,
+            c = lerp(c, water_at(c, p, i.wpos, n, (0.501961 - i.col.r) * 2.007874, i.col.g, i.col.b, r_px,
                                     1.0 - saturate(1.6 * shade)), wet);
     }
     // Haze, from the camera's own distance out, thicker over low ground.

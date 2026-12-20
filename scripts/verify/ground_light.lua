@@ -11,7 +11,8 @@
 -- unbroken across a wood; a town's outline its own blocks, not a disc; window rows on walls.
 --
 -- And ("Water lies level", "Water moves in its own light", "Steep ground is bare rock"): the
--- sea one flat sheet, shelving from pale at the shore with no hex steps in it; land rising out
+-- sea one flat sheet, shelving from pale at the shore with no hex steps in it, and calm: no
+-- stripes, no grid, bluer far out, smoother in a lee; land rising out
 -- of it along the painted shore, sheer where it is rock; surf on the shore and none up a
 -- cliff; a sea lane, a bridge and a border still plain on the water; rock, not streaks, on a
 -- steep face.
