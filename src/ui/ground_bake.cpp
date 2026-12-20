@@ -1612,6 +1612,9 @@ void bake_window(const bake_source& src, const geometry& g, const bake_params& p
     const double scat_cell = periodic_cell(0.32, scat_cells);
     const auto point_density = [&](int set, double x, double y, std::uint32_t& scol) -> float
     {
+        // The 3D ground stands a wood's fringe itself (RENDERING.md § The 3D ground).
+        if (set == bs_forest && !p.standing)
+            return 0.0f;
         int ti; double rx = 0.0, ry = 0.0;
         if (!tile_at(x, y, ti, rx, ry))
             return 0.0f;

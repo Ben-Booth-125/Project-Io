@@ -212,6 +212,16 @@ float3 bake_at(float2 uv)
     return sum * 0.25;
 }
 
+// The share of one pixel's width @p w at @p x that lies inside the repeating band [a, b] of
+// each whole unit: an exact box filter, so windows thin to an even tone with distance and
+// never shimmer.
+float band(float x, float w, float a, float b)
+{
+    const float2 e = float2(x - 0.5 * w, x + 0.5 * w);
+    const float2 s = floor(e) * (b - a) + clamp(frac(e) - a, 0.0, b - a);
+    return saturate((s.y - s.x) / max(w, 1e-4));
+}
+
 float4 main(PSIn i) : SV_Target0
 {
     const float2 p = i.wpos.xz + u_org.xy; // canonical (x east, y south)
@@ -225,6 +235,14 @@ float4 main(PSIn i) : SV_Target0
     {
         // A building: its own colour, lit directly.
         c = i.col.rgb;
+        // A wall with storeys: window rows, dark glass a little cooler than the wall, over a
+        // street floor that stays plain.
+        const float2 fw = clamp(fwidth(i.uv), 1e-4, 4.0);
+        if (i.uv.x >= 0.999 && i.uv.y >= 0.999 && i.col.a > 0.95)
+        {
+            const float glass = band(i.uv.x, fw.x, 0.24, 0.76) * band(i.uv.y, fw.y, 0.30, 0.74);
+            c = lerp(c, c * float3(0.34, 0.38, 0.44), glass);
+        }
         // A shadow takes the sun and leaves the sky and the fill.
         const float ndl = dot(n, L);
         float sun = 1.0;

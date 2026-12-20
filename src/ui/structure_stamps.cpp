@@ -1366,7 +1366,16 @@ void form_settlement(builder& b, int scale, std::uint32_t seed, int cw, int r,
         b.gell(0.0, -0.04, R * 0.66f, R * 0.56f, C_soot * 1.15f, std::min(0.90f, 0.25f + 0.14f * scale), R * 0.25f);
     }
     else
-        b.gell(0.0, 0.0, R * 1.10f, R * 1.02f, C_paved * 0.94f, std::min(0.94f, 0.62f + 0.08f * scale), R * 0.24f);
+        // Worn ground under the whole town, gone by its edge: the streets and the lots laid
+        // over it below are what end the town, so its edge is its own plan and not a disc.
+        b.gell(0.0, 0.0, R * 1.04f, R * 0.96f, mix(C_dirt, C_paved, 0.15f * scale) * 0.80f,
+               std::min(0.80f, 0.34f + 0.08f * scale), R * 0.50f);
+    // A lot's open ground: gardens in a village and round a town's edge, yards and paving
+    // toward a city's heart.
+    const auto lot_ground = [&](float d, float h) {
+        const float built = std::clamp(0.16f * (scale - 1) + 0.75f * (1.0f - d) + 0.35f * (h - 0.5f), 0.0f, 1.0f);
+        return mix(mix(C_lawn, C_dirt, 0.35f + 0.4f * h) * 0.66f, C_paved * 0.66f, built);
+    };
 
     std::vector<lot> lots;
     lots.reserve(256);
@@ -1396,6 +1405,8 @@ void form_settlement(builder& b, int scale, std::uint32_t seed, int cw, int r,
         const int   n = static_cast<int>(std::ceil(R * 1.2f / P)) + 1;
         const auto half_w = [&](int line) { return line == 0 ? T.main : T.street; };
         const float empty = scale == 2 ? 0.16f : scale == 3 ? 0.08f : 0.04f;
+        struct block { double x, y; float hw, hd, d, h; };
+        std::vector<block> blocks;
         for (int j = -n; j < n; ++j)
             for (int i = -n; i < n; ++i)
             {
@@ -1407,6 +1418,14 @@ void form_settlement(builder& b, int scale, std::uint32_t seed, int cw, int r,
                     continue;
                 const std::uint32_t bsalt = static_cast<std::uint32_t>((j + 64) * 131 + (i + 64));
                 const float bh = h01(cw * 131 + i, r * 97 + j, 0x5E72u + bsalt);
+                if (!coarse && bd < 1.02f + 0.16f * (bh - 0.5f))
+                {
+                    // The block's streets, then the block itself over them.
+                    const float worn = std::clamp(0.80f - 0.36f * bd, 0.34f, 0.80f);
+                    b.grect(ox + (i + 0.5) * P, (j + 0.5) * P, P * 0.5 + T.street * 0.5, P * 0.5 + T.street * 0.5,
+                            C_paved * 0.82f, worn);
+                    blocks.push_back({ bcx, bcy, static_cast<float>(0.5 * (bx1 - bx0)), static_cast<float>(0.5 * (by1 - by0)), bd, bh });
+                }
                 // A heart tower: one tall block standing back from its block's edges.
                 // BL-1711: a metropolis's towers cluster at the heart; a megacity's
                 // skyline spreads over a wide core.
@@ -1438,6 +1457,25 @@ void form_settlement(builder& b, int scale, std::uint32_t seed, int cw, int r,
                             lots.push_back(L);
                     }
             }
+        for (const block& q : blocks)
+            b.grect(q.x, q.y, q.hw, q.hd, lot_ground(q.d, q.h), 0.92f);
+        // Houses past the last block, each on its own garden: a town thins into its country.
+        const int outer = scale >= 5 ? 0 : 6 + 3 * scale;
+        for (int k = 0; k < outer && !coarse; ++k)
+        {
+            const std::uint32_t s = 0x5EB0u + static_cast<std::uint32_t>(k) * 13u;
+            const double a = (k + 0.9 * h01(cw, r, s)) * (6.283185307 / outer);
+            const double rad = std::min(0.84, R * (1.04 + 0.24 * h01(cw, r, s + 1)));
+            float hw = 0.034f + 0.012f * h01(cw, r, s + 2), hd = 0.024f + 0.008f * h01(cw, r, s + 3);
+            if (h01(cw, r, s + 4) > 0.5f)
+                std::swap(hw, hd);
+            lot L{ q256(static_cast<float>(rad * std::cos(a))), q256(static_cast<float>(rad * std::sin(a))),
+                   hw, hd, 1.0f, 0x5ED0u + static_cast<std::uint32_t>(k), 4 };
+            if (!fit(L))
+                continue;
+            b.grect(L.x, L.y, L.hw + 0.022, L.hd + 0.022, lot_ground(1.0f, h01(cw, r, s + 5)), 0.60f);
+            lots.push_back(L);
+        }
         // The works quarter: the ordinary lot nearest a hashed point toward
         // the edge stands a sawtooth hall and the town's chimney stacks.
         const auto nearest = [&](double tx, double ty) {
@@ -1490,6 +1528,7 @@ void form_settlement(builder& b, int scale, std::uint32_t seed, int cw, int r,
                 const rgb roof = pick < 0.6f ? pitched[dom] : pitched[static_cast<int>(pick * 7.0f) % 3];
                 const float h = 0.040f + 0.012f * hr;
                 b.gable(L.x, L.y, L.hw, L.hd, h, std::min(0.032f, L.hd * 0.8f), roof, wall);
+                b.out.back().storey = k_storey;
                 break;
             }
             case 2: // the works hall and its stacks
@@ -1558,6 +1597,7 @@ void form_settlement(builder& b, int scale, std::uint32_t seed, int cw, int r,
                 {
                     const rgb roof = pick < 0.65f ? pitched[dom] : pitched[static_cast<int>(pick * 7.0f) % 3];
                     b.gable(L.x, L.y, L.hw, L.hd, h * 0.85f, std::min(0.034f, L.hd * 0.7f), roof, wall);
+                    b.out.back().storey = k_storey;
                     break;
                 }
                 const rgb roof = pick < 0.45f ? flat_roof[dom % 2] : flat_roof[static_cast<int>(pick * 9.0f) % 3];
@@ -1991,7 +2031,8 @@ void build_tile(const bake_source& src, const geometry& g, const bake_params& p,
                 continue;
             }
             const bool ground = bp.k == pk::gell || bp.k == pk::grect;
-            begin_instance(ground ? hy - 8.0 : bp.y + bp.hd, bp.x, 10 + static_cast<int>(q));
+            // Ground parts lie in the order the form lays them, streets under lots.
+            begin_instance(ground ? hy - 8.0 : bp.y + bp.hd, ground ? hx : bp.x, 10 + static_cast<int>(q));
             parts.push_back(bp);
             end_instance();
         }
@@ -2415,6 +2456,7 @@ void installation_solids(const bake_source& src, int c, int r, std::vector<struc
         s.x = static_cast<float>(q.x);  s.y = static_cast<float>(q.y);
         s.hw = q.hw; s.hd = q.hd; s.z0 = q.z0; s.h = q.h; s.rh = q.rh;
         s.x2 = static_cast<float>(q.x2); s.y2 = static_cast<float>(q.y2); s.z2 = q.z2; s.w = q.w;
+        s.storey = q.storey;
         lin(q.roof, s.roof);
         lin(q.wall, s.wall);
         out.push_back(s);

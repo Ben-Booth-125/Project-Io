@@ -251,6 +251,7 @@ struct structure_solid
     float hw = 0, hd = 0;       ///< Half extents x / y; cylinders: base and top radius.
     float z0 = 0, h = 0, rh = 0;///< Base height, body height, roof rise (saw: teeth count).
     float x2 = 0, y2 = 0, z2 = 0, w = 0; ///< A beam's far end and thickness; a ring's thickness.
+    float storey = 0;           ///< > 0: its walls carry windows, one row to this height.
     float roof[3] = {}, wall[3] = {};    ///< Linear 0..1 colours of the top and the sides.
 };
 

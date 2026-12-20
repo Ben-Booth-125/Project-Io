@@ -6,6 +6,10 @@
 -- tree and road edges smooth; far ground hazed. At rung 2 the towns must still read as dark
 -- roofs on a pale pad, not blank discs; at rung 0 the flat map must carry no haze or shade.
 --
+-- And ("Forests are massed trees", "Towns have streets, lots and windows"): a wood's floor
+-- hidden under crowns, its edge ragged; no tree on water, a road or a farm's fields; borders
+-- unbroken across a wood; a town's outline its own blocks, not a disc; window rows on walls.
+--
 -- Run: ProjectIo --verify scripts/verify/ground_light.lua
 
 local kMinZoom = 1.06875 -- body_surface_canvas.cpp kMinZoom

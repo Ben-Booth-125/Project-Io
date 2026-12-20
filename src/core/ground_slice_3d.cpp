@@ -16,6 +16,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 // The DXIL headers DXC writes at build time (CMakeLists.txt § Fragment shaders, and its
@@ -23,7 +24,7 @@
 #if __has_include("shaders/slice3d_vert.dxil.h") && __has_include("shaders/slice3d.dxil.h") \
     && __has_include("shaders/slice3d_shadow.dxil.h") && __has_include("shaders/slice3d_pre.dxil.h") \
     && __has_include("shaders/slice3d_full_vert.dxil.h") && __has_include("shaders/slice3d_ao.dxil.h") \
-    && __has_include("shaders/slice3d_post.dxil.h")
+    && __has_include("shaders/slice3d_post.dxil.h") && __has_include("shaders/slice3d_tree_vert.dxil.h")
 #define IO_HAVE_SLICE_DXIL 1
 #include "shaders/slice3d_vert.dxil.h"
 #include "shaders/slice3d.dxil.h"
@@ -32,6 +33,7 @@
 #include "shaders/slice3d_full_vert.dxil.h"
 #include "shaders/slice3d_ao.dxil.h"
 #include "shaders/slice3d_post.dxil.h"
+#include "shaders/slice3d_tree_vert.dxil.h"
 #endif
 
 namespace gfx::slice {
@@ -68,7 +70,15 @@ struct vertex
     float x, y, z;
     float u, v;
     float nx, ny, nz;
-    std::uint8_t r, g, b, a; // a = 255 on a building, 204 on a tree (their own colour), 0 on the ground (the bake)
+    std::uint8_t r, g, b, a; // a = 255 on a building (its own colour; a tree is 204, slice3d_tree.vert.hlsl), 0 on the ground (the bake)
+};
+
+/// One tree (slice3d_tree.vert.hlsl), an instance of its species' crown mesh.
+struct tree
+{
+    float x, y, z, h;                 // its root, absolute canonical, and its height
+    std::uint8_t r, g, b, wide;       // its crown's colour; its radius as a share of its height
+    std::uint8_t rank, town, pad[2];  // which share of the wood it stands in; 1 among a town's lots
 };
 
 struct mat4 { float m[16]; }; // column-major: m[c * 4 + r]
@@ -114,6 +124,8 @@ struct chunk_mesh
     SDL_GPUBuffer* vbuf = nullptr;
     SDL_GPUBuffer* bbuf = nullptr;
     Uint32 n_building_vertices = 0;
+    SDL_GPUBuffer* tbuf = nullptr;   // its trees: the conifers, then the broadleaves
+    Uint32 n_trees[2] = { 0, 0 };
     bool built = false;           // its buffers hold a mesh (perhaps a stale one)
     std::uint64_t built_key = 0;  // the heights it was built at: tiles and sliders
     std::uint64_t built_inst = 0; // the installations it stood
@@ -150,6 +162,16 @@ struct state
     SDL_GPUGraphicsPipeline* pipe_shadow = nullptr;
     SDL_GPUGraphicsPipeline* pipe_pre_chunk = nullptr; // the geometry pass, as the two above
     SDL_GPUGraphicsPipeline* pipe_pre_back  = nullptr;
+    SDL_GPUGraphicsPipeline* pipe_tree = nullptr;        // the trees, in each of the three passes
+    SDL_GPUGraphicsPipeline* pipe_pre_tree = nullptr;
+    SDL_GPUGraphicsPipeline* pipe_shadow_tree = nullptr;
+    SDL_GPUBuffer* crown_vbuf = nullptr;                 // the two crown meshes, conifer first
+    SDL_GPUBuffer* crown_ibuf = nullptr;
+    Uint32 crown_n[2] = { 0, 0 };                        // each one's indices
+    // Every built tile's standing parts, as the current source lays them out: a tile's
+    // buildings, and the trees of each chunk that meets it, read one layout.
+    std::shared_ptr<const ui::ground::bake_source> solids_src; // held, so its address is its own
+    std::unordered_map<std::size_t, std::vector<ui::ground::structure_solid>> solids;
     SDL_GPUGraphicsPipeline* pipe_ao   = nullptr;      // the contact shade
     SDL_GPUGraphicsPipeline* pipe_post = nullptr;      // the finishing pass
     SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1; // the colour pass's, what the device holds
@@ -186,7 +208,7 @@ struct state
     Uint32 far_n_index = 0;
     std::uint64_t far_key = 0;
     SDL_Texture* far_tex = nullptr;
-    std::size_t n_vertices = 0, n_triangles = 0, n_building_tris = 0;
+    std::size_t n_vertices = 0, n_triangles = 0, n_building_tris = 0, n_trees = 0;
     double build_ms = 0, submit_ms = 0;
     int built_this_frame = 0, pending = 0;
     bool unbudgeted = false; // set_unbudgeted: no mesh time budget (--verify)
@@ -499,27 +521,38 @@ bool upload(const upload_item* items, int n)
 // and distance, or the colour pass's light.
 enum class pass_kind { shadow, geometry, light };
 
-SDL_GPUGraphicsPipeline* make_pipeline(SDL_GPUShader* vsh, SDL_GPUShader* fsh, pass_kind kind, int stencil_mode)
+SDL_GPUGraphicsPipeline* make_pipeline(SDL_GPUShader* vsh, SDL_GPUShader* fsh, pass_kind kind, int stencil_mode,
+                                       bool trees = false)
 {
-    SDL_GPUVertexBufferDescription vbd{};
-    vbd.slot = 0;
-    vbd.pitch = sizeof(vertex);
-    vbd.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-    SDL_GPUVertexAttribute attrs[4]{};
+    SDL_GPUVertexBufferDescription vbd[2]{};
+    vbd[0].slot = 0;
+    vbd[0].pitch = sizeof(vertex);
+    vbd[0].input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+    vbd[1].slot = 1;
+    vbd[1].pitch = sizeof(tree);
+    vbd[1].input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE;
+    SDL_GPUVertexAttribute attrs[7]{};
     attrs[0].location = 0; attrs[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3; attrs[0].offset = offsetof(vertex, x);
     attrs[1].location = 1; attrs[1].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2; attrs[1].offset = offsetof(vertex, u);
     attrs[2].location = 2; attrs[2].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3; attrs[2].offset = offsetof(vertex, nx);
     attrs[3].location = 3; attrs[3].format = SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM; attrs[3].offset = offsetof(vertex, r);
+    attrs[4] = { 4, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(tree, x) };
+    attrs[5] = { 5, 1, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, offsetof(tree, r) };
+    attrs[6] = { 6, 1, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, offsetof(tree, rank) };
     SDL_GPUColorTargetDescription ctd[2]{};
     ctd[0].format = kind == pass_kind::light ? k_light_fmt : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     ctd[1].format = k_dist_fmt;
+    if (trees && kind == pass_kind::geometry)
+        // A tree takes the drape of the ground behind it: a border or a wash then crosses a
+        // wood unbroken, not stepped from crown to crown.
+        ctd[0].blend_state.enable_color_write_mask = true; // its mask stays empty
     SDL_GPUGraphicsPipelineCreateInfo pci{};
     pci.vertex_shader = vsh;
     pci.fragment_shader = fsh;
-    pci.vertex_input_state.vertex_buffer_descriptions = &vbd;
-    pci.vertex_input_state.num_vertex_buffers = 1;
+    pci.vertex_input_state.vertex_buffer_descriptions = vbd;
+    pci.vertex_input_state.num_vertex_buffers = trees ? 2 : 1;
     pci.vertex_input_state.vertex_attributes = attrs;
-    pci.vertex_input_state.num_vertex_attributes = 4;
+    pci.vertex_input_state.num_vertex_attributes = trees ? 7 : 4;
     pci.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
     pci.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     pci.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
@@ -576,6 +609,68 @@ SDL_GPUGraphicsPipeline* make_full_pipeline(SDL_GPUShader* vsh, SDL_GPUShader* f
     pci.target_info.color_target_descriptions = &ctd;
     pci.target_info.num_color_targets = 1;
     return SDL_CreateGPUGraphicsPipeline(g.device, &pci);
+}
+
+// The two crown meshes every tree is an instance of, one unit tall and one in radius: a
+// conifer of two tiers, and a broadleaf's lobed crown on a short trunk. Their normals round
+// the crown as a whole, so a wood lights as foliage and not as facets; uv.x shades the crown
+// from its foot to its tip.
+bool make_crowns()
+{
+    std::vector<vertex> v;
+    struct ring { float y, r, shade; };
+    const auto turn = [&](const ring* rings, int n_rings, int sides, float lobes, float ny0, float ny1) {
+        const auto put = [&](const ring& q, int i, float ny) {
+            const float a = 6.2831853f * static_cast<float>(i % sides) / static_cast<float>(sides);
+            const float rr = q.r * (1.0f + ((i % sides) & 1 ? -lobes : lobes));
+            vertex o{};
+            o.x = rr * std::cos(a); o.y = q.y; o.z = rr * std::sin(a);
+            o.u = q.shade;
+            const float l = std::sqrt(1.0f + ny * ny);
+            o.nx = std::cos(a) / l; o.ny = ny / l; o.nz = std::sin(a) / l;
+            if (q.r <= 0.0f) { o.nx = 0; o.ny = 1; o.nz = 0; }
+            v.push_back(o);
+        };
+        for (int k = 0; k + 1 < n_rings; ++k)
+        {
+            const float n0 = ny0 + (ny1 - ny0) * static_cast<float>(k) / static_cast<float>(n_rings - 1);
+            const float n1 = ny0 + (ny1 - ny0) * static_cast<float>(k + 1) / static_cast<float>(n_rings - 1);
+            for (int i = 0; i < sides; ++i)
+            {
+                if (rings[k].r > 0.0f)
+                { put(rings[k], i, n0); put(rings[k], i + 1, n0); put(rings[k + 1], i, n1); }
+                if (rings[k + 1].r > 0.0f)
+                { put(rings[k], i + 1, n0); put(rings[k + 1], i + 1, n1); put(rings[k + 1], i, n1); }
+            }
+        }
+    };
+    const ring low[2] = { { 0.10f, 1.0f, 0.62f }, { 0.66f, 0.0f, 1.00f } };
+    const ring top[2] = { { 0.46f, 0.68f, 0.80f }, { 1.00f, 0.0f, 1.18f } };
+    turn(low, 2, 7, 0.10f, 0.45f, 0.45f);
+    turn(top, 2, 7, 0.10f, 0.45f, 0.45f);
+    const std::size_t n_conifer = v.size();
+    const ring leaf[4] = { { 0.12f, 0.50f, 0.45f }, { 0.50f, 1.0f, 0.78f }, { 0.84f, 0.60f, 1.02f }, { 1.00f, 0.0f, 1.14f } };
+    turn(leaf, 4, 8, 0.09f, -0.35f, 2.2f);
+    g.crown_n[0] = static_cast<Uint32>(n_conifer);
+    g.crown_n[1] = static_cast<Uint32>(v.size() - n_conifer);
+    // Shared corners once each: the crown is drawn tens of thousands of times a frame.
+    std::vector<vertex> corners;
+    std::vector<Uint32> idx;
+    for (const vertex& q : v)
+    {
+        std::size_t k = 0;
+        while (k < corners.size() && std::memcmp(&corners[k], &q, sizeof q) != 0)
+            ++k;
+        if (k == corners.size())
+            corners.push_back(q);
+        idx.push_back(static_cast<Uint32>(k));
+    }
+    g.crown_vbuf = make_buffer(SDL_GPU_BUFFERUSAGE_VERTEX, static_cast<Uint32>(corners.size() * sizeof(vertex)));
+    g.crown_ibuf = make_buffer(SDL_GPU_BUFFERUSAGE_INDEX, static_cast<Uint32>(idx.size() * sizeof(Uint32)));
+    const upload_item items[2] = {
+        { g.crown_vbuf, corners.data(), static_cast<Uint32>(corners.size() * sizeof(vertex)) },
+        { g.crown_ibuf, idx.data(), static_cast<Uint32>(idx.size() * sizeof(Uint32)) } };
+    return g.crown_vbuf && g.crown_ibuf && upload(items, 2);
 }
 
 bool init(SDL_Renderer* renderer)
@@ -651,11 +746,12 @@ bool init(SDL_Renderer* renderer)
     SDL_GPUShader* const full = make_shader(g_slice3d_full_vert_dxil, sizeof g_slice3d_full_vert_dxil, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
     SDL_GPUShader* const aosh = make_shader(g_slice3d_ao_dxil, sizeof g_slice3d_ao_dxil, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
     SDL_GPUShader* const post = make_shader(g_slice3d_post_dxil, sizeof g_slice3d_post_dxil, SDL_GPU_SHADERSTAGE_FRAGMENT, 3, 1);
+    SDL_GPUShader* const tree_vs = make_shader(g_slice3d_tree_vert_dxil, sizeof g_slice3d_tree_vert_dxil, SDL_GPU_SHADERSTAGE_VERTEX, 1, 1);
     const auto release_all = [&] {
-        for (SDL_GPUShader* s : { vsh, fsh, ssh, psh, full, aosh, post })
+        for (SDL_GPUShader* s : { vsh, fsh, ssh, psh, full, aosh, post, tree_vs })
             if (s) SDL_ReleaseGPUShader(g.device, s);
     };
-    if (!psh || !full || !aosh || !post)
+    if (!psh || !full || !aosh || !post || !tree_vs)
     {
         release_all();
         return fail("finishing shaders");
@@ -684,10 +780,14 @@ bool init(SDL_Renderer* renderer)
     g.pipe_pre_chunk = make_pipeline(vsh, psh, pass_kind::geometry, 1);
     g.pipe_pre_back  = make_pipeline(vsh, psh, pass_kind::geometry, 2);
     g.pipe_shadow = make_pipeline(vsh, ssh, pass_kind::shadow, 0);
+    g.pipe_tree        = make_pipeline(tree_vs, fsh, pass_kind::light, 1, true);
+    g.pipe_pre_tree    = make_pipeline(tree_vs, psh, pass_kind::geometry, 1, true);
+    g.pipe_shadow_tree = make_pipeline(tree_vs, ssh, pass_kind::shadow, 0, true);
     g.pipe_ao   = make_full_pipeline(full, aosh, SDL_GPU_TEXTUREFORMAT_R8_UNORM);
     g.pipe_post = make_full_pipeline(full, post, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
     release_all();
-    if (!g.pipe_chunk || !g.pipe_back || !g.pipe_pre_chunk || !g.pipe_pre_back || !g.pipe_ao || !g.pipe_post)
+    if (!g.pipe_chunk || !g.pipe_back || !g.pipe_pre_chunk || !g.pipe_pre_back || !g.pipe_ao || !g.pipe_post
+        || !g.pipe_tree || !g.pipe_pre_tree || !g.pipe_shadow_tree)
         return fail("pipeline");
     if (!g.pipe_shadow)
         return fail("shadow pipeline");
@@ -741,6 +841,9 @@ bool init(SDL_Renderer* renderer)
         if (!g.grid_ibuf || !upload(&it, 1))
             return fail("grid indices");
     }
+
+    if (!make_crowns())
+        return fail("tree meshes");
 
     static const char* const k_names[4] = { "vegetation", "forest", "arid", "rock" };
     for (int f = 0; f < 4; ++f)
@@ -801,22 +904,22 @@ std::uint64_t installations_hash(const ui::ground::bake_source* src, float x0, f
     std::uint64_t h = 1469598103934665603ull;
     if (!src || src->gw <= 0)
         return h;
-    for_tiles_in(x0, y0, x1, y1, [&](int c, int r) {
+    // A margin of two tiles: a tree reads the tile it stands on, its neighbours and the town
+    // whose lots it keeps off.
+    for_tiles_in(x0 - 2.0f * k_s3, y0 - 3.0f, x1 + 2.0f * k_s3, y1 + 3.0f, [&](int c, int r) {
         const int cw = ((c % src->gw) + src->gw) % src->gw;
         const std::size_t i = static_cast<std::size_t>(r) * src->gw + cw;
-        // The trees' inputs (BL-1672): cover, density, roads, rivers.
+        // The trees' inputs: cover, density, class, the ground's colour.
         if (i < src->cover.size())
         {
-            const std::uint8_t cv[2] = { src->cover[i], i < src->density.size() ? src->density[i] : std::uint8_t{0} };
+            const std::uint8_t cv[3] = { src->cover[i], i < src->density.size() ? src->density[i] : std::uint8_t{0},
+                                         i < src->cls.size() ? src->cls[i] : std::uint8_t{0} };
             h = fnv(h, cv, sizeof cv);
-            if (cv[0] == 2u || cv[0] == 3u)
-            {
-                const std::uint16_t rs = i < src->road_sides.size() ? src->road_sides[i] : 0u;
-                const std::uint8_t rv = static_cast<std::uint8_t>(
-                    (i < src->river_in.size() ? src->river_in[i] : 0u) | (i < src->river_out.size() ? src->river_out[i] : 0u));
-                h = fnv(h, &rs, sizeof rs);
-                h = fnv(h, &rv, sizeof rv);
-            }
+            if (i < src->colour.size())
+                h = fnv(h, &src->colour[i], sizeof(std::uint32_t));
+            // A road through a town trims the town's lots.
+            const std::uint16_t rs = i < src->road_sides.size() ? src->road_sides[i] : std::uint16_t{0};
+            h = fnv(h, &rs, sizeof rs);
         }
         if (i >= src->inst.of_tile.size())
             return;
@@ -844,7 +947,7 @@ struct solid_builder
 {
     std::vector<vertex>& out;
     std::uint8_t col[3] = { 200, 200, 200 };
-    std::uint8_t kind = 255; // the vertices' alpha: 255 a building, 204 a tree
+    float storey = 0.0f; // > 0: the walls raised now carry window rows, one to a storey
 
     void tri(const float* a, const float* b, const float* c)
     {
@@ -861,7 +964,7 @@ struct solid_builder
             vertex v{};
             v.x = p[0]; v.y = p[1]; v.z = p[2];
             v.nx = n[0]; v.ny = n[1]; v.nz = n[2];
-            v.r = col[0]; v.g = col[1]; v.b = col[2]; v.a = kind;
+            v.r = col[0]; v.g = col[1]; v.b = col[2]; v.a = 255;
             out.push_back(v);
         }
     }
@@ -880,6 +983,19 @@ struct solid_builder
         for (std::size_t i = first; i < out.size(); ++i)
             if (out[i].nx * mx + out[i].nz * mz < 0.0f)
             { out[i].nx = -out[i].nx; out[i].ny = -out[i].ny; out[i].nz = -out[i].nz; }
+        if (storey <= 0.0f)
+            return;
+        // Where a point lies on the wall, for the shader's windows: whole bays along it and
+        // storeys up it, both from 1 (a wall without windows holds 0).
+        const float run = std::sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[2] - a[2]) * (b[2] - a[2]));
+        const float bays = std::max(1.0f, std::round(run / (storey * 0.95f)));
+        const float rise = std::max(1.0f, std::round((d[1] - a[1]) / storey));
+        for (std::size_t i = first; i < out.size(); ++i)
+        {
+            const float along = std::sqrt((out[i].x - a[0]) * (out[i].x - a[0]) + (out[i].z - a[2]) * (out[i].z - a[2]));
+            out[i].u = 1.0f + bays * along / std::max(run, 1e-6f);
+            out[i].v = 1.0f + rise * (out[i].y - a[1]) / std::max(d[1] - a[1], 1e-6f);
+        }
     }
     void box(float cx, float cz, float hw, float hd, float y0, float y1, const float* roof, const float* wallc)
     {
@@ -996,11 +1112,33 @@ struct solid_builder
     }
 };
 
+/// The standing parts of raster tile (@p c, @p r), laid out at column @p c wrapped: a caller
+/// shifts them east by the column it asked for less that one.
+const std::vector<ui::ground::structure_solid>& solids_of(const ui::ground::bake_source& src, int c, int r, float& shift)
+{
+    const int cw = ((c % src.gw) + src.gw) % src.gw;
+    shift = k_s3 * static_cast<float>(c - cw);
+    const auto [it, fresh] = g.solids.try_emplace(static_cast<std::size_t>(r) * src.gw + cw);
+    if (fresh)
+        ui::ground::installation_solids(src, cw, r, it->second);
+    return it->second;
+}
+
 void build_buildings(const ui::ground::bake_source& src, float x0, float y0, float x1, float y1,
                      std::vector<vertex>& out)
 {
     std::vector<ui::ground::structure_solid> solids;
-    for_tiles_in(x0, y0, x1, y1, [&](int c, int r) { ui::ground::installation_solids(src, c, r, solids); });
+    for_tiles_in(x0, y0, x1, y1, [&](int c, int r) {
+        const std::size_t i = static_cast<std::size_t>(r) * src.gw + ((c % src.gw) + src.gw) % src.gw;
+        if (i >= src.inst.of_tile.size() || src.inst.of_tile[i] < 0)
+            return;
+        float shift = 0.0f;
+        const std::vector<ui::ground::structure_solid>& own = solids_of(src, c, r, shift);
+        const std::size_t first = solids.size();
+        solids.insert(solids.end(), own.begin(), own.end());
+        for (std::size_t k = first; k < solids.size(); ++k)
+        { solids[k].x += shift; solids[k].x2 += shift; }
+    });
     solid_builder b{ out };
     const float hs = std::max(0.05f, g.s.buildings);
     for (const ui::ground::structure_solid& q : solids)
@@ -1014,6 +1152,7 @@ void build_buildings(const ui::ground::bake_source& src, float x0, float y0, flo
         base = std::min(base, height_at(q.x + rx, q.y + rz));
         const float y0b = base + q.z0 * hs, y1b = base + (q.z0 + q.h) * hs;
         using K = ui::ground::structure_solid;
+        b.storey = q.storey * hs;
         switch (q.kind)
         {
         case K::box:
@@ -1060,17 +1199,17 @@ void build_buildings(const ui::ground::bake_source& src, float x0, float y0, flo
     }
 }
 
-// ---- Trees (BL-1672) -------------------------------------------------------------
-// Forest and scrub stand as low-poly trees, scattered by a seed of the tile: conifer cones
-// and broadleaf crowns (a double cone), bushes on scrub. Off roads, rivers and installations;
-// coloured from the tile's own ground colour toward a canopy green, so they match the bake.
+// ---- Trees (BL-1672; RENDERING.md § The 3D ground, "Forests are massed trees") ------
+// One lattice of standing places covers the body, k_tree_n across a tile, each place jittered
+// by a seed of its own: the same wood always stands the same, with no seam at a hex or a
+// chunk. The cover of the tile a place falls on says how likely a tree stands there, running
+// into the neighbour's across the side they share, so a wood's edge thins out. Where the land
+// ends and where a road or a works runs is the bake's own painted mark, read by the shader.
 
-std::uint32_t tree_seed(int c, int r)
-{
-    std::uint32_t h = static_cast<std::uint32_t>(c) * 73856093u ^ static_cast<std::uint32_t>(r) * 19349663u ^ 0x9e3779b9u;
-    h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
-    return h;
-}
+constexpr int   k_tree_n   = 16; // places across a tile, and rows down one (even: rows stagger)
+constexpr float k_tree_dx  = k_s3 / k_tree_n;
+constexpr float k_tree_dy  = 1.5f / k_tree_n;
+constexpr float k_canopy[3] = { 0.155f, 0.25f, 0.115f };
 
 float rnd01(std::uint32_t& s)
 {
@@ -1078,105 +1217,177 @@ float rnd01(std::uint32_t& s)
     return static_cast<float>(s >> 8) / 16777216.0f;
 }
 
-float seg_dist2(float px, float py, float ax, float ay, float bx, float by)
+// The share of the trees a chunk this wide keeps: a wide one is seen only from far out.
+float share_held(float width) { return width > 16.0f ? 0.30f : width > 8.0f ? 0.60f : 1.0f; }
+
+float smooth(float a, float b, float x)
 {
-    const float vx = bx - ax, vy = by - ay;
-    const float l2 = vx * vx + vy * vy;
-    const float t = l2 > 0.0f ? std::clamp(((px - ax) * vx + (py - ay) * vy) / l2, 0.0f, 1.0f) : 0.0f;
-    const float dx = px - (ax + t * vx), dy = py - (ay + t * vy);
-    return dx * dx + dy * dy;
+    const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
 }
 
 void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x1, float y1,
-                 std::vector<vertex>& out)
+                 std::vector<tree>& out, Uint32 (&count)[2])
 {
-    if (g.s.trees <= 0.0f || src.gw <= 0)
+    using K = ui::ground::structure_solid;
+    count[0] = count[1] = 0;
+    if (g.s.trees <= 0.0f || src.gw <= 0 || src.cover.size() != src.cls.size())
         return;
-    // Side i's unit direction, y south (side order 0=E, 1=NE, 2=NW, 3=W, 4=SW, 5=SE).
-    constexpr float k_dir[6][2] = { { 1.0f, 0.0f }, { 0.5f, -0.8660254f }, { -0.5f, -0.8660254f },
-                                    { -1.0f, 0.0f }, { -0.5f, 0.8660254f }, { 0.5f, 0.8660254f } };
-    constexpr float k_road_clear  = 0.20f; // canonical: half a road's clearing
-    constexpr float k_river_clear = 0.16f;
-    constexpr float k_canopy[3]   = { 0.16f, 0.27f, 0.12f };
-    solid_builder b{ out };
-    b.kind = 204;
-    for_tiles_in(x0, y0, x1, y1, [&](int c, int r) {
-        const int cw = ((c % src.gw) + src.gw) % src.gw;
-        const std::size_t i = static_cast<std::size_t>(r) * src.gw + cw;
-        if (i >= src.cls.size() || i >= src.cover.size()
-            || src.cls[i] != static_cast<std::uint8_t>(ui::ground::bake_source::tile_class::land))
-            return;
-        const std::uint8_t cov = src.cover[i];
-        const bool forest = cov == 3u, scrub = cov == 2u;
-        if (!forest && !scrub)
-            return;
-        if (i < src.inst.of_tile.size() && src.inst.of_tile[i] >= 0)
-            return; // the installation owns the tile's ground
+    const auto index = [&](int c, int r) {
+        return static_cast<std::size_t>(r) * src.gw + static_cast<std::size_t>(((c % src.gw) + src.gw) % src.gw);
+    };
+    const auto is_land = [&](int c, int r) {
+        return r >= 0 && r < src.gh
+            && src.cls[index(c, r)] == static_cast<std::uint8_t>(ui::ground::bake_source::tile_class::land);
+    };
+    // The share of a tile's places that stand a tree.
+    const auto stocked = [&](int c, int r) {
+        if (!is_land(c, r))
+            return 0.0f;
+        const std::size_t i = index(c, r);
         const float dens = i < src.density.size() ? src.density[i] / 255.0f : 1.0f;
-        const int n = static_cast<int>(std::lround((forest ? 18.0f : 5.0f) * std::max(0.25f, dens) * g.s.trees));
-        if (n <= 0)
-            return;
+        switch (src.cover[i])
+        {
+        case 3u: return 0.55f + 0.45f * dens; // forest
+        case 2u: return 0.07f + 0.12f * dens; // scrub
+        case 1u: return 0.006f;               // open grass: a lone tree here and there
+        default: return 0.0f;
+        }
+    };
+    struct town { int c, r; float green; const std::vector<K>* lots; float shift; int n_works; ui::ground::stack_spot works[3]; };
+    std::vector<town> towns; // the settled tiles this chunk's places fell on
+    const auto town_of = [&](int c, int r) -> const town& {
+        for (const town& t : towns)
+            if (t.c == c && t.r == r)
+                return t;
+        town t{ c, r, 0.0f, nullptr, 0.0f, 0, {} };
+        t.n_works = ui::ground::installation_stack_spots(src, index(c, r), t.works);
+        t.lots = &solids_of(src, c, r, t.shift);
+        // A town grows what its country grows.
         float cx, cy;
         centre_of(c, r, cx, cy);
-        const std::uint16_t rs = i < src.road_sides.size() ? src.road_sides[i] : 0u;
-        const bool road_here = (i < src.road.size() && src.road[i] != 0u) || rs != 0u;
-        const std::uint8_t rv = static_cast<std::uint8_t>(
-            (i < src.river_in.size() ? src.river_in[i] : 0u) | (i < src.river_out.size() ? src.river_out[i] : 0u));
-        // The tile's ground colour (ABGR), pulled toward the canopy green.
-        float base[3] = { k_canopy[0], k_canopy[1], k_canopy[2] };
-        if (i < src.colour.size())
+        for (int k = 0; k < 6; ++k)
         {
-            const std::uint32_t col = src.colour[i];
-            const float tc[3] = { (col & 0xFFu) / 255.0f, ((col >> 8) & 0xFFu) / 255.0f, ((col >> 16) & 0xFFu) / 255.0f };
-            for (int k = 0; k < 3; ++k)
-                base[k] = tc[k] * 0.45f + k_canopy[k] * 0.55f;
-        }
-        const float jit = i < src.jitter.size() ? src.jitter[i] : 0.0f;
-        const float conifer_share = std::clamp(0.45f + 0.35f * jit, 0.1f, 0.9f);
-        std::uint32_t s = tree_seed(cw, r);
-        int placed = 0;
-        for (int t = 0; t < n * 3 && placed < n; ++t)
-        {
-            // A point in the hex's inscribed circle, a little in from its edge.
-            const float a = rnd01(s) * 6.2831853f, d = std::sqrt(rnd01(s)) * 0.80f;
-            const float px = cx + d * std::cos(a), py = cy + d * std::sin(a);
-            bool clear = true;
-            for (int k = 0; k < 6 && clear; ++k)
-            {
-                const float mx = cx + 0.8660254f * k_dir[k][0], my = cy + 0.8660254f * k_dir[k][1];
-                if (((rs >> (2 * k)) & 3u) != 0u && seg_dist2(px, py, cx, cy, mx, my) < k_road_clear * k_road_clear)
-                    clear = false;
-                if (((rv >> k) & 1u) != 0u && seg_dist2(px, py, cx, cy, mx, my) < k_river_clear * k_river_clear)
-                    clear = false;
-            }
-            if (clear && road_here && rs == 0u && (px - cx) * (px - cx) + (py - cy) * (py - cy) < 0.09f)
-                clear = false; // a road's end at the centre
-            const float u0 = rnd01(s), u1 = rnd01(s), u2 = rnd01(s);
-            if (!clear)
+            int nc, nr;
+            nearest_cell(cx + k_s3 * std::cos(k * 1.0471976f), cy + k_s3 * std::sin(k * 1.0471976f), nc, nr);
+            if (!is_land(nc, nr))
                 continue;
-            ++placed;
-            const float ground = height_at(px, py) - 0.015f;
-            const float tone = 0.82f + 0.30f * u1;
-            const bool conifer = !scrub && u0 < conifer_share;
-            float crown[3];
-            for (int k = 0; k < 3; ++k)
-                crown[k] = std::clamp(base[k] * tone * (conifer ? 0.80f : 1.0f), 0.0f, 1.0f);
-            const float hgt = (scrub ? 0.05f : 0.10f) + (scrub ? 0.03f : 0.08f) * u2;
-            if (conifer)
-            {
-                const float rad = hgt * 0.34f;
-                b.frustum(px, py, rad, 0.0f, ground + hgt * 0.12f, ground + hgt, 3, 0.0f, crown, crown, 6);
-            }
-            else
-            {
-                // A broadleaf crown: a double cone, widest two-thirds up.
-                const float rad = hgt * (scrub ? 0.55f : 0.42f);
-                const float ym = ground + hgt * 0.55f;
-                b.frustum(px, py, rad * 0.35f, rad, ground + hgt * 0.15f, ym, 3, 0.0f, crown, crown, 6);
-                b.frustum(px, py, rad, 0.0f, ym, ground + hgt, 3, 0.0f, crown, crown, 6);
-            }
+            const std::uint8_t cv = src.cover[index(nc, nr)];
+            t.green += (cv == 3u ? 1.5f : cv == 1u ? 1.0f : cv == 2u || cv == 4u ? 0.7f : 0.0f) / 6.0f;
         }
-    });
+        towns.push_back(t);
+        return towns.back();
+    };
+    std::vector<tree> kinds[2];
+    const float rank_max = share_held(x1 - x0);
+    const int period = src.gw * k_tree_n;
+    const int j0 = static_cast<int>(std::floor(y0 / k_tree_dy)) - 1, j1 = static_cast<int>(std::ceil(y1 / k_tree_dy)) + 1;
+    const int i0 = static_cast<int>(std::floor(x0 / k_tree_dx)) - 2, i1 = static_cast<int>(std::ceil(x1 / k_tree_dx)) + 1;
+    for (int j = j0; j <= j1; ++j)
+        for (int i = i0; i <= i1; ++i)
+        {
+            const int iw = ((i % period) + period) % period;
+            std::uint32_t s = static_cast<std::uint32_t>(iw) * 73856093u ^ static_cast<std::uint32_t>(j + 64) * 19349663u ^ 0x9e3779b9u;
+            s ^= s >> 13; s *= 0x5bd1e995u; s ^= s >> 15;
+            const float rank = rnd01(s);
+            if (rank > rank_max)
+                continue;
+            const float px = (i + 0.5f * (j & 1) + 0.8f * (rnd01(s) - 0.5f)) * k_tree_dx;
+            const float py = (j + 0.8f * (rnd01(s) - 0.5f)) * k_tree_dy;
+            const float chance = rnd01(s), u0 = rnd01(s), u1 = rnd01(s), u2 = rnd01(s);
+            if (px < x0 || px >= x1 || py < y0 || py >= y1)
+                continue;
+            int c, r;
+            nearest_cell(px, py, c, r);
+            if (!is_land(c, r))
+                continue;
+            const std::size_t at = index(c, r);
+            float cx, cy;
+            centre_of(c, r, cx, cy);
+            const float vx = px - cx, vy = py - cy;
+            float p = 0.0f;
+            bool in_town = false, scrub = src.cover[at] == 2u;
+            const std::int32_t li = at < src.inst.of_tile.size() ? src.inst.of_tile[at] : -1;
+            const float clear_r = li >= 0 ? ui::ground::installation_clear_radius(src, at) : 0.0f;
+            const bool settled = li >= 0 && src.inst.list[static_cast<std::size_t>(li)].settlement.subject
+                                                == ui::ground::stamp_subject::settlement;
+            if (settled)
+            {
+                const town& t = town_of(c, r);
+                in_town = true;
+                p = (vx * vx + vy * vy < clear_r * clear_r ? 0.24f : 0.13f) * t.green;
+                if (chance >= p * g.s.trees)
+                    continue;
+                for (int w = 0; w < t.n_works; ++w) // the works' own yards and fields
+                    if (std::hypot(vx - t.works[w].x, vy - t.works[w].y) < 2.3 * t.works[w].r)
+                        p = 0.0f;
+                for (const K& q : *t.lots)
+                {
+                    const float ex = std::max(q.hw, 0.01f) + 0.026f;
+                    const float ey = std::max(q.kind == K::cyl ? q.hw : q.hd, 0.01f) + 0.026f;
+                    if (std::fabs(px - q.x - t.shift) < ex && std::fabs(py - q.y) < ey)
+                    { p = 0.0f; break; }
+                }
+            }
+            else if (vx * vx + vy * vy >= clear_r * clear_r)
+            {
+                // The nearest side, and the neighbour's share past it.
+                const float k = std::round(std::atan2(vy, vx) / 1.0471976f);
+                const float dx = std::cos(k * 1.0471976f), dy = std::sin(k * 1.0471976f);
+                int nc, nr;
+                nearest_cell(cx + k_s3 * dx, cy + k_s3 * dy, nc, nr);
+                float d = 0.5f * k_s3 - (vx * dx + vy * dy);
+                // The side wanders, so a wood is not cut to its hex.
+                if (g.roll_n > 0)
+                    d += 0.45f * (sample_wrap(g.roll, g.roll_n, px / 3.1f, py / 3.1f) - 0.5f);
+                const float own = stocked(c, r), other = is_land(nc, nr) ? stocked(nc, nr) : own;
+                const float t = 1.0f - smooth(-0.14f, 0.14f, d);
+                p = own + (other - own) * t * 0.85f;
+                if (own > 0.4f && g.roll_n > 0) // glades
+                    p *= 1.0f - 0.55f * smooth(0.68f, 0.78f, sample_wrap(g.roll, g.roll_n, px / 5.3f + 0.4f, py / 5.3f));
+            }
+            if (chance >= p * g.s.trees)
+                continue;
+            if (i1 > i0 && (tile_at(c, r) & 0x00FF0000u) != 0u)
+            {
+                // On a mountain a face too steep to hold soil stands bare.
+                const float gx = height_at(px + 0.06f, py) - height_at(px - 0.06f, py);
+                const float gy = height_at(px, py + 0.06f) - height_at(px, py - 0.06f);
+                if (gx * gx + gy * gy > 0.12f * 0.12f * 1.1f)
+                    continue;
+            }
+            // The tile's ground colour (ABGR), pulled toward the canopy green.
+            const std::uint32_t col = at < src.colour.size() ? src.colour[at] : 0u;
+            const float tc[3] = { (col & 0xFFu) / 255.0f, ((col >> 8) & 0xFFu) / 255.0f, ((col >> 16) & 0xFFu) / 255.0f };
+            const float jit = at < src.jitter.size() ? src.jitter[at] : 0.0f;
+            const float stand = g.roll_n > 0 ? sample_wrap(g.roll, g.roll_n, px / 7.0f, py / 7.0f + 0.3f) - 0.5f : 0.0f;
+            const bool conifer = !scrub && !in_town && u0 < std::clamp(0.52f + 0.25f * jit + 1.9f * stand, 0.08f, 0.94f);
+            tree t{};
+            t.x = px; t.z = py;
+            t.y = height_at(px, py) - 0.012f;
+            t.h = scrub ? 0.035f + 0.030f * u2 : in_town ? 0.050f + 0.028f * u2
+                : conifer ? 0.110f + 0.080f * u2 * u2 : 0.080f + 0.060f * u2;
+            t.wide = static_cast<std::uint8_t>(255.0f * (conifer ? 0.32f + 0.10f * u1 : scrub ? 0.60f : 0.46f + 0.16f * u1));
+            const float tone = (conifer ? 0.72f : 0.84f) + 0.42f * u1;
+            const float warm = conifer ? -0.02f : 0.05f * (u2 - 0.35f); // some crowns turn, pines stand blue
+            const float own = in_town ? 0.10f : 0.32f;
+            const float rgb[3] = { (tc[0] * own + k_canopy[0] * (1.0f - own) + warm) * tone,
+                                   (tc[1] * own + k_canopy[1] * (1.0f - own)) * tone,
+                                   (tc[2] * own + k_canopy[2] * (1.0f - own) - 0.5f * warm) * tone };
+            t.r = static_cast<std::uint8_t>(std::clamp(rgb[0], 0.0f, 1.0f) * 255.0f);
+            t.g = static_cast<std::uint8_t>(std::clamp(rgb[1], 0.0f, 1.0f) * 255.0f);
+            t.b = static_cast<std::uint8_t>(std::clamp(rgb[2], 0.0f, 1.0f) * 255.0f);
+            t.rank = static_cast<std::uint8_t>(rank * 255.0f);
+            t.town = in_town ? 255 : 0;
+            kinds[conifer ? 0 : 1].push_back(t);
+        }
+    // Lowest rank first, so a wide zoom draws only the head of each list.
+    for (int k = 0; k < 2; ++k)
+    {
+        std::stable_sort(kinds[k].begin(), kinds[k].end(), [](const tree& a, const tree& b) { return a.rank < b.rank; });
+        count[k] = static_cast<Uint32>(kinds[k].size());
+        out.insert(out.end(), kinds[k].begin(), kinds[k].end());
+    }
 }
 
 // Builds one chunk's ground grid (and its buildings), absolute canonical coordinates.
@@ -1208,10 +1419,12 @@ bool build_chunk(chunk_mesh& m, const ui::ground::bake_source* src)
             verts.push_back(v);
         }
     std::vector<vertex> bverts;
+    std::vector<tree> trees;
+    m.n_trees[0] = m.n_trees[1] = 0;
     if (src && m.x1 - m.x0 <= k_building_max_chunk)
     {
         build_buildings(*src, m.x0, m.y0, m.x1, m.y1, bverts);
-        build_trees(*src, m.x0, m.y0, m.x1, m.y1, bverts);
+        build_trees(*src, m.x0, m.y0, m.x1, m.y1, trees, m.n_trees);
     }
     if (!m.vbuf)
         m.vbuf = make_buffer(SDL_GPU_BUFFERUSAGE_VERTEX, static_cast<Uint32>(verts.size() * sizeof(vertex)));
@@ -1220,15 +1433,23 @@ bool build_chunk(chunk_mesh& m, const ui::ground::bake_source* src)
         SDL_ReleaseGPUBuffer(g.device, m.bbuf);
         m.bbuf = nullptr;
     }
+    if (m.tbuf)
+    {
+        SDL_ReleaseGPUBuffer(g.device, m.tbuf);
+        m.tbuf = nullptr;
+    }
+    if (!trees.empty())
+        m.tbuf = make_buffer(SDL_GPU_BUFFERUSAGE_VERTEX, static_cast<Uint32>(trees.size() * sizeof(tree)));
     m.n_building_vertices = 0;
     if (!bverts.empty())
         m.bbuf = make_buffer(SDL_GPU_BUFFERUSAGE_VERTEX, static_cast<Uint32>(bverts.size() * sizeof(vertex)));
     if (!m.vbuf)
         return fail("chunk mesh");
-    upload_item items[2] = {
+    upload_item items[3] = {
         { m.vbuf, verts.data(), static_cast<Uint32>(verts.size() * sizeof(vertex)) },
-        { m.bbuf, bverts.data(), m.bbuf ? static_cast<Uint32>(bverts.size() * sizeof(vertex)) : 0u } };
-    if (!upload(items, m.bbuf ? 2 : 1))
+        { m.bbuf, bverts.data(), m.bbuf ? static_cast<Uint32>(bverts.size() * sizeof(vertex)) : 0u },
+        { m.tbuf, trees.data(), m.tbuf ? static_cast<Uint32>(trees.size() * sizeof(tree)) : 0u } };
+    if (!upload(items, 3))
         return false;
     if (m.bbuf)
         m.n_building_vertices = static_cast<Uint32>(bverts.size());
@@ -1576,6 +1797,11 @@ void update_meshes(const inputs& in)
     struct want { int i; float d; };
     std::vector<want> todo;
     g.built_this_frame = 0;
+    if (g.solids_src != in.src)
+    {
+        g.solids.clear();
+        g.solids_src = in.src;
+    }
     for (chunk_mesh& m : g.meshes)
         m.tex = nullptr;
     for (int i = 0; i < in.n_chunks; ++i)
@@ -1640,6 +1866,7 @@ void update_meshes(const inputs& in)
         {
             if (m.vbuf) SDL_ReleaseGPUBuffer(g.device, m.vbuf);
             if (m.bbuf) SDL_ReleaseGPUBuffer(g.device, m.bbuf);
+            if (m.tbuf) SDL_ReleaseGPUBuffer(g.device, m.tbuf);
             m = g.meshes.back();
             g.meshes.pop_back();
             continue;
@@ -1752,8 +1979,61 @@ void render(const inputs& in)
         { c.fx, c.fy, c.fz, g.s.sky },
         { g.s.haze * close, d.rolling ? g.s.clouds * close : 0.0f, std::max(0.1f, g.s.height), 0.0f } };
 
-    struct { float mvp[16]; float sun[16]; float off[4]; } vsu{};
+    struct { float mvp[16]; float sun[16]; float off[4]; float rect[4]; float stand[4]; } vsu{};
     std::memcpy(vsu.sun, sun.m, sizeof sun.m);
+    // A wood stands whole at the 96 px rung; further out fewer trees stand, each wider.
+    const float stand = std::clamp(std::pow(c.v.draw_r / 96.0f, 1.3f), 0.10f, 1.0f);
+    vsu.stand[0] = stand;
+    vsu.stand[1] = std::pow(stand, -0.38f);
+    std::size_t n_trees = 0;
+    // The trees of every chunk in view, in pass @p pass; the caller has pushed its uniforms.
+    const auto draw_trees = [&](SDL_GPURenderPass* pass, SDL_GPUGraphicsPipeline* pipe,
+                                const SDL_GPUTextureSamplerBinding* frag, bool counted) {
+        bool bound = false;
+        for (const chunk_mesh& m : g.meshes)
+        {
+            if (!m.tex || !m.tbuf || !m.built || m.n_trees[0] + m.n_trees[1] == 0)
+                continue;
+            SDL_GPUTexture* const gt = gpu_of(m.tex);
+            if (!gt)
+                continue;
+            if (!bound)
+            {
+                SDL_BindGPUGraphicsPipeline(pass, pipe);
+                if (g.stencil && pipe != g.pipe_shadow_tree)
+                    SDL_SetGPUStencilReference(pass, 1);
+                if (frag)
+                    SDL_BindGPUFragmentSamplers(pass, 0, frag, 8);
+                const SDL_GPUBufferBinding ib{ g.crown_ibuf, 0 };
+                SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+                bound = true;
+            }
+            const SDL_GPUTextureSamplerBinding marks{ gt, g.s_near };
+            SDL_BindGPUVertexSamplers(pass, 0, &marks, 1);
+            vsu.off[0] = m.dx - c.ox; vsu.off[1] = 0.0f; vsu.off[2] = -c.oy; vsu.off[3] = 0.0f;
+            vsu.rect[0] = m.x0; vsu.rect[1] = m.y0;
+            vsu.rect[2] = 1.0f / (m.x1 - m.x0); vsu.rect[3] = 1.0f / (m.y1 - m.y0);
+            SDL_PushGPUVertexUniformData(cmd, 0, &vsu, sizeof vsu);
+            Uint32 first = 0;
+            for (int k = 0; k < 2; ++k)
+            {
+                // The lists run in rank order, ranks evenly spread; the shader trims the rest.
+                const float held = share_held(m.x1 - m.x0);
+                const Uint32 n = std::min(m.n_trees[k], static_cast<Uint32>(m.n_trees[k] * std::min(1.0f, stand * 1.2f / held)) + 8u);
+                if (n > 0)
+                {
+                    const SDL_GPUBufferBinding b2[2] = {
+                        { g.crown_vbuf, 0 },
+                        { m.tbuf, static_cast<Uint32>(first * sizeof(tree)) } };
+                    SDL_BindGPUVertexBuffers(pass, 0, b2, 2);
+                    SDL_DrawGPUIndexedPrimitives(pass, g.crown_n[k], n, k == 0 ? 0u : g.crown_n[0], 0, 0);
+                    if (counted)
+                        n_trees += n;
+                }
+                first += m.n_trees[k];
+            }
+        }
+    };
 
     // The shadow pass: depth from the sun - the chunks and their buildings.
     std::size_t n_tris = 0, n_btris = 0;
@@ -1789,6 +2069,7 @@ void render(const inputs& in)
                     SDL_DrawGPUPrimitives(sp, m.n_building_vertices, 1, 0, 0);
                 }
             }
+            draw_trees(sp, g.pipe_shadow_tree, nullptr, false);
             SDL_EndGPURenderPass(sp);
         }
     }
@@ -1856,6 +2137,7 @@ void render(const inputs& in)
                 n_btris += m.bbuf ? m.n_building_vertices / 3 : 0;
             }
         }
+        draw_trees(pass, textured ? g.pipe_tree : g.pipe_pre_tree, textured ? sb : nullptr, textured);
         SDL_GPUTexture* const ft = g.far_n_index && g.far_tex ? gpu_of(g.far_tex) : nullptr;
         if (!ft)
             return;
@@ -1948,6 +2230,7 @@ void render(const inputs& in)
     SDL_SubmitGPUCommandBuffer(cmd);
     g.n_triangles = n_tris;
     g.n_building_tris = n_btris;
+    g.n_trees = n_trees;
     g.submit_ms = static_cast<double>(SDL_GetPerformanceCounter() - t0) * 1000.0
                 / static_cast<double>(SDL_GetPerformanceFrequency());
     g.rendered = true;
@@ -1983,8 +2266,8 @@ void draw_panel()
     ImGui::SliderFloat("Haze", &g.s.haze, 0.0f, 0.9f, "%.2f");
     ImGui::SliderFloat("Cloud shade", &g.s.clouds, 0.0f, 0.6f, "%.2f");
     ImGui::TextDisabled("The bake's own shading keeps its light at 40 deg from the north-west.");
-    ImGui::Text("%d meshes (%d pending, %d built this frame)  ·  %zu ground + %zu building triangles",
-                static_cast<int>(g.meshes.size()), g.pending, g.built_this_frame, g.n_triangles, g.n_building_tris);
+    ImGui::Text("%d meshes (%d pending, %d built this frame)  ·  %zu ground + %zu building triangles  ·  %zu trees",
+                static_cast<int>(g.meshes.size()), g.pending, g.built_this_frame, g.n_triangles, g.n_building_tris, g.n_trees);
     ImGui::Text("mesh work %.1f ms  ·  record + submit %.2f ms (CPU)  ·  stencil %s  ·  %s a pixel",
                 g.build_ms, g.submit_ms, g.stencil ? "on" : "off",
                 g.samples == SDL_GPU_SAMPLECOUNT_1 ? "1 sample" : "4 samples");
@@ -2007,7 +2290,8 @@ void shutdown()
         if (g.drape)    SDL_DestroyTexture(g.drape);
         if (g.pipe_chunk) SDL_ReleaseGPUGraphicsPipeline(g.device, g.pipe_chunk);
         if (g.pipe_back)  SDL_ReleaseGPUGraphicsPipeline(g.device, g.pipe_back);
-        for (SDL_GPUGraphicsPipeline* p : { g.pipe_shadow, g.pipe_pre_chunk, g.pipe_pre_back, g.pipe_ao, g.pipe_post })
+        for (SDL_GPUGraphicsPipeline* p : { g.pipe_shadow, g.pipe_pre_chunk, g.pipe_pre_back, g.pipe_ao, g.pipe_post,
+                                              g.pipe_tree, g.pipe_pre_tree, g.pipe_shadow_tree })
             if (p) SDL_ReleaseGPUGraphicsPipeline(g.device, p);
         for (SDL_GPUSampler* s : { g.s_clamp, g.s_near, g.s_wrap, g.s_far })
             if (s) SDL_ReleaseGPUSampler(g.device, s);
@@ -2015,6 +2299,8 @@ void shutdown()
         if (g.colour)   SDL_ReleaseGPUTexture(g.device, g.colour);
         for (SDL_GPUTexture* t : { g.depth, g.light_ms, g.light, g.depth1, g.dist, g.shut })
             if (t) SDL_ReleaseGPUTexture(g.device, t);
+        if (g.crown_vbuf) SDL_ReleaseGPUBuffer(g.device, g.crown_vbuf);
+        if (g.crown_ibuf) SDL_ReleaseGPUBuffer(g.device, g.crown_ibuf);
         if (g.grid_ibuf) SDL_ReleaseGPUBuffer(g.device, g.grid_ibuf);
         if (g.far_vbuf) SDL_ReleaseGPUBuffer(g.device, g.far_vbuf);
         if (g.far_ibuf) SDL_ReleaseGPUBuffer(g.device, g.far_ibuf);
@@ -2022,6 +2308,7 @@ void shutdown()
         {
             if (m.vbuf) SDL_ReleaseGPUBuffer(g.device, m.vbuf);
             if (m.bbuf) SDL_ReleaseGPUBuffer(g.device, m.bbuf);
+            if (m.tbuf) SDL_ReleaseGPUBuffer(g.device, m.tbuf);
         }
     }
     g = state{};

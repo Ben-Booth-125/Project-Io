@@ -1079,13 +1079,31 @@ ground is retired, with no flat fallback.
   pass lays it out today (pads, yards, sheds, tanks, towers, a town's blocks), stands as
   low-poly 3D shapes - boxes, pitched roofs, cylinders - lit and shadowed with the ground.
   Roads and paving stay painted on the ground.
-- **Trees stand in 3D** (Ben, 2026-11-16: "We can render the trees in 3D as well"). Forest
-  and scrub tiles carry low-poly trees - dark conifer cones and rounder broadleaf crowns,
-  smaller bushes on scrub - in the number the tile's cover density gives, scattered by a
-  seed of the tile so the same forest always stands the same. They keep off roads, rivers
-  and installations, stand only where buildings do (the close rungs), and are lit and
-  shadowed with everything else. The painted canopy stays as the forest floor, and the
-  trees' own shadows darken it. Clicks still pick the terrain: a tree never hides its tile.
+- **Trees stand in 3D** (Ben, 2026-11-16: "We can render the trees in 3D as well"), lit and
+  shadowed with everything else. Clicks still pick the terrain: a tree never hides its tile.
+- **Forests are massed trees** (Ben, 2026-12-20: "build the forests and towns pass"). A wood
+  covers its ground with crowns, so it reads as a wood and not as bare floor with a few trees on it.
+  - **One scatter covers the whole body,** each place jittered by its own seed. The same wood
+    always stands the same, with no seam at a hex or a chunk.
+  - **A tile's cover and density give the share of places that stand a tree:** most of them in
+    forest, few on scrub, a lone tree here and there on open grass. The share runs into the
+    neighbour's across a wandering edge, so a wood thins out instead of stopping at its hex.
+  - **Two crowns:** dark conifers in two tiers, and lighter rounded broadleaves, in stands that
+    drift from one kind to the other. Scrub carries low bushes. Colour leans on the tile's own.
+  - **Trees stand only on painted land, off painted roads and works.** They read the bake's own
+    marks, so they follow the drawn coast and river, not the hex. A tile with works on it keeps
+    its wood outside their ground; a steep mountain face stands bare.
+  - **The wood is whole at the 96 px rung.** Further out fewer trees stand, each wider, growing in
+    with the zoom rather than popping.
+  - **A border or a lens wash crosses a wood unbroken:** a tree takes the drape of the ground
+    behind it. The painted canopy stays as the forest floor; the painted fringe trees do not.
+- **Towns have streets, lots and windows** (Ben, 2026-12-20, the same pass).
+  - **A town's ground is its plan:** worn earth, then streets, then each block's own lot - garden
+    green at the edge, paving toward a city's heart. Its outline is its blocks, not a pale disc.
+  - **It thins into its country.** Below the top band, a ring of houses on their own gardens
+    stands past the last block. No band's silhouette changes (§ Installations, the band table).
+  - **Walls carry window rows,** one to a storey, which fade to an even tone with distance.
+  - **Trees stand among the lots,** as many as the country round the town grows: none in a desert.
 - **Sky light and contact shade** (Ben, 2026-12-20: "Build light and edges"). The camera looks
   north and the sun stands north-west, so most faces a player sees are in shade. The sun stays
   there, because the bake's painted shading does; the shaded side is lit instead:
