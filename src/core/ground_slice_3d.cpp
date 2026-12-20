@@ -21,11 +21,17 @@
 // The DXIL headers DXC writes at build time (CMakeLists.txt § Fragment shaders, and its
 // vertex-shader rule). Without them the 3D ground reports that it cannot run.
 #if __has_include("shaders/slice3d_vert.dxil.h") && __has_include("shaders/slice3d.dxil.h") \
-    && __has_include("shaders/slice3d_shadow.dxil.h")
+    && __has_include("shaders/slice3d_shadow.dxil.h") && __has_include("shaders/slice3d_pre.dxil.h") \
+    && __has_include("shaders/slice3d_full_vert.dxil.h") && __has_include("shaders/slice3d_ao.dxil.h") \
+    && __has_include("shaders/slice3d_post.dxil.h")
 #define IO_HAVE_SLICE_DXIL 1
 #include "shaders/slice3d_vert.dxil.h"
 #include "shaders/slice3d.dxil.h"
 #include "shaders/slice3d_shadow.dxil.h"
+#include "shaders/slice3d_pre.dxil.h"
+#include "shaders/slice3d_full_vert.dxil.h"
+#include "shaders/slice3d_ao.dxil.h"
+#include "shaders/slice3d_post.dxil.h"
 #endif
 
 namespace gfx::slice {
@@ -49,14 +55,20 @@ constexpr float k_mountain_mul  = 2.5f;
 constexpr float k_detail_period = 4.0f;
 constexpr float k_rolling_swing = 0.25f;
 constexpr float k_rolling_period = 12.0f;
-constexpr float k_sky[3] = { 0.62f, 0.70f, 0.80f };
+constexpr float k_sky[3] = { 0.50f, 0.57f, 0.64f }; // the haze's colour, and the backdrop's
+constexpr float k_contact_reach = 0.16f; // canonical units: the contact shade's reach
+constexpr float k_open_sky = 1e6f;       // the geometry pass's distance where no ground drew
+// The colour pass's target: ten bits a channel holding half the light, so a highlight up to
+// twice white reaches the finishing pass.
+constexpr SDL_GPUTextureFormat k_light_fmt = SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM;
+constexpr SDL_GPUTextureFormat k_dist_fmt  = SDL_GPU_TEXTUREFORMAT_R32_FLOAT;
 
 struct vertex
 {
     float x, y, z;
     float u, v;
     float nx, ny, nz;
-    std::uint8_t r, g, b, a; // a = 255 on a building (its own colour), 0 on the ground (the bake)
+    std::uint8_t r, g, b, a; // a = 255 on a building, 204 on a tree (their own colour), 0 on the ground (the bake)
 };
 
 struct mat4 { float m[16]; }; // column-major: m[c * 4 + r]
@@ -88,6 +100,10 @@ struct settings
     float buildings = 1.0f;  // multiple of the structures' authored heights
     float bump_light = 1.0f; // the detail's per-pixel relief on the mesh's light
     float trees = 1.0f;      // multiple of the trees a tile's cover density stands (0 none)
+    float sky = 1.0f;        // the sky light on slopes and walls the sun does not reach
+    float contact = 1.0f;    // the contact shade where solids and ground meet (0 off)
+    float haze = 0.45f;      // the most the haze covers the farthest ground (0 off)
+    float clouds = 0.18f;    // how much sun a drifting cloud takes (0 off)
 };
 
 /// One chunk's mesh: its ground grid (drawn through the shared index buffer) and its
@@ -132,6 +148,11 @@ struct state
     SDL_GPUGraphicsPipeline* pipe_chunk = nullptr; // writes the stencil
     SDL_GPUGraphicsPipeline* pipe_back  = nullptr; // draws only where no chunk drew
     SDL_GPUGraphicsPipeline* pipe_shadow = nullptr;
+    SDL_GPUGraphicsPipeline* pipe_pre_chunk = nullptr; // the geometry pass, as the two above
+    SDL_GPUGraphicsPipeline* pipe_pre_back  = nullptr;
+    SDL_GPUGraphicsPipeline* pipe_ao   = nullptr;      // the contact shade
+    SDL_GPUGraphicsPipeline* pipe_post = nullptr;      // the finishing pass
+    SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1; // the colour pass's, what the device holds
     SDL_GPUSampler* s_clamp = nullptr;
     SDL_GPUSampler* s_near  = nullptr;
     SDL_GPUSampler* s_wrap  = nullptr; // wraps both ways: the detail textures
@@ -144,8 +165,13 @@ struct state
     int frame_no = 0;
     SDL_GPUTexture* shadow_map = nullptr;
     SDL_GPUTextureFormat shadow_fmt = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
-    SDL_GPUTexture* colour  = nullptr;
-    SDL_GPUTexture* depth   = nullptr;
+    SDL_GPUTexture* colour  = nullptr; // the finished frame
+    SDL_GPUTexture* depth   = nullptr; // the colour pass's, at its sample count
+    SDL_GPUTexture* light_ms = nullptr; // the colour pass's target; null at one sample a pixel
+    SDL_GPUTexture* light   = nullptr; // ... resolved to one sample a pixel
+    SDL_GPUTexture* depth1  = nullptr; // the geometry pass's depth buffer
+    SDL_GPUTexture* dist    = nullptr; // each pixel's distance along the view
+    SDL_GPUTexture* shut    = nullptr; // the contact shade
     SDL_Texture*    shown   = nullptr; // `colour`, wrapped for ImGui
     SDL_GPUTexture* coord   = nullptr; // each pixel's place in the drape (drape.frag.hlsl)
     SDL_Texture*    coord_shown = nullptr; // `coord`, wrapped for the renderer
@@ -190,7 +216,9 @@ constexpr named k_named[] = {
     { "rolling", &settings::rolling },   { "sun_deg", &settings::sun_deg },
     { "sun_turn", &settings::sun_turn }, { "shadow", &settings::shadow },
     { "buildings", &settings::buildings }, { "bump_light", &settings::bump_light },
-    { "trees", &settings::trees },
+    { "trees", &settings::trees },       { "sky", &settings::sky },
+    { "contact", &settings::contact },   { "haze", &settings::haze },
+    { "clouds", &settings::clouds },
 };
 
 void load_settings()
@@ -346,7 +374,8 @@ bool ensure_target(int w, int h)
     if (g.colour) { SDL_ReleaseGPUTexture(g.device, g.colour); g.colour = nullptr; }
     if (g.coord_shown) { SDL_DestroyTexture(g.coord_shown); g.coord_shown = nullptr; }
     if (g.coord)  { SDL_ReleaseGPUTexture(g.device, g.coord); g.coord = nullptr; }
-    if (g.depth)  { SDL_ReleaseGPUTexture(g.device, g.depth); g.depth = nullptr; }
+    for (SDL_GPUTexture** t : { &g.depth, &g.light_ms, &g.light, &g.depth1, &g.dist, &g.shut })
+        if (*t) { SDL_ReleaseGPUTexture(g.device, *t); *t = nullptr; }
     g.target_w = g.target_h = 0;
     SDL_GPUTextureCreateInfo tci{};
     tci.type = SDL_GPU_TEXTURETYPE_2D;
@@ -362,11 +391,29 @@ bool ensure_target(int w, int h)
     g.coord = SDL_CreateGPUTexture(g.device, &tci);
     if (!g.coord)
         return fail("drape coordinate target");
+    tci.format = k_light_fmt;
+    g.light = SDL_CreateGPUTexture(g.device, &tci);
+    tci.format = k_dist_fmt;
+    g.dist = SDL_CreateGPUTexture(g.device, &tci);
+    tci.format = SDL_GPU_TEXTUREFORMAT_R8_UNORM;
+    g.shut = SDL_CreateGPUTexture(g.device, &tci);
+    if (!g.light || !g.dist || !g.shut)
+        return fail("finishing targets");
     tci.format = g.depth_fmt;
     tci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+    g.depth1 = SDL_CreateGPUTexture(g.device, &tci);
+    tci.sample_count = g.samples;
     g.depth = SDL_CreateGPUTexture(g.device, &tci);
-    if (!g.depth)
+    if (!g.depth || !g.depth1)
         return fail("depth target");
+    if (g.samples != SDL_GPU_SAMPLECOUNT_1)
+    {
+        tci.format = k_light_fmt;
+        tci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+        g.light_ms = SDL_CreateGPUTexture(g.device, &tci);
+        if (!g.light_ms)
+            return fail("anti-aliased target");
+    }
     const SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_ABGR8888);
     SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STATIC);
@@ -448,7 +495,11 @@ bool upload(const upload_item* items, int n)
     return true;
 }
 
-SDL_GPUGraphicsPipeline* make_pipeline(SDL_GPUShader* vsh, SDL_GPUShader* fsh, bool colour, int stencil_mode)
+// What a mesh pipeline draws into: the sun's depth, the geometry pass's drape coordinate
+// and distance, or the colour pass's light.
+enum class pass_kind { shadow, geometry, light };
+
+SDL_GPUGraphicsPipeline* make_pipeline(SDL_GPUShader* vsh, SDL_GPUShader* fsh, pass_kind kind, int stencil_mode)
 {
     SDL_GPUVertexBufferDescription vbd{};
     vbd.slot = 0;
@@ -460,8 +511,8 @@ SDL_GPUGraphicsPipeline* make_pipeline(SDL_GPUShader* vsh, SDL_GPUShader* fsh, b
     attrs[2].location = 2; attrs[2].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3; attrs[2].offset = offsetof(vertex, nx);
     attrs[3].location = 3; attrs[3].format = SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM; attrs[3].offset = offsetof(vertex, r);
     SDL_GPUColorTargetDescription ctd[2]{};
-    ctd[0].format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-    ctd[1].format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM; // the drape coordinates
+    ctd[0].format = kind == pass_kind::light ? k_light_fmt : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ctd[1].format = k_dist_fmt;
     SDL_GPUGraphicsPipelineCreateInfo pci{};
     pci.vertex_shader = vsh;
     pci.fragment_shader = fsh;
@@ -475,10 +526,12 @@ SDL_GPUGraphicsPipeline* make_pipeline(SDL_GPUShader* vsh, SDL_GPUShader* fsh, b
     pci.depth_stencil_state.enable_depth_test = true;
     pci.depth_stencil_state.enable_depth_write = true;
     pci.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
-    if (colour)
+    if (kind != pass_kind::shadow)
     {
         pci.target_info.color_target_descriptions = ctd;
-        pci.target_info.num_color_targets = 2;
+        pci.target_info.num_color_targets = kind == pass_kind::geometry ? 2 : 1;
+        if (kind == pass_kind::light)
+            pci.multisample_state.sample_count = g.samples;
         pci.target_info.depth_stencil_format = g.depth_fmt;
         if (g.stencil && stencil_mode != 0)
         {
@@ -506,6 +559,22 @@ SDL_GPUGraphicsPipeline* make_pipeline(SDL_GPUShader* vsh, SDL_GPUShader* fsh, b
     else
         pci.target_info.depth_stencil_format = g.shadow_fmt;
     pci.target_info.has_depth_stencil_target = true;
+    return SDL_CreateGPUGraphicsPipeline(g.device, &pci);
+}
+
+// A pipeline over the whole target: slice3d_full's triangle, no buffers, no depth.
+SDL_GPUGraphicsPipeline* make_full_pipeline(SDL_GPUShader* vsh, SDL_GPUShader* fsh, SDL_GPUTextureFormat format)
+{
+    SDL_GPUColorTargetDescription ctd{};
+    ctd.format = format;
+    SDL_GPUGraphicsPipelineCreateInfo pci{};
+    pci.vertex_shader = vsh;
+    pci.fragment_shader = fsh;
+    pci.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pci.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    pci.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pci.target_info.color_target_descriptions = &ctd;
+    pci.target_info.num_color_targets = 1;
     return SDL_CreateGPUGraphicsPipeline(g.device, &pci);
 }
 
@@ -566,6 +635,31 @@ bool init(SDL_Renderer* renderer)
         SDL_ReleaseGPUShader(g.device, fsh);
         return fail("shadow fragment shader");
     }
+    const auto make_shader = [](const void* code, std::size_t bytes, SDL_GPUShaderStage stage, Uint32 samplers,
+                                Uint32 uniforms) {
+        SDL_GPUShaderCreateInfo si{};
+        si.code = static_cast<const Uint8*>(code);
+        si.code_size = bytes;
+        si.entrypoint = "main";
+        si.format = SDL_GPU_SHADERFORMAT_DXIL;
+        si.stage = stage;
+        si.num_samplers = samplers;
+        si.num_uniform_buffers = uniforms;
+        return SDL_CreateGPUShader(g.device, &si);
+    };
+    SDL_GPUShader* const psh = make_shader(g_slice3d_pre_dxil, sizeof g_slice3d_pre_dxil, SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
+    SDL_GPUShader* const full = make_shader(g_slice3d_full_vert_dxil, sizeof g_slice3d_full_vert_dxil, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
+    SDL_GPUShader* const aosh = make_shader(g_slice3d_ao_dxil, sizeof g_slice3d_ao_dxil, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
+    SDL_GPUShader* const post = make_shader(g_slice3d_post_dxil, sizeof g_slice3d_post_dxil, SDL_GPU_SHADERSTAGE_FRAGMENT, 3, 1);
+    const auto release_all = [&] {
+        for (SDL_GPUShader* s : { vsh, fsh, ssh, psh, full, aosh, post })
+            if (s) SDL_ReleaseGPUShader(g.device, s);
+    };
+    if (!psh || !full || !aosh || !post)
+    {
+        release_all();
+        return fail("finishing shaders");
+    }
     // The shadow map: 32-bit float depth where the device can sample it, 16-bit otherwise.
     const SDL_GPUTextureUsageFlags su = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
     g.shadow_fmt = SDL_GPUTextureSupportsFormat(g.device, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D, su)
@@ -580,13 +674,20 @@ bool init(SDL_Renderer* renderer)
     else
     { g.depth_fmt = SDL_GPU_TEXTUREFORMAT_D16_UNORM; g.stencil = false; }
 
-    g.pipe_chunk  = make_pipeline(vsh, fsh, true, 1);
-    g.pipe_back   = make_pipeline(vsh, fsh, true, 2);
-    g.pipe_shadow = make_pipeline(vsh, ssh, false, 0);
-    SDL_ReleaseGPUShader(g.device, vsh);
-    SDL_ReleaseGPUShader(g.device, fsh);
-    SDL_ReleaseGPUShader(g.device, ssh);
-    if (!g.pipe_chunk || !g.pipe_back)
+    // Four samples a pixel where the device holds both targets at four.
+    g.samples = SDL_GPUTextureSupportsSampleCount(g.device, k_light_fmt, SDL_GPU_SAMPLECOUNT_4)
+             && SDL_GPUTextureSupportsSampleCount(g.device, g.depth_fmt, SDL_GPU_SAMPLECOUNT_4)
+              ? SDL_GPU_SAMPLECOUNT_4 : SDL_GPU_SAMPLECOUNT_1;
+
+    g.pipe_chunk  = make_pipeline(vsh, fsh, pass_kind::light, 1);
+    g.pipe_back   = make_pipeline(vsh, fsh, pass_kind::light, 2);
+    g.pipe_pre_chunk = make_pipeline(vsh, psh, pass_kind::geometry, 1);
+    g.pipe_pre_back  = make_pipeline(vsh, psh, pass_kind::geometry, 2);
+    g.pipe_shadow = make_pipeline(vsh, ssh, pass_kind::shadow, 0);
+    g.pipe_ao   = make_full_pipeline(full, aosh, SDL_GPU_TEXTUREFORMAT_R8_UNORM);
+    g.pipe_post = make_full_pipeline(full, post, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+    release_all();
+    if (!g.pipe_chunk || !g.pipe_back || !g.pipe_pre_chunk || !g.pipe_pre_back || !g.pipe_ao || !g.pipe_post)
         return fail("pipeline");
     if (!g.pipe_shadow)
         return fail("shadow pipeline");
@@ -743,6 +844,7 @@ struct solid_builder
 {
     std::vector<vertex>& out;
     std::uint8_t col[3] = { 200, 200, 200 };
+    std::uint8_t kind = 255; // the vertices' alpha: 255 a building, 204 a tree
 
     void tri(const float* a, const float* b, const float* c)
     {
@@ -759,7 +861,7 @@ struct solid_builder
             vertex v{};
             v.x = p[0]; v.y = p[1]; v.z = p[2];
             v.nx = n[0]; v.ny = n[1]; v.nz = n[2];
-            v.r = col[0]; v.g = col[1]; v.b = col[2]; v.a = 255;
+            v.r = col[0]; v.g = col[1]; v.b = col[2]; v.a = kind;
             out.push_back(v);
         }
     }
@@ -997,6 +1099,7 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
     constexpr float k_river_clear = 0.16f;
     constexpr float k_canopy[3]   = { 0.16f, 0.27f, 0.12f };
     solid_builder b{ out };
+    b.kind = 204;
     for_tiles_in(x0, y0, x1, y1, [&](int c, int r) {
         const int cw = ((c % src.gw) + src.gw) % src.gw;
         const std::size_t i = static_cast<std::size_t>(r) * src.gw + cw;
@@ -1622,10 +1725,15 @@ void render(const inputs& in)
     // The drape is composited after this pass, in SDL's queue (drape.frag.hlsl); this pass
     // only needs its placement, so it writes each pixel's drape coordinate.
     const bool has_drape = in.drape_ax != 0.0f && in.drape_ay != 0.0f;
+    // The atmosphere and the contact shade belong to the close, tilted view: none at the
+    // flat map's rungs, whole from the 48 px rung in.
+    const float ck = std::clamp((c.v.draw_r - 16.0f) / 32.0f, 0.0f, 1.0f);
+    const float close = ck * ck * (3.0f - 2.0f * ck);
     struct
     {
         float light[4], sky[4], eye[4], shade[4], org[4], det[4], detr[4], ink[4];
         float bump[4], famk[4], wind[4], anim[4], drape[4], misc[4];
+        float fwd[4], atm[4];
     } fsu = {
         { lx, ly, lz, in.lift_gamma },
         { k_sky[0], k_sky[1], k_sky[2], std::max(4.0f, c.dist) },
@@ -1640,7 +1748,9 @@ void render(const inputs& in)
         { d.wind[0], d.wind[1], d.wind[2], d.wind[3] },
         { d.mountain_mul, d.gust, d.flutter, d.creep },
         { in.drape_ax, in.drape_ay, in.drape_bx, in.drape_by },
-        { has_drape ? 1.0f : 0.0f, d.fine_bump_share, g.s.bump_light, d.tiles ? 1.0f : 0.0f } };
+        { has_drape ? 1.0f : 0.0f, d.fine_bump_share, g.s.bump_light, d.tiles ? 1.0f : 0.0f },
+        { c.fx, c.fy, c.fz, g.s.sky },
+        { g.s.haze * close, d.rolling ? g.s.clouds * close : 0.0f, std::max(0.1f, g.s.height), 0.0f } };
 
     struct { float mvp[16]; float sun[16]; float off[4]; } vsu{};
     std::memcpy(vsu.sun, sun.m, sizeof sun.m);
@@ -1684,49 +1794,35 @@ void render(const inputs& in)
     }
 
     std::memcpy(vsu.mvp, c.mvp.m, sizeof c.mvp.m);
-    SDL_GPUColorTargetInfo cts[2]{};
-    SDL_GPUColorTargetInfo& ct = cts[0];
-    ct.texture = g.colour;
-    ct.clear_color = SDL_FColor{ k_sky[0], k_sky[1], k_sky[2], 1.0f };
-    ct.load_op = SDL_GPU_LOADOP_CLEAR;
-    ct.store_op = SDL_GPU_STOREOP_STORE;
-    cts[1].texture = g.coord;
-    cts[1].clear_color = SDL_FColor{ 0.0f, 0.0f, 0.0f, 0.0f };
-    cts[1].load_op = SDL_GPU_LOADOP_CLEAR;
-    cts[1].store_op = SDL_GPU_STOREOP_STORE;
-    SDL_GPUDepthStencilTargetInfo dt{};
-    dt.texture = g.depth;
-    dt.clear_depth = 1.0f;
-    dt.clear_stencil = 0;
-    dt.load_op = SDL_GPU_LOADOP_CLEAR;
-    dt.store_op = SDL_GPU_STOREOP_DONT_CARE;
-    dt.stencil_load_op = SDL_GPU_LOADOP_CLEAR;
-    dt.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
-    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, cts, 2, &dt);
-    if (pass)
-    {
-        // Samplers: 0 the bake, 1 the shadow map, 2 the tile table, 3 coarse detail, 4 fine
-        // detail, 5 the rolling ground, 6 the map table, 7 the drape. A missing table binds
-        // the shadow map in its place (the shader leaves it unread).
-        SDL_GPUTexture* t_tiles = gpu_of(d.tiles);
-        SDL_GPUTexture* t_coarse = gpu_of(d.coarse);
-        SDL_GPUTexture* t_fine = gpu_of(d.fine);
-        SDL_GPUTexture* t_roll = gpu_of(d.rolling);
-        SDL_GPUTexture* t_map = gpu_of(d.map);
-        SDL_GPUTexture* t_drape = nullptr; // read by the drape shader, not here
-        SDL_GPUTextureSamplerBinding sb[8] = {
-            { nullptr, g.s_clamp }, { g.shadow_map, g.s_near },
-            { t_tiles ? t_tiles : g.shadow_map, g.s_near },
-            { t_coarse ? t_coarse : g.shadow_map, g.s_wrap },
-            { t_fine ? t_fine : g.shadow_map, g.s_wrap },
-            { t_roll ? t_roll : g.shadow_map, g.s_wrap },
-            { t_map ? t_map : g.shadow_map, g.s_near },
-            { t_drape ? t_drape : g.shadow_map, g.s_clamp } };
-        if (!t_coarse || !t_fine || !t_roll) fsu.det[0] = fsu.det[2] = 0.0f;
-        if (!t_map) fsu.detr[2] = 0.0f;
-        if (!t_tiles) { fsu.misc[3] = 0.0f; fsu.det[0] = fsu.det[2] = 0.0f; fsu.detr[2] = 0.0f; }
+    // Samplers: 0 the bake, 1 the shadow map, 2 the tile table, 3 coarse detail, 4 fine
+    // detail, 5 the rolling ground, 6 the map table, 7 unused here (the drape shader reads
+    // the drape). A missing table binds the shadow map in its place (the shader leaves it
+    // unread).
+    SDL_GPUTexture* t_tiles = gpu_of(d.tiles);
+    SDL_GPUTexture* t_coarse = gpu_of(d.coarse);
+    SDL_GPUTexture* t_fine = gpu_of(d.fine);
+    SDL_GPUTexture* t_roll = gpu_of(d.rolling);
+    SDL_GPUTexture* t_map = gpu_of(d.map);
+    SDL_GPUTextureSamplerBinding sb[8] = {
+        { nullptr, g.s_clamp }, { g.shadow_map, g.s_near },
+        { t_tiles ? t_tiles : g.shadow_map, g.s_near },
+        { t_coarse ? t_coarse : g.shadow_map, g.s_wrap },
+        { t_fine ? t_fine : g.shadow_map, g.s_wrap },
+        { t_roll ? t_roll : g.shadow_map, g.s_wrap },
+        { t_map ? t_map : g.shadow_map, g.s_near },
+        { g.shadow_map, g.s_clamp } };
+    if (!t_coarse || !t_fine || !t_roll) fsu.det[0] = fsu.det[2] = 0.0f;
+    if (!t_roll) fsu.atm[1] = 0.0f;
+    if (!t_map) fsu.detr[2] = 0.0f;
+    if (!t_tiles) { fsu.misc[3] = 0.0f; fsu.det[0] = fsu.det[2] = 0.0f; fsu.detr[2] = 0.0f; }
+
+    // The chunks, what stands on them, and the backdrop where no chunk drew: drawn by the
+    // geometry pass and by the colour pass alike, so the two agree pixel for pixel.
+    const auto draw_ground = [&](SDL_GPURenderPass* pass, SDL_GPUGraphicsPipeline* chunk_pipe,
+                                 SDL_GPUGraphicsPipeline* back_pipe, bool textured) {
+        fsu.shade[3] = 0.0f;
         SDL_PushGPUFragmentUniformData(cmd, 0, &fsu, sizeof fsu);
-        SDL_BindGPUGraphicsPipeline(pass, g.pipe_chunk);
+        SDL_BindGPUGraphicsPipeline(pass, chunk_pipe);
         if (g.stencil)
             SDL_SetGPUStencilReference(pass, 1);
         for (const chunk_mesh& m : g.meshes)
@@ -1736,8 +1832,11 @@ void render(const inputs& in)
             SDL_GPUTexture* gt = gpu_of(m.tex);
             if (!gt)
                 continue;
-            sb[0] = { gt, g.s_clamp };
-            SDL_BindGPUFragmentSamplers(pass, 0, sb, 8);
+            if (textured)
+            {
+                sb[0] = { gt, g.s_clamp };
+                SDL_BindGPUFragmentSamplers(pass, 0, sb, 8);
+            }
             vsu.off[0] = m.dx - c.ox; vsu.off[1] = 0.0f; vsu.off[2] = -c.oy; vsu.off[3] = 0.0f;
             SDL_PushGPUVertexUniformData(cmd, 0, &vsu, sizeof vsu);
             const SDL_GPUBufferBinding vb{ m.vbuf, 0 };
@@ -1745,35 +1844,106 @@ void render(const inputs& in)
             const SDL_GPUBufferBinding ib{ g.grid_ibuf, 0 };
             SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
             SDL_DrawGPUIndexedPrimitives(pass, k_grid * k_grid * 6, 1, 0, 0, 0);
-            n_tris += k_grid * k_grid * 2;
             if (m.bbuf && m.n_building_vertices)
             {
                 const SDL_GPUBufferBinding bb{ m.bbuf, 0 };
                 SDL_BindGPUVertexBuffers(pass, 0, &bb, 1);
                 SDL_DrawGPUPrimitives(pass, m.n_building_vertices, 1, 0, 0);
-                n_btris += m.n_building_vertices / 3;
+            }
+            if (textured)
+            {
+                n_tris += k_grid * k_grid * 2;
+                n_btris += m.bbuf ? m.n_building_vertices / 3 : 0;
             }
         }
-        if (g.far_n_index && g.far_tex)
-            if (SDL_GPUTexture* ft = gpu_of(g.far_tex))
+        SDL_GPUTexture* const ft = g.far_n_index && g.far_tex ? gpu_of(g.far_tex) : nullptr;
+        if (!ft)
+            return;
+        SDL_BindGPUGraphicsPipeline(pass, back_pipe);
+        if (g.stencil)
+            SDL_SetGPUStencilReference(pass, 1);
+        if (textured)
+        {
+            sb[0] = { ft, g.s_far };
+            SDL_BindGPUFragmentSamplers(pass, 0, sb, 8);
+            n_tris += g.far_n_index / 3;
+        }
+        fsu.shade[3] = 1.0f; // the backdrop: no cast shadows reach it
+        SDL_PushGPUFragmentUniformData(cmd, 0, &fsu, sizeof fsu);
+        vsu.off[0] = -c.ox; vsu.off[1] = 0.0f; vsu.off[2] = -c.oy; vsu.off[3] = 0.0f;
+        SDL_PushGPUVertexUniformData(cmd, 0, &vsu, sizeof vsu);
+        const SDL_GPUBufferBinding vb{ g.far_vbuf, 0 };
+        SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
+        const SDL_GPUBufferBinding ib{ g.far_ibuf, 0 };
+        SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+        SDL_DrawGPUIndexedPrimitives(pass, g.far_n_index, 1, 0, 0, 0);
+    };
+    SDL_GPUDepthStencilTargetInfo dt{};
+    dt.clear_depth = 1.0f;
+    dt.clear_stencil = 0;
+    dt.load_op = SDL_GPU_LOADOP_CLEAR;
+    dt.store_op = SDL_GPU_STOREOP_DONT_CARE;
+    dt.stencil_load_op = SDL_GPU_LOADOP_CLEAR;
+    dt.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+
+    // The geometry pass, one sample a pixel: the drape coordinates and the distances, which
+    // an average across an edge would spoil.
+    {
+        SDL_GPUColorTargetInfo ct[2]{};
+        ct[0].texture = g.coord;
+        ct[0].load_op = SDL_GPU_LOADOP_CLEAR;
+        ct[0].store_op = SDL_GPU_STOREOP_STORE;
+        ct[1].texture = g.dist;
+        ct[1].clear_color = SDL_FColor{ k_open_sky, 0.0f, 0.0f, 0.0f };
+        ct[1].load_op = SDL_GPU_LOADOP_CLEAR;
+        ct[1].store_op = SDL_GPU_STOREOP_STORE;
+        dt.texture = g.depth1;
+        if (SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, ct, 2, &dt))
+        {
+            draw_ground(pass, g.pipe_pre_chunk, g.pipe_pre_back, false);
+            SDL_EndGPURenderPass(pass);
+        }
+    }
+    // The colour pass, several samples a pixel, resolved into `light`.
+    {
+        SDL_GPUColorTargetInfo ct{};
+        ct.clear_color = SDL_FColor{ k_sky[0] * 0.5f, k_sky[1] * 0.5f, k_sky[2] * 0.5f, 1.0f };
+        ct.load_op = SDL_GPU_LOADOP_CLEAR;
+        ct.texture = g.light_ms ? g.light_ms : g.light;
+        ct.resolve_texture = g.light_ms ? g.light : nullptr;
+        ct.store_op = g.light_ms ? SDL_GPU_STOREOP_RESOLVE : SDL_GPU_STOREOP_STORE;
+        dt.texture = g.depth;
+        if (SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &ct, 1, &dt))
+        {
+            draw_ground(pass, g.pipe_chunk, g.pipe_back, true);
+            SDL_EndGPURenderPass(pass);
+        }
+    }
+    // The contact shade, then the finishing pass into the frame the canvas shows.
+    {
+        const struct { float view[4], ao[4]; } pu = {
+            { c.tan_half * c.aspect, c.tan_half, static_cast<float>(g.target_w), static_cast<float>(g.target_h) },
+            { k_contact_reach, g.s.contact * close, k_open_sky * 0.5f, 0.0f } };
+        const auto full = [&](SDL_GPUTexture* target, SDL_GPUGraphicsPipeline* pipe,
+                              const SDL_GPUTextureSamplerBinding* in_, Uint32 n) {
+            SDL_GPUColorTargetInfo ct{};
+            ct.texture = target;
+            ct.load_op = SDL_GPU_LOADOP_DONT_CARE;
+            ct.store_op = SDL_GPU_STOREOP_STORE;
+            if (SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &ct, 1, nullptr))
             {
-                SDL_BindGPUGraphicsPipeline(pass, g.pipe_back);
-                if (g.stencil)
-                    SDL_SetGPUStencilReference(pass, 1);
-                sb[0] = { ft, g.s_far };
-                SDL_BindGPUFragmentSamplers(pass, 0, sb, 8);
-                fsu.shade[3] = 1.0f; // the backdrop: no cast shadows reach it
-                SDL_PushGPUFragmentUniformData(cmd, 0, &fsu, sizeof fsu);
-                vsu.off[0] = -c.ox; vsu.off[1] = 0.0f; vsu.off[2] = -c.oy; vsu.off[3] = 0.0f;
-                SDL_PushGPUVertexUniformData(cmd, 0, &vsu, sizeof vsu);
-                const SDL_GPUBufferBinding vb{ g.far_vbuf, 0 };
-                SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
-                const SDL_GPUBufferBinding ib{ g.far_ibuf, 0 };
-                SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-                SDL_DrawGPUIndexedPrimitives(pass, g.far_n_index, 1, 0, 0, 0);
-                n_tris += g.far_n_index / 3;
+                SDL_BindGPUGraphicsPipeline(pass, pipe);
+                SDL_BindGPUFragmentSamplers(pass, 0, in_, n);
+                SDL_PushGPUFragmentUniformData(cmd, 0, &pu, sizeof pu);
+                SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+                SDL_EndGPURenderPass(pass);
             }
-        SDL_EndGPURenderPass(pass);
+        };
+        const SDL_GPUTextureSamplerBinding shut_in[1] = { { g.dist, g.s_near } };
+        full(g.shut, g.pipe_ao, shut_in, 1);
+        const SDL_GPUTextureSamplerBinding post_in[3] = {
+            { g.light, g.s_near }, { g.shut, g.s_near }, { g.dist, g.s_near } };
+        full(g.colour, g.pipe_post, post_in, 3);
     }
     SDL_SubmitGPUCommandBuffer(cmd);
     g.n_triangles = n_tris;
@@ -1808,11 +1978,16 @@ void draw_panel()
     ImGui::SliderFloat("Sun height (deg)", &g.s.sun_deg, 3.0f, 85.0f, "%.0f");
     ImGui::SliderFloat("Sun turn (deg)", &g.s.sun_turn, -180.0f, 180.0f, "%.0f");
     ImGui::SliderFloat("Shadow", &g.s.shadow, 0.0f, 0.9f, "%.2f");
+    ImGui::SliderFloat("Sky light", &g.s.sky, 0.0f, 2.0f, "%.2f");
+    ImGui::SliderFloat("Contact shade", &g.s.contact, 0.0f, 1.5f, "%.2f");
+    ImGui::SliderFloat("Haze", &g.s.haze, 0.0f, 0.9f, "%.2f");
+    ImGui::SliderFloat("Cloud shade", &g.s.clouds, 0.0f, 0.6f, "%.2f");
     ImGui::TextDisabled("The bake's own shading keeps its light at 40 deg from the north-west.");
     ImGui::Text("%d meshes (%d pending, %d built this frame)  ·  %zu ground + %zu building triangles",
                 static_cast<int>(g.meshes.size()), g.pending, g.built_this_frame, g.n_triangles, g.n_building_tris);
-    ImGui::Text("mesh work %.1f ms  ·  record + submit %.2f ms (CPU)  ·  stencil %s",
-                g.build_ms, g.submit_ms, g.stencil ? "on" : "off");
+    ImGui::Text("mesh work %.1f ms  ·  record + submit %.2f ms (CPU)  ·  stencil %s  ·  %s a pixel",
+                g.build_ms, g.submit_ms, g.stencil ? "on" : "off",
+                g.samples == SDL_GPU_SAMPLECOUNT_1 ? "1 sample" : "4 samples");
     static settings saved_s = g.s;
     if (std::memcmp(&saved_s, &g.s, sizeof(settings)) != 0)
     {
@@ -1832,12 +2007,14 @@ void shutdown()
         if (g.drape)    SDL_DestroyTexture(g.drape);
         if (g.pipe_chunk) SDL_ReleaseGPUGraphicsPipeline(g.device, g.pipe_chunk);
         if (g.pipe_back)  SDL_ReleaseGPUGraphicsPipeline(g.device, g.pipe_back);
-        if (g.pipe_shadow) SDL_ReleaseGPUGraphicsPipeline(g.device, g.pipe_shadow);
+        for (SDL_GPUGraphicsPipeline* p : { g.pipe_shadow, g.pipe_pre_chunk, g.pipe_pre_back, g.pipe_ao, g.pipe_post })
+            if (p) SDL_ReleaseGPUGraphicsPipeline(g.device, p);
         for (SDL_GPUSampler* s : { g.s_clamp, g.s_near, g.s_wrap, g.s_far })
             if (s) SDL_ReleaseGPUSampler(g.device, s);
         if (g.shadow_map) SDL_ReleaseGPUTexture(g.device, g.shadow_map);
         if (g.colour)   SDL_ReleaseGPUTexture(g.device, g.colour);
-        if (g.depth)    SDL_ReleaseGPUTexture(g.device, g.depth);
+        for (SDL_GPUTexture* t : { g.depth, g.light_ms, g.light, g.depth1, g.dist, g.shut })
+            if (t) SDL_ReleaseGPUTexture(g.device, t);
         if (g.grid_ibuf) SDL_ReleaseGPUBuffer(g.device, g.grid_ibuf);
         if (g.far_vbuf) SDL_ReleaseGPUBuffer(g.device, g.far_vbuf);
         if (g.far_ibuf) SDL_ReleaseGPUBuffer(g.device, g.far_ibuf);

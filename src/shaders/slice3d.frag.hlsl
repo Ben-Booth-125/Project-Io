@@ -4,7 +4,7 @@
 // ground shader's passes, weighted by the drawn radius each pixel actually has, from its
 // screen derivatives); the land lift; distant ground fading toward the sky; and the canvas's
 // ground marks draped over all of it (BL-1668 (draped ground marks)). A building (vertex
-// alpha 1) takes its own colour, lit and shadowed, and no detail.
+// alpha 1) or a tree (0.8) takes its own colour, lit and shadowed, and no detail.
 //
 // The bake already carries its own slope shading from its fixed light, so the mesh's light
 // applies as a ratio against flat ground under that same light. SDL GPU's DXIL conventions:
@@ -27,33 +27,7 @@ SamplerState u_map_sampler    : register(s6, space2);
 Texture2D    u_drape          : register(t7, space2);
 SamplerState u_drape_sampler  : register(s7, space2);
 
-cbuffer slice_fs : register(b0, space3)
-{
-    float4 u_light;  // xyz: toward the sun (world, normalised); w: the lift gamma (1 = off)
-    float4 u_sky;    // rgb: the haze colour; w: where the haze starts (canonical units)
-    float4 u_eye;    // xyz: the camera (camera-relative world); w: the bake's light's height
-    float4 u_shade;  // x: shadow depth (0 off), y: depth bias, z: one shadow texel, w: 1 on the backdrop
-    float4 u_org;    // xy: the canonical point at the world's origin; z: the clock (s); w: 1 / framebuffer scale
-    float4 u_det;    // x: detail strength (0 off), y: coarse period, z: fine strength, w: fine period
-    float4 u_detr;   // x, y: drawn radii (px) the detail fades in over; z, w: the flat map's (z 0 = off)
-    float4 u_ink;    // x: coast ink half-width (px), y: river ink half-width (px), z: tile edge band, w: tile tone swing
-    float4 u_bump;   // each family's coarse bump height: vegetation, forest, arid, rock
-    float4 u_famk;   // each family's detail strength multiplier
-    float4 u_wind;   // each family's share of the wind
-    float4 u_anim;   // x: a mountain tile's bump multiplier, y: a gust's brightening, z: a blade's flutter, w: sand's creep
-    float4 u_dmap;   // the drape's uv = canonical * xy + zw
-    float4 u_misc;   // x: 1 with a drape, y: the fine layer's bump share, z: the detail's relief on the light, w: 1 with the tile table
-};
-
-struct PSIn
-{
-    float4 pos  : SV_Position;
-    float2 uv   : TEXCOORD0;
-    float3 nrm  : TEXCOORD1;
-    float3 wpos : TEXCOORD2;
-    float4 spos : TEXCOORD3;
-    float4 col  : TEXCOORD4;
-};
+#include "slice3d.hlsli"
 
 static const float k_s3 = 1.7320508075688772;
 static const float k_sixth = 1.0471975511965976; // pi / 3
@@ -202,13 +176,43 @@ float3 lift(float3 c, float gamma, float land)
     return c * sc;
 }
 
-struct PSOut
+// The sky over the side away from the sun: cool from above, warm off the ground below.
+float3 sky_light(float3 n)
 {
-    float4 colour : SV_Target0;
-    float4 coord  : SV_Target1; // where this pixel lies in the drape: 16 bits an axis, 0 = none
-};
+    return lerp(float3(0.31, 0.28, 0.24), float3(0.40, 0.43, 0.48), 0.5 + 0.5 * n.y) * u_fwd.w;
+}
 
-PSOut main(PSIn i)
+// A weak light from the camera's side (the south, a little east), so the faces a player sees
+// part from each other where the sun reaches none of them.
+static const float3 k_fill = float3(0.3511, 0.4214, 0.8361);
+
+// 0 clear .. 1 under a cloud: two sheets of the rolling texture drifting downwind.
+float cloud_at(float2 p)
+{
+    const float2 q = p - k_wind_dir * u_org.z * 0.25;
+    const float a = u_rolling.SampleLevel(u_rolling_sampler, q / 46.0, 0).r;
+    const float b = u_rolling.SampleLevel(u_rolling_sampler, q.yx / 29.0 + 0.37, 0).r;
+    return smoothstep(0.52, 0.74, 0.6 * a + 0.4 * b);
+}
+
+// The bake, averaged along the longer side of the pixel's footprint: the tilted view squeezes
+// far ground in one direction, where one sample a pixel breaks roads into steps.
+float3 bake_at(float2 uv)
+{
+    uint w, h;
+    u_bake.GetDimensions(w, h);
+    const float2 dx = ddx(uv), dy = ddy(uv);
+    const float lx = length(dx * float2(w, h)), ly = length(dy * float2(w, h));
+    const float2 major = lx > ly ? dx : dy;
+    if (max(lx, ly) < 1.1)
+        return u_bake.Sample(u_bake_sampler, uv).rgb;
+    float3 sum = 0.0;
+    [unroll] for (int k = 0; k < 4; ++k)
+        sum += u_bake.SampleLevel(u_bake_sampler, uv + major * ((k + 0.5) / 4.0 - 0.5), 0).rgb;
+    return sum * 0.25;
+}
+
+float4 main(PSIn i) : SV_Target0
 {
     const float2 p = i.wpos.xz + u_org.xy; // canonical (x east, y south)
     const float2 fwp = max(fwidth(p), float2(1e-6, 1e-6)); // canonical units per framebuffer px
@@ -216,20 +220,30 @@ PSOut main(PSIn i)
     float3 n = normalize(i.nrm);
     const float3 L = u_light.xyz;
     float3 c;
-    float ground_ratio = 1.0;
+    const float cloud = u_atm.y > 0.0 ? cloud_at(p) : 0.0;
     if (i.col.a > 0.5)
     {
         // A building: its own colour, lit directly.
         c = i.col.rgb;
+        // A shadow takes the sun and leaves the sky and the fill.
         const float ndl = dot(n, L);
-        c *= max(ndl, 0.0) * 0.70 + 0.38;
+        float sun = 1.0;
         if (u_shade.x > 0.0 && u_shade.w < 0.5)
-            c *= 1.0 - u_shade.x * shadow_at(i.spos, ndl);
+            sun -= saturate(2.0 * u_shade.x) * shadow_at(i.spos, ndl);
+        sun *= 1.0 - u_atm.y * cloud;
+        c *= max(ndl, 0.0) * float3(0.76, 0.68, 0.56) * sun + sky_light(n)
+           + max(dot(n, k_fill), 0.0) * 0.22 * u_fwd.w;
+        // A tree is the land's own cover, so it takes the land's lift: unlifted it read near
+        // black on the lifted canopy. A building does not: its roof must stay darker than the
+        // town's pale ground, or the town reads as a blank disc from the middle zoom out.
+        if (i.col.a > 0.95)
+            c *= 1.0 - 0.14 * saturate(n.y);
+        else if (u_light.w < 1.0)
+            c = lift(c, u_light.w, 1.0);
     }
     else
     {
-        float4 tex = u_bake.Sample(u_bake_sampler, i.uv);
-        c = tex.rgb;
+        c = bake_at(i.uv);
         float land_w = 1.0;
         float3 bn = n;
         if (u_misc.w > 0.5)
@@ -381,32 +395,23 @@ PSOut main(PSIn i)
                 }
             }
         }
-        // The mesh's light, against flat ground under the bake's own light.
-        const float ndl  = dot(bn, L);
-        const float lit_ = max(ndl, 0.0) * 0.85 + 0.15;
-        const float flat_ = max(u_eye.w, 0.0) * 0.85 + 0.15;
-        ground_ratio = clamp(lit_ / flat_, 0.25, 2.0);
-        c *= ground_ratio;
+        // The mesh's light, against flat ground under the bake's own light. The sky's share on both sides, so flat ground stays as baked and a slope away from
+        // the sun falls to the sky's cool light, not to black.
+        const float3 lit_ = max(dot(bn, L), 0.0) * 0.90 + 0.90 * sky_light(bn);
+        const float3 flat_ = max(u_eye.w, 0.0) * 0.90 + 0.90 * sky_light(float3(0, 1, 0));
+        c *= clamp(lit_ / flat_, 0.25, 2.0);
+        float shade = u_atm.y * 0.6 * cloud; // cast shadow or cloud, whichever is darker
         if (u_shade.x > 0.0 && u_shade.w < 0.5)
-            c *= 1.0 - u_shade.x * shadow_at(i.spos, dot(n, L));
+            shade = max(shade, u_shade.x * shadow_at(i.spos, dot(n, L)));
+        c *= (1.0 - shade) * lerp(float3(1, 1, 1), float3(0.84, 0.98, 1.22), shade);
         if (u_light.w < 1.0)
             c = lift(c, u_light.w, u_misc.w > 0.5 ? land_w : 1.0);
     }
+    // Haze, from the camera's own distance out, thicker over low ground.
     const float dist = length(i.wpos - u_eye.xyz);
-    c = lerp(c, u_sky.rgb, 0.5 * saturate((dist - u_sky.w) / (3.0 * u_sky.w)));
-    // The canvas's ground marks are laid over this frame by the drape shader, in SDL's own
-    // queue (drape.frag.hlsl); this pass says where each pixel's ground lies in the drape.
-    PSOut o;
-    o.colour = float4(saturate(c), 1.0);
-    o.coord  = float4(0, 0, 0, 0);
-    if (u_misc.x > 0.5)
-    {
-        const float2 duv = p * u_dmap.xy + u_dmap.zw;
-        if (all(duv >= 0.0) && all(duv <= 1.0))
-        {
-            const uint2 q = (uint2)round(duv * 65534.0) + 1u;
-            o.coord = float4(q.x >> 8, q.x & 255u, q.y >> 8, q.y & 255u) / 255.0;
-        }
-    }
-    return o;
+    const float far_ = smoothstep(0.0, 1.0, (dist - u_sky.w) / u_sky.w);
+    const float low_ = 1.0 - 0.45 * saturate(i.wpos.y / max(u_atm.z, 1e-3));
+    c = lerp(c, u_sky.rgb, u_atm.x * far_ * low_);
+    // Half its value, so a highlight past white reaches the finishing pass.
+    return float4(saturate(c * 0.5), 1.0);
 }

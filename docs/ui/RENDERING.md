@@ -1086,12 +1086,34 @@ ground is retired, with no flat fallback.
   and installations, stand only where buildings do (the close rungs), and are lit and
   shadowed with everything else. The painted canopy stays as the forest floor, and the
   trees' own shadows darken it. Clicks still pick the terrain: a tree never hides its tile.
+- **Sky light and contact shade** (Ben, 2026-12-20: "Build light and edges"). The camera looks
+  north and the sun stands north-west, so most faces a player sees are in shade. The sun stays
+  there, because the bake's painted shading does; the shaded side is lit instead:
+  - **The sky lights what the sun does not:** cool from above, warm off the ground below, so a
+    slope facing away falls to a cool dim, not to black. Flat ground keeps the bake's own
+    brightness. Buildings and trees also take a weak fill from the camera's side, so a south
+    wall, an east wall and a roof each read as their own face.
+  - **A cast shadow takes the sun and leaves the sky,** so shadows are cool, not grey.
+  - **Contact shade** darkens ground and walls where they close in on each other, within about a
+    sixth of a hex radius.
+  - **Trees take the land lift** (§ Art direction and palette), being the land's own cover.
+    **Buildings do not:** a roof stays darker than its town's pale ground, so the town still
+    reads as buildings at the middle rungs.
+- **Smooth edges and soft highlights** (Ben, 2026-12-20). Solids, ridges and roads draw at four
+  samples a pixel, one where the device cannot. The bake is averaged along the tilted view's
+  squeezed direction, so a distant road stays a line. Highlights on snow and lit rock roll off
+  towards white instead of clipping.
+- **Haze and cloud shade belong to the close view** (Ben, 2026-12-20). Ground beyond the camera's
+  own distance fades toward a cool haze, thicker over low ground than over peaks; faint cloud
+  shadows drift downwind on § Ambient animation's clock. Both, and the contact shade, are absent
+  at the 12 px rung and wider and whole from the 48 px rung in, so the far map keeps its colours.
 - **Nothing in world/\* reads any of it.** The ground is presentation.
 
 The default calibration (proposed by Claude at Ben's request, 2026-11-16): tilt rising from
 straight down at the 12 px rung to 50° from straight down at the 96 px rung; a 35° field of
 view; tile height ×4 canonical units; bumps at twice the detail layer's; the sun at the bake's
-40° from the north-west; a full shadow darkening by half. Calibration, tuned by eye.
+40° from the north-west; a full shadow darkening by half; the farthest ground at most 45% haze;
+a cloud taking 18% of the sun. Calibration, tuned by eye.
 ---
 
 ## The space rungs in 3D (Ben, 2026-12-03)
