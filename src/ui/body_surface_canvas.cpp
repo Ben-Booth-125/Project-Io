@@ -4878,7 +4878,8 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     // (0 unclaimed, 127 no tile, 1-126 a nation). A table that cannot be made falls
     // back to the vector rule for good.
     // BL-1660 (shader water): which visible tiles are water, for the glint shader.
-    water_gpu = ground_on && raster_ok && !water_table_failed && !state.fixed_frame_clock
+    // The 3D ground moves its own water (slice3d.frag.hlsl).
+    water_gpu = ground_on && !g3d && raster_ok && !water_table_failed && !state.fixed_frame_clock
              && gfx::available(gfx::effect::water_glint) && gw > 0 && gh > 0;
     if (water_gpu)
     {
@@ -4909,24 +4910,27 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // backdrop as well as the chunks; hidden ground stays flat at zero.
         static std::vector<std::uint32_t> slice_tiles;
         slice_tiles.assign(static_cast<std::size_t>(gw) * static_cast<std::size_t>(gh), 0u);
+        int sea_h = 0; // the body's one sea level: its highest sea floor, surveyed or not
         for (int r = 0; r < gh; ++r)
             for (int c = 0; c < gw; ++c)
             {
                 const std::size_t ci = static_cast<std::size_t>(r) * gw + c;
-                if (raster[ci] == null_entity || !survey_tile_visible(body_survey, gw, gh, c, r))
-                    continue;
-                const tile_component* t = tile_rc(c, r);
+                const tile_component* t = raster[ci] == null_entity ? nullptr : tile_rc(c, r);
                 if (!t)
                     continue;
                 const int ha = static_cast<int>(std::lround(std::clamp(t->height, 0.0f, 1.0f) * 255.0f));
+                if (t->substrate == terrain_substrate::ocean || t->substrate == terrain_substrate::coast)
+                    sea_h = std::max(sea_h, ha);
+                if (!survey_tile_visible(body_survey, gw, gh, c, r))
+                    continue;
                 if (t->substrate == terrain_substrate::ocean || t->substrate == terrain_substrate::coast
                     || t->substrate == terrain_substrate::lake)
-                    slice_tiles[ci] = IM_COL32(0, 0, 0, ha);
+                    slice_tiles[ci] = IM_COL32(0, 255, t->substrate == terrain_substrate::lake ? 255 : 0, ha);
                 else
                     slice_tiles[ci] = IM_COL32(255, detail_family(*t),
                                                t->landform == terrain_landform::mountain ? 255 : 0, ha);
             }
-        gfx::slice::set_tiles(slice_tiles.data(), gw, gh);
+        gfx::slice::set_tiles(slice_tiles.data(), gw, gh, sea_h / 255.0f);
         // The far map's table (BL-1661), while the map shows.
         if (map_w > 0.0f)
         {

@@ -222,6 +222,118 @@ float band(float x, float w, float a, float b)
     return saturate((s.y - s.x) / max(w, 1e-4));
 }
 
+float roll_tex(float2 q) { return u_rolling.SampleLevel(u_rolling_sampler, q, 0).r; }
+
+float froth(float2 q) { return 0.5 * roll_tex(q / 1.1) + 0.5 * roll_tex(q.yx / 0.43 + 0.2); }
+
+// The slope of a river's broken surface at canonical point q, carried along by @p drift.
+float2 stream_at(float2 q, float2 drift)
+{
+    const float e = 0.006;
+    const float2 a = (q + drift) / 0.9;
+    const float a0 = roll_tex(a);
+    return float2(roll_tex(a + float2(e, 0)) - a0, roll_tex(a + float2(0, e)) - a0) / e * 0.075;
+}
+
+// The slope of the sea's surface at canonical point q: six trains of waves running about
+// downwind, bent and gathered into patches by the rolling texture so no repeat shows. A
+// train fades out as its length nears the pixel's.
+static const float k_wave_len[6]  = { 0.74, 0.47, 0.31, 0.205, 0.137, 0.092 };
+static const float k_wave_turn[6] = { 0.15, -0.55, 0.70, -0.20, 1.10, -0.95 };
+static const float k_wave_rise[6] = { 0.050, 0.055, 0.060, 0.062, 0.055, 0.045 };
+float2 sea_at(float2 q, float t, float r_px)
+{
+    const float bend = roll_tex(q / 7.3) * 9.0, gather = roll_tex(q / 3.9 - k_wind_dir * t * 0.004);
+    float2 s = 0.0;
+    [unroll] for (int k = 0; k < 6; ++k)
+    {
+        const float sn = sin(k_wave_turn[k]), cs = cos(k_wave_turn[k]), len = k_wave_len[k];
+        const float2 d = float2(k_wind_dir.x * cs - k_wind_dir.y * sn, k_wind_dir.x * sn + k_wind_dir.y * cs);
+        const float ph = 6.2831853 * (dot(q, d) - t * 0.11 * sqrt(len)) / len + bend * (1.0 + 0.35 * k);
+        s += d * cos(ph) * k_wave_rise[k] * saturate(r_px * len / 4.0 - 1.0)
+           * (0.35 + 1.1 * smoothstep(0.35, 0.65, gather));
+    }
+    return s;
+}
+
+// Water at canonical p (RENDERING.md § The 3D ground, "Water lies level"): the bake's colour
+// paling into the shallows, ripples holding the sky and the sun, surf along the shore; a
+// river's ripples run down its slope and break where it is steep. @p off the distance from
+// the coast out to sea, @p n the surface's normal.
+float3 water_at(float3 c, float2 p, float3 wpos, float3 n, float off, float r_px, float sun)
+{
+    const float3 V = normalize(u_eye.xyz - wpos);
+    const float river = off < -0.08 ? 1.0 : 0.0, t = u_org.z; // water inside the coast
+    off = max(off, 0.0);
+    const float fall = length(n.xz);
+    float2 s;
+    if (river > 0.5)
+    {
+        // Two phases of one flow, each fading out before it has stretched.
+        const float2 dir = n.xz / max(fall, 0.02) * saturate(fall * 12.0) * -0.5;
+        const float k0 = frac(t * 0.4), k1 = frac(t * 0.4 + 0.5);
+        s = lerp(stream_at(p, dir * k0), stream_at(p + 1.7, dir * k1), abs(k0 * 2.0 - 1.0));
+    }
+    else
+        s = sea_at(p, t, r_px);
+    // A river's surface lies flatter than the ground it runs down; the sea's is level, and
+    // where the mesh has begun to climb a cliff no surf climbs with it.
+    const float level = river > 0.5 ? 1.0 : saturate((n.y - 0.75) * 5.0);
+    n = normalize(lerp(n, float3(0, 1, 0), river > 0.5 ? 0.75 : 1.0));
+    const float3 wn = normalize(n + float3(-s.x, 0.0, -s.y) * u_water.x);
+    // The shallows, over a bed seen through them.
+    const float shoal = river > 0.5 ? 0.0 : pow(saturate(1.0 - off / 0.85), 2.0);
+    c = lerp(c, c * float3(1.15, 1.42, 1.34) + float3(0.004, 0.018, 0.016), shoal * saturate(u_water.x));
+    // The sky in the ripples, and the sun on them.
+    const float ndv = saturate(dot(wn, V));
+    const float fres = 0.03 + 0.97 * pow(1.0 - ndv, 5.0);
+    const float3 R = reflect(-V, wn);
+    const float3 sky = lerp(float3(0.46, 0.53, 0.58), float3(0.20, 0.29, 0.38), saturate(R.y));
+    c = lerp(c, sky * u_fwd.w, saturate(fres * 1.6) * saturate(u_water.x));
+    c *= 1.0 + clamp(dot(wn - n, u_light.xyz) * 1.3, -0.22, 0.45);
+    const float spec = pow(saturate(dot(wn, normalize(u_light.xyz + V))), 90.0);
+    c += float3(1.0, 0.92, 0.78) * spec * 0.22 * sun * saturate(u_water.x);
+    // Surf: a ragged line on the shore, and swells that roll in and break along it.
+    const float grain = roll_tex(p / 0.50 + float2(t * 0.012, 0.0)), patchy = roll_tex(p / 4.3 + t * 0.004);
+    float foam = 0.0;
+    if (river < 0.5)
+    {
+        const float edge = saturate(1.0 - off / (0.035 + 0.05 * patchy));
+        const float roll = frac(off * 5.5 + t * 0.10 + patchy * 1.6);
+        const float crest = smoothstep(0.78, 0.97, roll) * smoothstep(1.0, 0.98, roll) * saturate(1.0 - off / 0.42) * smoothstep(0.40, 0.62, patchy);
+        foam = edge * smoothstep(0.30, 0.62, grain + 0.45 * edge) + crest * smoothstep(0.38, 0.60, grain) * 0.7;
+    }
+    else
+    {
+        const float2 down = n.xz / max(fall, 0.02) * -0.35;
+        const float k0 = frac(t * 0.5), k1 = frac(t * 0.5 + 0.5);
+        const float white = lerp(froth(p + down * k0), froth(p + 2.3 + down * k1), abs(k0 * 2.0 - 1.0));
+        foam = smoothstep(0.22, 0.65, fall) * (0.15 + 0.85 * smoothstep(0.46, 0.60, white));
+    }
+    return lerp(c, float3(0.66, 0.70, 0.69), saturate(foam * level * u_water.y) * 0.75);
+}
+
+// Bare rock on a face too steep for soil, textured across the face rather than down through
+// it: the rock family's grain on the two upright planes, in beds that follow the height.
+float3 rock_at(float3 base, float3 wp, float3 n)
+{
+    float2 w = pow(abs(n.xz), 2.0);
+    w /= max(w.x + w.y, 1e-4);
+    const float2 h = float2(wp.y, wp.y) * 1.35;
+    const float gx = u_detail.SampleLevel(u_detail_sampler, float2(wp.z, h.x) / u_det.y, 0).a;
+    const float gz = u_detail.SampleLevel(u_detail_sampler, float2(wp.x, h.y) / u_det.y, 0).a;
+    const float f = u_fine.SampleLevel(u_fine_sampler, float2(wp.z, h.x) / u_det.w, 0).a * w.x
+                  + u_fine.SampleLevel(u_fine_sampler, float2(wp.x, h.y) / u_det.w, 0).a * w.y;
+    const float g = gx * w.x + gz * w.y;
+    const float lean = roll_tex(wp.xz / 9.0);
+    // Beds: a ledge's lit lip over the dark of the one it overhangs.
+    const float q = (wp.y + 0.5 * lean + 0.06 * (g - 0.5)) * 7.0;
+    const float bed = frac(q) * frac(q) * (0.55 + 0.45 * sin(floor(q) * 2.4));
+    const float y = dot(base, float3(0.2126, 0.7152, 0.0722));
+    const float3 tint = lerp(float3(0.305, 0.280, 0.245), base * 0.28 / max(y, 0.05), 0.30);
+    return tint * (0.95 + 1.5 * (g - 0.5) + 0.9 * (f - 0.5) + 0.55 * (bed - 0.3));
+}
+
 float4 main(PSIn i) : SV_Target0
 {
     const float2 p = i.wpos.xz + u_org.xy; // canonical (x east, y south)
@@ -262,7 +374,7 @@ float4 main(PSIn i) : SV_Target0
     else
     {
         c = bake_at(i.uv);
-        float land_w = 1.0;
+        float land_w = 1.0, wet = 0.0;
         float3 bn = n;
         if (u_misc.w > 0.5)
         {
@@ -297,6 +409,17 @@ float4 main(PSIn i) : SV_Target0
             // follows coast)): the lifted shore is the painted one, and a river's water
             // keeps its colour, as the baked lift's land weight has it.
             land_w = painted;
+            // Water the shader may move: a river's is marked as paint, as a road is, but is not
+            // land; a sea lane's wake or a bridge over the sea stays as baked.
+            wet = (marked && own.x < 0.5) || own.x + own.y < 0.5 ? 0.0 : 1.0 - painted;
+            // Soil does not hold on a steep face: bare rock, where the texture seen from
+            // above would only smear down it.
+            const float soil = own.x > 0.5 && (own.z > 0.5 || own.y > 2.5) ? 1.0 : 1.7; // rock shows sooner in a range
+            const float bare = marked ? 0.0 : smoothstep(0.045 * soil, 0.135 * soil, 1.0 - n.y) * u_water.z
+                             * (abs(i.col.r - 0.5) < 0.09 ? 1.0 : painted); // a cliff's foot, whatever is painted there
+            wet *= 1.0 - bare;
+            if (bare > 0.0)
+                c = lerp(c, rock_at(c, float3(p.x, i.wpos.y, p.y), n), bare);
             int2 d_cell = cell, d_nb_cell = nb_cell;
             float4 d_own = own, d_nb = nb;
             float dt = t;
@@ -320,7 +443,7 @@ float4 main(PSIn i) : SV_Target0
                 d_nb = own; d_nb_cell = cell;
             }
             const float wown = marked ? 0.0 : d_own.x, wnb = marked ? 0.0 : d_nb.x;
-            const float dw = lerp(wown, wnb, dt) * painted;
+            const float dw = lerp(wown, wnb, dt) * painted * (1.0 - 0.75 * bare);
             // The detail's weight at this pixel's drawn radius (a glide or a tilt brings it in
             // smoothly), and each layer's share by its texels per pixel - full to 1.5, gone by 3.
             const float kr = saturate((r_px - u_detr.x) / max(u_detr.y - u_detr.x, 1e-3));
@@ -365,7 +488,7 @@ float4 main(PSIn i) : SV_Target0
                                wnb * family_pick(u_wind, d_nb.y) * (u_anim.y + u_anim.z * tip1 * fl), dt)
                         * gust * (strength / max(u_det.x, 1e-4));
                 }
-                dv *= painted;
+                dv *= painted * (1.0 - bare);
                 c = saturate(c * (1.0 + 2.0 * dv));
                 // The detail's relief on the mesh's light: the bumps' slope, one coarse texel apart.
                 if (u_misc.z > 0.0)
@@ -410,6 +533,7 @@ float4 main(PSIn i) : SV_Target0
                     }
                     c = lerp(c, col, map_w);
                     land_w *= 1.0 - map_w;
+                    wet *= 1.0 - map_w;
                 }
             }
         }
@@ -424,6 +548,9 @@ float4 main(PSIn i) : SV_Target0
         c *= (1.0 - shade) * lerp(float3(1, 1, 1), float3(0.84, 0.98, 1.22), shade);
         if (u_light.w < 1.0)
             c = lift(c, u_light.w, u_misc.w > 0.5 ? land_w : 1.0);
+        if (wet > 0.0 && u_water.x + u_water.y > 0.0)
+            c = lerp(c, water_at(c, p, i.wpos, n, (0.501961 - i.col.r) * 2.007874, r_px,
+                                    1.0 - saturate(1.6 * shade)), wet);
     }
     // Haze, from the camera's own distance out, thicker over low ground.
     const float dist = length(i.wpos - u_eye.xyz);

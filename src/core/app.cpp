@@ -298,6 +298,8 @@ app::app()
     // before either path forks, so --verify bakes exactly the ground the player sees.
     m_ground.params.flat_master = true;
     m_ground.params.standing    = false;
+    m_ground.params.glint_strength = 0.0f;  // the 3D pass lights its water, and moves it ...
+    m_ground.params.rapids_strength = 0.0f; // ... and breaks it white where it falls
     m_ground.set_lift_at_draw(true);
 
     // Record the display environment on startup so the runtime resolution is on the

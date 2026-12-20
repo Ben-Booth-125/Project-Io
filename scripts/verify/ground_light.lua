@@ -10,6 +10,12 @@
 -- hidden under crowns, its edge ragged; no tree on water, a road or a farm's fields; borders
 -- unbroken across a wood; a town's outline its own blocks, not a disc; window rows on walls.
 --
+-- And ("Water lies level", "Water moves in its own light", "Steep ground is bare rock"): the
+-- sea one flat sheet, shelving from pale at the shore with no hex steps in it; land rising out
+-- of it along the painted shore, sheer where it is rock; surf on the shore and none up a
+-- cliff; a sea lane, a bridge and a border still plain on the water; rock, not streaks, on a
+-- steep face.
+--
 -- Run: ProjectIo --verify scripts/verify/ground_light.lua
 
 local kMinZoom = 1.06875 -- body_surface_canvas.cpp kMinZoom
@@ -24,6 +30,8 @@ local aims = {
     { "mountain", 232, 85 },
     { "shore",    10, 25 },
     { "forest",   38, 29 },
+    { "cliff",    202, 94 },
+    { "strait",   251, 57 },
 }
 for _, a in ipairs(aims) do
     for k = 3, 4 do

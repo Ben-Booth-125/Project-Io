@@ -19,6 +19,7 @@ cbuffer slice_fs : register(b0, space3)
     float4 u_misc;   // x: 1 with a drape, y: the fine layer's bump share, z: the detail's relief on the light, w: 1 with the tile table
     float4 u_fwd;    // xyz: the camera's forward; w: the sky light's strength
     float4 u_atm;    // x: the haze's most, y: a cloud's shade, z: one unit of height in world units
+    float4 u_water;  // x: the ripples, y: the surf, z: bare rock on steep ground (0 off, each)
 };
 
 struct PSIn

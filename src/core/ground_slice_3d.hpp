@@ -43,8 +43,9 @@ struct view
 };
 
 /// The ground's tile table: one texel per tile (IM_COL32: r 255 on land, g the detail
-/// family, b 255 on a mountain, a height x 255); zero off the survey. Copied.
-void set_tiles(const std::uint32_t* tiles, int gw, int gh);
+/// family, b 255 on a mountain, a height x 255; on water r 0, g 255, b 255 on a lake); zero
+/// off the survey. @p sea is the body's sea level, 0..1. Copied.
+void set_tiles(const std::uint32_t* tiles, int gw, int gh, float sea);
 
 /// Sets this frame's camera. False when the 3D ground cannot run (not the GPU renderer, no
 /// shaders): the canvas then draws as it did before the 3D ground.

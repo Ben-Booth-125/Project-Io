@@ -1024,6 +1024,29 @@ inline bool stand_of(const bake_source& src, const bake_params& p, std::size_t i
     st.g_y = g_rad * std::sin(g_ang) * 0.9;
     return true;
 }
+
+/// Whether the flat bake paints ground point (@p x, @p y) as a water tile's.
+bool painted_water(const bake_source& src, double x, double y)
+{
+    double wx, wy;
+    coast_warp(src.gw, x, y, wx, wy);
+    const int r0 = ifloor(wy / 1.5);
+    double best = 1e30;
+    bool water = false;
+    for (int r = std::max(0, r0); r <= std::min(src.gh - 1, r0 + 1); ++r)
+    {
+        const double odd = (r & 1) ? 0.5 : 0.0;
+        const int c = static_cast<int>(std::lround(wx / kSqrt3 - odd));
+        const double d2 = sq(wx - kSqrt3 * (c + odd)) + sq(wy - 1.5 * r);
+        if (d2 >= best)
+            continue;
+        best = d2;
+        water = src.cls[static_cast<std::size_t>(r) * src.gw + ((c % src.gw) + src.gw) % src.gw]
+             == static_cast<std::uint8_t>(bake_source::tile_class::water);
+    }
+    return water;
+}
+
 void stamp_trees(const bake_source& src, const geometry& g, const bake_params& p,
                  int px0, int py0, int pw, int ph, std::uint32_t* out,
                  const std::uint8_t* tag, tree_set which = tree_set::all)
@@ -1193,6 +1216,8 @@ void stamp_trees(const bake_source& src, const geometry& g, const bake_params& p
                 const double tx  = hx + ox_;
                 const double ty  = hy + oy_;
                 const float  cr  = st.cr;
+                if (!p.standing && src.coastal[i] && painted_water(src, tx, ty))
+                    continue; // the coast wandered in past it
                 // BL-1253: no tree stands on a road or its verges, nor inside a
                 // roaded cluster that stepped off the tile centre.
                 if (route_clearance(src, tx, ty) < cr + 0.02)
@@ -2250,6 +2275,10 @@ void bake_window(const bake_source& src, const geometry& g, const bake_params& p
                 f.owner = owner;
                 f.lift  = static_cast<float>(hlift);
             }
+            // The 3D ground's sea shades from shelf to deep across tiles, not tile by tile.
+            if (!p.standing && owner_cls == static_cast<std::uint8_t>(bake_source::tile_class::water))
+                for (int k = 0; k < ncand; ++k)
+                    cands[k].w = sq(Rg2 - cands[k].d2);
             double wsum = 0.0, cr = 0.0, cg = 0.0, cb = 0.0;
             double hsum = 0.0, gx = 0.0, gy = 0.0, rb = 0.0, jt = 0.0, rl = 0.0, rsb = 0.0;
 
@@ -3967,6 +3996,10 @@ void bake_cast_shadows(const bake_source& src, const geometry& g, const bake_par
             const std::size_t idx = static_cast<std::size_t>(py) * pw + px;
             if (!tag[idx] || fpx[idx].owner < 0)
                 continue;
+            // The 3D ground's sea lies level under a real sun: no floor throws shade on it.
+            if (!p.standing && src.cls[static_cast<std::size_t>(fpx[idx].owner)]
+                                   == static_cast<std::uint8_t>(bake_source::tile_class::water))
+                continue;
             const double fx = ((px0 + px + 0.5) / g.s) / cx;
             const double fy = (y0_ + fpx[idx].lift) / cy;
             const int i = ifloor(fx), j = ifloor(fy);
@@ -4116,6 +4149,9 @@ void bake_region_at(const bake_source& src, const geometry& g, const bake_params
                 // A river's water (wet over ground that was not a water tile's) marks too.
                 const bool river = awet[i] >= 128u && acov[i] != 100;
                 mark_out[static_cast<std::size_t>(y) * pw + x] = abuf[i] != pre[i] || river ? 1u : 0u;
+                // The 3D ground moves a river's water: a bridge over it is not water.
+                if (river && !p.standing && abuf[i] != pre[i])
+                    awet[i] = 0u;
             }
 
     // BL-1256: cast shadows from the low NW sun, over everything the ground
@@ -4256,6 +4292,21 @@ void apply_land_lift(std::uint32_t* px, const std::uint8_t* land, std::size_t n,
 }
 
 } // namespace
+
+void coast_warp(int gw, double x, double y, double& wx, double& wy)
+{
+    // bake_window's own domain warp, at the default dials and the flat bake's y_min.
+    static const bake_params p;
+    const double period = gw * kSqrt3;
+    const int n1 = std::max(1, static_cast<int>(std::lround(period / p.warp_cell)));
+    const int n2 = std::max(1, static_cast<int>(std::lround(period / (p.warp_cell * 0.29))));
+    const double uy = y + 1.0;
+    float nfx, nfy, nwx, nwy;
+    value_noise2(x, uy, period / n2, n2, 0xA21Cu, 0xB32Du, nfx, nfy);
+    value_noise2(x, uy, period / n1, n1, 0xA11Cu, 0xB22Du, nwx, nwy);
+    wx = x + ((nwx - 0.5) * 2.0 + (nfx - 0.5) * 2.0 * 0.45) * p.warp_amp;
+    wy = y + ((nwy - 0.5) * 2.0 + (nfy - 0.5) * 2.0 * 0.45) * p.warp_amp;
+}
 
 void apply_structure_mark(std::uint32_t* px, const std::uint8_t* mark, std::size_t n)
 {

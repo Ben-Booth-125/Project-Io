@@ -653,8 +653,9 @@ Motion is **an overlay, not baked**: the ground bake is static, and animated
 passes draw over the baked chunks.
 
 **Water moves by shader (BL-1660, shader water).** Where the renderer runs Io's fragment
-shaders ([TECH_FOUNDATIONS.md](../tech/TECH_FOUNDATIONS.md) § Framework), open water carries a
-**glint**: two crossing height fields, three and five waves a hex, scrolling slowly and lit by
+shaders ([TECH_FOUNDATIONS.md](../tech/TECH_FOUNDATIONS.md) § Framework), the planetary ground's
+water moves as § The 3D ground says ("Water moves in its own light"). Ground drawn flat, outside
+the 3D ground, carries a **glint** on open water instead: two crossing height fields, three and five waves a hex, scrolling slowly and lit by
 the bake's low NW sun, add a small specular highlight over the baked water — the bake stays the
 water's colour, the shader only adds light. It reads one table, which tiles are visible water,
 and fades to nothing within half a hex of any side facing a non-water tile, so the painted
@@ -1104,6 +1105,27 @@ ground is retired, with no flat fallback.
     stands past the last block. No band's silhouette changes (§ Installations, the band table).
   - **Walls carry window rows,** one to a storey, which fade to an even tone with distance.
   - **Trees stand among the lots,** as many as the country round the town grows: none in a desert.
+- **Water lies level, and land stands over it** (Ben, 2026-12-20: "build the water and cliffs
+  pass").
+  - **The sea is one flat sheet,** at the body's highest sea floor, so no land lies under it. A
+    lake is a flat sheet at its lowest tile. Ground the player has not surveyed lies at the sea's
+    level. A river keeps the slope of the land it runs down.
+  - **Land rises along the painted shore,** not the hex side: the mesh reads the same coast the
+    bake paints. A narrow flat strand comes first, then the shore.
+  - **The ground sets the shore.** Rock and mountain keep their height to the brink and drop in a
+    cliff; soil and sand fall away in a wide, low slope.
+- **Water moves in its own light** (Ben, 2026-12-20, the same pass). The 3D bake paints water
+  plain, shading from shelf to deep across tiles; the rest is added at draw, on § Ambient
+  animation's clock:
+  - **Waves run before the wind** in several lengths, gathered in patches, each length fading out
+    before it would shimmer. They hold the sky and a little of the sun.
+  - **Shallows pale toward the shore, and surf breaks on it:** a ragged line at the water's edge
+    and swells rolling in behind it.
+  - **A river's ripples run downhill,** and it breaks white where it falls steeply.
+  - **Marks on the water stay as baked:** a sea lane's wake, a bridge.
+- **Steep ground is bare rock** (Ben, 2026-12-20, the same pass). Soil does not hold on a steep
+  face, so it shows rock in level beds, textured across the face and not smeared down it. Rock
+  shows on gentler slopes in mountains and rocky ground than on grass or sand.
 - **Sky light and contact shade** (Ben, 2026-12-20: "Build light and edges"). The camera looks
   north and the sun stands north-west, so most faces a player sees are in shade. The sun stays
   there, because the bake's painted shading does; the shaded side is lit instead:

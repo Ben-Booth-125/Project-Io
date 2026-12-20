@@ -77,6 +77,12 @@ inline double nominal_s(const geometry& g) { return g.s / g.ss; }
 /// peaks and standing trees.
 geometry make_geometry(int gw, int gh, double target_px_per_r, double tilt_sy = 1.0);
 
+/// Where the flat bake of a @p gw-wide body resolves ground point (@p x, @p y): the class
+/// warp. The nearest tile centre to the result owns the point's class, so the painted coast
+/// is the bisector between a land and a water centre in warped space (the 3D ground lays its
+/// shore along it).
+void coast_warp(int gw, double x, double y, double& wx, double& wy);
+
 /// Tuning constants for the bake, C-F defaults (painterly relief + near-future
 /// grade). One struct so the look is dialled in one place; the grade sub-block
 /// is a separable pass per the round-2 finding (grade over any biome).
