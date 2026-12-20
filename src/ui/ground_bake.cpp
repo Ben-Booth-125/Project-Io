@@ -1,9 +1,12 @@
 #include "ground_bake.hpp"
+#include "land_forms.hpp"
 
 #include "terrain_palette.hpp"
+#include "tile_sets.hpp"
 #include "world/world.hpp"
 #include "core/viewer.hpp" // BL-1882: the viewing seat's fog
 #include "world/survey_system.hpp" // survey_tile_visible — the region mask (BL-067)
+#include "world/tile_generation.hpp" // band_for_row: which grassland is savanna
 #include "world/hex_neighbors.hpp" // the shared odd-r side table — landform runs, river chains
 
 #include <algorithm>
@@ -281,6 +284,134 @@ inline bool dramatic(std::uint8_t lf)
     const auto l = static_cast<terrain_landform>(lf);
     return l == terrain_landform::mountain || l == terrain_landform::canyon
         || l == terrain_landform::crater   || l == terrain_landform::rift;
+}
+
+/// The runs of which each holds one form (land_forms.hpp): connected tiles of one kind, in lots
+/// of at most @p most, each with a seat at its middle and a look no touching lot shares.
+void seat_runs(const bake_source& s, const std::vector<std::uint8_t>& kind, const int (&most)[256],
+               std::vector<std::int32_t>& seat, std::vector<std::uint8_t>& count, std::vector<std::uint8_t>& look)
+{
+    const int n = s.gw * s.gh;
+    seat.assign(static_cast<std::size_t>(n), -1);
+    count.assign(static_cast<std::size_t>(n), 0);
+    look.assign(static_cast<std::size_t>(n), 0);
+    std::vector<int> lot;
+    for (int root = 0; root < n; ++root)
+    {
+        const std::uint8_t k = kind[root];
+        if (most[k] <= 0 || seat[root] >= 0)
+            continue;
+        lot.assign(1, root);
+        seat[root] = root;
+        unsigned taken = 0;
+        for (std::size_t q = 0; q < lot.size(); ++q)
+            for (int side = 0; side < 6; ++side)
+            {
+                const int j = nb_index(s, lot[q], side);
+                if (j < 0 || kind[j] != k)
+                    continue;
+                if (seat[j] >= 0)
+                {
+                    if (seat[j] != root)
+                        taken |= 1u << look[j];
+                }
+                else if (static_cast<int>(lot.size()) < most[k])
+                {
+                    seat[j] = root;
+                    lot.push_back(j);
+                }
+            }
+        // The middle: the tile nearest the lot's mean, taken from the first across the wrap.
+        const auto at = [&](int t, double& x, double& y) {
+            x = kSqrt3 * (t % s.gw + ((t / s.gw & 1) ? 0.5 : 0.0)) - kSqrt3 * (root % s.gw);
+            x -= s.gw * kSqrt3 * std::round(x / (s.gw * kSqrt3));
+            y = 1.5 * (t / s.gw);
+        };
+        double mx = 0.0, my = 0.0, x, y, best = 1e30;
+        for (const int t : lot)
+        {
+            at(t, x, y);
+            mx += x / lot.size();
+            my += y / lot.size();
+        }
+        int mid = root;
+        for (const int t : lot)
+        {
+            at(t, x, y);
+            const double d = sq(x - mx) + sq(y - my);
+            if (d < best - 1e-9)
+            {
+                best = d;
+                mid = t;
+            }
+        }
+        int pick = static_cast<int>(sets::cell_hash(mid % s.gw, mid / s.gw, 0x5EA8u) % sets::k_looks);
+        for (int tries = 0; tries < sets::k_looks && (taken >> pick & 1u); ++tries)
+            pick = (pick + 1) % sets::k_looks;
+        for (const int t : lot)
+        {
+            seat[t] = mid;
+            count[t] = static_cast<std::uint8_t>(lot.size());
+            look[t] = static_cast<std::uint8_t>(pick);
+        }
+    }
+}
+
+/// What the 3D ground raises, per tile, and the runs it raises it by.
+void derive_forms(bake_source& s)
+{
+    const int n = s.gw * s.gh;
+    s.form.assign(static_cast<std::size_t>(n), forms::f_none);
+    s.near_form.assign(static_cast<std::size_t>(n), 0);
+    s.form_links = s.lf_links;
+    for (int i = 0; i < n; ++i)
+        for (int side = 0; side < 6; ++side)
+        {
+            if (!(s.lf_links[i] & (1u << side)))
+                continue;
+            const int j = nb_index(s, i, side);
+            // The two tiles beside both ends: the side between two that meet a lower one goes.
+            for (const int by : { (side + 1) % 6, (side + 5) % 6 })
+                if ((s.lf_links[i] & (1u << by)) && nb_index(s, i, by) < std::min(i, j))
+                    s.form_links[i] &= static_cast<std::uint8_t>(~(1u << side));
+        }
+    for (int i = 0; i < n; ++i)
+    {
+        if (s.cls[i] != static_cast<std::uint8_t>(bake_source::tile_class::land))
+            continue;
+        switch (static_cast<terrain_landform>(s.landform[i]))
+        {
+        case terrain_landform::mountain: s.form[i] = forms::f_mountain; break;
+        case terrain_landform::canyon:   s.form[i] = forms::f_canyon; break;
+        case terrain_landform::crater:   s.form[i] = forms::f_crater; break;
+        case terrain_landform::rift:     s.form[i] = forms::f_rift; break;
+        case terrain_landform::highland:
+            switch (s.set[i]) // the other grounds have steps, dunes or ribs of their own
+            {
+            case sets::k_fields: case sets::k_savanna: case sets::k_gullies: case sets::k_oldwood: case sets::k_jungle: case sets::k_crags:
+                s.form[i] = forms::f_table; break;
+            default: break;
+            }
+            break;
+        default: break;
+        }
+    }
+    int most[256] = {};
+    most[forms::f_mountain] = 7;
+    most[forms::f_crater] = 5;
+    most[forms::f_canyon] = most[forms::f_rift] = 12;
+    seat_runs(s, s.form, most, s.form_seat, s.form_n, s.form_look);
+    std::fill(std::begin(most), std::end(most), 0);
+    most[sets::k_cone] = 9;
+    most[sets::k_salt] = 19;
+    seat_runs(s, s.set, most, s.seat, s.seat_n, s.seat_look);
+    for (int i = 0; i < n; ++i)
+        for (int side = -1; side < 6; ++side)
+        {
+            const int j = side < 0 ? i : nb_index(s, i, side);
+            if (j >= 0)
+                s.near_form[i] |= static_cast<std::uint8_t>((s.form[j] ? 1u : 0u) | ((s.river_in[j] | s.river_out[j]) ? 2u : 0u));
+        }
 }
 
 /// Bridged-run links, accumulated river flow and the per-tile feature cull,
@@ -821,6 +952,7 @@ bake_source prepare_source(const world& w, entity_id body, bool reveal_all,
     s.jitter.assign(n, 0.0f);
     s.cover.assign(n, static_cast<std::uint8_t>(terrain_cover::none));
     s.density.assign(n, 0);
+    s.set.assign(n, 0);
     s.landform.assign(n, static_cast<std::uint8_t>(terrain_landform::plains));
     s.lf_links.assign(n, 0);
     s.river_in.assign(n, 0);
@@ -908,11 +1040,17 @@ bake_source prepare_source(const world& w, entity_id body, bool reveal_all,
         {
             const std::uint8_t fam = variant_family(t.substrate, t.cover);
             s.family[i] = fam;
-            std::memcpy(&s.vparam[i * k_vparam_count], k_vtable[fam][s.variant[i]],
-                        sizeof(float) * k_vparam_count);
+            // The world keeps no temperature class; ground that grows grass is temperate.
+            const lat_band band = band_for_row(t.grid_y, s.gh, temperature_class::temperate);
+            s.set[i] = sets::kind_of(t.substrate, t.cover, band == lat_band::subtropical || band == lat_band::tropical,
+                                      band == lat_band::tropical);
+            if (s.set[i] == sets::k_none) // a tile set has its group's character, not a variant's
+                std::memcpy(&s.vparam[i * k_vparam_count], k_vtable[fam][s.variant[i]],
+                            sizeof(float) * k_vparam_count);
         }
     }
     derive_features(s, raw_in, raw_out);
+    derive_forms(s);
     derive_border_sets(s); // BL-1251
 
     // Height gradient from neighbour differences — symmetric central
@@ -1075,8 +1213,8 @@ void stamp_trees(const bake_source& src, const geometry& g, const bake_params& p
             for (int px_ = x0i; px_ <= x1i; ++px_)
             {
                 const std::size_t idx = static_cast<std::size_t>(py_) * pw + px_;
-                if (!tag[idx])
-                    continue; // lock fill / transparent margin stays untouched
+                if (tag[idx] != 1u)
+                    continue; // lock fill / transparent margin stays untouched, and a set's water
                 const float dx = static_cast<float>((px0 + px_ + 0.5) - bx);
                 const float dy = static_cast<float>((py0 + py_ + 0.5) - by) * yscale;
                 const float d  = std::sqrt(dx * dx + dy * dy);
@@ -1134,8 +1272,8 @@ void stamp_trees(const bake_source& src, const geometry& g, const bake_params& p
             for (int px_ = x0i; px_ <= x1i; ++px_)
             {
                 const std::size_t idx = static_cast<std::size_t>(py_) * pw + px_;
-                if (!tag[idx])
-                    continue; // lock fill / transparent margin stays untouched
+                if (tag[idx] != 1u)
+                    continue; // lock fill / transparent margin stays untouched, and a set's water
                 const float dx = static_cast<float>((px0 + px_ + 0.5) - bx);
                 const float u0 = dx / half_w;
                 const float foot = (1.0f - t) * span - 0.20f * half_w * u0 * u0;
@@ -1218,6 +1356,11 @@ void stamp_trees(const bake_source& src, const geometry& g, const bake_params& p
                 const float  cr  = st.cr;
                 if (!p.standing && src.coastal[i] && painted_water(src, tx, ty))
                     continue; // the coast wandered in past it
+                // The 3D ground's woods thin where their group has a glade, and where a form is bare.
+                if (!p.standing && src.set[i] != sets::k_none
+                    && (sets::growth_at(src.set[i], sets::spot_at(src.gw, tx, ty).a, dens).share < 0.12f
+                        || forms::relief_at(src, tx, ty, false).bare > 0.5f))
+                    continue;
                 // BL-1253: no tree stands on a road or its verges, nor inside a
                 // roaded cluster that stepped off the tile centre.
                 if (route_clearance(src, tx, ty) < cr + 0.02)
@@ -2329,6 +2472,7 @@ void bake_window(const bake_source& src, const geometry& g, const bake_params& p
             const float roll       = static_cast<float>(rl * inv);
 
             const bool land = owner_cls == static_cast<std::uint8_t>(bake_source::tile_class::land);
+            bool set_water = false; // a pool or a lake a tile set draws
 
             // BL-1251: THE MATERIAL. Land candidates near the frayed material
             // point (it rides the same oblique lift as the class resolve), the
@@ -2455,13 +2599,57 @@ void bake_window(const bake_source& src, const geometry& g, const bake_params& p
                     const double w = mc[k].w;
                     const std::uint32_t col = src.colour[mc[k].i];
                     mws   += w;
-                    mr    += w * palette::col_r(col);
-                    mg    += w * palette::col_g(col);
-                    mb    += w * palette::col_b(col);
+                    if (src.set[mc[k].i] == sets::k_none)
+                    {
+                        mr += w * palette::col_r(col);
+                        mg += w * palette::col_g(col);
+                        mb += w * palette::col_b(col);
+                    }
                     mj    += w * src.jitter[mc[k].i];
                     mbias += w * src.relief_bias[mc[k].i];
                 }
                 const double mi = 1.0 / mws;
+                // Tile sets (tile_sets.hpp): a set's tile takes its group's ground in place
+                // of the flat colour, read at the canonical point the 3D ground raises.
+                sets::spot sp;
+                bool have_sp = false;
+                double pool = 0.0; // the share of open water the sets draw here
+                for (int k = 0; k < nmc; ++k)
+                {
+                    const std::uint8_t kind = src.set[mc[k].i];
+                    if (kind == sets::k_none)
+                        continue;
+                    float w = mc[k].w;
+                    bool done = false;
+                    // Tiles of one kind share its group, or their run where a run has one form.
+                    const auto same = [&](int q) {
+                        return src.set[mc[q].i] == kind && (!sets::one_form(kind) || src.seat[mc[q].i] == src.seat[mc[k].i]);
+                    };
+                    for (int q = 0; q < k && !done; ++q)
+                        done = same(q);
+                    if (done)
+                        continue;
+                    for (int q = k + 1; q < nmc; ++q)
+                        if (same(q))
+                            w += mc[q].w;
+                    if (!have_sp)
+                    {
+                        sp = sets::spot_at(src.gw, x0_, y0_ + hlift);
+                        have_sp = true;
+                        if (kind == sets::k_mesas || kind == sets::k_cone) // their paint follows their height round a road
+                        {
+                            sp.a.ease = forms::relief_at(src, x0_, y0_ + hlift, false).ease;
+                            sp.b.ease = sp.a.ease;
+                        }
+                    }
+                    const sets::rgb c = sets::paint(kind, forms::spot_for(src, kind, static_cast<int>(mc[k].i), sp, x0_, y0_ + hlift),
+                                                    static_cast<float>(1.0 / g.s));
+                    mr += w * c.r;
+                    mg += w * c.g;
+                    mb += w * c.b;
+                    pool += w * c.water;
+                }
+                set_water = pool * mi > 0.5;
                 r_   = static_cast<float>(mr * mi);
                 g_   = static_cast<float>(mg * mi);
                 b_   = static_cast<float>(mb * mi);
@@ -2526,6 +2714,11 @@ void bake_window(const bake_source& src, const geometry& g, const bake_params& p
                 {
                     const double w = mc[k].w;
                     ws += w;
+                    if (src.set[mc[k].i] != sets::k_none)
+                    {
+                        gm += 0.6 * w; // its set paints its own pattern
+                        continue;
+                    }
                     const std::uint8_t fam = src.family[mc[k].i];
                     gm += w * (fam < vf_count ? k_fam_grain[fam] : 1.0f);
                     pp += w * family_pattern(mc[k].i, mc[k].rx - frx, mc[k].ry - fry, x0_, uy + hlift,
@@ -2897,7 +3090,7 @@ void bake_window(const bake_source& src, const geometry& g, const bake_params& p
                 std::clamp(static_cast<int>(r_ + 0.5f), 0, 255),
                 std::clamp(static_cast<int>(g_ + 0.5f), 0, 255),
                 std::clamp(static_cast<int>(b_ + 0.5f), 0, 255), 255);
-            tag[static_cast<std::size_t>(py) * pw + px] = 1;
+            tag[static_cast<std::size_t>(py) * pw + px] = set_water ? 2 : 1; // 2: no tree stamps on it
         }
     }
 }
@@ -4028,10 +4221,32 @@ void bake_terrain_features(const bake_source& src, const geometry& g, const bake
                            int pw, int ph, std::uint32_t* out, const std::uint8_t* tag,
                            const std::uint8_t* cover, const feature_px* fpx, std::uint8_t* wet)
 {
-    if (p.landform_strength > 0.0f)
+    if (p.landform_strength > 0.0f && p.standing) // the 3D ground raises its own: bake_land_forms
         bake_landforms(src, g, p, pw, ph, out, tag, cover, fpx);
     if (p.river_strength > 0.0f)
         bake_rivers(src, g, p, pw, ph, out, tag, cover, fpx, wet);
+}
+
+/// The landforms of the 3D ground (land_forms.hpp), painted where its mesh raises them.
+void bake_land_forms(const bake_source& src, const geometry& g, int px0, int py0, int pw, int ph,
+                     std::uint32_t* out, std::uint8_t* tag, const std::uint8_t* cover, const feature_px* fpx, std::uint8_t* wet)
+{
+    for (int y = 0; y < ph; ++y)
+        for (int x = 0; x < pw; ++x)
+        {
+            const std::size_t i = static_cast<std::size_t>(y) * pw + x;
+            if (!tag[i] || cover[i] == 100 || fpx[i].owner < 0 || !(src.near_form[static_cast<std::size_t>(fpx[i].owner)] & 1u))
+                continue;
+            const forms::relief o = forms::relief_at(src, (px0 + x + 0.5) / g.s, (py0 + y + 0.5) / g.s + g.y_min, true);
+            if (o.w <= 0.0f)
+                continue;
+            const std::uint32_t c = out[i];
+            blend_px(out[i], sets::mixf(static_cast<float>(palette::col_r(c)), o.c.r, o.w),
+                             sets::mixf(static_cast<float>(palette::col_g(c)), o.c.g, o.w),
+                             sets::mixf(static_cast<float>(palette::col_b(c)), o.c.b, o.w));
+            if (o.c.water > 0.5f && wet)
+                wet[i] = 255u;
+        }
 }
 
 /// One bake of a window at geometry @p g — which, under supersampling, is the
@@ -4067,7 +4282,7 @@ void bake_region_at(const bake_source& src, const geometry& g, const bake_params
     {
         awet.assign(an, 0u);
         for (std::size_t i = 0; i < an; ++i)
-            awet[i] = acov[i] == 100 ? 255u : 0u;
+            awet[i] = acov[i] == 100 || atag[i] == 2u ? 255u : 0u;
     }
 
     // Cover-boundary ink BEFORE the stamps: a tree may straddle an inked
@@ -4096,6 +4311,9 @@ void bake_region_at(const bake_source& src, const geometry& g, const bake_params
     // Landform relief and carved rivers (BL-1242).
     {
         const pass_timer pt{ bp_features };
+        if (!p.standing && p.landform_strength > 0.0f)
+            bake_land_forms(src, g, px0 - A, py0 - A, apw, aph, abuf.data(), atag.data(), acov.data(), afpx.data(),
+                            awet.empty() ? nullptr : awet.data());
         bake_terrain_features(src, g, p, apw, aph, abuf.data(), atag.data(), acov.data(), afpx.data(),
                               awet.empty() ? nullptr : awet.data());
     }
@@ -4669,7 +4887,12 @@ std::uint64_t terrain_hash(const bake_source& src, const geometry& g,
             std::memcpy(&hb, &src.river_flow[i], 4);   mix(hb);
             // BL-1243: the variant passes read the family (a substrate change
             // can move it without moving the colour) and the variant index.
-            mix(static_cast<std::uint64_t>(src.family[i]) | (static_cast<std::uint64_t>(src.variant[i]) << 8));
+            mix(static_cast<std::uint64_t>(src.family[i]) | (static_cast<std::uint64_t>(src.variant[i]) << 8)
+                | (static_cast<std::uint64_t>(src.set[i]) << 16) | (static_cast<std::uint64_t>(src.form[i]) << 24));
+            // A run's middle and look move with any of its tiles, however far off.
+            mix(static_cast<std::uint64_t>(static_cast<std::uint32_t>(src.form_seat[i])) | (static_cast<std::uint64_t>(static_cast<std::uint32_t>(src.seat[i])) << 32));
+            mix(static_cast<std::uint64_t>(src.form_n[i]) | (static_cast<std::uint64_t>(src.seat_n[i]) << 8)
+                | (static_cast<std::uint64_t>(src.form_look[i]) << 16) | (static_cast<std::uint64_t>(src.seat_look[i]) << 24));
         }
     return h;
 }

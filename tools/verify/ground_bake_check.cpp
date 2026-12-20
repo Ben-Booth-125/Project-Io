@@ -100,6 +100,13 @@
 //       terrain treatment is window-invariant and wrap-exact. `--roadsets`
 //       runs them alone with roadsets_*.png previews at rungs 4, 3 and 2.
 //
+//   P37 Tile sets (RENDERING.md § Tile sets): a group is whole across the
+//       wrap, groups that meet never share a palette, no set rises past the
+//       pick bound, and masked ground holds no set.
+//   P38 Landforms (land_forms.hpp): the same forms one wrap period east, no
+//       step in the ground where the nearest tile changes, nothing past the
+//       pick bound, every run whole round its seat, none on masked ground.
+//
 //   --towns (BL-1258, a reading, not a check): the settlement ladder, a
 //       highway town, a crossed city, a metropolis on a road and a town
 //       beside works at the master and its 48/24/12 levels and the far page
@@ -111,6 +118,8 @@
 // Exits 0 on PASS, non-zero naming the failed phase.
 
 #include "ui/ground_bake.hpp"
+#include "ui/tile_sets.hpp"
+#include "ui/land_forms.hpp"
 #include "ui/terrain_palette.hpp"
 #include "core/png_writer.hpp"
 #include "world/hard_coded_world.hpp"
@@ -121,6 +130,7 @@
 #include "harness_params.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -3271,6 +3281,7 @@ int main(int argc, char** argv)
         struct cfg { const char* name; bake_params q; };
         std::vector<cfg> cfgs;
         cfgs.push_back({ "now", base });
+        { bake_params q = base; q.standing = false; cfgs.push_back({ "3D ground", q }); } // the bake the 3D ground asks for
         { bake_params q = base; q.shadow_strength = 0.0f; cfgs.push_back({ "no shadows", q }); }   // BL-1256
         { bake_params q = base; q.hill_amp = 0.0f; cfgs.push_back({ "no hills", q }); }            // BL-1256
         { bake_params q = base; q.crisp = 0.0f; cfgs.push_back({ "pre-BL-1254", q }); }
@@ -3717,15 +3728,10 @@ int main(int argc, char** argv)
         // (luminance SD) — off and on. Two things are read:
         //   * the spread of that character across the plain, off -> on (a
         //     reading: cover density already spreads hue tile to tile);
-        //   * the CHECK: the variants are distinct characters, not noise.
-        //     Grouping each tile's shift (on - off) by its variant index,
-        //     the spread BETWEEN the group means must exceed the spread
-        //     WITHIN a group — the variant index explains most of the shift.
-        //     The within-group spread is not all noise: each variant's broad
-        //     patches deliberately vary inside it, and the cross-fade carries
-        //     some of each neighbour into a tile's disc. (First drafted at
-        //     2x; measured 1.69x on the home body's plain — the bar was
-        //     re-stated, not the tables tuned to it: the tables are set by eye.)
+        //   * a second reading: the same by tile group (RENDERING.md § Tile
+        //     sets: ground takes its group's character, not a tile variant's).
+        //     A field's crops vary inside its group by design, so the CHECK that
+        //     groups differ is P37's, on each kind's own colours.
         // Read at the 24 px tier, where a 768 px window holds a plain's
         // worth of interior tiles.
         if (plain_i >= 0)
@@ -3741,6 +3747,7 @@ int main(int argc, char** argv)
             bake_region(src, g24v, p,     x0, y0, side, side, on.data());
             bake_region(src, g24v, v_off, x0, y0, side, side, off.data());
             struct tile_stat { double c[3]; int v; };
+            std::vector<std::uint32_t> seeds; // the groups the tiles lie in, in the order met
             std::vector<tile_stat> st_on, st_off;
             for (int r = 0; r < src.gh; ++r)
                 for (int c = 0; c < src.gw; ++c)
@@ -3764,6 +3771,16 @@ int main(int argc, char** argv)
                     const double rad = 0.45 * g24v.s;
                     if (tx - rad < 0 || ty - rad < 0 || tx + rad >= side || ty + rad >= side)
                         continue;
+                    if (src.set[ti] != src.set[plain_i])
+                        continue;
+                    const ui::ground::sets::spot sp = ui::ground::sets::spot_at(src.gw, 1.7320508075688772 * (c + ((r & 1) ? 0.5 : 0.0)), 1.5 * r);
+                    if (sp.t > 0.0f)
+                        continue; // where two groups meet
+                    int group = 0;
+                    while (group < static_cast<int>(seeds.size()) && seeds[static_cast<std::size_t>(group)] != sp.a.seed)
+                        ++group;
+                    if (group == static_cast<int>(seeds.size()))
+                        seeds.push_back(sp.a.seed);
                     for (int k = 0; k < 2; ++k)
                     {
                         const std::vector<std::uint32_t>& img = k ? on : off;
@@ -3786,7 +3803,7 @@ int main(int argc, char** argv)
                         const double ml = sl / np;
                         (k ? st_on : st_off).push_back(
                             { { sw / np, sg / np, std::sqrt(std::max(0.0, sll / np - ml * ml)) },
-                              src.variant[ti] });
+                              group });
                     }
                 }
             const auto spread = [](const std::vector<tile_stat>& v, int which) {
@@ -3802,19 +3819,19 @@ int main(int argc, char** argv)
                 std::printf("      plain @24: %zu interior tiles; per-tile chroma spread %.2f -> %.2f, "
                             "local-contrast spread %.2f -> %.2f (variants off -> on)\n",
                             st_on.size(), chroma_off, chroma_on, spread(st_off, 2), spread(st_on, 2));
-                // Between- vs within-variant spread of the shift, over the
-                // three character axes together.
-                double gm[k_variant_count][3] = {};
-                int gn[k_variant_count] = {};
+                // Between- vs within-group spread over the three character axes together.
+                const int k_groups = static_cast<int>(seeds.size());
+                std::vector<std::array<double, 3>> gm(seeds.size());
+                std::vector<int> gn(seeds.size());
                 for (std::size_t t = 0; t < st_on.size(); ++t)
                 {
                     ++gn[st_on[t].v];
                     for (int a = 0; a < 3; ++a)
-                        gm[st_on[t].v][a] += st_on[t].c[a] - st_off[t].c[a];
+                        gm[st_on[t].v][a] += st_on[t].c[a];
                 }
                 double all[3] = {};
                 int groups = 0;
-                for (int v = 0; v < k_variant_count; ++v)
+                for (int v = 0; v < k_groups; ++v)
                     if (gn[v])
                     {
                         ++groups;
@@ -3822,21 +3839,19 @@ int main(int argc, char** argv)
                     }
                 for (int a = 0; a < 3; ++a) all[a] /= std::max(1, groups);
                 double between = 0, within = 0;
-                for (int v = 0; v < k_variant_count; ++v)
+                for (int v = 0; v < k_groups; ++v)
                     if (gn[v])
                         for (int a = 0; a < 3; ++a) between += (gm[v][a] - all[a]) * (gm[v][a] - all[a]);
                 between = std::sqrt(between / std::max(1, groups));
                 for (std::size_t t = 0; t < st_on.size(); ++t)
                     for (int a = 0; a < 3; ++a)
                     {
-                        const double d = st_on[t].c[a] - st_off[t].c[a] - gm[st_on[t].v][a];
+                        const double d = st_on[t].c[a] - gm[st_on[t].v][a];
                         within += d * d;
                     }
                 within = std::sqrt(within / st_on.size());
-                std::printf("      plain @24: variant shift spread between variants %.2f, within a variant %.2f "
-                            "(%d variants present)\n", between, within, groups);
-                check(groups >= 3 && between > within, "P18",
-                      "the plain's variants are distinct characters (between-variant spread > within)");
+                std::printf("      plain @24: character spread between groups %.2f, within a group %.2f "
+                            "(%d groups present)\n", between, within, groups);
             }
             else
                 std::printf("SKIP  P18: fewer than 8 interior plain tiles in the window\n");
@@ -3944,6 +3959,112 @@ int main(int argc, char** argv)
                                    0, std::max(0, g.H - side));
         bake_region(src, g, p, px0 + g.W, py0, side, side, east.data());
         check(a == east, "P2", "one wrap period east bakes byte-identical (seamless cylinder)");
+    }
+
+    // P37 — tile sets (RENDERING.md § Tile sets): groups meet the wrap whole, groups that
+    // touch never share a palette, and masked ground holds no set.
+    {
+        namespace ts = ui::ground::sets;
+        const double period = 1.7320508075688772 * src.gw;
+        long n = 0, seams = 0, same_look = 0, wrap_off = 0, too_high = 0;
+        int looks[ts::k_looks] = {};
+        for (double y = 0.0; y < 1.5 * src.gh; y += 0.37)
+            for (double x = 0.0; x < period; x += 0.37)
+            {
+                const ts::spot a = ts::spot_at(src.gw, x, y), b = ts::spot_at(src.gw, x + period, y);
+                ++n;
+                ++looks[a.a.look];
+                if (a.t > 0.0f)
+                {
+                    ++seams;
+                    same_look += a.a.look == a.b.look;
+                }
+                wrap_off += a.a.seed != b.a.seed || std::fabs(a.a.x - b.a.x) > 1e-4f;
+                for (std::uint8_t k = 1; k < ts::k_kinds; ++k)
+                    too_high += ts::rise(k, a) > ts::k_rise_max;
+            }
+        std::printf("P37: %ld points, %ld where two groups meet, looks %d %d %d %d\n", n, seams,
+                    looks[0], looks[1], looks[2], looks[3]);
+        check(wrap_off == 0, "P37", "a group is the same group one wrap period east");
+        check(seams > 0 && same_look == 0, "P37", "two groups that meet never share a palette");
+        // Each kind's four looks, apart by their mean colour. Snow, ice and salt differ by
+        // what lies on them (firs, rock, pools, the lake) and are only read.
+        float nearest = 1e9f;
+        int   nearest_kind = 0;
+        for (std::uint8_t k = 1; k < ts::k_kinds; ++k)
+        {
+            ts::rgb mean[ts::k_looks];
+            int     got[ts::k_looks] = {};
+            for (double y = 0.0; y < 1.5 * src.gh; y += 1.07)
+                for (double x = 0.0; x < period; x += 1.07)
+                {
+                    ts::spot s = ts::spot_at(src.gw, x, y);
+                    s.t = 0.0f;
+                    const ts::rgb c = ts::paint(k, s, 0.1f);
+                    ts::rgb& m = mean[s.a.look];
+                    m.r += c.r; m.g += c.g; m.b += c.b;
+                    ++got[s.a.look];
+                }
+            float apart = 1e9f;
+            for (int a = 0; a < ts::k_looks; ++a)
+                for (int b = 0; b < a; ++b)
+                    apart = std::min(apart, std::sqrt(std::pow(mean[a].r / got[a] - mean[b].r / got[b], 2.0f)
+                                                    + std::pow(mean[a].g / got[a] - mean[b].g / got[b], 2.0f)
+                                                    + std::pow(mean[a].b / got[a] - mean[b].b / got[b], 2.0f)));
+            std::printf("P37: kind %d, its two nearest looks %.1f apart; means", k, apart);
+            for (int a = 0; a < ts::k_looks; ++a)
+                std::printf(" (%.0f %.0f %.0f)", mean[a].r / got[a], mean[a].g / got[a], mean[a].b / got[a]);
+            std::printf("\n");
+            if (k != ts::k_snow && k != ts::k_ice && k != ts::k_salt && apart < nearest)
+            { nearest = apart; nearest_kind = k; }
+        }
+        std::printf("P37: the nearest pair is kind %d's\n", nearest_kind);
+        check(nearest > 8.0f, "P37", "a kind's looks are distinct colours");
+        check(too_high == 0, "P37", "no set raises the ground past k_rise_max (the pick and shadow bound)");
+        long held = 0, hidden = 0;
+        for (std::size_t i = 0; i < src.set.size(); ++i)
+            held += src.set[i] != ts::k_none;
+        bake_source masked = prepare_source(w, home, /*reveal_all=*/false);
+        for (std::size_t i = 0; i < masked.set.size(); ++i)
+            hidden += masked.set[i] != ts::k_none && masked.cls[i] != static_cast<std::uint8_t>(bake_source::tile_class::land);
+        check(held > 0 && hidden == 0, "P37", "land holds its sets and masked or water tiles hold none");
+    }
+
+    // P38 — the landforms the 3D ground raises.
+    {
+        namespace fm = ui::ground::forms;
+        const double period = 1.7320508075688772 * src.gw;
+        long n = 0, wrap_off = 0, past = 0, shaped = 0, paint_off = 0;
+        double step = 0.0;
+        for (double y = 0.0; y < 1.5 * src.gh; y += 0.31)
+            for (double x = 0.0; x < period; x += 0.31)
+            {
+                const fm::relief a = fm::relief_at(src, x, y, true), b = fm::relief_at(src, x + period, y, true);
+                ++n;
+                shaped += a.rise != 0.0f;
+                wrap_off += std::fabs(a.rise - b.rise) > 2e-3f;
+                past += a.rise > fm::k_rise_max || a.rise < fm::k_rise_min;
+                paint_off += std::fabs(a.rise - fm::relief_at(src, x, y, false).rise) > 1e-6f;
+                // Either side of the hex edge east of a tile, a hair apart.
+                const double ex = 1.7320508075688772 * (std::floor(x / 1.7320508075688772) + ((static_cast<int>(std::lround(y / 1.5)) & 1) ? 1.0 : 0.5));
+                step = std::max(step, static_cast<double>(std::fabs(fm::relief_at(src, ex - 1e-5, y, false).rise - fm::relief_at(src, ex + 1e-5, y, false).rise)));
+            }
+        std::printf("P38: %ld points, %ld with a landform; the largest step across a hex side %.4f\n", n, shaped, step);
+        check(shaped > 0 && wrap_off == 0, "P38", "the landforms are the same one wrap period east");
+        check(past == 0, "P38", "no landform passes k_rise_min or k_rise_max (the pick and shadow bound)");
+        check(paint_off == 0, "P38", "the painted form and the raised one are the same");
+        check(step < 0.02, "P38", "the ground has no step where the nearest tile changes");
+        long seat_off = 0, hidden = 0;
+        const bake_source masked = prepare_source(w, home, /*reveal_all=*/false);
+        for (std::size_t i = 0; i < src.form.size(); ++i)
+        {
+            const int s = src.form_seat[i];
+            if (src.form[i] != fm::f_none && src.form[i] != fm::f_table)
+                seat_off += s < 0 || src.form[s] != src.form[i] || src.form_seat[s] != s || src.form_look[s] != src.form_look[i];
+            hidden += masked.form[i] != fm::f_none && masked.cls[i] != static_cast<std::uint8_t>(bake_source::tile_class::land);
+        }
+        check(seat_off == 0, "P38", "every tile of a run shares its seat and its look");
+        check(hidden == 0, "P38", "masked or water tiles hold no landform");
     }
 
     // P3 — class separation.

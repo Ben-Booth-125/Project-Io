@@ -489,6 +489,12 @@ each tile picked a variant by a hash of its own cell.
   the close ones. It is one world, not a close-up skin.
 - **Drawn water is decoration.** A woodland lake, a meltwater pool or a gorge's stream is not a
   river or lake tile, and no rule reads it. Where a real river crosses, the real one is drawn.
+- **Roads, rivers and buildings win over the shape of the ground.** A cliff, a table or a cone
+  gives way where a road or a river crosses it, and a built tile is levelled so nothing stands on
+  a pillar. A river keeps its own course through a gorge.
+- **A landform is one thing across its run.** A mountain, crater, gorge or rift spans the tiles that
+  touch, up to a size limit by type; a longer run becomes several, each with its own look. Drawn
+  relief is decoration: movement, cost and combat read the terrain type.
 - **Drawn fields are not a Farm.** Grassland's fields are low and plain beside an installation's
   own, so a player never takes open country for a building.
 
@@ -525,6 +531,20 @@ the tile's latitude, which every tile already has, so neither changes a rule or 
 An **oasis** is a tile with rules of its own (TILES.md § What is deliberately NOT on these axes);
 its look is a pool ringed by palms inside the dunes. Northern forest, tundra, badlands, mangrove
 delta, burnt forest, stone towers, hot springs and terraced hills were offered and declined.
+
+### Level tiles: cliffs between, not slopes across
+
+Ben, 2026-12-20: each tile takes "a single elevation", "the average over that tile, and cliffs for
+edges", because sloping ground stretches the textures. "A little bit of bumpiness can make some
+tiles look better"; the rule is "just for the massive spikes".
+
+- **A tile stands at the mean height of the ground over it.** Its own gentle relief stays, held
+  within a small limit of that height (the tuning panel's Tile bumps).
+- **Where two tiles stand far apart, a cliff joins them** along the side they share. Where they
+  stand within the limit the ground runs on unbroken, so open country shows no steps.
+- **Mountains, craters, gorges, rifts and volcano cones are exceptions** and keep their own shape.
+- **A road or a river crosses a cliff on a ramp.** A built tile is level.
+- **Ploughed fields carry no grass grain.** Upright blades over the rows read as a smear.
 
 ### Roads and sea lanes — smooth curves on their own tiles
 
@@ -1109,8 +1129,7 @@ the GPU device** behind SDL's GPU renderer (TECH_FOUNDATIONS § Rendering dimens
 ground is retired, with no flat fallback.
 
 - **The terrain is a heightmesh** per ground chunk, coloured by that chunk's bake. A vertex's
-  height is the tile height field (the plane through the three nearest tile centres), the
-  rolling ground, and each family's detail bumps - mountains' standing taller. The far page is
+  height is the tile height field (§ Level tiles), the rolling ground, and each family's detail bumps - mountains' standing taller. The far page is
   a coarse backdrop **only where no chunk is loaded**, without bumps and a little below, so a
   tilted view never runs off the ground and never shows it through the detail.
 - **It is lit and shadowed in 3D:** the bake's light, now a sun casting a shadow map over the

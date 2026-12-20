@@ -64,7 +64,25 @@ float4 tile_of(int2 cell, int w, int h)
         return float4(0, 0, 0, 0);
     const int c = ((cell.x % w) + w) % w;
     const float4 t = u_tiles.Load(int3(c, cell.y, 0));
-    return float4(t.r, round(t.g * 255.0), t.b, t.a);
+    return float4(t.r > 0.5 ? 1.0 : 0.0, round(t.g * 255.0), t.b > 0.9 ? 1.0 : 0.0, t.a);
+}
+
+// Whether a landform stands on a tile: a table, a mountain, a gorge.
+bool formed(int2 cell, int w, int h)
+{
+    if (cell.y < 0 || cell.y >= h)
+        return false;
+    return ((int)round(u_tiles.Load(int3(((cell.x % w) + w) % w, cell.y, 0)).b * 255.0) & 8) != 0;
+}
+
+// The set a land tile draws (tile_sets.hpp's kinds), 0 none: its group paints it, across every
+// side it shares.
+int set_of(int2 cell, int w, int h)
+{
+    if (cell.y < 0 || cell.y >= h)
+        return 0;
+    const float land = u_tiles.Load(int3(((cell.x % w) + w) % w, cell.y, 0)).r;
+    return land > 0.5 ? 255 - (int)round(land * 255.0) : 0;
 }
 
 float4 map_of(int2 cell, int w, int h) // the map table's texel; a = 0 off the grid
@@ -264,8 +282,9 @@ float2 sea_at(float2 q, float t, float r_px)
 // paling into the shallows, ripples holding the sky and the sun, surf along the shore; a
 // river's ripples run down its slope and break where it is steep. @p off the distance from
 // the coast out to sea, @p n the surface's normal.
+// @p still 1 where the water is a pool or a lake inland, not a river.
 // @p out_ the way out from land and @p fetch the open water upwind, 0..1 each.
-float3 water_at(float3 c, float2 p, float3 wpos, float3 n, float off, float out_, float fetch, float r_px, float sun)
+float3 water_at(float3 c, float2 p, float3 wpos, float3 n, float off, float out_, float fetch, float r_px, float sun, float still)
 {
     const float3 V = normalize(u_eye.xyz - wpos);
     const float river = off < -0.08 ? 1.0 : 0.0, t = u_org.z; // water inside the coast
@@ -277,7 +296,7 @@ float3 water_at(float3 c, float2 p, float3 wpos, float3 n, float off, float out_
         // Two phases of one flow, each fading out before it has stretched.
         const float2 dir = n.xz / max(fall, 0.02) * saturate(fall * 12.0) * -0.5;
         const float k0 = frac(t * 0.4), k1 = frac(t * 0.4 + 0.5);
-        s = lerp(stream_at(p, dir * k0), stream_at(p + 1.7, dir * k1), abs(k0 * 2.0 - 1.0));
+        s = lerp(stream_at(p, dir * k0), stream_at(p + 1.7, dir * k1), abs(k0 * 2.0 - 1.0)) * (1.0 - 0.8 * still);
     }
     else
     {
@@ -324,14 +343,26 @@ float3 water_at(float3 c, float2 p, float3 wpos, float3 n, float off, float out_
         const float2 down = n.xz / max(fall, 0.02) * -0.35;
         const float k0 = frac(t * 0.5), k1 = frac(t * 0.5 + 0.5);
         const float white = lerp(froth(p + down * k0), froth(p + 2.3 + down * k1), abs(k0 * 2.0 - 1.0));
-        foam = smoothstep(0.22, 0.65, fall) * (0.15 + 0.85 * smoothstep(0.46, 0.60, white));
+        foam = (1.0 - still) * smoothstep(0.22, 0.65, fall) * (0.15 + 0.85 * smoothstep(0.46, 0.60, white));
     }
     return lerp(c, float3(0.66, 0.70, 0.69), saturate(foam * level * u_water.y) * 0.75);
 }
 
 // Bare rock on a face too steep for soil, textured across the face rather than down through
 // it: the rock family's grain on the two upright planes, in beds that follow the height.
-float3 rock_at(float3 base, float3 wp, float3 n)
+// tile_sets.hpp's numbering. How much of the detail texture a set's own paint leaves room for.
+float detail_share(int k)
+{
+    return k == 1 ? 0.22 : k == 3 ? 0.14 : k == 9 ? 0.12 : k == 8 ? 0.5 : k >= 10 ? 0.25 : 1.0;
+}
+// How much of the rock the steep slopes turn to: forms the bake painted keep their own
+// colour, and sand, salt and ice never bare rock. x the share, y how far it takes the ground's tint.
+float2 rock_share(int k)
+{
+    return k == 8 || k == 9 || k == 10 || k == 16 ? float2(0.0, 0.9) : k == 15 ? float2(0.25, 0.5) : k == 3 || (k >= 11 && k <= 14) ? float2(0.4, 0.9) : float2(1.0, 0.30);
+}
+
+float3 rock_at(float3 base, float3 wp, float3 n, float own)
 {
     float2 w = pow(abs(n.xz), 2.0);
     w /= max(w.x + w.y, 1e-4);
@@ -346,7 +377,7 @@ float3 rock_at(float3 base, float3 wp, float3 n)
     const float q = (wp.y + 0.5 * lean + 0.06 * (g - 0.5)) * 7.0;
     const float bed = frac(q) * frac(q) * (0.55 + 0.45 * sin(floor(q) * 2.4));
     const float y = dot(base, float3(0.2126, 0.7152, 0.0722));
-    const float3 tint = lerp(float3(0.305, 0.280, 0.245), base * 0.28 / max(y, 0.05), 0.30);
+    const float3 tint = lerp(float3(0.305, 0.280, 0.245), base * 0.28 / max(y, 0.05), own);
     return tint * (0.95 + 1.5 * (g - 0.5) + 0.9 * (f - 0.5) + 0.55 * (bed - 0.3));
 }
 
@@ -435,7 +466,10 @@ float4 main(PSIn i) : SV_Target0
                              * (abs(i.col.r - 0.5) < 0.09 ? 1.0 : painted); // a cliff's foot, whatever is painted there
             wet *= 1.0 - bare;
             if (bare > 0.0)
-                c = lerp(c, rock_at(c, float3(p.x, i.wpos.y, p.y), n), bare);
+            {
+                const float2 rs = formed(cell, wi, hi) ? float2(0.45, 0.9) : rock_share(set_of(cell, wi, hi)); // a landform's rock is painted
+                c = lerp(c, rock_at(c, float3(p.x, i.wpos.y, p.y), n, rs.y), rs.x * bare);
+            }
             int2 d_cell = cell, d_nb_cell = nb_cell;
             float4 d_own = own, d_nb = nb;
             float dt = t;
@@ -458,7 +492,8 @@ float4 main(PSIn i) : SV_Target0
             {
                 d_nb = own; d_nb_cell = cell;
             }
-            const float wown = marked ? 0.0 : d_own.x, wnb = marked ? 0.0 : d_nb.x;
+            const float wown = marked ? 0.0 : d_own.x * detail_share(set_of(d_cell, wi, hi));
+            const float wnb = marked ? 0.0 : d_nb.x * detail_share(set_of(d_nb_cell, wi, hi));
             const float dw = lerp(wown, wnb, dt) * painted * (1.0 - 0.75 * bare);
             // The detail's weight at this pixel's drawn radius (a glide or a tilt brings it in
             // smoothly), and each layer's share by its texels per pixel - full to 1.5, gone by 3.
@@ -474,7 +509,9 @@ float4 main(PSIn i) : SV_Target0
             {
                 const float2 s_own = float2(d_own.y, d_own.z), s_nb = float2(d_nb.y, d_nb.z);
                 const float3 v_own = tile_hash(d_cell, wi), v_nb = tile_hash(d_nb_cell, wi);
-                const float2 o_own = v_own.xy, o_nb = v_nb.xy;
+                // A set's ground runs unbroken over its tiles' sides; other ground starts anew.
+                const float2 o_own = set_of(d_cell, wi, hi) > 0 ? float2(0, 0) : v_own.xy;
+                const float2 o_nb = set_of(d_nb_cell, wi, hi) > 0 ? float2(0, 0) : v_nb.xy;
                 // Sand creeps downwind; nothing else moves the lookup.
                 const float2 q_own = p + (d_own.y > 1.5 && d_own.y < 2.5 ? k_wind_dir * u_org.z * u_anim.w : float2(0, 0));
                 const float2 q_nb  = p + (d_nb.y > 1.5 && d_nb.y < 2.5 ? k_wind_dir * u_org.z * u_anim.w : float2(0, 0));
@@ -565,8 +602,14 @@ float4 main(PSIn i) : SV_Target0
         if (u_light.w < 1.0)
             c = lift(c, u_light.w, u_misc.w > 0.5 ? land_w : 1.0);
         if (wet > 0.0 && u_water.x + u_water.y > 0.0)
+        {
+            float tw, th;
+            u_tiles.GetDimensions(tw, th);
+            const int wk = set_of(nearest_cell(p), (int)tw, (int)th);
+            const float still = wk == 6 || wk == 8 || wk == 10 || wk == 16 ? 1.0 : 0.0;
             c = lerp(c, water_at(c, p, i.wpos, n, (0.501961 - i.col.r) * 2.007874, i.col.g, i.col.b, r_px,
-                                    1.0 - saturate(1.6 * shade)), wet);
+                                    1.0 - saturate(1.6 * shade), still), wet);
+        }
     }
     // Haze, from the camera's own distance out, thicker over low ground.
     const float dist = length(i.wpos - u_eye.xyz);

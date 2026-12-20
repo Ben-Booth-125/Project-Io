@@ -13,8 +13,8 @@
 // frame from its view (begin_frame), then projects every marker through it and picks the
 // terrain under the cursor with it, so what is drawn and what is pressed agree.
 //
-// Heights are the tile height field (the plane through the three nearest tile centres),
-// the rolling ground and the coarse detail bumps, at the tuning panel's scales.
+// Heights are the tile height field: each tile near level at its mean, cliffs between, and
+// the landforms' own relief (RENDERING.md § Level tiles), at the tuning panel's scales.
 
 #include <cstdint>
 #include <memory>
@@ -45,7 +45,8 @@ struct view
 /// The ground's tile table: one texel per tile (IM_COL32: r 255 on land, g the detail
 /// family, b 255 on a mountain, a height x 255; on water r 0, g 255, b 255 on a lake); zero
 /// off the survey. @p sea is the body's sea level, 0..1. Copied.
-void set_tiles(const std::uint32_t* tiles, int gw, int gh, float sea);
+/// @p src: the same ground's bake source, which says where its landforms, roads and rivers lie.
+void set_tiles(const std::uint32_t* tiles, int gw, int gh, float sea, std::shared_ptr<const ui::ground::bake_source> src = nullptr);
 
 /// Sets this frame's camera. False when the 3D ground cannot run (not the GPU renderer, no
 /// shaders): the canvas then draws as it did before the 3D ground.

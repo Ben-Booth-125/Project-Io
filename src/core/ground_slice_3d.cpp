@@ -4,15 +4,19 @@
 #include <imgui.h>
 
 #include "ui/ground_bake.hpp"
+#include "ui/land_forms.hpp"
 #include "ui/png_decode.hpp"
 #include "ui/structure_stamps.hpp"
+#include "ui/tile_sets.hpp"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <execution>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -42,6 +46,10 @@ namespace {
 constexpr float k_s3 = 1.7320508f;
 constexpr float k_d2r = 3.14159265f / 180.0f;
 constexpr int   k_grid = 48;          // quads per chunk side
+constexpr int   k_grid_fine = 96;     // and of a close chunk with mesas on it, whose cliffs are narrow
+constexpr float k_fine_max_chunk = 7.0f; // canonical width: the closest chunks only
+constexpr Uint32 grid_n_index(int grid) { return static_cast<Uint32>(grid) * static_cast<Uint32>(grid) * 6u; }
+constexpr Uint32 grid_first_index(int grid) { return grid == k_grid ? 0u : grid_n_index(k_grid); }
 constexpr int   k_far = 96;           // the backdrop's quads per side
 constexpr int   k_shadow_n = 2048;    // the shadow map's side
 constexpr int   k_mesh_budget_us = 4000; // chunk meshes built per frame, by time
@@ -119,6 +127,9 @@ struct settings
     float waves = 2.0f;      // the water's ripples: the sky in them and the sun on them (0 off)
     float surf = 1.0f;       // foam along the shore and down a steep river (0 off)
     float rock = 1.0f;       // bare rock on ground too steep to hold soil (0 off)
+    float level = 1.0f;      // each tile at one height, cliffs between (0: the sloping ground)
+    float tile_bumps = 0.12f; // the most a level tile's ground stands over or under its height
+    float landforms = 1.0f;  // how much of a landform's own relief stands on its level tiles
 };
 
 /// One chunk's mesh: its ground grid (drawn through the shared index buffer) and its
@@ -127,10 +138,11 @@ struct chunk_mesh
 {
     float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     SDL_GPUBuffer* vbuf = nullptr;
+    int grid = k_grid;            // quads per side in vbuf
     SDL_GPUBuffer* bbuf = nullptr;
     Uint32 n_building_vertices = 0;
     SDL_GPUBuffer* tbuf = nullptr;   // its trees: the conifers, then the broadleaves
-    Uint32 n_trees[2] = { 0, 0 };
+    Uint32 n_trees[3] = { 0, 0, 0 };
     bool built = false;           // its buffers hold a mesh (perhaps a stale one)
     std::uint64_t built_key = 0;  // the heights it was built at: tiles and sliders
     std::uint64_t built_inst = 0; // the installations it stood
@@ -170,9 +182,9 @@ struct state
     SDL_GPUGraphicsPipeline* pipe_tree = nullptr;        // the trees, in each of the three passes
     SDL_GPUGraphicsPipeline* pipe_pre_tree = nullptr;
     SDL_GPUGraphicsPipeline* pipe_shadow_tree = nullptr;
-    SDL_GPUBuffer* crown_vbuf = nullptr;                 // the two crown meshes, conifer first
+    SDL_GPUBuffer* crown_vbuf = nullptr;                 // the crown meshes: conifer, broadleaf, crag
     SDL_GPUBuffer* crown_ibuf = nullptr;
-    Uint32 crown_n[2] = { 0, 0 };                        // each one's indices
+    Uint32 crown_n[3] = { 0, 0, 0 };                      // each one's indices
     // Every built tile's standing parts, as the current source lays them out: a tile's
     // buildings, and the trees of each chunk that meets it, read one layout.
     std::shared_ptr<const ui::ground::bake_source> solids_src; // held, so its address is its own
@@ -205,7 +217,7 @@ struct state
     SDL_Texture*    drape   = nullptr;
     int drape_w = 0, drape_h = 0;
     int drape_gen = 0; // bumped on every new drape texture: a binding holds the old one
-    SDL_GPUBuffer*  grid_ibuf = nullptr; // the k_grid x k_grid index list every chunk shares
+    SDL_GPUBuffer*  grid_ibuf = nullptr; // the k_grid index list every chunk shares, then the k_grid_fine one
     std::vector<chunk_mesh> meshes;
     // The backdrop: its own vertices and indices, around the view.
     SDL_GPUBuffer* far_vbuf = nullptr;
@@ -226,8 +238,13 @@ struct state
     std::vector<std::uint32_t> tiles;
     int gw = 0, gh = 0;
     std::uint64_t tiles_hash = 0;
+    std::shared_ptr<const ui::ground::bake_source> forms_src; // where the landforms, roads and rivers lie
+    std::uint64_t forms_hash = 0;
+    std::uint32_t height_age = 1;      // moves whenever the height field may have (height_kept)
+    std::uint64_t height_age_key = 0;
     // What each tile's centre stands at in the height field, and how wide its shore is
     // (lay_shores); and whether a coast can pass within reach of the tile.
+    std::vector<float> level; // the height each tile lies at (level_of)
     std::vector<float> stand_h, shore_w;
     std::vector<float> offing, fetch; // a water tile's way out from land, and the open water upwind of it: 0..1
     std::vector<float> land_by; // how far over a water tile's level the land beside it stands
@@ -254,6 +271,8 @@ constexpr named k_named[] = {
     { "contact", &settings::contact },   { "haze", &settings::haze },
     { "clouds", &settings::clouds },     { "waves", &settings::waves },
     { "surf", &settings::surf },         { "rock", &settings::rock },
+    { "level", &settings::level },       { "landforms", &settings::landforms },
+    { "tile_bumps", &settings::tile_bumps },
 };
 
 void load_settings()
@@ -338,8 +357,14 @@ std::uint32_t tile_at(int c, int r)
     return g.tiles[static_cast<std::size_t>(r) * g.gw + c];
 }
 
+// Level tiles: no height kept yet, and half the width of a cliff and of a road's ramp.
+constexpr float k_no_level = 1e8f, k_cliff_half = 0.085f, k_ramp_half = 0.30f;
 float tile_height(std::uint32_t t) { return static_cast<float>(t >> 24) / 255.0f; }
 bool is_land(std::uint32_t t) { return (t & 0xFFu) != 0u; }
+// A land tile's third byte: 255 a mountain, else the thirds of its set's height it takes, and
+// 4 more where something is built and 8 where a landform stands (land_forms.hpp).
+bool is_mountain(std::uint32_t t) { return is_land(t) && ((t >> 16) & 0xFFu) == 255u; }
+std::uint8_t set_of(std::uint32_t t) { return is_land(t) ? static_cast<std::uint8_t>(255u - (t & 0xFFu)) : std::uint8_t{0}; }
 bool is_water(std::uint32_t t) { return !is_land(t) && ((t >> 8) & 0xFFu) == 255u; }
 
 std::size_t tile_index(int c, int r) // r on the grid
@@ -436,7 +461,7 @@ void lay_shores()
             {
                 g.stand_h[i] = std::max(tile_height(t), g.sea);
                 const std::uint32_t fam = (t >> 8) & 0xFFu;
-                g.shore_w[i] = ((t >> 16) & 0xFFu) ? 0.13f : fam == 3u ? 0.17f : fam == 1u ? 0.30f : 0.42f;
+                g.shore_w[i] = is_mountain(t) ? 0.13f : fam == 3u ? 0.17f : fam == 1u ? 0.30f : 0.42f;
             }
             else if (lake(i) && !seen[i])
             {
@@ -582,21 +607,68 @@ float land_stand(int c, int r, float& shore)
     return g.stand_h[i] + g.land_by[i];
 }
 
-// The height field at canonical (px, py): the plane through the three nearest tile
-// centres, the rolling ground and the nearest tile's coarse bumps, at the sliders' scales.
-float height_at(float px, float py, bool bumps = true, float* shore = nullptr)
+// What the tile sets raise the ground by at a point whose three nearest tiles weigh @p w. A
+// set's share runs out across the side it shares with other ground; under a works or a town
+// the ground is level, at the height it has at the tile's middle.
+float sets_rise(float px, float py, const int (&c)[3], const int (&r)[3], const float (&w)[3], bool forms)
 {
-    if (shore)
-        *shore = 9.0f;
-    if (g.gw <= 0)
+    namespace ts = ui::ground::sets;
+    std::uint32_t t[3];
+    bool any = false;
+    for (int i = 0; i < 3; ++i)
+    {
+        t[i] = tile_at(c[i], r[i]);
+        any = any || (set_of(t[i]) != ts::k_none && !is_mountain(t[i]) && ((t[i] >> 16) & 3u) != 0u);
+    }
+    const ui::ground::bake_source* const src = g.forms_src.get();
+    namespace fm = ui::ground::forms;
+    if (!any && !src)
         return 0.0f;
-    int c0, r0;
-    nearest_cell(px, py, c0, r0);
-    const coast co = coast_at(px, py, c0, r0);
-    if (shore)
-        *shore = co.d;
-    if (co.d < 0.0f)
-        return co.level * g.s.height; // water lies level
+    const auto raised = [&](float x, float y) {
+        fm::relief o = src ? fm::relief_at(*src, x, y, false) : fm::relief{};
+        if (!forms && src)
+            o.rise -= fm::relief_at(*src, x, y, false, false).rise;
+        if (!any)
+            return o.rise;
+        ts::spot shared = ts::spot_at(g.gw, x, y);
+        shared.a.ease = shared.b.ease = o.ease;
+        float sum = o.rise;
+        for (int i = 0; i < 3; ++i)
+        {
+            const std::uint8_t kind = set_of(t[i]);
+            const bool one = src && ts::one_form(kind) && c[i] + g.gw * 2 >= 0 && r[i] >= 0 && r[i] < g.gh;
+            if (kind == ts::k_none || is_mountain(t[i]))
+                continue;
+            float share = 0.0f; // of this kind, over the three; counted at its first tile
+            bool first = true;
+            for (int j = 0; j < 3; ++j)
+                if (set_of(t[j]) == kind && (!one || src->seat[tile_index(c[j], r[j])] == src->seat[tile_index(c[i], r[i])]))
+                {
+                    first = first && j >= i;
+                    share += w[j] * (is_mountain(t[j]) ? 0.0f : static_cast<float>((t[j] >> 16) & 3u) / 3.0f);
+                }
+            if (first && share > 0.0f)
+                sum += share * ts::rise(kind, one ? fm::spot_for(*src, kind, static_cast<int>(tile_index(c[i], r[i])), shared, x, y) : shared);
+        }
+        return sum;
+    };
+    const float h = raised(px, py);
+    const bool built = is_mountain(t[0]) ? src && r[0] >= 0 && r[0] < g.gh && src->inst.of_tile.size() == g.tiles.size()
+                                               && src->inst.of_tile[tile_index(c[0], r[0])] >= 0
+                                         : ((t[0] >> 18) & 1u) != 0u;
+    if (!built)
+        return h;
+    float cx, cy;
+    centre_of(c[0], r[0], cx, cy);
+    const float k = ts::step3(0.82f, 0.50f, std::hypot(px - cx, py - cy));
+    return k <= 0.0f ? h : h + (std::clamp(raised(cx, cy), -0.25f, 0.35f) - h) * k;
+}
+
+// The sloping ground at canonical (px, py), before it is levelled: the plane through the three nearest tile
+// centres, the rolling ground and what the sets and (@p forms) the landforms raise. @p wide
+// gets the width of the shore there.
+float sloped_at(float px, float py, int c0, int r0, bool forms, float& wide)
+{
     float x0, y0;
     centre_of(c0, r0, x0, y0);
     const float vx = px - x0, vy = py - y0;
@@ -616,23 +688,153 @@ float height_at(float px, float py, bool bumps = true, float* shore = nullptr)
     centre_of(c2, r2, x2, y2);
     const float e1x = x1 - x0, e1y = y1 - y0, e2x = x2 - x0, e2y = y2 - y0;
     const float det = e1x * e2y - e1y * e2x;
-    float h = h0, wide = w0;
+    float h = h0;
+    wide = w0;
     if (std::fabs(det) > 1e-4f)
     {
         const float gx = ((h1 - h0) * e2y - (h2 - h0) * e1y) / det;
         const float gy = ((h2 - h0) * e1x - (h1 - h0) * e2x) / det;
         h += gx * vx + gy * vy;
+        const float b1 = (vx * e2y - vy * e2x) / det, b2 = (e1x * vy - e1y * vx) / det;
+        h += sets_rise(px, py, { c0, c1, c2 }, { r0, r1, r2 }, { 1.0f - b1 - b2, b1, b2 }, forms) * std::min(1.0f, hs * 0.25f);
         wide += (((w1 - w0) * e2y - (w2 - w0) * e1y) * vx + ((w2 - w0) * e1x - (w1 - w0) * e2x) * vy) / det;
     }
     if (g.roll_n > 0)
         h += (sample_wrap(g.roll, g.roll_n, px / k_rolling_period, py / k_rolling_period) - 0.5f)
            * k_rolling_swing * g.s.rolling;
+    return h;
+}
+
+// The one height a tile's ground lies at: the mean of the sloping ground over it. A water
+// tile takes its land neighbours' mean, so a shore keeps its land's height. Kept until the
+// height field moves; every core may ask at once, since each would work out the same value.
+float level_of(int c, int r)
+{
+    if (r < 0 || r >= g.gh || g.level.empty())
+        return g.sea * g.s.height;
+    const std::size_t i = tile_index(c, r);
+    std::atomic_ref<float> kept(g.level[i]);
+    float v = kept.load(std::memory_order_relaxed);
+    if (v < k_no_level)
+        return v;
+    float x0, y0;
+    centre_of(c, r, x0, y0);
+    constexpr float sixth = 1.0471976f;
+    float sum = 0.0f, n = 0.0f, wide;
+    if (is_water(g.tiles[i]))
+    {
+        for (int k = 0; k < 6; ++k)
+        {
+            int nc, nr;
+            nearest_cell(x0 + k_s3 * std::cos(k * sixth), y0 + k_s3 * std::sin(k * sixth), nc, nr);
+            if (nr >= 0 && nr < g.gh && !is_water(tile_at(nc, nr)))
+            { sum += level_of(nc, nr); n += 1.0f; }
+        }
+        v = n > 0.0f ? sum / n : g.stand_h[i] * g.s.height;
+    }
+    else
+    {
+        for (int k = 0; k < 13; ++k)
+        {
+            const float d = k == 0 ? 0.0f : k < 7 ? 0.42f : 0.74f, a = (k + (k < 7 ? 0.0f : 0.5f)) * sixth;
+            sum += sloped_at(x0 + d * std::cos(a), y0 + d * std::sin(a), c, r, g.s.landforms <= 0.0f, wide);
+        }
+        v = sum / 13.0f;
+    }
+    kept.store(v, std::memory_order_relaxed);
+    return v;
+}
+
+// What the ground at @p sloped stands at in tile (c, r): its own relief, held to within the
+// bumps' limit of the tile's height. A volcano's cone is a landform, and keeps its height.
+float held_at(float sloped, int c, int r)
+{
+    const float own = level_of(c, r);
+    const std::uint32_t t = tile_at(c, r);
+    const float most = std::max(g.s.tile_bumps, set_of(t) == ui::ground::sets::k_cone && !is_mountain(t) ? g.s.landforms : 0.0f);
+    return most <= 0.0f ? own : own + most * std::tanh((sloped - own) / most);
+}
+
+// Near-level ground at canonical (px, py) in tile (c0, r0): gentle relief about the tile's
+// height, and a cliff to a neighbour's across the side between them where they stand far
+// apart. Where a road or a river crosses, a ramp.
+float stepped_at(float px, float py, int c0, int r0)
+{
+    float x0, y0;
+    centre_of(c0, r0, x0, y0);
+    float wide;
+    const float sloped = sloped_at(px, py, c0, r0, false, wide);
+    const float own = held_at(sloped, c0, r0);
+    const ui::ground::bake_source* const src = g.forms_src.get();
+    float half = -1.0f; // the cliff's half-width, asked for only beside one
+    float sum = own, all = 1.0f;
+    for (int k = 0; k < 6; ++k)
+    {
+        constexpr float sixth = 1.0471976f;
+        const float ex = std::cos(k * sixth), ey = std::sin(k * sixth);
+        const float d = 0.5f * k_s3 - ((px - x0) * ex + (py - y0) * ey); // to the side
+        if (d >= k_ramp_half)
+            continue;
+        int nc, nr;
+        nearest_cell(x0 + k_s3 * ex, y0 + k_s3 * ey, nc, nr);
+        if (half < 0.0f)
+        {
+            const float by = 1.0f - (src ? ui::ground::forms::relief_at(*src, px, py, false).ease : 1.0f);
+            // Marsh, salt and ice hold still water across their sides: no cliff cuts one.
+            float wet = 0.0f;
+            for (int j = -1; j < 6; ++j)
+            {
+                const float qx = j < 0 ? x0 : x0 + k_s3 * std::cos(j * sixth), qy = j < 0 ? y0 : y0 + k_s3 * std::sin(j * sixth);
+                int qc, qr;
+                nearest_cell(qx, qy, qc, qr);
+                const std::uint8_t kind = set_of(tile_at(qc, qr));
+                if (kind == ui::ground::sets::k_pools || kind == ui::ground::sets::k_salt || kind == ui::ground::sets::k_ice)
+                    wet = std::max(wet, ui::ground::sets::step3(1.35f, 1.0f, std::hypot(px - qx, py - qy)));
+            }
+            half = k_cliff_half + (k_ramp_half - k_cliff_half) * std::max(by * by * by, wet);
+        }
+        const float t = 0.5f - 0.5f * std::max(d, 0.0f) / half;
+        if (t <= 0.0f)
+            continue;
+        const float f = t * t * (3.0f - 2.0f * t), u = f / (1.0f - f);
+        sum += u * held_at(sloped, nc, nr);
+        all += u;
+    }
+    return sum / all;
+}
+
+// The height field at canonical (px, py): each tile level at its mean height with cliffs
+// between (RENDERING.md § Level tiles), the landforms' own relief, and the shore.
+float height_at(float px, float py, bool bumps = true, float* shore = nullptr)
+{
+    if (shore)
+        *shore = 9.0f;
+    if (g.gw <= 0)
+        return 0.0f;
+    int c0, r0;
+    nearest_cell(px, py, c0, r0);
+    const coast co = coast_at(px, py, c0, r0);
+    if (shore)
+        *shore = co.d;
+    if (co.d < 0.0f)
+        return co.level * g.s.height; // water lies level
+    const float hs = g.s.height;
+    float h, wide = 0.2f;
+    if (g.s.level > 0.0f)
+    {
+        h = stepped_at(px, py, c0, r0);
+        if (g.s.landforms > 0.0f && g.forms_src)
+            h += ui::ground::forms::relief_at(*g.forms_src, px, py, false, false).rise * g.s.landforms * std::min(1.0f, hs * 0.25f);
+        bumps = false;
+    }
+    else
+        h = sloped_at(px, py, c0, r0, true, wide);
     const std::uint32_t t0 = co.tile;
     if (bumps && g.det_n > 0 && is_land(t0)) // land only
     {
         const int fam = std::clamp(static_cast<int>((t0 >> 8) & 0xFFu), 0, 3);
-        const bool mountain = ((t0 >> 16) & 0xFFu) != 0u;
-        const float amp = k_bump[fam] * (mountain ? k_mountain_mul : 1.0f) * g.s.bumps;
+        const bool mountain = is_mountain(t0);
+        const float amp = (ui::ground::sets::narrow_forms(set_of(t0)) ? 0.3f : 1.0f) * k_bump[fam] * (mountain ? k_mountain_mul : 1.0f) * g.s.bumps;
         h += (sample_wrap(g.det[fam], g.det_n, px / k_detail_period, py / k_detail_period) - 0.5f) * amp;
     }
     if (co.d < 2.0f)
@@ -647,8 +849,8 @@ float height_at(float px, float py, bool bumps = true, float* shore = nullptr)
     return h;
 }
 
-float max_height() { return g.s.height + 0.5f * k_rolling_swing * g.s.rolling + 0.5f * 0.25f * g.s.bumps + 0.05f; }
-float min_height() { return -0.5f * k_rolling_swing * g.s.rolling - 0.5f * 0.25f * g.s.bumps - 0.05f; }
+float max_height() { return g.s.height + 0.5f * k_rolling_swing * g.s.rolling + 0.5f * 0.25f * g.s.bumps + 0.05f + std::max(ui::ground::sets::k_rise_max, ui::ground::forms::k_rise_max); }
+float min_height() { return -0.5f * k_rolling_swing * g.s.rolling - 0.5f * 0.25f * g.s.bumps - 0.08f + std::min(ui::ground::sets::k_rise_min, ui::ground::forms::k_rise_min); }
 
 bool fail(const char* what)
 {
@@ -884,10 +1086,10 @@ SDL_GPUGraphicsPipeline* make_full_pipeline(SDL_GPUShader* vsh, SDL_GPUShader* f
     return SDL_CreateGPUGraphicsPipeline(g.device, &pci);
 }
 
-// The two crown meshes every tree is an instance of, one unit tall and one in radius: a
+// The crown meshes every tree is an instance of, one unit tall and one in radius: a
 // conifer of two tiers, and a broadleaf's lobed crown on a short trunk. Their normals round
 // the crown as a whole, so a wood lights as foliage and not as facets; uv.x shades the crown
-// from its foot to its tip.
+// from its foot to its tip. The third is a crag: a split, slanting rock with flat faces.
 bool make_crowns()
 {
     std::vector<vertex> v;
@@ -926,6 +1128,54 @@ bool make_crowns()
     turn(leaf, 4, 8, 0.09f, -0.35f, 2.2f);
     g.crown_n[0] = static_cast<Uint32>(n_conifer);
     g.crown_n[1] = static_cast<Uint32>(v.size() - n_conifer);
+    const std::size_t n_leaf = v.size();
+    {
+        // Three rings of six corners, each pushed in or out, under a slanted top.
+        constexpr int k_sides = 6;
+        static constexpr float k_out[3][k_sides] = { { 1.00f, 0.80f, 0.95f, 0.74f, 1.00f, 0.86f },
+                                                     { 0.82f, 0.70f, 0.88f, 0.60f, 0.78f, 0.80f },
+                                                     { 0.50f, 0.58f, 0.46f, 0.34f, 0.40f, 0.56f } };
+        static constexpr float k_up[3][k_sides] = { { -0.15f, -0.15f, -0.15f, -0.15f, -0.15f, -0.15f },
+                                                    { 0.58f, 0.46f, 0.40f, 0.52f, 0.66f, 0.70f },
+                                                    { 0.96f, 0.84f, 0.72f, 0.74f, 0.88f, 1.00f } };
+        const auto at = [&](int q, int i, float (&p)[3]) {
+            const float a = 6.2831853f * (static_cast<float>(i % k_sides) + 0.22f * static_cast<float>(q)) / k_sides;
+            p[0] = k_out[q][i % k_sides] * std::cos(a);
+            p[1] = k_up[q][i % k_sides];
+            p[2] = k_out[q][i % k_sides] * std::sin(a);
+        };
+        const auto face = [&](const float (&a)[3], const float (&b)[3], const float (&c)[3]) {
+            float n[3] = { (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+                           (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+                           (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) };
+            float l = std::max(1e-6f, std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]));
+            if (n[0] * (a[0] + b[0] + c[0]) + n[2] * (a[2] + b[2] + c[2]) + n[1] * 2.0f < 0.0f)
+                l = -l;
+            for (const float* p : { a, b, c })
+            {
+                vertex o{};
+                o.x = p[0]; o.y = p[1]; o.z = p[2];
+                o.nx = n[0] / l; o.ny = n[1] / l; o.nz = n[2] / l;
+                o.u = 0.80f + 0.22f * std::max(0.0f, p[1]);
+                v.push_back(o);
+            }
+        };
+        float a[3], b[3], c[3], d[3];
+        for (int q = 0; q < 2; ++q)
+            for (int i = 0; i < k_sides; ++i)
+            {
+                at(q, i, a); at(q, i + 1, b); at(q + 1, i, c); at(q + 1, i + 1, d);
+                face(a, b, c);
+                face(b, d, c);
+            }
+        at(2, 0, a);
+        for (int i = 1; i + 1 < k_sides; ++i)
+        {
+            at(2, i, b); at(2, i + 1, c);
+            face(a, b, c);
+        }
+    }
+    g.crown_n[2] = static_cast<Uint32>(v.size() - n_leaf);
     // Shared corners once each: the crown is drawn tens of thousands of times a frame.
     std::vector<vertex> corners;
     std::vector<Uint32> idx;
@@ -1100,15 +1350,16 @@ bool init(SDL_Renderer* renderer)
 
     // The index list every chunk's grid shares.
     {
-        const int n = k_grid + 1;
         std::vector<Uint32> idx;
-        idx.reserve(static_cast<std::size_t>(k_grid) * k_grid * 6);
-        for (int y = 0; y < k_grid; ++y)
-            for (int x = 0; x < k_grid; ++x)
-            {
-                const Uint32 a = static_cast<Uint32>(y * n + x), b = a + 1, c = a + n, d = c + 1;
-                idx.insert(idx.end(), { a, c, b, b, c, d });
-            }
+        idx.reserve(grid_n_index(k_grid) + grid_n_index(k_grid_fine));
+        for (const int grid : { k_grid, k_grid_fine })
+            for (int y = 0; y < grid; ++y)
+                for (int x = 0; x < grid; ++x)
+                {
+                    const int n = grid + 1;
+                    const Uint32 a = static_cast<Uint32>(y * n + x), b = a + 1, c = a + n, d = c + 1;
+                    idx.insert(idx.end(), { a, c, b, b, c, d });
+                }
         g.grid_ibuf = make_buffer(SDL_GPU_BUFFERUSAGE_INDEX, static_cast<Uint32>(idx.size() * sizeof(Uint32)));
         const upload_item it{ g.grid_ibuf, idx.data(), static_cast<Uint32>(idx.size() * sizeof(Uint32)) };
         if (!g.grid_ibuf || !upload(&it, 1))
@@ -1153,6 +1404,9 @@ std::uint64_t height_key()
     h = fnv(h, &g.s.rolling, sizeof(float));
     h = fnv(h, &g.s.buildings, sizeof(float));
     h = fnv(h, &g.s.trees, sizeof(float));
+    h = fnv(h, &g.s.level, sizeof(float));
+    h = fnv(h, &g.s.landforms, sizeof(float));
+    h = fnv(h, &g.s.tile_bumps, sizeof(float));
     return h;
 }
 
@@ -1185,6 +1439,8 @@ std::uint64_t installations_hash(const ui::ground::bake_source* src, float x0, f
         // The trees' inputs: cover, density, class, the ground's colour.
         if (i < src->cover.size())
         {
+            const std::uint8_t st = i < src->set.size() ? src->set[i] : std::uint8_t{0};
+            h = fnv(h, &st, sizeof st);
             const std::uint8_t cv[3] = { src->cover[i], i < src->density.size() ? src->density[i] : std::uint8_t{0},
                                          i < src->cls.size() ? src->cls[i] : std::uint8_t{0} };
             h = fnv(h, cv, sizeof cv);
@@ -1499,11 +1755,25 @@ float smooth(float a, float b, float x)
     return t * t * (3.0f - 2.0f * t);
 }
 
+// Runs @p row for each of @p n rows, over the machine's cores: the height field is a pure
+// function of the tiles, read only.
+template <typename F>
+void over_rows(int n, F&& row)
+{
+    static const std::array<int, 1024> k_rows = [] {
+        std::array<int, 1024> a{};
+        for (int i = 0; i < 1024; ++i)
+            a[static_cast<std::size_t>(i)] = i;
+        return a;
+    }();
+    std::for_each(std::execution::par, k_rows.begin(), k_rows.begin() + std::min(n, 1024), row);
+}
+
 void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x1, float y1,
-                 std::vector<tree>& out, Uint32 (&count)[2])
+                 std::vector<tree>& out, Uint32 (&count)[3])
 {
     using K = ui::ground::structure_solid;
-    count[0] = count[1] = 0;
+    count[0] = count[1] = count[2] = 0;
     if (g.s.trees <= 0.0f || src.gw <= 0 || src.cover.size() != src.cls.size())
         return;
     const auto index = [&](int c, int r) {
@@ -1551,12 +1821,27 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
         towns.push_back(t);
         return towns.back();
     };
-    std::vector<tree> kinds[2];
+    namespace ts = ui::ground::sets;
+    const bool has_sets = src.set.size() == src.cls.size();
+    std::vector<tree> kinds[3];
     const float rank_max = share_held(x1 - x0);
     const int period = src.gw * k_tree_n;
     const int j0 = static_cast<int>(std::floor(y0 / k_tree_dy)) - 1, j1 = static_cast<int>(std::ceil(y1 / k_tree_dy)) + 1;
     const int i0 = static_cast<int>(std::floor(x0 / k_tree_dx)) - 2, i1 = static_cast<int>(std::ceil(x1 / k_tree_dx)) + 1;
-    for (int j = j0; j <= j1; ++j)
+    // The towns first, so the rows below only read them.
+    for_tiles_in(x0 - 2.0f * k_s3, y0 - 3.0f, x1 + 2.0f * k_s3, y1 + 3.0f, [&](int c, int r) {
+        if (r < 0 || r >= src.gh || !is_land(c, r))
+            return;
+        const std::size_t at = index(c, r);
+        const std::int32_t li = at < src.inst.of_tile.size() ? src.inst.of_tile[at] : -1;
+        if (li >= 0 && src.inst.list[static_cast<std::size_t>(li)].settlement.subject == ui::ground::stamp_subject::settlement)
+            town_of(c, r);
+    });
+    std::vector<std::array<std::vector<tree>, 3>> rows(static_cast<std::size_t>(std::max(0, j1 - j0 + 1)));
+    over_rows(static_cast<int>(rows.size()), [&](int row)
+    {
+        const int j = j0 + row;
+        std::array<std::vector<tree>, 3>& kinds = rows[static_cast<std::size_t>(row)];
         for (int i = i0; i <= i1; ++i)
         {
             const int iw = ((i % period) + period) % period;
@@ -1579,7 +1864,8 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
             centre_of(c, r, cx, cy);
             const float vx = px - cx, vy = py - cy;
             float p = 0.0f;
-            bool in_town = false, scrub = src.cover[at] == 2u;
+            bool in_town = false, own_set = false, scrub = src.cover[at] == 2u;
+            ui::ground::sets::growth gr;
             const std::int32_t li = at < src.inst.of_tile.size() ? src.inst.of_tile[at] : -1;
             const float clear_r = li >= 0 ? ui::ground::installation_clear_radius(src, at) : 0.0f;
             const bool settled = li >= 0 && src.inst.list[static_cast<std::size_t>(li)].settlement.subject
@@ -1616,12 +1902,56 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
                 const float own = stocked(c, r), other = is_land(nc, nr) ? stocked(nc, nr) : own;
                 const float t = 1.0f - smooth(-0.14f, 0.14f, d);
                 p = own + (other - own) * t * 0.85f;
-                if (own > 0.4f && g.roll_n > 0) // glades
+                const std::uint8_t kind = has_sets ? src.set[at] : std::uint8_t{0};
+                if (kind != ts::k_none)
+                {
+                    // What its group stands on this ground (tile_sets.hpp), thinning into the
+                    // neighbour's across the side they share.
+                    const float dens = at < src.density.size() ? src.density[at] / 255.0f : 1.0f;
+                    const ts::spot sp = ts::spot_at(src.gw, px, py);
+                    gr = ts::growth_at(kind, ui::ground::forms::spot_for(src, kind, static_cast<int>(at), sp, px, py).a, dens);
+                    own_set = true;
+                    p = gr.share;
+                    if (chance < std::max(p, 0.65f) && src.near_form[at] & 1u)
+                    {
+                        // A landform keeps its faces bare, and its tables' brinks wooded.
+                        const ui::ground::forms::relief o = ui::ground::forms::relief_at(src, px, py, false);
+                        if (o.wood > p && !(src.near_route[at] & 1u && ui::ground::route_clearance(src, px, py) < 0.05))
+                        {
+                            p = o.wood;
+                            gr = ts::growth_at(ts::k_oldwood, sp.a, dens);
+                            gr.conifer = o.look & 1 ? 0.15f : 0.85f;
+                        }
+                        p *= 1.0f - o.bare;
+                    }
+                    const std::uint8_t nk = is_land(nc, nr) ? src.set[index(nc, nr)] : kind;
+                    if (nk != kind && !(kind == ts::k_oldwood && nk == ts::k_jungle) && !(kind == ts::k_jungle && nk == ts::k_oldwood))
+                        p *= 1.0f - 0.85f * t;
+                    if (gr.stone)
+                    {
+                        if (chance >= p)
+                            continue;
+                        tree q{};
+                        q.x = px; q.z = py;
+                        q.y = height_at(px, py) - 0.01f;
+                        q.h = gr.h + gr.dh * u2 * u2;
+                        q.wide = static_cast<std::uint8_t>(255.0f * std::clamp(gr.wide + gr.dwide * u1, 0.05f, 1.0f));
+                        const bool odd = std::fmod(u0 * 7.31f, 1.0f) < gr.odd_share;
+                        const ts::rgb k3 = ts::scale(odd ? gr.odd : ts::lerp3(gr.a, gr.b, u0), 0.85f + 0.30f * u1);
+                        q.r = static_cast<std::uint8_t>(std::min(255.0f, k3.r));
+                        q.g = static_cast<std::uint8_t>(std::min(255.0f, k3.g));
+                        q.b = static_cast<std::uint8_t>(std::min(255.0f, k3.b));
+                        q.rank = static_cast<std::uint8_t>(rank * 255.0f);
+                        kinds[2].push_back(q);
+                        continue;
+                    }
+                }
+                else if (own > 0.4f && g.roll_n > 0) // glades
                     p *= 1.0f - 0.55f * smooth(0.68f, 0.78f, sample_wrap(g.roll, g.roll_n, px / 5.3f + 0.4f, py / 5.3f));
             }
             if (chance >= p * g.s.trees)
                 continue;
-            if (i1 > i0 && (tile_at(c, r) & 0x00FF0000u) != 0u)
+            if (i1 > i0 && is_mountain(tile_at(c, r)))
             {
                 // On a mountain a face too steep to hold soil stands bare.
                 const float gx = height_at(px + 0.06f, py) - height_at(px - 0.06f, py);
@@ -1634,13 +1964,13 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
             const float tc[3] = { (col & 0xFFu) / 255.0f, ((col >> 8) & 0xFFu) / 255.0f, ((col >> 16) & 0xFFu) / 255.0f };
             const float jit = at < src.jitter.size() ? src.jitter[at] : 0.0f;
             const float stand = g.roll_n > 0 ? sample_wrap(g.roll, g.roll_n, px / 7.0f, py / 7.0f + 0.3f) - 0.5f : 0.0f;
-            const bool conifer = !scrub && !in_town && u0 < std::clamp(0.52f + 0.25f * jit + 1.9f * stand, 0.08f, 0.94f);
+            const bool conifer = own_set ? u0 < gr.conifer : !scrub && !in_town && u0 < std::clamp(0.52f + 0.25f * jit + 1.9f * stand, 0.08f, 0.94f);
             tree t{};
             t.x = px; t.z = py;
             t.y = height_at(px, py) - 0.012f;
-            t.h = scrub ? 0.035f + 0.030f * u2 : in_town ? 0.050f + 0.028f * u2
+            t.h = own_set ? (gr.h + gr.dh * u2) * (conifer && gr.conifer < 1.0f ? 1.25f : 1.0f) : scrub ? 0.035f + 0.030f * u2 : in_town ? 0.050f + 0.028f * u2
                 : conifer ? 0.110f + 0.080f * u2 * u2 : 0.080f + 0.060f * u2;
-            t.wide = static_cast<std::uint8_t>(255.0f * (conifer ? 0.32f + 0.10f * u1 : scrub ? 0.60f : 0.46f + 0.16f * u1));
+            t.wide = static_cast<std::uint8_t>(255.0f * (conifer ? 0.32f + 0.10f * u1 : own_set ? std::min(1.0f, gr.wide + gr.dwide * u1) : scrub ? 0.60f : 0.46f + 0.16f * u1));
             const float tone = (conifer ? 0.72f : 0.84f) + 0.42f * u1;
             const float warm = conifer ? -0.02f : 0.05f * (u2 - 0.35f); // some crowns turn, pines stand blue
             const float own = in_town ? 0.10f : 0.32f;
@@ -1650,12 +1980,25 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
             t.r = static_cast<std::uint8_t>(std::clamp(rgb[0], 0.0f, 1.0f) * 255.0f);
             t.g = static_cast<std::uint8_t>(std::clamp(rgb[1], 0.0f, 1.0f) * 255.0f);
             t.b = static_cast<std::uint8_t>(std::clamp(rgb[2], 0.0f, 1.0f) * 255.0f);
+            if (own_set) // its group's own leaf
+            {
+                const float pick = std::fmod(u2 * 9.17f, 1.0f);
+                const bool  odd  = !conifer && std::fmod(u1 * 7.31f, 1.0f) < gr.odd_share;
+                const ts::rgb leaf = ts::scale(odd ? gr.odd : ts::lerp3(gr.a, gr.b, pick), (conifer && gr.conifer < 1.0f ? 0.74f : 0.86f) + 0.28f * u1);
+                t.r = static_cast<std::uint8_t>(std::min(255.0f, leaf.r));
+                t.g = static_cast<std::uint8_t>(std::min(255.0f, leaf.g));
+                t.b = static_cast<std::uint8_t>(std::min(255.0f, leaf.b));
+            }
             t.rank = static_cast<std::uint8_t>(rank * 255.0f);
             t.town = in_town ? 255 : 0;
             kinds[conifer ? 0 : 1].push_back(t);
         }
+    });
+    for (const std::array<std::vector<tree>, 3>& row : rows)
+        for (int k = 0; k < 3; ++k)
+            kinds[k].insert(kinds[k].end(), row[static_cast<std::size_t>(k)].begin(), row[static_cast<std::size_t>(k)].end());
     // Lowest rank first, so a wide zoom draws only the head of each list.
-    for (int k = 0; k < 2; ++k)
+    for (int k = 0; k < 3; ++k)
     {
         std::stable_sort(kinds[k].begin(), kinds[k].end(), [](const tree& a, const tree& b) { return a.rank < b.rank; });
         count[k] = static_cast<Uint32>(kinds[k].size());
@@ -1680,13 +2023,42 @@ std::uint8_t coast_byte(float d) { return static_cast<std::uint8_t>(std::lround(
 
 bool build_chunk(chunk_mesh& m, const ui::ground::bake_source* src)
 {
-    const int n = k_grid + 1;
-    const float dx = (m.x1 - m.x0) / k_grid, dy = (m.y1 - m.y0) / k_grid;
+    int grid = k_grid;
+    if (g.s.level > 0.0f && m.x1 - m.x0 <= 2.0f * k_fine_max_chunk)
+        grid = k_grid_fine; // cliffs on every side
+    else if (m.x1 - m.x0 <= k_fine_max_chunk)
+        for_tiles_in(m.x0 - k_s3, m.y0 - 1.5f, m.x1 + k_s3, m.y1 + 1.5f, [&](int c, int r) {
+            if (ui::ground::sets::narrow_forms(set_of(tile_at(c, r)))
+                || (g.forms_src && r >= 0 && r < g.gh && g.forms_src->form[tile_index(c, r)] != 0))
+                grid = k_grid_fine;
+        });
+    if (m.vbuf && m.grid != grid)
+    {
+        SDL_ReleaseGPUBuffer(g.device, m.vbuf);
+        m.vbuf = nullptr;
+    }
+    m.grid = grid;
+    const int n = grid + 1;
+    const float dx = (m.x1 - m.x0) / grid, dy = (m.y1 - m.y0) / grid;
     std::vector<float> hgt(static_cast<std::size_t>(n + 2) * (n + 2)), cst(hgt.size());
-    for (int y = -1; y <= n; ++y)
+    over_rows(n + 2, [&](int row) {
+        const int y = row - 1;
         for (int x = -1; x <= n; ++x)
             hgt[static_cast<std::size_t>(y + 1) * (n + 2) + (x + 1)] = height_at(m.x0 + x * dx, m.y0 + y * dy, true,
                 &cst[static_cast<std::size_t>(y + 1) * (n + 2) + (x + 1)]);
+    });
+    if (grid != k_grid)
+    {
+        // The edge keeps to the coarse grid's line, so no gap opens beside a coarse chunk.
+        const auto at = [&](std::vector<float>& f, int x, int y) -> float& { return f[static_cast<std::size_t>(y + 1) * (n + 2) + (x + 1)]; };
+        for (std::vector<float>* f : { &hgt, &cst })
+            for (int k = 1; k < n - 1; k += 2)
+                for (const int e : { 0, n - 1 })
+                {
+                    at(*f, k, e) = 0.5f * (at(*f, k - 1, e) + at(*f, k + 1, e));
+                    at(*f, e, k) = 0.5f * (at(*f, e, k - 1) + at(*f, e, k + 1));
+                }
+    }
     auto H = [&](int x, int y) { return hgt[static_cast<std::size_t>(y + 1) * (n + 2) + (x + 1)]; };
     std::vector<vertex> verts;
     verts.reserve(static_cast<std::size_t>(n) * n);
@@ -1697,8 +2069,8 @@ bool build_chunk(chunk_mesh& m, const ui::ground::bake_source* src)
             v.x = m.x0 + x * dx;
             v.z = m.y0 + y * dy;
             v.y = H(x, y);
-            v.u = static_cast<float>(x) / k_grid;
-            v.v = static_cast<float>(y) / k_grid;
+            v.u = static_cast<float>(x) / grid;
+            v.v = static_cast<float>(y) / grid;
             v.r = coast_byte(cst[static_cast<std::size_t>(y + 1) * (n + 2) + (x + 1)]);
             sea_bytes(v, cst[static_cast<std::size_t>(y + 1) * (n + 2) + (x + 1)]);
             // Normal of the height surface y = h(x, z): (-dh/dx, 1, -dh/dz).
@@ -1710,7 +2082,7 @@ bool build_chunk(chunk_mesh& m, const ui::ground::bake_source* src)
         }
     std::vector<vertex> bverts;
     std::vector<tree> trees;
-    m.n_trees[0] = m.n_trees[1] = 0;
+    m.n_trees[0] = m.n_trees[1] = m.n_trees[2] = 0;
     if (src && m.x1 - m.x0 <= k_building_max_chunk)
     {
         build_buildings(*src, m.x0, m.y0, m.x1, m.y1, bverts);
@@ -1760,10 +2132,12 @@ void build_far(const chunk& far, float cx, float cy, float half)
     const float dx = 2.0f * half / k_far, dy = (fy1 - fy0) / k_far;
     const int nf = k_far + 1;
     std::vector<float> fh(static_cast<std::size_t>(nf + 2) * (nf + 2)), fc(fh.size());
-    for (int y = -1; y <= nf; ++y)
+    over_rows(nf + 2, [&](int row) {
+        const int y = row - 1;
         for (int x = -1; x <= nf; ++x)
             fh[static_cast<std::size_t>(y + 1) * (nf + 2) + (x + 1)] = height_at(fx0 + x * dx, fy0 + y * dy, false,
                 &fc[static_cast<std::size_t>(y + 1) * (nf + 2) + (x + 1)]);
+    });
     auto F = [&](int x, int y) { return fh[static_cast<std::size_t>(y + 1) * (nf + 2) + (x + 1)]; };
     std::vector<vertex> verts;
     verts.reserve(static_cast<std::size_t>(nf) * nf);
@@ -1887,7 +2261,7 @@ bool ray_plane(float sx, float sy, float h, float& cx, float& cy)
 
 } // namespace
 
-void set_tiles(const std::uint32_t* tiles, int gw, int gh, float sea)
+void set_tiles(const std::uint32_t* tiles, int gw, int gh, float sea, std::shared_ptr<const ui::ground::bake_source> src)
 {
     if (!tiles || gw <= 0 || gh <= 0)
         return;
@@ -1897,9 +2271,29 @@ void set_tiles(const std::uint32_t* tiles, int gw, int gh, float sea)
     g.tiles.assign(tiles, tiles + n);
     const std::uint64_t was = g.tiles_hash;
     g.sea = sea;
+    if (src && (src->gw != gw || src->gh != gh || src->form.size() != n))
+        src = nullptr;
+    if (src != g.forms_src)
+    {
+        // Its roads are not in this: a chunk near a changed road finds it by its own hash.
+        g.forms_hash = 0;
+        if (src)
+            for (const std::vector<std::uint8_t>* v : { &src->form, &src->form_n, &src->form_look, &src->seat_n, &src->seat_look,
+                                                        &src->form_links, &src->river_in, &src->river_out })
+                g.forms_hash = fnv(g.forms_hash + 1469598103934665603ull, v->data(), v->size());
+        g.forms_src = std::move(src);
+        ++g.height_age;
+        g.level.clear();
+    }
     g.tiles_hash = fnv(fnv(1469598103934665603ull, g.tiles.data(), n * sizeof(std::uint32_t)), &sea, sizeof sea);
+    g.tiles_hash = fnv(g.tiles_hash, &g.forms_hash, sizeof g.forms_hash);
     if (g.tiles_hash != was || g.stand_h.size() != n)
+    {
         lay_shores();
+        g.level.clear();
+    }
+    if (g.level.size() != n)
+        g.level.assign(n, 2.0f * k_no_level);
 }
 
 bool begin_frame(SDL_Renderer* renderer, const view& v)
@@ -1912,6 +2306,12 @@ bool begin_frame(SDL_Renderer* renderer, const view& v)
         g.ok = init(renderer);
     if (!g.ok)
         return false;
+    if (const std::uint64_t key = height_key(); key != g.height_age_key)
+    {
+        g.height_age_key = key;
+        ++g.height_age;
+        g.level.assign(g.tiles.size(), 2.0f * k_no_level);
+    }
     set_camera(v);
     if (!ensure_target(static_cast<int>(std::lround(v.w * v.fb)), static_cast<int>(std::lround(v.h * v.fb))))
         return false;
@@ -1923,12 +2323,45 @@ bool begin_frame(SDL_Renderer* renderer, const view& v)
 bool active() { return g.active; }
 void set_unbudgeted(bool on) { g.unbudgeted = on; }
 
+namespace {
+
+// The height at a point the overlays ask for, kept: borders, roads and labels ask for the
+// same thousands of points every frame. Main thread only.
+float height_kept(float cx, float cy)
+{
+    struct kept { float x, y, h; std::uint32_t at; };
+    static std::vector<kept> all(std::size_t{1} << 17, kept{ 0.0f, 0.0f, 0.0f, 0u });
+    std::uint32_t a, b;
+    std::memcpy(&a, &cx, 4);
+    std::memcpy(&b, &cy, 4);
+    std::uint32_t h = a * 2654435761u ^ (b * 2246822519u + 0x9E3779B9u);
+    h ^= h >> 15;
+    kept& k = all[h & (all.size() - 1)];
+    if (k.at != g.height_age || k.x != cx || k.y != cy)
+        k = { cx, cy, height_at(cx, cy), g.height_age };
+    return k.h;
+}
+
+// The height read between kept points a fifth of a unit apart: what a march along a line of
+// sight needs at most of its steps.
+float height_rough(float cx, float cy)
+{
+    constexpr float gap = 0.2f;
+    const float fx = cx / gap, fy = cy / gap, x0 = std::floor(fx), y0 = std::floor(fy);
+    const float tx = fx - x0, ty = fy - y0;
+    const float a = height_kept(x0 * gap, y0 * gap), b = height_kept((x0 + 1.0f) * gap, y0 * gap);
+    const float c = height_kept(x0 * gap, (y0 + 1.0f) * gap), d = height_kept((x0 + 1.0f) * gap, (y0 + 1.0f) * gap);
+    return (a + (b - a) * tx) * (1.0f - ty) + (c + (d - c) * tx) * ty;
+}
+
+} // namespace
+
 bool project(float cx, float cy, float& sx, float& sy)
 {
     const camera& c = g.cam;
     if (!c.ok)
         return false;
-    const float x = cx - c.ox, z = cy - c.oy, y = height_at(cx, cy);
+    const float x = cx - c.ox, z = cy - c.oy, y = height_kept(cx, cy);
     const float* m = c.mvp.m;
     const float px = m[0] * x + m[4] * y + m[8] * z + m[12];
     const float py = m[1] * x + m[5] * y + m[9] * z + m[13];
@@ -1945,7 +2378,7 @@ bool in_sight(float cx, float cy)
     const camera& c = g.cam;
     if (!c.ok)
         return true;
-    const float x = cx - c.ox, z = cy - c.oy, y = height_at(cx, cy) + 0.03f;
+    const float x = cx - c.ox, z = cy - c.oy, y = height_kept(cx, cy) + 0.03f;
     float dx = c.ex - x, dy = c.ey - y, dz = c.ez - z;
     const float l = std::sqrt(dx * dx + dy * dy + dz * dz);
     if (l < 1e-4f)
@@ -1959,7 +2392,7 @@ bool in_sight(float cx, float cy)
     {
         const float t = reach * static_cast<float>(i) / k_steps;
         const float px = x + dx * t, py = y + dy * t, pz = z + dz * t;
-        if (height_at(px + c.ox, pz + c.oy) > py + 0.01f)
+        if (height_rough(px + c.ox, pz + c.oy) > py + 0.03f)
             return false;
     }
     return true;
@@ -1984,7 +2417,8 @@ bool pick(float sx, float sy, float& cx, float& cy)
     for (float t = t0; t <= t1 + step; t += step)
     {
         const float px = c.ex + dx * t, py = c.ey + dy * t, pz = c.ez + dz * t;
-        const float d = py - height_at(px + c.ox, pz + c.oy);
+        const float rough = py - height_rough(px + c.ox, pz + c.oy);
+        const float d = rough > 0.2f ? rough : py - height_at(px + c.ox, pz + c.oy);
         if (d <= 0.0f)
         {
             float lo = have_prev ? prev_t : t, hi = t;
@@ -2044,7 +2478,7 @@ void footprint(float& x0, float& y0, float& x1, float& y1)
         }
 }
 
-float height(float cx, float cy) { return height_at(cx, cy); }
+float height(float cx, float cy) { return height_kept(cx, cy); }
 
 SDL_Texture* frame() { return g.active ? g.shown : nullptr; }
 
@@ -2290,7 +2724,7 @@ void render(const inputs& in)
         bool bound = false;
         for (const chunk_mesh& m : g.meshes)
         {
-            if (!m.tex || !m.tbuf || !m.built || m.n_trees[0] + m.n_trees[1] == 0)
+            if (!m.tex || !m.tbuf || !m.built || m.n_trees[0] + m.n_trees[1] + m.n_trees[2] == 0)
                 continue;
             SDL_GPUTexture* const gt = gpu_of(m.tex);
             if (!gt)
@@ -2313,7 +2747,7 @@ void render(const inputs& in)
             vsu.rect[2] = 1.0f / (m.x1 - m.x0); vsu.rect[3] = 1.0f / (m.y1 - m.y0);
             SDL_PushGPUVertexUniformData(cmd, 0, &vsu, sizeof vsu);
             Uint32 first = 0;
-            for (int k = 0; k < 2; ++k)
+            for (int k = 0; k < 3; ++k)
             {
                 // The lists run in rank order, ranks evenly spread; the shader trims the rest.
                 const float held = share_held(m.x1 - m.x0);
@@ -2324,7 +2758,7 @@ void render(const inputs& in)
                         { g.crown_vbuf, 0 },
                         { m.tbuf, static_cast<Uint32>(first * sizeof(tree)) } };
                     SDL_BindGPUVertexBuffers(pass, 0, b2, 2);
-                    SDL_DrawGPUIndexedPrimitives(pass, g.crown_n[k], n, k == 0 ? 0u : g.crown_n[0], 0, 0);
+                    SDL_DrawGPUIndexedPrimitives(pass, g.crown_n[k], n, k == 0 ? 0u : k == 1 ? g.crown_n[0] : g.crown_n[0] + g.crown_n[1], 0, 0);
                     if (counted)
                         n_trees += n;
                 }
@@ -2359,7 +2793,7 @@ void render(const inputs& in)
                 SDL_BindGPUVertexBuffers(sp, 0, &vb, 1);
                 const SDL_GPUBufferBinding ib{ g.grid_ibuf, 0 };
                 SDL_BindGPUIndexBuffer(sp, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-                SDL_DrawGPUIndexedPrimitives(sp, k_grid * k_grid * 6, 1, 0, 0, 0);
+                SDL_DrawGPUIndexedPrimitives(sp, grid_n_index(m.grid), 1, grid_first_index(m.grid), 0, 0);
                 if (m.bbuf && m.n_building_vertices)
                 {
                     const SDL_GPUBufferBinding bb{ m.bbuf, 0 };
@@ -2422,7 +2856,7 @@ void render(const inputs& in)
             SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
             const SDL_GPUBufferBinding ib{ g.grid_ibuf, 0 };
             SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-            SDL_DrawGPUIndexedPrimitives(pass, k_grid * k_grid * 6, 1, 0, 0, 0);
+            SDL_DrawGPUIndexedPrimitives(pass, grid_n_index(m.grid), 1, grid_first_index(m.grid), 0, 0);
             if (m.bbuf && m.n_building_vertices)
             {
                 const SDL_GPUBufferBinding bb{ m.bbuf, 0 };
@@ -2431,7 +2865,7 @@ void render(const inputs& in)
             }
             if (textured)
             {
-                n_tris += k_grid * k_grid * 2;
+                n_tris += grid_n_index(m.grid) / 3;
                 n_btris += m.bbuf ? m.n_building_vertices / 3 : 0;
             }
         }
@@ -2551,6 +2985,9 @@ void draw_panel()
     ImGui::SliderFloat("Tilt at the closest zoom", &g.s.tilt_deg, 0.0f, 75.0f, "%.0f");
     ImGui::SliderFloat("Field of view", &g.s.fov_deg, 15.0f, 70.0f, "%.0f");
     ImGui::SliderFloat("Height", &g.s.height, 0.0f, 16.0f, "%.1f");
+    ImGui::SliderFloat("Level tiles", &g.s.level, 0.0f, 1.0f, "%.0f");
+    ImGui::SliderFloat("Tile bumps", &g.s.tile_bumps, 0.0f, 0.6f, "%.2f");
+    ImGui::SliderFloat("Landform relief", &g.s.landforms, 0.0f, 1.0f, "%.2f");
     ImGui::SliderFloat("Bumps", &g.s.bumps, 0.0f, 8.0f, "%.1f");
     ImGui::SliderFloat("Rolling", &g.s.rolling, 0.0f, 4.0f, "%.1f");
     ImGui::SliderFloat("Detail relief", &g.s.bump_light, 0.0f, 4.0f, "%.1f");

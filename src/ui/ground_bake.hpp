@@ -293,6 +293,15 @@ struct bake_source
     std::vector<float> jitter;          ///< Per-tile hash jitter in [-1, 1].
     std::vector<std::uint8_t> cover;    ///< terrain_cover per tile — feeds the close-tier feature stamps.
     std::vector<std::uint8_t> density;  ///< cover_density per tile.
+    std::vector<std::uint8_t> set;      ///< The tile's set (tile_sets.hpp kind); 0 on masked ground.
+    // The landforms the 3D ground raises (land_forms.hpp), and the runs of which each holds
+    // one: a mountain, a crater (form_*), a volcano, a salt lake (seat*).
+    std::vector<std::uint8_t> form;       ///< land_forms.hpp's form per tile; 0 on unsurveyed ground.
+    std::vector<std::uint8_t> form_links; ///< lf_links thinned to a course: no three tiles of a gorge or a fissure close a ring.
+    std::vector<std::uint8_t> near_form;  ///< Bit 0: a form on this tile or beside it; bit 1: a river.
+    std::vector<std::int32_t> form_seat, seat;       ///< The tile at the middle of the tile's run, or -1.
+    std::vector<std::uint8_t> form_n, seat_n;        ///< How many tiles the run holds.
+    std::vector<std::uint8_t> form_look, seat_look;  ///< Which of a form's looks it takes.
     installation_snapshot     inst;     ///< BL-1241: what stands on each revealed tile.
     // Landform and river features (BL-1242). Masked and void tiles carry none,
     // so no form or course is ever baked from unsurveyed ground.

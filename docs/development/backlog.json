@@ -2401,7 +2401,7 @@
    "design": "Ben, 2026-12-18: 'we should sketch the climate system so that our industry law has something to work with'. Settled 2026-12-18: CLIMATE.md § 3 The loop; Load is always recoverable (Ben). WORK: a Load figure per recipe and per extraction unit; the monthly stock per body, with each nation's share; absorption by living land; the band shift scaling farm output and centre habitability at the point of reading; save section; Load, trend, shares and the band lens on a surface. Sizes are dials, measured over a whole campaign before they are set. Buildable remediation is open and out of this item (§ 8). FOUND 2026-12-18: arable_share is read by generation only (creeds, history ladder, settlement), so moving it in play would change nothing; the bite has to act where farm output and centre habitability are read."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "✓",
    "version_goal": null,
    "written": "2026-12-20",
@@ -2425,7 +2425,7 @@
    "design": "Ben, 2026-12-20: RENDERING.md § Tile sets. The foundation the looks stand on. WORK: partition the body's land into groups (contiguous runs, large ones split), each with a seed, palette, direction, centre and size; carry the group to the bake, the mesh and the detail shader; retire the per-tile variant pick and the per-tile texture offset. Two near groups of one type never share a palette. FOUND 2026-12-20: bare ground is 30% of home-world land and its widest runs fill the whole view, so the split matters most there. A group must hold still when one of its tiles turns urban, and must show nothing of unsurveyed ground. Presentation only: nothing in world/* reads it."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "✓",
    "version_goal": null,
    "written": "2026-12-20",
@@ -2450,7 +2450,7 @@
    "design": "Ben, 2026-12-20: RENDERING.md § Tile sets, the table and the two climate looks. The mocks in tools/art/tile_mocks are the recipes (grass_a, scrub_b, forest_a, marsh_b, rocky_a, barren_c, dunes_a, snow_b, ice_c, new_rainforest, new_savanna); they are a separate renderer, so shapes port and colours are re-graded against the live map. Order by land covered: bare ground, grass, scrub and snow, forest, marsh, dunes. Trees and crags are mesh (the forest scatter exists); fields, gullies and pools are bake plus height. MEASURE chunk bake time and frame cost before and after: the mocks say nothing about either."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "✓",
    "version_goal": null,
    "written": "2026-12-20",

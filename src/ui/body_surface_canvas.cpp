@@ -28,6 +28,7 @@
 #include "road_tool.hpp"        // BL-1370: the crossings an armed road press may reach
 #include "shell_metrics.hpp"     // right chrome column + minimap rect (BL-533 legend home)
 #include "ground_bake.hpp"
+#include "tile_sets.hpp"         // the set a tile's ground draws
 #include "route_paint.hpp"       // BL-1730: the Logistics lens strokes the bake's own route pieces
 #include "structure_stamps.hpp" // installation_stack_spots: hover the structure under the pointer
 #include "world/battle_system.hpp" // first_battle_in (BL-469 battle rung)
@@ -4910,6 +4911,9 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // backdrop as well as the chunks; hidden ground stays flat at zero.
         static std::vector<std::uint32_t> slice_tiles;
         slice_tiles.assign(static_cast<std::size_t>(gw) * static_cast<std::size_t>(gh), 0u);
+        // The set each tile draws, from the ground the bake itself painted.
+        const ui::ground::bake_source* const gs = gview.src && gview.src->set.size() == slice_tiles.size()
+                                                ? gview.src.get() : nullptr;
         int sea_h = 0; // the body's one sea level: its highest sea floor, surveyed or not
         for (int r = 0; r < gh; ++r)
             for (int c = 0; c < gw; ++c)
@@ -4927,10 +4931,17 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                     || t->substrate == terrain_substrate::lake)
                     slice_tiles[ci] = IM_COL32(0, 255, t->substrate == terrain_substrate::lake ? 255 : 0, ha);
                 else
-                    slice_tiles[ci] = IM_COL32(255, detail_family(*t),
-                                               t->landform == terrain_landform::mountain ? 255 : 0, ha);
+                {
+                    const int kind = gs ? gs->set[ci] : 0;
+                    const int share = kind ? ui::ground::sets::landform_share(static_cast<std::uint8_t>(t->landform)) : 0;
+                    const int built = gs && ci < gs->inst.of_tile.size() && gs->inst.of_tile[ci] >= 0 ? 4 : 0;
+                    slice_tiles[ci] = IM_COL32(255 - kind, kind ? ui::ground::sets::detail_family(static_cast<std::uint8_t>(kind))
+                                                              : detail_family(*t),
+                                               t->landform == terrain_landform::mountain ? 255
+                                                   : share + built + (gs && ci < gs->form.size() && gs->form[ci] ? 8 : 0), ha);
+                }
             }
-        gfx::slice::set_tiles(slice_tiles.data(), gw, gh, sea_h / 255.0f);
+        gfx::slice::set_tiles(slice_tiles.data(), gw, gh, sea_h / 255.0f, gs ? gview.src : nullptr);
         // The far map's table (BL-1661), while the map shows.
         if (map_w > 0.0f)
         {
