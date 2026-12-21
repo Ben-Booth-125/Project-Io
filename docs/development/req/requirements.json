@@ -10269,6 +10269,37 @@
      "status": "active"
     }
    ]
+  },
+  {
+   "brief": "motorway-junctions",
+   "title": "BL-1954: motorway junctions with slip roads",
+   "difficulty": 3,
+   "importance": "C",
+   "evaluated_difficulty": 3,
+   "status": "in_progress",
+   "written": "2026-12-21",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Where a Highway meets another route, a slip road stands in each angle between a motorway arm and the arm beside it, one lane wide; a straight run through and a town street take none; the Logistics lens draws none.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Captures at the closest rung of T junctions and a crossroads by the capital (slips in every angle beside a motorway arm). ground_bake_check: 174 PASS, the one FAIL P32 unchanged (2518/2546), as at HEAD."
+    },
+    {
+     "id": "R2",
+     "text": "A route crossing a motorway goes over it on a deck rising from the ground either side; of two motorways, one goes over the other.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Capture of a motorway carried over a motorway at (245, 59); six crossing sites found by a temporary log over eight views, since removed."
+    },
+    {
+     "id": "R3",
+     "text": "Ben looks at a junction in the live game.",
+     "kind": "visual",
+     "status": "active"
+    }
+   ]
   }
  ]
 }

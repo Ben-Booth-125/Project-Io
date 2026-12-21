@@ -2620,7 +2620,7 @@
    "design": "Ben, 2026-12-21, on the road mocks (tools/art/road_mocks): RENDERING.md § Roads and sea lanes, Routes as built things - Track a sunken lane between hedges, Road setts between dry-stone walls, Highway a motorway with junctions, rail electrified double track; tiers apart by colour and width; the same on every ground; roadside things close up only; three kinds of bridge, each approach rising to its deck; a viaduct at a cliff between tiles."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "✓",
    "version_goal": null,
    "written": "2026-12-21",
@@ -2637,11 +2637,13 @@
    "short_name": "MOTORWAY_JUNCTIONS",
    "authority_doc": "docs/ui/RENDERING.md",
    "files": [
+    "src/ui/route_paint.hpp",
     "src/ui/route_paint.cpp",
-    "src/core/ground_slice_3d.cpp"
+    "src/core/ground_slice_3d.cpp",
+    "src/ui/body_surface_canvas.cpp"
    ],
    "title": "Motorway junctions with slip roads",
-   "design": "RENDERING.md § Roads and sea lanes, Routes as built things: where a Highway meets another route it meets it at a junction with slip roads. The routes build (BL-1953) paints a junction as plain carriageway; this adds the slip roads in the paint and the 3D barriers round them."
+   "design": "RENDERING.md § Roads and sea lanes, Routes as built things: a motorway meets another route at a junction - a slip road in each angle between a motorway arm and the arm beside it, a crossing route carried over the motorway on a deck (of two motorways, one over the other), and no slip road on the Logistics lens."
   }
  ]
 }

@@ -5042,6 +5042,8 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         ImVec2 p[np + 1];
         for (int q = 0; q < np; ++q)
             p[q] = { cx + pc.x[q] * piece_px, cy + pc.y[q] * piece_px };
+        if (pc.kind == ui::ground::route_piece::slip)
+            return; // a slip road is the junction's detail, not a link of the network (BL-1954)
         const ImU32 ca = colour_of(pc.tier);
         const float ta = thick_of(pc.tier);
         if (pc.kind == ui::ground::route_piece::yard)

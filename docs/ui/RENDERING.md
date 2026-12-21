@@ -590,8 +590,14 @@ Each tier is a built route with a character of its own, the same on every ground
 - **Track: a sunken lane between hedgerows.** Packed dirt, dipped a little below the ground, a
   hedge along each side.
 - **Road: setts between dry-stone walls.** Grey setts, grass verges, a low wall each side.
-- **Highway: a motorway.** Two carriageways with a grass median and crash barriers; where it meets
-  another route it meets it at a junction with slip roads, and lamps stand down the median.
+- **Highway: a motorway.** Two carriageways with a grass median and crash barriers, and lamps
+  down the median. Where it meets another route it meets it at a **junction**:
+  - **A slip road in each angle** between a motorway arm and the arm beside it, one lane wide,
+    leaving the carriageway's edge toward the junction and turning out along the other arm. A
+    straight run through, with nothing between, takes none; nor does a town's street.
+  - **A route that crosses a motorway goes over it** on a deck, rising from the ground either
+    side, so the motorway runs on beneath; of two motorways crossing, one goes over the other.
+  - **The Logistics lens draws no slip road**: it is the junction's detail, not a link.
 - **Rail: electrified double track.** Two lines on one ballast bed, under wires on masts.
 - **Far off, a tier reads by colour and width together** (dirt, grey, dark; narrow to wide), so
   the tiers stay apart where the surface detail is below a pixel.

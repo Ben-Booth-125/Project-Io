@@ -2030,10 +2030,49 @@ void build_routes(const ui::ground::bake_source& src, float x0, float y0, float 
         float cx, cy;
         centre_of(c, r, cx, cy);
         const bool built = i < src.inst.of_tile.size() && src.inst.of_tile[i] >= 0;
+        // BL-1954 (motorway junctions): a route crossing a motorway goes over it on a deck,
+        // rising from the ground either side, so the motorway runs on beneath.
+        float over_s = -1.0f, over_span = 0.0f;
+        int over_q = -1;
+        if (src.road[i] == k_route_highway)
+        {
+            const float hwy_half = 0.5f * ui::ground::k_route_width[k_route_highway];
+            for (int q = 0; q < src.route_count[i] && over_q < 0; ++q)
+            {
+                const route_piece& p = src.route_pieces[static_cast<std::size_t>(src.route_first[i] + q)];
+                if (p.kind != route_piece::curve || (p.tier & 0x80u))
+                    continue;
+                const bool lesser = std::max(p.tier, p.tier_b) < k_route_highway;
+                for (int o = 0; o < src.route_count[i]; ++o)
+                {
+                    const route_piece& m = src.route_pieces[static_cast<std::size_t>(src.route_first[i] + o)];
+                    if (o == q || m.kind != route_piece::curve || m.tier != k_route_highway || m.tier_b != k_route_highway)
+                        continue;
+                    if (!lesser && o > q)
+                        continue; // two motorways crossing: the later one goes over
+                    // The nearest approach of the lesser route to the motorway's line.
+                    float best = 1e9f, at = 0.0f;
+                    for (int k = 0; k < route_piece::k_pts; ++k)
+                        for (int j = 1; j < route_piece::k_pts; ++j)
+                        {
+                            const float vx = m.x[j] - m.x[j - 1], vy = m.y[j] - m.y[j - 1];
+                            const float l2 = vx * vx + vy * vy;
+                            const float u = l2 > 0.0f ? std::clamp(((p.x[k] - m.x[j - 1]) * vx + (p.y[k] - m.y[j - 1]) * vy) / l2, 0.0f, 1.0f) : 0.0f;
+                            const float d = std::hypot(p.x[k] - m.x[j - 1] - vx * u, p.y[k] - m.y[j - 1] - vy * u);
+                            if (d < best) { best = d; at = p.cum[k]; }
+                        }
+                    if (best < hwy_half)
+                    {
+                        over_q = q; over_s = at; over_span = hwy_half + 0.16f;
+                        break;
+                    }
+                }
+            }
+        }
         for (int q = 0; q < src.route_count[i]; ++q)
         {
             const route_piece& p = src.route_pieces[static_cast<std::size_t>(src.route_first[i] + q)];
-            if ((p.tier & 0x80u) || p.kind == route_piece::yard || p.kind == route_piece::spur)
+            if ((p.tier & 0x80u) || p.kind == route_piece::yard || p.kind == route_piece::spur || p.kind == route_piece::slip)
                 continue;
             const walk w{ p, cx, cy };
             const float len = w.length();
@@ -2049,6 +2088,18 @@ void build_routes(const ui::ground::bake_source& src, float x0, float y0, float 
                 w.at(len, ex[1], ey[1], tx, ty);  etx[1] = tx;  ety[1] = ty;
             }
             const int first_end = p.kind == route_piece::spoke ? 1 : 0;
+            if (q == over_q)
+            {
+                const float s0 = std::max(0.0f, over_s - over_span), s1 = std::min(len, over_s + over_span);
+                const float flat = over_span - 0.16f + 0.015f;
+                deck(b, w, s0, s1, half + 0.003f, [&](float s) {
+                    float x, y, tx, ty;
+                    w.at(s, x, y, tx, ty);
+                    const float d = std::fabs(s - over_s);
+                    const float u = std::clamp((over_span - d) / std::max(1e-3f, over_span - flat), 0.0f, 1.0f);
+                    return height_at(x, y) + 0.05f * u * u * (3.0f - 2.0f * u);
+                }, tier, 0);
+            }
 
             if (p.flags & route_piece::f_deck)
             {

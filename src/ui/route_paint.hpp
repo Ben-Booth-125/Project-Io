@@ -72,6 +72,8 @@ inline constexpr std::uint8_t k_route_rail    = 4;
 /// surfaced width.
 inline constexpr float k_route_width[5] = { 0.0f, 0.025f, 0.035f, 0.07f, 0.13f };
 inline constexpr float k_lane_paint_width = 0.025f;
+/// A slip road's surfaced width as a share of its Highway's (BL-1954): one lane, 0.024.
+inline constexpr float k_slip_share = 0.34f;
 
 /// One painted piece of a tile's route: a through-curve, a spoke (one free
 /// end, at x[0]; the far end lies on a tile edge), a lone tile's yard, or a
@@ -86,7 +88,9 @@ inline constexpr float k_lane_paint_width = 0.025f;
 struct route_piece
 {
     static constexpr int k_pts = 13; ///< 12 segments: a bend of radius 0.3 is < 0.01 off its polyline.
-    enum kind_t : std::uint8_t { curve = 0, spoke = 1, yard = 2, spur = 3 };
+    /// slip (BL-1954): a motorway's slip road at a junction, from the carriageway's edge to
+    /// the arm beside it; both ends lie inside the tile, and it paints narrower than its tier.
+    enum kind_t : std::uint8_t { curve = 0, spoke = 1, yard = 2, spur = 3, slip = 4 };
     /// flags: the road's treatment that the TILE decides (the rest — forest
     /// corridor, hillside cut — the route pass reads per pixel from the cover
     /// and the slope under it).

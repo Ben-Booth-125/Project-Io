@@ -759,6 +759,101 @@ void tile_pieces(const bake_source& s, std::size_t i, std::uint8_t links, std::u
             out.push_back(routed(s, tg, es, xc[a], xt[a], route_piece::spoke, flags, search, kx, ky,
                                  to_apron ? plan->radius + hw : keep)); // the apron stands just off the disc
         }
+    // BL-1954 (motorway junctions; RENDERING.md § Routes as built things): where a Highway
+    // meets another route, slip roads join them - one in each angle between a highway arm
+    // and the arm beside it, leaving the carriageway's edge toward the junction and
+    // turning out along the other arm. A town's street, a roaded works, a deck and rail
+    // take none.
+    if (!lane && !deck && !roaded && tier != k_route_rail && !(flags & route_piece::f_street) && deg >= 3)
+    {
+        bool any_hwy = false;
+        for (int a = 0; a < deg; ++a)
+            any_hwy = any_hwy || xt[a] == k_route_highway;
+        if (any_hwy && have_curve)
+        {
+            const std::size_t end_mine = out.size();
+            // Each arm: a point a set distance from the hub along its piece, the heading
+            // toward the hub there, and the arm's direction from the hub.
+            struct arm_t { bool ok = false; double px, py, tx, ty, ang; };
+            arm_t arm[k_road_links];
+            for (int a = 0; a < deg; ++a)
+            {
+                arm[a].ang = std::atan2(xc[a].y - huby, xc[a].x - hubx);
+                const double want = xt[a] == k_route_highway ? 0.32 : 0.20;
+                for (std::size_t q = mine; q < end_mine && !arm[a].ok; ++q)
+                {
+                    const route_piece& pc = out[q];
+                    if (pc.kind != route_piece::curve && pc.kind != route_piece::spoke)
+                        continue;
+                    for (int e = (pc.kind == route_piece::curve ? 0 : 1); e < 2 && !arm[a].ok; ++e)
+                    {
+                        const int k0 = e == 0 ? 0 : kK - 1, dk = e == 0 ? 1 : -1;
+                        if (std::hypot(pc.x[k0] - xc[a].x, pc.y[k0] - xc[a].y) > 1e-4)
+                            continue;
+                        // Walk in from the crossing until the arm comes within `want` of the hub.
+                        for (int k = k0 + dk; k >= 0 && k < kK; k += dk)
+                        {
+                            const double d1 = std::hypot(pc.x[k] - hubx, pc.y[k] - huby);
+                            if (d1 > want)
+                                continue;
+                            const int kp = k - dk;
+                            const double d0 = std::hypot(pc.x[kp] - hubx, pc.y[kp] - huby);
+                            const double u = d0 > d1 ? std::clamp((d0 - want) / (d0 - d1), 0.0, 1.0) : 1.0;
+                            const double vx = pc.x[k] - pc.x[kp], vy = pc.y[k] - pc.y[kp];
+                            const double vl = std::max(1e-9, std::hypot(vx, vy));
+                            arm[a] = { true, pc.x[kp] + vx * u, pc.y[kp] + vy * u, vx / vl, vy / vl, arm[a].ang };
+                            break;
+                        }
+                    }
+                }
+            }
+            // The arms in turn round the hub; a slip in each angle with a highway on one side.
+            int order[k_road_links];
+            for (int a = 0; a < deg; ++a)
+                order[a] = a;
+            std::sort(order, order + deg, [&](int x, int y) { return arm[x].ang < arm[y].ang; });
+            for (int j = 0; j < deg; ++j)
+            {
+                const int a = order[j], b = order[(j + 1) % deg];
+                if (!arm[a].ok || !arm[b].ok || (xt[a] != k_route_highway && xt[b] != k_route_highway))
+                    continue;
+                double gap = arm[b].ang - arm[a].ang;
+                if (gap <= 0.0)
+                    gap += 2.0 * kPi;
+                if (gap < kPi / 9.0 || gap > kPi * 0.86)
+                    continue; // too tight to fit, or a straight run through with nothing between
+                // Each end stands at its arm's edge, on the side facing the other arm.
+                const auto edge = [&](const arm_t& m, const arm_t& o, std::uint8_t t, double& ex, double& ey) {
+                    double nx = -m.ty, ny = m.tx;
+                    if (nx * std::cos(o.ang) + ny * std::sin(o.ang) < 0.0) { nx = -nx; ny = -ny; }
+                    const double off = tier_hw(t) * 0.9;
+                    ex = m.px + nx * off; ey = m.py + ny * off;
+                };
+                double ax, ay, bx, by;
+                edge(arm[a], arm[b], xt[a], ax, ay);
+                edge(arm[b], arm[a], xt[b], bx, by);
+                const double k = 0.45 * std::hypot(bx - ax, by - ay);
+                route_piece sp;
+                sp.tier = sp.tier_b = k_route_highway;
+                sp.kind = route_piece::slip;
+                sp.flags = flags;
+                bool inside = true;
+                for (int q = 0; q < kK; ++q)
+                {
+                    const double t = static_cast<double>(q) / (kK - 1), u = 1.0 - t;
+                    const double x = u * u * u * ax + 3 * u * u * t * (ax + arm[a].tx * k) + 3 * u * t * t * (bx + arm[b].tx * k) + t * t * t * bx;
+                    const double y = u * u * u * ay + 3 * u * u * t * (ay + arm[a].ty * k) + 3 * u * t * t * (by + arm[b].ty * k) + t * t * t * by;
+                    sp.x[q] = static_cast<float>(x);
+                    sp.y[q] = static_cast<float>(y);
+                    inside = inside && hex_dist(x, y) < 0.80; // well inside the hex (apothem 0.866)
+                }
+                if (!inside)
+                    continue;
+                finish_piece(sp);
+                out.push_back(sp);
+            }
+        }
+    }
     if (roaded && have_curve)
     {
         // The access spur: from the through-road's nearest sample to the
@@ -858,6 +953,8 @@ void query(const bake_source& s, double x, double y, bool lanes, route_hit& h,
             double hw = tier_hw(wide_tier);
             if (pc.kind == route_piece::yard)
                 hw *= 1.5;
+            else if (pc.kind == route_piece::slip)
+                hw *= k_slip_share;
             const double pout = piece_out(wide_tier, pc.flags);
             const double reach = hw + pout + slack;
             if (qx < pc.bx0 - reach || qx > pc.bx1 + reach || qy < pc.by0 - reach || qy > pc.by1 + reach)

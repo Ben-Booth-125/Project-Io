@@ -1,5 +1,14 @@
 # REFINED — active worklist
 
+## BL-1954 (motorway junctions) — opened 2026-12-21
+
+Ben, 2026-12-21: build the motorway junctions next. Requirements: motorway-junctions.
+
+- [x] Slip pieces derived in each angle beside a motorway arm; painted one lane wide; off the Logistics lens.
+- [x] A crossing route carried over the motorway on a deck in 3D; two motorways, the later over.
+- [x] Captures of a T, a crossroads and a motorway over a motorway; ground_bake_check.
+- [ ] Ben's live look at a junction.
+
 ## BL-1953 (routes as built) — opened 2026-12-21
 
 Ben, 2026-12-21, ruled on the road mocks (tools/art/road_mocks): Track, Road, Highway and Rail each a built route, the same on every ground; three kinds of bridge, approaches raised; viaducts at cliffs. Requirements: routes-as-built.
@@ -8,7 +17,7 @@ Ben, 2026-12-21, ruled on the road mocks (tools/art/road_mocks): Track, Road, Hi
 - [x] Hedges, walls, barriers, lamps, masts and wires close up; bridges, approach banks and viaducts in 3D.
 - [x] Cliffs ease for rivers only; captures of each tier, bridges, rail and viaducts; ground_bake_check.
 - [ ] Ben's live look at the routes close up.
-- [ ] Motorway slip roads at junctions: filed as BL-1954 (motorway junctions).
+- [x] Motorway slip roads at junctions: built as BL-1954 (motorway junctions).
 
 ## BL-1952 (towns in their ground) — opened 2026-12-20
 
