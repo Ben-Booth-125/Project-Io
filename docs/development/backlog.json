@@ -2630,6 +2630,51 @@
    ],
    "title": "The climate system: Load per body, and what it does to ground and people",
    "design": "Ben, 2026-12-18: 'we should sketch the climate system so that our industry law has something to work with'. Settled 2026-12-18: CLIMATE.md § 3 The loop; Load is always recoverable (Ben). WORK: a Load figure per recipe and per extraction unit; the monthly stock per body, with each nation's share; absorption by living land; the band shift scaling farm output and centre habitability at the point of reading; save section; Load, trend, shares and the band lens on a surface. Sizes are dials, measured over a whole campaign before they are set. Buildable remediation is open and out of this item (§ 8). FOUND 2026-12-18: arable_share is read by generation only (creeds, history ladder, settlement), so moving it in play would change nothing; the bite has to act where farm output and centre habitability are read."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-21",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (2026-12-21); filed by Claude",
+   "category": "AI",
+   "status": "open",
+   "priority": "B",
+   "difficulty": 3,
+   "id": "BL-1955",
+   "short_name": "FEED_BEFORE_HIRE",
+   "authority_doc": "docs/ai/AI_OPPONENT.md",
+   "files": [
+    "src/world/corp_ai.cpp"
+   ],
+   "title": "A rival hires only the men its SHQ can feed",
+   "design": "Ben, 2026-12-21 (NR-1450 B): AI_OPPONENT.md § 11, 'A rival hires only men it can feed'. WORK: score_nation_force raises or refills only while shq_feeds passes for the army with the new men. DONE WHEN: minors cut to what they can feed are not re-hired, recruits/corp_ai harnesses show it, and the digest movers are listed."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-21",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (2026-12-21); filed by Claude",
+   "category": "Military",
+   "status": "open",
+   "priority": "B",
+   "difficulty": 5,
+   "id": "BL-1956",
+   "short_name": "SHQ_PER_WORLD",
+   "authority_doc": "docs/economy/MARKETS.md",
+   "files": [
+    "src/world/shq.cpp",
+    "src/world/world_save.cpp"
+   ],
+   "title": "A second SHQ at a nation's capital on each other world, supplied by rocket",
+   "design": "Ben, 2026-12-21 (NR-1452): MARKETS.md § The one held stock, 'Another world has its own SHQ'. WORK: one SHQ per (nation, body) at its capital there; units off the home body draw from it; its intake arrives by rocket as other cargo; the Goods tab and alert cover it; save section. DONE WHEN: an army on another body is fed only through rocket cargo, and save_roundtrip and shq_harness cover the second stockpile."
   }
  ]
 }

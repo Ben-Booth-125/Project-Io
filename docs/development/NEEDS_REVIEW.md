@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*271 entries — 112 open, 159 resolved.*
+*271 entries — 108 open, 163 resolved.*
 
 ---
 
@@ -1266,62 +1266,6 @@ Each month a rival nation re-reads its SHQs' defaults from its army's draw and s
 > **Recommendation:** A.
 
 *Files: `src/world/nation_ai.cpp`, `src/world/shq.cpp`*
-
-### NR-1448 — SHQ: a minor that can feed nobody opens with no army, which overturns the 20-man token
-*question · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18*
-
-Two rulings meet. 2026-11-09: a minor with no income keeps a 20-man token garrison at its capital. 2026-12-18 (NR-1446): an opening army is sized to what it can be fed. Built to the newer one: a minor whose SHQs cannot buy a month of food for 20 men opens with no army.
-
-**Why it matters.** Over seeds 0, 12, 28 and 46, 85 of 140 nations (all minors) open with no army; on the base none do. With the token kept none do, but 72,157 men starve over 60 months instead of 47,177, and by month 60 about as many nations are without an army either way (118 of 140 with the token, 116 without it; 117 on the base). Men alive at month 60: 71,250 with the token, 72,562 without.
-
-- A) Keep as built: a nation that can feed nobody opens with nobody.
-- B) Keep the unfed token: `nation_garrison_params::token_needs_food = false`.
-
-> **Recommendation:** A. The token starves within the year anyway, so it only delays the same map. BL-1932 (WALK_LAYS_FARMS) is the better lever: it cuts the armless openings to 61 in trial. B if an undefended neighbour on day one reads badly.
-
-*Files: `src/world/nation_generation.hpp`, `src/world/nation_generation.cpp`, `docs/military/MILITARY.md`*
-
-### NR-1449 — SHQ: three calls taken in the intake and the trim
-*decision taken on your behalf · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18*
-
-1) The month's line buys rations at every SHQ first, then fuel, ordnance and kit. 2) An SHQ buys through the settle on the nation's whole uncommitted treasury less the garrison wage, not only on the settle's surplus, which is a cap on building. 3) The trim reads the price and the purse, never the shelf: a nation that could pay but whose market has no rations keeps its army.
-
-**Why it matters.** Call 1 removed the majors' starvation the first build caused (45,926 men over the four seeds before it, 3,566 after; 11,058 on the base). Call 3 leaves the remaining starvation to ration supply: at the first live month on seed 0, 11 SHQs meet an empty or short shelf and 3 a price over the cap, and none lacks money.
-
-- A) Keep all three.
-- B) Also cut the opening army to what the shelf holds.
-
-> **Recommendation:** A. The shelf at one moment is a noisy reading, and scarce rations are the market's to fix.
-
-*Files: `src/world/shq.cpp`, `src/world/nation_generation.cpp`, `docs/economy/MARKETS.md`*
-
-### NR-1450 — SHQ: a nation cut to what it can feed may hire the army straight back
-*question · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18, cold review*
-
-A rival's hiring (`score_nation_force`) reads income and surplus, never whether its SHQs can feed the men. A minor whose army was cut for food is under its income target by definition, so it hires when it has a base, the kit and the credits.
-
-**Why it matters.** The trim is undone in play. Over 60 months minors raised or refilled 15,832 men on the four seeds, and most minors still end without an army.
-
-- A) Keep: hiring an army it cannot feed is the nation's mistake to make.
-- B) The scorer hires only what `shq_feeds` passes. This changes a rival's decision, so it needs Ben's word.
-
-> **Recommendation:** B, as its own item.
-
-*Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
-
-### NR-1452 — How is an army on another body fed from the one stockpile at the capital?
-*question · raised 2026-12-19 · from BL-1942 (ONE_SHQ_AT_CAPITAL) build, 2026-12-19*
-
-With an SHQ at each market centre, a unit on another body drew on the one at its nation's centre there. With one stockpile at the capital, nothing stands on that body. Built to keep the same units fed: the stock serves any body where the nation holds a market centre, the unit pays the haul from that centre, and the crossing between bodies costs nothing.
-
-**Why it matters.** Supplying an army on another body is free of rockets and cannot be interdicted, while every other good sent there goes by rocket.
-
-- A) Keep as built for now.
-- B) Military goods travel by rocket to a pad there, as other cargo does, and wait at the base.
-
-> **Recommendation:** A now, B as its own item when off-world war is worked on.
-
-*Files: `src/world/shq.cpp`, `docs/economy/MARKETS.md`*
 
 ---
 
@@ -3402,6 +3346,54 @@ A capital SHQ stands only while its nation holds no market centre (NR-1445). The
 
 *Files: `src/world/shq.cpp`, `docs/economy/MARKETS.md`*
 
+### NR-1448 — SHQ: a minor that can feed nobody opens with no army, which overturns the 20-man token
+*question · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18*
+
+Two rulings meet. 2026-11-09: a minor with no income keeps a 20-man token garrison at its capital. 2026-12-18 (NR-1446): an opening army is sized to what it can be fed. Built to the newer one: a minor whose SHQs cannot buy a month of food for 20 men opens with no army.
+
+**Why it matters.** Over seeds 0, 12, 28 and 46, 85 of 140 nations (all minors) open with no army; on the base none do. With the token kept none do, but 72,157 men starve over 60 months instead of 47,177, and by month 60 about as many nations are without an army either way (118 of 140 with the token, 116 without it; 117 on the base). Men alive at month 60: 71,250 with the token, 72,562 without.
+
+- A) Keep as built: a nation that can feed nobody opens with nobody.
+- B) Keep the unfed token: `nation_garrison_params::token_needs_food = false`.
+
+> **Recommendation:** A. The token starves within the year anyway, so it only delays the same map. BL-1932 (WALK_LAYS_FARMS) is the better lever: it cuts the armless openings to 61 in trial. B if an undefended neighbour on day one reads badly.
+
+> **RESOLVED.** Ben, 2026-12-21: A - keep as built. A nation that can feed nobody opens with nobody (a minor's fixed 4,000-man kit army is not cut by it).
+
+*Files: `src/world/nation_generation.hpp`, `src/world/nation_generation.cpp`, `docs/military/MILITARY.md`*
+
+### NR-1449 — SHQ: three calls taken in the intake and the trim
+*decision taken on your behalf · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18*
+
+1) The month's line buys rations at every SHQ first, then fuel, ordnance and kit. 2) An SHQ buys through the settle on the nation's whole uncommitted treasury less the garrison wage, not only on the settle's surplus, which is a cap on building. 3) The trim reads the price and the purse, never the shelf: a nation that could pay but whose market has no rations keeps its army.
+
+**Why it matters.** Call 1 removed the majors' starvation the first build caused (45,926 men over the four seeds before it, 3,566 after; 11,058 on the base). Call 3 leaves the remaining starvation to ration supply: at the first live month on seed 0, 11 SHQs meet an empty or short shelf and 3 a price over the cap, and none lacks money.
+
+- A) Keep all three.
+- B) Also cut the opening army to what the shelf holds.
+
+> **Recommendation:** A. The shelf at one moment is a noisy reading, and scarce rations are the market's to fix.
+
+> **RESOLVED.** Ben, 2026-12-21: A - keep all three calls.
+
+*Files: `src/world/shq.cpp`, `src/world/nation_generation.cpp`, `docs/economy/MARKETS.md`*
+
+### NR-1450 — SHQ: a nation cut to what it can feed may hire the army straight back
+*question · raised 2026-12-18 · from BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18, cold review*
+
+A rival's hiring (`score_nation_force`) reads income and surplus, never whether its SHQs can feed the men. A minor whose army was cut for food is under its income target by definition, so it hires when it has a base, the kit and the credits.
+
+**Why it matters.** The trim is undone in play. Over 60 months minors raised or refilled 15,832 men on the four seeds, and most minors still end without an army.
+
+- A) Keep: hiring an army it cannot feed is the nation's mistake to make.
+- B) The scorer hires only what `shq_feeds` passes. This changes a rival's decision, so it needs Ben's word.
+
+> **Recommendation:** B, as its own item.
+
+> **RESOLVED.** Ben, 2026-12-21: B - a rival hires only what it can feed, as its own item: BL-1955 (FEED_BEFORE_HIRE); AI_OPPONENT.md § 11.
+
+*Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
+
 ### NR-1451 — The walk spends half its charters on stone and timber and gets neither
 *question · raised 2026-12-18 · from BL-1932 (WALK_LAYS_FARMS) trace, 2026-12-18*
 
@@ -3417,6 +3409,22 @@ CORPORATION_GENERATION.md § Pass 6 says a charter for any raw but water and pro
 > **RESOLVED.** Ben, 2026-12-18: "Build it", on the fix where every mine and farm digs the good it was bought for: A, at every site of the charter. Built as BL-1932 (WALK_LAYS_FARMS); CORPORATION_GENERATION.md § Pass 6 carries the rule.
 
 *Files: `src/world/corporation_generation.cpp`, `docs/generation/CORPORATION_GENERATION.md`*
+
+### NR-1452 — How is an army on another body fed from the one stockpile at the capital?
+*question · raised 2026-12-19 · from BL-1942 (ONE_SHQ_AT_CAPITAL) build, 2026-12-19*
+
+With an SHQ at each market centre, a unit on another body drew on the one at its nation's centre there. With one stockpile at the capital, nothing stands on that body. Built to keep the same units fed: the stock serves any body where the nation holds a market centre, the unit pays the haul from that centre, and the crossing between bodies costs nothing.
+
+**Why it matters.** Supplying an army on another body is free of rockets and cannot be interdicted, while every other good sent there goes by rocket.
+
+- A) Keep as built for now.
+- B) Military goods travel by rocket to a pad there, as other cargo does, and wait at the base.
+
+> **Recommendation:** A now, B as its own item when off-world war is worked on.
+
+> **RESOLVED.** Ben, 2026-12-21: "Separate SHQs on other worlds' capitals (goods go by rocket)." Filed as BL-1956 (SHQ_PER_WORLD); MARKETS.md § The one held stock.
+
+*Files: `src/world/shq.cpp`, `docs/economy/MARKETS.md`*
 
 ### NR-1453 — The starved-factory gate reads 5.3% against its 5% limit on the curated worlds
 *question · raised 2026-12-20 · from BL-1942 (ONE_SHQ_AT_CAPITAL) gate run, 2026-12-20*

@@ -4517,7 +4517,7 @@
    "title": "SHQ: a minor that can feed nobody opens with no army, which overturns the 20-man token",
    "raised": "2026-12-18",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18",
    "what": "Two rulings meet. 2026-11-09: a minor with no income keeps a 20-man token garrison at its capital. 2026-12-18 (NR-1446): an opening army is sized to what it can be fed. Built to the newer one: a minor whose SHQs cannot buy a month of food for 20 men opens with no army.",
    "why_it_matters": "Over seeds 0, 12, 28 and 46, 85 of 140 nations (all minors) open with no army; on the base none do. With the token kept none do, but 72,157 men starve over 60 months instead of 47,177, and by month 60 about as many nations are without an army either way (118 of 140 with the token, 116 without it; 117 on the base). Men alive at month 60: 71,250 with the token, 72,562 without.",
@@ -4531,14 +4531,14 @@
     "src/world/nation_generation.cpp",
     "docs/military/MILITARY.md"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-12-21: A - keep as built. A nation that can feed nobody opens with nobody (a minor's fixed 4,000-man kit army is not cut by it)."
   },
   {
    "id": "NR-1449",
    "title": "SHQ: three calls taken in the intake and the trim",
    "raised": "2026-12-18",
    "kind": "decision-taken",
-   "status": "open",
+   "status": "resolved",
    "source": "BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18",
    "what": "1) The month's line buys rations at every SHQ first, then fuel, ordnance and kit. 2) An SHQ buys through the settle on the nation's whole uncommitted treasury less the garrison wage, not only on the settle's surplus, which is a cap on building. 3) The trim reads the price and the purse, never the shelf: a nation that could pay but whose market has no rations keeps its army.",
    "why_it_matters": "Call 1 removed the majors' starvation the first build caused (45,926 men over the four seeds before it, 3,566 after; 11,058 on the base). Call 3 leaves the remaining starvation to ration supply: at the first live month on seed 0, 11 SHQs meet an empty or short shelf and 3 a price over the cap, and none lacks money.",
@@ -4552,14 +4552,14 @@
     "src/world/nation_generation.cpp",
     "docs/economy/MARKETS.md"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-12-21: A - keep all three calls."
   },
   {
    "id": "NR-1450",
    "title": "SHQ: a nation cut to what it can feed may hire the army straight back",
    "raised": "2026-12-18",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "BL-1868 (MILITARY_STANDING_WANTS) build, 2026-12-18, cold review",
    "what": "A rival's hiring (`score_nation_force`) reads income and surplus, never whether its SHQs can feed the men. A minor whose army was cut for food is under its income target by definition, so it hires when it has a base, the kit and the credits.",
    "why_it_matters": "The trim is undone in play. Over 60 months minors raised or refilled 15,832 men on the four seeds, and most minors still end without an army.",
@@ -4572,7 +4572,7 @@
     "src/world/corp_ai.cpp",
     "docs/ai/AI_OPPONENT.md"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-12-21: B - a rival hires only what it can feed, as its own item: BL-1955 (FEED_BEFORE_HIRE); AI_OPPONENT.md § 11."
   },
   {
    "id": "NR-1451",
@@ -4599,7 +4599,7 @@
    "title": "How is an army on another body fed from the one stockpile at the capital?",
    "raised": "2026-12-19",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "BL-1942 (ONE_SHQ_AT_CAPITAL) build, 2026-12-19",
    "what": "With an SHQ at each market centre, a unit on another body drew on the one at its nation's centre there. With one stockpile at the capital, nothing stands on that body. Built to keep the same units fed: the stock serves any body where the nation holds a market centre, the unit pays the haul from that centre, and the crossing between bodies costs nothing.",
    "why_it_matters": "Supplying an army on another body is free of rockets and cannot be interdicted, while every other good sent there goes by rocket.",
@@ -4612,7 +4612,7 @@
     "src/world/shq.cpp",
     "docs/economy/MARKETS.md"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-12-21: \"Separate SHQs on other worlds' capitals (goods go by rocket).\" Filed as BL-1956 (SHQ_PER_WORLD); MARKETS.md § The one held stock."
   },
   {
    "id": "NR-1453",

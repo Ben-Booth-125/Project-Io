@@ -2817,3 +2817,8 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   the player's or another nation's intake; a
   stockpiling schedule planned ahead of a war. Pure, seeded, deterministic, replayable, legal verbs
   only, never a planner.
+  **A rival hires only men it can feed — ruled (Ben, 2026-12-21, NR-1450; BL-1955 (FEED_BEFORE_HIRE)).**
+  Not a widening: a narrowing of the hiring grant. A rival nation's force scorer may raise or refill
+  men only while its SHQ could feed them at the posted price and its treasury (`shq_feeds`), so an
+  army trimmed to what it can feed is not hired straight back. Pure, seeded, deterministic,
+  replayable, legal verbs only, never a planner.

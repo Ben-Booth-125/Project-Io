@@ -113,8 +113,11 @@ owner holds; every other good stays on a shelf.
   so an army abroad is fed from home, and pays the haul from the capital over its nation's network
   (`LOGISTICS.md` § A unit pays its haul from the nearest road). A far front is made cheap by roads
   and railroads, not by a second stock.
-- **On another body** the goods land at a market centre the nation holds there, and the unit pays the
-  haul from the nearest one. A nation holding none there cannot feed a unit on that body.
+- **Another world has its own SHQ (Ben, 2026-12-21, NR-1452).** Ben: *"Separate SHQs on other
+  worlds' capitals (goods go by rocket)."* A nation holding ground on another body keeps a second
+  stockpile at its capital there, and a unit on that body draws from it, paying the haul from it.
+  Its goods arrive by rocket like any other cargo, so off-world supply costs launches and can be
+  cut. A nation with no capital on that body cannot feed a unit there.
 - **Food first.** An SHQ's month of buying is one purse, the nation's line. It goes on rations
   first, then refined fuel, ordnance and kit, so a fleet's fuel never leaves an army hungry beside a
   full shelf of rations. It buys through the settle as in play: the settle's surplus cap is on
