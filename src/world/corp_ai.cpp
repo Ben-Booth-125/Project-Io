@@ -42,6 +42,7 @@
 #include "embargo.hpp"         // BL-1418: embargo_refuses (a dead pin is unpinned, earns no reserve)
 #include "trade.hpp"           // BL-1267: rank_trade_routes, corp_trade_markets (the shared route estimate)
 #include "unit_roster.hpp"
+#include "shq.hpp"        // BL-1955: shq_feeds - a rival hires only what it can feed
 #include "world.hpp"
 
 #include <algorithm>
@@ -3124,8 +3125,41 @@ theatre_parts nation_theatre_parts(world& w, entity_id nation, entity_id airbase
     return t;
 }
 
+// BL-1955 (FEED_BEFORE_HIRE; AI_OPPONENT.md § 11, Ben 2026-12-21, NR-1450): a rival raises
+// men only while its SHQ could feed the whole force with them - every standing unit, every
+// muster, wing and ship still forming, and the hire - at the posted price and its treasury.
+// A narrowing of the hiring grant: it stops a hire, never makes one.
+bool rival_feeds_with(const world& w, const recipe_registry& reg, entity_id nation,
+                      const std::array<float, resource_count>& extra)
+{
+    std::array<float, resource_count> draw = shq_monthly_army_draw(w, reg, nation);
+    for (const muster_order& m : w.musters) // issue order
+        if (m.owner == nation)
+        {
+            unit_component u{};
+            u.owner = nation; u.type = m.unit_type;
+            u.count = row_establishment(m.unit_type); u.establishment = u.count;
+            const std::array<float, resource_count> d = shq_unit_monthly_draw(w, reg, u);
+            for (std::size_t r = 0; r < resource_count; ++r)
+                draw[r] += d[r];
+        }
+    for (const auto& [wid, wg] : w.wings) // forming wings: the army draw counts the ready ones
+        if (wg.owner == nation && wg.muster_days > 0)
+            for (std::size_t r = 0; r < resource_count; ++r)
+                draw[r] += reg.military().air.wing_upkeep_goods[r];
+    for (const auto& [sid, s] : w.ships)
+        if (s.owner == nation && s.muster_days > 0)
+            for (std::size_t r = 0; r < resource_count; ++r)
+                draw[r] += reg.military().sea.ship_upkeep_goods[r];
+    for (std::size_t r = 0; r < resource_count; ++r)
+        draw[r] += shq_good(r) ? extra[r] : 0.0f;
+    return shq_feeds(w, reg, nation, w.nations.at(nation).treasury, draw);
+}
+
 bool rival_hire_wing(world& w, const recipe_registry& reg, entity_id nation, entity_id base, float budget, int tick)
 {
+    if (!rival_feeds_with(w, reg, nation, reg.military().air.wing_upkeep_goods)) // BL-1955
+        return false;
     const entity_id base_tile = w.buildings.at(base).tile;
     bool hostile_air = false;
     for (const auto& [wid, wg] : w.wings)
@@ -3184,6 +3218,8 @@ bool rival_hire_wing(world& w, const recipe_registry& reg, entity_id nation, ent
 
 bool rival_hire_ship(world& w, const recipe_registry& reg, entity_id nation, const std::vector<entity_id>& ports, float budget, int tick)
 {
+    if (!rival_feeds_with(w, reg, nation, reg.military().sea.ship_upkeep_goods)) // BL-1955
+        return false;
     const sea_params& sp = reg.military().sea;
     const rival_sea_view view = read_rival_sea(w, nation);
     bool owns_transport = false;
@@ -3253,6 +3289,13 @@ bool rival_hire_land(world& w, const recipe_registry& reg, entity_id nation, ent
         const float all_in = price + g.price_bound;
         if (!g.goods_ok || all_in <= 0.0f || budget < all_in)
             continue;
+        {
+            unit_component u{}; // BL-1955: the hire at full strength
+            u.owner = nation; u.type = idx;
+            u.count = row_establishment(idx); u.establishment = u.count;
+            if (!rival_feeds_with(w, reg, nation, shq_unit_monthly_draw(w, reg, u)))
+                continue;
+        }
         const double score = static_cast<double>(std::max(1, static_cast<int>(row->power_mod))) / static_cast<double>(all_in);
         if (score > best_score)
         {
