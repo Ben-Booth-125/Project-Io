@@ -2593,6 +2593,55 @@
    ],
    "title": "Towns and buildings blended into the ground they stand on",
    "design": "Ben, 2026-12-20, on the mocks (tools/art/town_mocks): RENDERING.md § Installations - one building shown a tile, a settled tile its town alone, the table of looks by ground, and buildings that sit in their ground. A city stays on its one tile (Ben, 2026-11-19)."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "version_goal": null,
+   "written": "2026-12-21",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Ben (2026-12-21); filed by Claude",
+   "requires": [],
+   "category": "UI",
+   "priority": "B",
+   "difficulty": 4,
+   "id": "BL-1953",
+   "short_name": "ROUTES_AS_BUILT",
+   "authority_doc": "docs/ui/RENDERING.md",
+   "files": [
+    "src/ui/route_paint.hpp",
+    "src/ui/route_paint.cpp",
+    "src/core/ground_slice_3d.cpp",
+    "src/ui/land_forms.hpp",
+    "tools/art/road_mocks/roads.js"
+   ],
+   "title": "Roads, rail and bridges drawn as built things",
+   "design": "Ben, 2026-12-21, on the road mocks (tools/art/road_mocks): RENDERING.md § Roads and sea lanes, Routes as built things - Track a sunken lane between hedges, Road setts between dry-stone walls, Highway a motorway with junctions, rail electrified double track; tiers apart by colour and width; the same on every ground; roadside things close up only; three kinds of bridge, each approach rising to its deck; a viaduct at a cliff between tiles."
+  },
+  {
+   "status": "designed",
+   "glyph": "✓",
+   "version_goal": null,
+   "written": "2026-12-21",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (2026-12-21), from Ben's routes ruling",
+   "requires": [
+    "BL-1953"
+   ],
+   "category": "UI",
+   "priority": "C",
+   "difficulty": 3,
+   "id": "BL-1954",
+   "short_name": "MOTORWAY_JUNCTIONS",
+   "authority_doc": "docs/ui/RENDERING.md",
+   "files": [
+    "src/ui/route_paint.cpp",
+    "src/core/ground_slice_3d.cpp"
+   ],
+   "title": "Motorway junctions with slip roads",
+   "design": "RENDERING.md § Roads and sea lanes, Routes as built things: where a Highway meets another route it meets it at a junction with slip roads. The routes build (BL-1953) paints a junction as plain carriageway; this adds the slip roads in the paint and the 3D barriers round them."
   }
  ]
 }

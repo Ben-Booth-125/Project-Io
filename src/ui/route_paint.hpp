@@ -61,14 +61,16 @@ inline constexpr std::uint8_t k_route_highway = 3;
 inline constexpr std::uint8_t k_route_rail    = 4;
 
 /// Painted widths, the WHOLE surfaced width as a fraction of the hex
-/// circumradius (RENDERING.md § Roads and sea lanes; Ben, 2026-10-10, BL-1257:
-/// thin pale threads, about 2-3% of a hex): Track 0.015, Road 0.022, Highway
-/// 0.03, the sea lane 0.025; the rail bed 0.10. On the ground a road is a
+/// circumradius (RENDERING.md § Roads and sea lanes): Track 0.025, Road 0.035,
+/// Highway 0.07 (two carriageways and a median), the sea lane 0.025; the double-track
+/// rail bed 0.13. Ben, 2026-10-10 (BL-1257) set thin threads of 2-3% of a hex; the
+/// routes-as-built ruling (2026-12-21) needs the motorway's median and the sett grid to
+/// resolve at the master's 96 px per hex, so the tiers widen and keep their order. On the ground a road is a
 /// detail of the land — the network as logistics is read through the
 /// Throughput lens, which the canvas draws at the old 1 : 1.5 : 2 weights.
 /// The margins (worn edge, verge, shoulder, the wake's spread) lie outside the
 /// surfaced width.
-inline constexpr float k_route_width[5] = { 0.0f, 0.015f, 0.022f, 0.03f, 0.10f };
+inline constexpr float k_route_width[5] = { 0.0f, 0.025f, 0.035f, 0.07f, 0.13f };
 inline constexpr float k_lane_paint_width = 0.025f;
 
 /// One painted piece of a tile's route: a through-curve, a spoke (one free

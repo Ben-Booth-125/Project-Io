@@ -579,19 +579,38 @@ tiles look better"; the rule is "just for the massive spikes".
 - **Where two tiles stand far apart, a cliff joins them** along the side they share. Where they
   stand within the limit the ground runs on unbroken, so open country shows no steps.
 - **Mountains, craters, gorges, rifts and volcano cones are exceptions** and keep their own shape.
-- **A road or a river crosses a cliff on a ramp.** A built tile is level.
+- **A river crosses a cliff on a ramp; a road or a line crosses it on a viaduct** (§ Roads and sea
+  lanes, Ben 2026-12-21). A built tile is level.
 - **Ploughed fields carry no grass grain.** Upright blades over the rows read as a smear.
 
 ### Roads and sea lanes — smooth curves on their own tiles
 
-**A bridge is the run carried over the water, and nothing more (Ben, 2026-10-17).** A crossing with
-a water end draws as a **deck**: the same tier width, the same colour and the same crossing points
-as the road on either shore, continuous with it. What a deck does *not* carry is any treatment that
-belongs to ground — no verge, ditch, embankment, cut or spoil, and none of the water's own colour,
-because the ground-tint term is dust off the land a road is cut into and a bridge is not made of the
-strait. Its one mark on the water is the narrow shadow the shared light throws. No parapet and no
-ornament: at play zooms a deck is a sub-pixel thread like any other road, and anything added for
-decoration is something a restyle must later undo.
+**Routes as built things (Ben, 2026-12-21, ruling on the road mocks in `tools/art/road_mocks`).**
+Each tier is a built route with a character of its own, the same on every ground:
+
+- **Track: a sunken lane between hedgerows.** Packed dirt, dipped a little below the ground, a
+  hedge along each side.
+- **Road: setts between dry-stone walls.** Grey setts, grass verges, a low wall each side.
+- **Highway: a motorway.** Two carriageways with a grass median and crash barriers; where it meets
+  another route it meets it at a junction with slip roads, and lamps stand down the median.
+- **Rail: electrified double track.** Two lines on one ballast bed, under wires on masts.
+- **Far off, a tier reads by colour and width together** (dirt, grey, dark; narrow to wide), so
+  the tiers stay apart where the surface detail is below a pixel.
+- **A route is the same on every ground.** Its surface, verges and edges do not follow the ground
+  it crosses.
+- **Poles, lamps, fences, walls, masts and roadside trees stand close up only**, and give way to
+  the painted route at play zoom.
+- **A bridge is drawn in one of three kinds**, so crossings vary: a **plain deck**, **stone
+  arches**, or the **kind its route suits** (timber trestle for a Track, stone piers for a Road, a
+  steel truss for rail). Which a crossing takes is a pure function of the crossing.
+- **A route rises to its bridge.** Its approach climbs on an embankment from the bank to the deck,
+  so no deck stands above a route that stays on the ground.
+- **A route meets a cliff between tiles on a viaduct**: it keeps its level on arches out over the
+  low tile until the ground meets it. A mountain's, a cone's, a crater's or a mesa's own slope
+  is not a cliff between tiles, and a route climbs it as painted.
+
+This replaces the earlier ruling (Ben, 2026-10-17) that a bridge is the bare run carried over the
+water with no parapet and no ornament, and the per-ground road treatments below.
 
 **Roads are part of the ground's tile sets, not threads laid on it** (Ben, 2026-10-10, walking
 the C-F build: *"various tile sets with roads, highways, and railroads on them, so the roads don't
@@ -616,19 +635,11 @@ points on the tile edge, not just the centre"*). This revises the geometry rule 
   hillshade's own units), its length and its bends, kept inside the hex, clear of the plan's
   cluster, and no tighter than the tier's least turning radius — **0.22** of a hex for a road,
   **0.60** for rail — wherever any candidate allows it.
-- **Each terrain family carries its own road treatment** — the road's tile set: on a slope the
-  road is **cut into the hillside** with a shaded bank on the uphill side; across wet or low ground
-  it runs on a low **embankment**; through forest it runs in a **cleared corridor**; on open
-  ground a verge of worn grass; in a town it is the street. The road reads as built into the land,
-  in the same light and grade. **The values** (past a Road's surface, as a fraction of the hex
-  radius; a Track takes 0.7 of each, a Highway 1.2, rail 1.7): the cut's uphill bank up to
-  **0.032**, rising with the slope across the road, and a downhill spoil edge up to **0.014**; the
-  forest corridor **0.09**, with the tree line's shade at its edge; the embankment's side slope
-  **0.024**; the worn verge **0.014**; a town's kerb **0.006**. The surface itself is lit by the
-  ground's own hillshade and takes a share of the ground's tone.
+- **A route is the same on every ground** (Ben, 2026-12-21; § Routes as built things). The
+  surface is lit by the ground's own hillshade.
 - **Rail** follows the same routing with **gentler curvature** (a railway cannot turn as tightly
-  as a road) and its own treatment — ballast, sleepers, twin rails, cuttings and embankments
-  deeper than a road's — painted wherever track is laid (BL-1255 railways; `../economy/LOGISTICS.md` § 4c — rail is its own network, not a road rung).
+  as a road) and its own treatment — electrified double track (§ Routes as built things) —
+  painted wherever track is laid (BL-1255 railways; `../economy/LOGISTICS.md` § 4c — rail is its own network, not a road rung).
 - **No drawn road network on the plain canvas at any rung** (Ben, 2026-10-10: roads drew too much
   attention when zoomed out, because the drawn web kept a minimum width). Roads are the painted
   ground at every zoom and shrink with it like the ground; **the network as logistics is read on
@@ -642,14 +653,9 @@ width per tier — is unchanged; what changes is that the route is now a **pass 
 painted into the master after the base ground and border sets and before structures, so it
 takes the light, the grade and the lens wash like the ground does:
 
-- **Each tier has its own surface**, read by colour and value at a thread's width (a few
-  master pixels — detail finer than that aliases, so a surface carries none). **Track:** pale
-  packed dirt, a little translucent, its edge worn soft. **Road:** paler, greyer gravel with a
-  faint verge. **Highway:** a slightly darker asphalt between pale shoulders, with a painted
-  centre line only where it can resolve (a surface at least 8 nominal pixels across).
-  **Rail:** a ballast bed with sleepers and twin rails — painted on the
-  rail network (`../economy/LOGISTICS.md` § 4c; INDUSTRIALISATION.md, the rail sink), wherever
-  track is laid, and a station building where the line meets a city; its bed is **0.10** wide. Textures are procedural, hash-placed along
+- **Each tier has its own surface** (§ Routes as built things), read by colour and width at a
+  thread's width; detail finer than a few master pixels aliases, so there a surface carries
+  none. Textures are procedural, hash-placed along
   the curve, nominal-keyed, wrap-exact. A dash pattern (the centre line, the sleepers) runs a
   whole number of dashes along each half of a curve, pinned at the edge's crossing point, so it
   meets its neighbour tile's without a break.
@@ -735,9 +741,10 @@ both draw by one rule:
   road lattice's rungs are real roads and are drawn). On the lapse's small map
   the walk's staircase is first string-pulled over the water, then corner-cut, every
   cut checked against the sea.
-- **One named width per tier**, as a fraction of the hex radius: **Track 0.015, Road
-  0.022, Highway 0.03** — thin pale threads, as in the references (Ben, 2026-10-10: roads
-  about 2-3% of a hex; they were 0.06 / 0.09 / 0.12) — and the **sea lane 0.025**. On the
+- **One named width per tier**, as a fraction of the hex radius: **Track 0.025, Road
+  0.035, Highway 0.07, rail 0.13** — wide enough at the master's 96 px a hex for a
+  motorway's median and a sett grid to resolve (§ Routes as built things; Ben, 2026-10-10
+  had set 0.015 / 0.022 / 0.03, about 2-3% of a hex) — and the **sea lane 0.025**. On the
   ground a road is a detail of the land, not the logistics map: **the network is read
   through a lens** (LENSES.md § Logistics lens draws the road network at full weight, at
   the old 1 : 1.5 : 2 weights).

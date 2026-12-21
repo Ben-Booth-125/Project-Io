@@ -10238,6 +10238,37 @@
      "evidence": "Owed: no live click yet."
     }
    ]
+  },
+  {
+   "brief": "routes-as-built",
+   "title": "BL-1953: roads, rail and bridges drawn as built things",
+   "difficulty": 4,
+   "importance": "B",
+   "evaluated_difficulty": 4,
+   "status": "in_progress",
+   "written": "2026-12-21",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Each tier draws as ruled (RENDERING.md § Routes as built things): a sunken Track between hedges, a Road of setts between dry-stone walls, a motorway Highway, electrified double-track rail; the same on every ground; roadside things close up only.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Captures at the closest rung of a staged Track and Road, the capital's highways (median, lane lines, lamps) and the logistics chain fixture's rail (two lines, masts, wires). ground_bake_check: every check passes but P32 (2518/2546 world road ends meet), which fails identically with the route paint at HEAD."
+    },
+    {
+     "id": "R2",
+     "text": "A water crossing stands as a bridge of one of three kinds, its approaches rising to the deck on a bank; a route crossing a cliff between level tiles crosses on a viaduct, and a river keeps its ramp.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Captures of the capital's strait bridges and of viaducts on stone piers at two cliff sites; mountain, cone, crater and mesa slopes excluded."
+    },
+    {
+     "id": "R3",
+     "text": "Ben looks at the routes close up in the live game.",
+     "kind": "visual",
+     "status": "active"
+    }
+   ]
   }
  ]
 }

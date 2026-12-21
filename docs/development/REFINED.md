@@ -1,5 +1,15 @@
 # REFINED — active worklist
 
+## BL-1953 (routes as built) — opened 2026-12-21
+
+Ben, 2026-12-21, ruled on the road mocks (tools/art/road_mocks): Track, Road, Highway and Rail each a built route, the same on every ground; three kinds of bridge, approaches raised; viaducts at cliffs. Requirements: routes-as-built.
+
+- [x] Tier surfaces and one edge per tier in the bake; widths 0.025 / 0.035 / 0.07 / 0.13.
+- [x] Hedges, walls, barriers, lamps, masts and wires close up; bridges, approach banks and viaducts in 3D.
+- [x] Cliffs ease for rivers only; captures of each tier, bridges, rail and viaducts; ground_bake_check.
+- [ ] Ben's live look at the routes close up.
+- [ ] Motorway slip roads at junctions: filed as BL-1954 (motorway junctions).
+
 ## BL-1952 (towns in their ground) — opened 2026-12-20
 
 Ben, 2026-12-20, ruled on the mocks: one building shown a tile, a settled tile its town alone, looks by ground. Requirements: towns-in-their-ground.

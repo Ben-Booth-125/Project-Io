@@ -224,23 +224,17 @@ inline double tier_out(std::uint8_t tier)
         return 0.016; // the wake's spread past the lane's width
     switch (tier)
     {
-        case k_route_track:   return 0.008; // the worn margin
-        case k_route_road:    return 0.010; // the verge
-        case k_route_highway: return 0.010; // the pale shoulder
-        default:              return 0.018; // ballast spill
+        case k_route_track:   return 0.010; // the lane's banks
+        case k_route_road:    return 0.012; // the verge
+        case k_route_highway: return 0.012; // the verge
+        default:              return 0.016; // ballast spill
     }
 }
 
-// BL-1291 (roads as tile sets): the terrain treatments — the road's tile set,
-// RENDERING.md § Roads and sea lanes. Widths are canonical units PAST the
-// surfaced half-width, for a Road; treat_scale sizes them per tier. They widen
-// the road's footprint in the ground, never the road line itself: at the
-// master a Road's surface is ~3 px and its treatment a few pixels either side.
-constexpr double k_corridor_w = 0.090; ///< Forest / scrub: the cleared corridor (trees keep off it).
-constexpr double k_cut_w      = 0.032; ///< A slope: the cut's uphill bank, at a full cut.
-constexpr double k_spoil_w    = 0.014; ///< A slope: the downhill spoil edge.
-constexpr double k_bank_w     = 0.024; ///< Wet / low ground: the embankment's side slope.
-constexpr double k_verge_w    = 0.014; ///< Open ground: the worn verge.
+// The edge each tier carries past its surface (Ben, 2026-12-21, RENDERING.md § Routes as
+// built things: the same on every ground). Canonical units past the surfaced half-width,
+// for a Road; treat_scale sizes them per tier.
+constexpr double k_verge_w    = 0.014; ///< A Road's verge; a Track's banks; a Highway's verge.
 constexpr double k_kerb_w     = 0.006; ///< A town: the street's kerb.
 /// BL-1375: open water — the deck's shadow on it, the only mark a bridge makes
 /// beside the run itself (no verge, no bank: there is no ground to build one on).
@@ -267,9 +261,8 @@ inline double piece_out(std::uint8_t tier, std::uint8_t flags)
         return tier_out(tier) + ((tier & 0x80u) ? 0.0 : k_kerb_w);
     if (flags & route_piece::f_deck) // BL-1375: a deck reaches only as far as its shadow
         return std::max(tier_out(tier), k_deck_sh_w);
-    const double ts = treat_scale(tier);
-    const double ground = std::max({ k_cut_w * (tier == k_route_rail ? 1.25 : 1.0), k_bank_w, k_verge_w }) * ts;
-    return std::max(tier_out(tier), (flags & route_piece::f_wood) ? std::max(ground, k_corridor_w * ts) : ground);
+    // Ben, 2026-12-21: one treatment per tier, the same on every ground (its verge or banks).
+    return std::max(tier_out(tier), k_verge_w * treat_scale(tier));
 }
 
 void finish_piece(route_piece& pc)
@@ -1316,167 +1309,122 @@ void paint_routes(const bake_source& s, const geometry& g, const bake_params& p,
                                * std::min(1.0, k_deck_sh_w / pxc);
                 mixc(r_, g_, b_, gr * 0.50f, gg * 0.54f, gb * 0.62f, a * k);
             }
-            else
+            else if (h.flags & route_piece::f_street)
             {
-                const double o  = d - hw; // past the surface's edge (negative on it)
-                const double ts = treat_scale(h.tier);
-                const bool   rail = h.tier == k_route_rail;
-                const int    cv = static_cast<int>(cover[idx]) - 1;
-                const auto   band_k = [&](double w) { return std::min(1.0, w / pxc); };
+                // A town's street: a kerb line along its edge.
+                const double o = d - hw;
+                const double a = 0.30 * (1.0 - smooth01(0.4 * k_kerb_w, k_kerb_w, o)) * smooth01(-pxc, 0.0, o);
+                mixc(r_, g_, b_, gr * 0.74f, gg * 0.74f, gb * 0.76f, a * std::min(1.0, k_kerb_w / pxc) * k);
+            }
+            else if (edged)
+            {
+                // THE EDGE (Ben, 2026-12-21, RENDERING.md § Routes as built things): one
+                // treatment per tier, the same on every ground. A Track's lane is sunk between
+                // banks, the one facing the light lit and the other in shade; a Road and a
+                // Highway run between grass verges; the rail bed's spill is its own surface's.
+                const double o  = d - hw;
+                const double wv = k_verge_w * treat_scale(h.tier);
+                const double band = (1.0 - smooth01(0.45 * wv, wv, o)) * std::min(1.0, wv / pxc);
                 const double face = h.nx * Lx + h.ny * Ly; // > 0: the side facing the NW light
-                if (h.flags & route_piece::f_street)
+                if (h.tier == k_route_track)
                 {
-                    // A town's street: a kerb line along its edge.
-                    const double a = 0.30 * (1.0 - smooth01(0.4 * k_kerb_w, k_kerb_w, o)) * smooth01(-pxc, 0.0, o);
-                    mixc(r_, g_, b_, gr * 0.74f, gg * 0.74f, gb * 0.76f, a * band_k(k_kerb_w) * k);
+                    const double sh = face < 0.0 ? 0.62 : 1.10;
+                    mixc(r_, g_, b_, static_cast<float>(gr * sh), static_cast<float>(gg * sh), static_cast<float>(gb * sh * 0.96),
+                         0.55 * band * k);
                 }
-                else
+                else if (h.tier != k_route_rail)
                 {
-                    const bool wooded = cv == static_cast<int>(terrain_cover::forest)
-                                     || cv == static_cast<int>(terrain_cover::scrub);
-                    const bool wet = (h.flags & route_piece::f_wet) || cv == static_cast<int>(terrain_cover::marsh);
-                    // The cross-fall: the slope across the road (> 0 on this
-                    // side: the pixel stands uphill of the road).
-                    const double across = Gx * h.nx + Gy * h.ny;
-                    const double kcut = wet ? 0.0 : smooth01(0.15, 0.70, std::fabs(across));
-                    if (wooded && (h.flags & route_piece::f_wood))
+                    mixc(r_, g_, b_, static_cast<float>(gr * 0.55 + 96.0 * 0.45 * L), static_cast<float>(gg * 0.55 + 122.0 * 0.45 * L),
+                         static_cast<float>(gb * 0.55 + 64.0 * 0.45 * L), 0.55 * band * k);
+                    if (mid && h.tier == k_route_road) // the foot of the dry-stone wall at the verge's edge
                     {
-                        // A cleared corridor: lighter undergrowth where the
-                        // trees were felled, and the tree line's shade at its
-                        // edge (the stamp keeps every tree off it).
-                        const double wc = k_corridor_w * ts;
-                        const double clear = 0.45 * (1.0 - smooth01(0.55 * wc, wc, o));
-                        mixc(r_, g_, b_, gr * 1.14f + 14.0f, gg * 1.16f + 14.0f, gb * 1.04f + 6.0f, clear * band_k(wc) * k);
-                        const double edge = 0.50 * smooth01(0.50 * wc, 0.85 * wc, o) * (1.0 - smooth01(0.85 * wc, wc + pxc, o));
-                        mixc(r_, g_, b_, gr * 0.52f, gg * 0.56f, gb * 0.52f, edge * band_k(0.3 * wc) * k);
-                    }
-                    else if (!wet)
-                    {
-                        // Open ground: a worn verge either side.
-                        const double wv = k_verge_w * ts;
-                        const double a = 0.32 * (1.0 - smooth01(0.40 * wv, wv, o)) * (1.0 - 0.6 * kcut);
-                        mixc(r_, g_, b_, gr * 1.10f + 9.0f, gg * 1.10f + 9.0f, gb * 1.03f + 4.0f, a * band_k(wv) * k);
-                    }
-                    if (wet)
-                    {
-                        // Low wet ground: the road on a low embankment — its
-                        // side slopes lit or shaded by the way they face, a
-                        // dark wet line at their toe.
-                        const double wb = k_bank_w * ts;
-                        const double shade = 0.92 + 0.55 * face;
-                        const float er = static_cast<float>((gr * 0.50 + 134.0 * 0.50) * shade);
-                        const float eg = static_cast<float>((gg * 0.50 + 124.0 * 0.50) * shade);
-                        const float eb = static_cast<float>((gb * 0.50 +  92.0 * 0.50) * shade);
-                        mixc(r_, g_, b_, er, eg, eb, 0.85 * (1.0 - smooth01(0.70 * wb, wb, o)) * band_k(wb) * k);
-                        const double toe = smooth01(0.70 * wb, wb, o) * (1.0 - smooth01(wb, wb + 1.5 * pxc, o));
-                        mixc(r_, g_, b_, gr * 0.55f, gg * 0.58f, gb * 0.62f, 0.45 * toe * band_k(0.25 * wb) * k);
-                    }
-                    else if (kcut > 0.0)
-                    {
-                        if (across > 0.0)
-                        {
-                            // Uphill: the cut's bank, a face turned toward
-                            // the road and mostly from the light; a thin dark
-                            // crest where it meets the slope above.
-                            const double wcut = k_cut_w * ts * (0.5 + 0.5 * kcut) * (rail ? 1.25 : 1.0);
-                            const double shade = (0.55 + 0.45 * std::max(0.0, -face)) * L;
-                            const float er = static_cast<float>((gr * 0.45 + 120.0 * 0.55) * shade);
-                            const float eg = static_cast<float>((gg * 0.45 + 102.0 * 0.55) * shade);
-                            const float eb = static_cast<float>((gb * 0.45 +  80.0 * 0.55) * shade);
-                            mixc(r_, g_, b_, er, eg, eb,
-                                 kcut * 0.90 * (1.0 - smooth01(0.75 * wcut, wcut, o)) * band_k(wcut) * k);
-                            const double crest = smooth01(0.75 * wcut, wcut, o) * (1.0 - smooth01(wcut, wcut + pxc, o));
-                            mixc(r_, g_, b_, gr * 0.50f, gg * 0.50f, gb * 0.54f, 0.45 * kcut * crest * band_k(0.2 * wcut) * k);
-                        }
-                        else
-                        {
-                            // Downhill: the spoil the cut threw out, a paler
-                            // edge on the slope below.
-                            const double ws = k_spoil_w * ts * kcut * (rail ? 1.25 : 1.0);
-                            mixc(r_, g_, b_, gr * 1.16f + 10.0f, gg * 1.14f + 9.0f, gb * 1.06f + 5.0f,
-                                 0.45 * kcut * (1.0 - smooth01(0.45 * ws, ws, o)) * band_k(ws) * k);
-                        }
+                        const double foot = smooth01(0.70 * wv, 0.85 * wv, o) * (1.0 - smooth01(0.85 * wv, wv, o));
+                        mixc(r_, g_, b_, 120.0f * static_cast<float>(L), 116.0f * static_cast<float>(L), 106.0f * static_cast<float>(L),
+                             0.45 * foot * k);
                     }
                 }
             }
 
             switch (h.tier)
             {
-                // BL-1257: THIN PALE THREADS (Ben, 2026-10-10; RENDERING.md
-                // § Roads and sea lanes). At 0.015-0.03 of a hex a surface is
-                // one to four master pixels wide, so a tier reads by COLOUR AND
-                // VALUE, not by texture: ruts, crowns, ditches, kerbs and the
-                // speckle all alias at that width and are gone. What is left
-                // varies only at the wear noise's scale (a third of a hex),
-                // lit by the slope like the ground.
+                // THE TIERS (Ben, 2026-12-21, RENDERING.md § Routes as built things): far off
+                // each reads by colour and width together - dirt, grey setts, a dark motorway,
+                // a brown-grey rail bed, narrow to wide - and close up by its own pattern,
+                // which comes in only where the master resolves it.
                 case k_route_track:
                 {
-                    // Pale packed dirt, a little translucent (grass shows
-                    // through a track), its edge worn soft into the ground.
-                    const double outer = hw + tier_out(h.tier);
-                    const double worn = edged ? 0.22 * (1.0 - smooth01(hw, outer, d)) : 0.0;
-                    const double sr = 150.0 * lit, sg = 134.0 * lit, sb = 104.0 * lit;
-                    mixc(r_, g_, b_, static_cast<float>(sr), static_cast<float>(sg), static_cast<float>(sb),
-                         std::max(worn, 0.86 * cov) * k);
+                    // A sunken lane: packed dirt, two worn ruts close up.
+                    double sr = 124.0 * lit, sg = 101.0 * lit, sb = 74.0 * lit;
+                    if (lined && ns * 2.0 * hw >= 5.0)
+                    {
+                        const double rd = std::fabs(d - 0.42 * hw);
+                        const double rut = std::clamp((0.18 * hw - rd) / pxc + 0.5, 0.0, 1.0);
+                        sr *= 1.0 - 0.22 * rut; sg *= 1.0 - 0.22 * rut; sb *= 1.0 - 0.20 * rut;
+                    }
+                    mixc(r_, g_, b_, static_cast<float>(sr), static_cast<float>(sg), static_cast<float>(sb), 0.92 * cov * k);
                     break;
                 }
                 case k_route_road:
                 {
-                    // Pale gravel, paler and greyer than a track, opaque, with a
-                    // faint lighter verge so its edge reads clean.
-                    if (edged)
+                    // Grey setts: a stone grid close up, laid across the road.
+                    double sr = 150.0 * lit, sg = 147.0 * lit, sb = 140.0 * lit;
+                    if (lined && ns * 2.0 * hw >= 6.0)
                     {
-                        const double verge = smooth01(hw - pxc, hw + pxc, d) * (1.0 - smooth01(hw, hw + tier_out(h.tier), d));
-                        mixc(r_, g_, b_, gr * 1.08f + 10.0f, gg * 1.10f + 12.0f, gb * 1.02f + 6.0f,
-                             0.30 * verge * k);
+                        const double pa = 0.010, pc = hw / std::max(1.0, std::round(hw / 0.008));
+                        const double fa = h.along / pa - std::floor(h.along / pa);
+                        const double fc = d / pc - std::floor(d / pc);
+                        const double ja = std::clamp((0.12 * pa - std::min(fa, 1.0 - fa) * pa) / pxc + 0.5, 0.0, 1.0);
+                        const double jc = std::clamp((0.12 * pc - std::min(fc, 1.0 - fc) * pc) / pxc + 0.5, 0.0, 1.0);
+                        const double j = std::max(ja, jc) * (0.9 + 0.2 * speck);
+                        sr *= 1.0 - 0.20 * j; sg *= 1.0 - 0.20 * j; sb *= 1.0 - 0.18 * j;
                     }
-                    const double sr = 168.0 * lit, sg = 162.0 * lit, sb = 144.0 * lit;
                     mixc(r_, g_, b_, static_cast<float>(sr), static_cast<float>(sg), static_cast<float>(sb), cov * k);
                     break;
                 }
                 case k_route_highway:
                 {
-                    // Pale gravel shoulders either side of a slightly darker
-                    // asphalt: a paved thread, wider than a road, its middle
-                    // grey. A dashed centre line only where it can resolve —
-                    // a surface at least 8 nominal pixels across.
-                    if (edged)
-                    {
-                        const double sh = smooth01(hw - pxc, hw + pxc, d) * (1.0 - smooth01(hw + 0.4 * tier_out(h.tier), hw + tier_out(h.tier), d));
-                        mixc(r_, g_, b_, 172.0f * static_cast<float>(L * env), 168.0f * static_cast<float>(L * env),
-                             154.0f * static_cast<float>(L * env), 0.65 * sh * k);
-                    }
+                    // A motorway: two dark carriageways on a grass median, white edge lines and
+                    // a dashed lane line in each where the master resolves them.
                     const double base = 0.96 + 0.08 * wear;
-                    double sr = 112.0 * L * env * base, sg = 113.0 * L * env * base, sb = 114.0 * L * env * base;
-                    if (lined && ns * 2.0 * hw >= 8.0)
+                    double sr = 76.0 * L * env * base, sg = 78.0 * L * env * base, sb = 82.0 * L * env * base;
+                    if (lined && ns * 2.0 * hw >= 5.0)
                     {
-                        const double lhw = std::max(0.0045, 0.5 / ns);
-                        const double line = std::clamp((lhw - d) / pxc + 0.5, 0.0, 1.0)
-                                          * dashes(h.along, h.half, 0.15, 0.55, pxc);
-                        sr += (226.0 - sr) * line; sg += (214.0 - sg) * line; sb += (160.0 - sb) * line;
+                        const double med = std::clamp((0.15 * hw - d) / pxc + 0.5, 0.0, 1.0);
+                        sr += (92.0 * L - sr) * med; sg += (112.0 * L - sg) * med; sb += (66.0 * L - sb) * med;
+                        if (ns * 2.0 * hw >= 9.0)
+                        {
+                            const double lw = std::max(0.0025, 0.5 / ns);
+                            const double e1 = std::clamp((lw - std::fabs(d - 0.20 * hw)) / pxc + 0.5, 0.0, 1.0);
+                            const double e2 = std::clamp((lw - std::fabs(d - 0.94 * hw)) / pxc + 0.5, 0.0, 1.0);
+                            const double ln = std::clamp((lw - std::fabs(d - 0.57 * hw)) / pxc + 0.5, 0.0, 1.0)
+                                            * dashes(h.along, h.half, 0.06, 0.45, pxc);
+                            const double w = std::max({ e1, e2, ln });
+                            sr += (214.0 - sr) * w; sg += (214.0 - sg) * w; sb += (206.0 - sb) * w;
+                        }
                     }
                     mixc(r_, g_, b_, static_cast<float>(sr), static_cast<float>(sg), static_cast<float>(sb), cov * k);
                     break;
                 }
                 default: // k_route_rail
                 {
-                    // Ballast spill, the bed, sleepers across it, twin rails.
+                    // Electrified double track: two lines on one ballast bed, each its sleepers
+                    // and twin rails; the wires and masts stand close up (build_routes).
                     if (mid)
-                        mixc(r_, g_, b_, 120.0f * static_cast<float>(L * env), 114.0f * static_cast<float>(L * env),
-                             104.0f * static_cast<float>(L * env),
+                        mixc(r_, g_, b_, 116.0f * static_cast<float>(L * env), 108.0f * static_cast<float>(L * env),
+                             98.0f * static_cast<float>(L * env),
                              0.40 * (1.0 - smooth01(hw, hw + tier_out(h.tier), d)) * k);
                     const double base = 1.0 + 0.36 * speck;
-                    double sr = 130.0 * lit * base, sg = 122.0 * lit * base, sb = 112.0 * lit * base;
-                    if (fine && !junction && h.kind != route_piece::yard)
+                    double sr = 118.0 * lit * base, sg = 110.0 * lit * base, sb = 100.0 * lit * base;
+                    if (ns * 2.0 * hw >= 8.0 && !junction && h.kind != route_piece::yard)
                     {
-                        const double across = std::clamp((0.78 * hw - d) / pxc + 0.5, 0.0, 1.0);
-                        const double sl = across * dashes(h.along, h.half, 0.040, 0.36, pxc);
-                        sr += (88.0 * L * env - sr) * sl; sg += (68.0 * L * env - sg) * sl; sb += (50.0 * L * env - sb) * sl;
-                        const double rd = std::fabs(d - 0.40 * hw);
-                        const double under = std::clamp((0.0080 - rd) / pxc + 0.5, 0.0, 1.0);
-                        sr *= 1.0 - 0.30 * under; sg *= 1.0 - 0.30 * under; sb *= 1.0 - 0.30 * under;
-                        const double rail = std::clamp((0.0045 - rd) / pxc + 0.5, 0.0, 1.0);
-                        sr += (182.0 * L * env - sr) * rail; sg += (186.0 * L * env - sg) * rail; sb += (192.0 * L * env - sb) * rail;
+                        const double td = std::fabs(d - 0.48 * hw); // from the nearer line's middle
+                        const double sl = std::clamp((0.36 * hw - td) / pxc + 0.5, 0.0, 1.0)
+                                        * dashes(h.along, h.half, 0.030, 0.40, pxc);
+                        sr += (78.0 * L * env - sr) * sl; sg += (62.0 * L * env - sg) * sl; sb += (48.0 * L * env - sb) * sl;
+                        const double rd = std::fabs(td - 0.20 * hw);
+                        const double rw = std::max(0.0022, 0.45 / ns);
+                        const double rail = std::clamp((rw - rd) / pxc + 0.5, 0.0, 1.0);
+                        sr += (176.0 * L * env - sr) * rail; sg += (180.0 * L * env - sg) * rail; sb += (188.0 * L * env - sb) * rail;
                     }
                     mixc(r_, g_, b_, static_cast<float>(sr), static_cast<float>(sg), static_cast<float>(sb), cov * k);
                     break;

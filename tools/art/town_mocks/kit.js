@@ -30,6 +30,20 @@ export function makeKit(seed) {
       for (let i = 0; i < q.length - 1; i++) { const [a, b] = [q[i], q[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .05); for (let k = 0; k <= n; k++) taken.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, w * .5]); }
       q.w = w; return q;
     },
+    // One painted stroke along a path (smoothed unless o.straight). o: clear (width factor that
+    // levels the ground), dig (depth sunk), dash ([on, off], square ends), blur, take (keep things off it).
+    line(pts, w, col, a = 1, o = {}) {
+      const q = o.straight ? pts : smooth(pts);
+      if (o.clear) clear(g => { path(g, q); g.lineWidth = w * o.clear; g.stroke(); }, .02);
+      if (o.dig) { m.filter = `blur(${.01 * SC}px)`; m.strokeStyle = `rgb(0,0,${Math.round(o.dig / .7 * 255)})`; m.lineWidth = w; path(m, q); m.stroke(); m.filter = 'none'; }
+      p.save(); p.strokeStyle = css(col, a); p.lineWidth = w; if (o.dash) { p.setLineDash(o.dash); p.lineCap = 'butt'; } if (o.blur) p.filter = `blur(${o.blur * SC}px)`; path(p, q); p.stroke(); p.restore();
+      if (o.take ?? o.clear) for (let i = 0; i < q.length - 1; i += 2) taken.push([q[i][0], q[i][1], w * .5]);
+      q.w = w; return q;
+    },
+    // Ground sunk by deep inside a polygon, its edge soft over soft (a cliff when small).
+    sink(pts, deep, soft = .006) { m.filter = `blur(${soft * SC}px)`; m.fillStyle = `rgb(0,0,${Math.round(deep / .7 * 255)})`; path(m, pts, 1); m.fill(); m.filter = 'none'; },
+    // A path moved sideways by d (left of its heading positive).
+    off: (q, d) => q.map((pt, i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return [pt[0] - dy / L * d, pt[1] + dx / L * d]; }),
     // A soft, uneven patch of ground. clear: 0 = paint only.
     blob(x, y, r, col, a = .9, o = {}) {
       const pts = uneven(x, y, r, o); if (o.clear !== 0) clear(g => { path(g, pts, 1); g.fill(); }, o.soft ?? .08);

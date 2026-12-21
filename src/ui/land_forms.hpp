@@ -23,6 +23,9 @@ struct relief
 {
     float rise = 0.0f;  ///< Added to the ground's height, canonical units.
     float ease = 1.0f;  ///< 0 beside a road or a river: steep ground gives way to it.
+    /// The rivers' share alone: a cliff between level tiles gives way to a river, and a road
+    /// crosses one on a viaduct (RENDERING.md § Routes as built things, Ben 2026-12-21).
+    float wet_ease = 1.0f;
     float bare = 0.0f;  ///< How far a form keeps its ground clear of what grows there.
     float wood = 0.0f;  ///< The share of places a table's woods stand on.
     int   look = 0;     ///< The look of the table they stand on.
@@ -101,7 +104,7 @@ inline float spokes_d2(float x, float y, std::uint8_t bits)
 }
 
 /// How far steep ground gives way to the roads and rivers round a point: 0 on them, 1 clear.
-inline float ease_at(const bake_source& s, const ring& o)
+inline float ease_at(const bake_source& s, const ring& o, float* wet = nullptr)
 {
     float river = 1e9f, road = 1e9f;
     for (int k = 0; k < o.n; ++k)
@@ -120,6 +123,8 @@ inline float ease_at(const bake_source& s, const ring& o)
             }
     }
     const float a = river < 0.8f ? sets::step3(0.28f, 0.85f, std::sqrt(river)) : 1.0f;
+    if (wet)
+        *wet = a;
     return road < 0.5f ? a * sets::step3(0.10f, 0.65f, std::sqrt(road)) : a;
 }
 
@@ -187,7 +192,7 @@ inline relief relief_at(const bake_source& s, double px, double py, bool paint, 
         return o;
     const ring R = ring_at(s, px, py);
     if (routed)
-        o.ease = ease_at(s, R);
+        o.ease = ease_at(s, R, &o.wet_ease);
     if (!(near & 1u))
         return o;
 

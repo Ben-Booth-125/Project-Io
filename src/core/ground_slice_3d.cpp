@@ -757,7 +757,7 @@ float held_at(float sloped, int c, int r)
 
 // Near-level ground at canonical (px, py) in tile (c0, r0): gentle relief about the tile's
 // height, and a cliff to a neighbour's across the side between them where they stand far
-// apart. Where a road or a river crosses, a ramp.
+// apart. Where a river crosses, a ramp; a road crosses on a viaduct.
 float stepped_at(float px, float py, int c0, int r0)
 {
     float x0, y0;
@@ -779,7 +779,8 @@ float stepped_at(float px, float py, int c0, int r0)
         nearest_cell(x0 + k_s3 * ex, y0 + k_s3 * ey, nc, nr);
         if (half < 0.0f)
         {
-            const float by = 1.0f - (src ? ui::ground::forms::relief_at(*src, px, py, false).ease : 1.0f);
+            // A river eases the cliff into a ramp; a road crosses it on a viaduct (build_routes).
+            const float by = 1.0f - (src ? ui::ground::forms::relief_at(*src, px, py, false).wet_ease : 1.0f);
             // Marsh, salt and ice hold still water across their sides: no cliff cuts one.
             float wet = 0.0f;
             for (int j = -1; j < 6; ++j)
@@ -1456,6 +1457,9 @@ std::uint64_t installations_hash(const ui::ground::bake_source* src, float x0, f
             // A road through a town trims the town's lots.
             const std::uint16_t rs = i < src->road_sides.size() ? src->road_sides[i] : std::uint16_t{0};
             h = fnv(h, &rs, sizeof rs);
+            // A route's tier: its hedges, walls, lamps, masts, bridges and viaducts (build_routes).
+            const std::uint8_t rt = i < src->road.size() ? src->road[i] : std::uint8_t{0};
+            h = fnv(h, &rt, sizeof rt);
         }
         if (i >= src->inst.of_tile.size())
             return;
@@ -1808,6 +1812,408 @@ void build_buildings(const ui::ground::bake_source& src, float x0, float y0, flo
     }
 }
 
+// ---- Routes as built things (Ben, 2026-12-21; RENDERING.md § Roads and sea lanes) -----
+// The bake paints each route's surface; this stands what rises off it. Close up only: a
+// Track's hedges, a Road's dry-stone walls, a Highway's barriers and median lamps, a railway's
+// masts and wires. At any distance: a bridge of one of three kinds over a water tile, the
+// approach that rises to it on an embankment, and a viaduct where a route meets a cliff.
+
+namespace route3d {
+
+using ui::ground::route_piece;
+
+constexpr float k_hedge[3]    = { 0.16f, 0.25f, 0.11f };
+constexpr float k_wall[3]     = { 0.54f, 0.52f, 0.47f };
+constexpr float k_steel[3]    = { 0.33f, 0.36f, 0.40f };
+constexpr float k_lamp[3]     = { 0.40f, 0.41f, 0.43f };
+constexpr float k_stone[3]    = { 0.60f, 0.56f, 0.48f };
+constexpr float k_concrete[3] = { 0.64f, 0.64f, 0.61f };
+constexpr float k_timber[3]   = { 0.36f, 0.26f, 0.16f };
+constexpr float k_bank[3]     = { 0.34f, 0.40f, 0.22f };
+
+// The top of a route on a bridge, an embankment or a viaduct: its surface's colour.
+const float* top_of(std::uint8_t tier)
+{
+    static constexpr float c[5][3] = { { 0.5f, 0.5f, 0.5f }, { 0.49f, 0.40f, 0.29f }, { 0.59f, 0.58f, 0.55f },
+                                       { 0.30f, 0.31f, 0.33f }, { 0.44f, 0.41f, 0.38f } };
+    return c[std::min<int>(tier, 4)];
+}
+
+struct walk
+{
+    const route_piece& p;
+    float cx, cy; // the tile's centre (canonical, the column as asked)
+    // Position and unit tangent at arclength @p s from the start.
+    void at(float s, float& x, float& y, float& tx, float& ty) const
+    {
+        int j = 0;
+        while (j + 2 < route_piece::k_pts && p.cum[j + 1] < s)
+            ++j;
+        const float l = std::max(1e-6f, p.cum[j + 1] - p.cum[j]);
+        const float u = std::clamp((s - p.cum[j]) / l, 0.0f, 1.0f);
+        const float dx = p.x[j + 1] - p.x[j], dy = p.y[j + 1] - p.y[j];
+        x = cx + p.x[j] + dx * u;
+        y = cy + p.y[j] + dy * u;
+        const float dl = std::max(1e-6f, std::hypot(dx, dy));
+        tx = dx / dl; ty = dy / dl;
+    }
+    float length() const { return p.cum[route_piece::k_pts - 1]; }
+};
+
+std::uint32_t hash3(int a, int b, std::uint32_t salt)
+{
+    std::uint32_t h = static_cast<std::uint32_t>(a) * 0x9E3779B1u ^ static_cast<std::uint32_t>(b) * 0x85EBCA77u ^ salt;
+    h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
+    return h;
+}
+float unit(std::uint32_t h) { return static_cast<float>(h & 0xFFFFFFu) / 16777216.0f; }
+
+float sea_y() { return g.sea * g.s.height; }
+
+// A run of quads along a raised route between arclengths s0 and s1, its top at top(s): the top
+// in the route's colour, its sides down to the ground (a bank's grass, or masonry).
+template <class Top>
+void raised(solid_builder& b, const walk& w, float s0, float s1, float half, Top&& top, const float* side, std::uint8_t tier,
+            float batter, float depth = 0.0f)
+{
+    const int n = std::max(2, static_cast<int>((s1 - s0) / 0.03f) + 1);
+    float pl[3], pr[3], gl[3], gr[3];
+    for (int k = 0; k <= n; ++k)
+    {
+        const float s = s0 + (s1 - s0) * k / n;
+        float x, y, tx, ty;
+        w.at(s, x, y, tx, ty);
+        const float nx = -ty, ny = tx, t = top(s);
+        // A bank runs down to the ground; a deck (depth > 0) is a slab of its own thickness.
+        const float gy = depth > 0.0f ? t - depth : std::min(height_at(x, y), t - 0.002f);
+        const float spread = half + batter * (t - gy);
+        const float ql[3] = { x + nx * half, t, y + ny * half }, qr[3] = { x - nx * half, t, y - ny * half };
+        const float foot = depth > 0.0f ? gy : gy - 0.01f;
+        const float hl[3] = { x + nx * spread, foot, y + ny * spread }, hr[3] = { x - nx * spread, foot, y - ny * spread };
+        if (k > 0)
+        {
+            b.set(top_of(tier));
+            b.quad(pl, ql, qr, pr);
+            b.set(side);
+            b.quad(gl, hl, ql, pl);
+            b.quad(pr, qr, hr, gr);
+        }
+        std::copy(ql, ql + 3, pl); std::copy(qr, qr + 3, pr);
+        std::copy(hl, hl + 3, gl); std::copy(hr, hr + 3, gr);
+    }
+}
+
+// A deck on piers between arclengths s0 and s1, its top at top(s). @p kind 0 a plain deck on
+// concrete piers, 1 stone arches, 2 the kind the route suits (timber for a Track, stone piers
+// for a Road, a steel truss for rail; a Highway's is a plain deck).
+template <class Top>
+void deck(solid_builder& b, const walk& w, float s0, float s1, float half, Top&& top, std::uint8_t tier, int kind)
+{
+    using ui::ground::k_route_track; using ui::ground::k_route_road; using ui::ground::k_route_rail;
+    const bool timber = kind == 2 && tier == k_route_track, truss = kind == 2 && tier == k_route_rail;
+    const bool stone = kind == 1 || (kind == 2 && tier == k_route_road);
+    const float thick = stone ? 0.024f : timber ? 0.008f : 0.012f;
+    const float span = timber ? 0.07f : stone ? (kind == 1 ? 0.13f : 0.20f) : 0.24f;
+    const float* body = timber ? k_timber : stone ? k_stone : truss ? k_steel : k_concrete;
+    // The deck: a slab in the body's colour, its top the route's.
+    raised(b, w, s0, s1, half, [&](float s) { return top(s); }, body, tier, 0.0f, thick);
+    const int n = std::max(2, static_cast<int>((s1 - s0) / 0.03f) + 1);
+    float prev[2][3] = {}, prevt[2][3] = {};
+    for (int k = 0; k <= n; ++k)
+    {
+        const float s = s0 + (s1 - s0) * k / n;
+        float x, y, tx, ty;
+        w.at(s, x, y, tx, ty);
+        const float nx = -ty, ny = tx, t = top(s);
+        for (int e = 0; e < 2; ++e)
+        {
+            const float sg = e ? -1.0f : 1.0f;
+            const float px = x + nx * half * sg, py = y + ny * half * sg;
+            // A parapet along each edge (a timber rail on a trestle); a truss's top chord.
+            const float rail[3] = { px, t + 0.005f, py }, up[3] = { px, t + 0.045f, py };
+            if (k > 0)
+            {
+                b.beam(prev[e], rail, timber ? 0.002f : 0.003f, body, timber ? 0.003f : 0.008f);
+                if (truss)
+                {
+                    b.beam(prevt[e], up, 0.004f, k_steel);
+                    b.beam(k & 1 ? prev[e] : prevt[e], k & 1 ? up : rail, 0.003f, k_steel);
+                }
+            }
+            if (truss)
+                b.beam(rail, up, 0.003f, k_steel);
+            std::copy(rail, rail + 3, prev[e]);
+            std::copy(up, up + 3, prevt[e]);
+        }
+    }
+    // Piers (or a timber trestle's bents) at a whole number of spans, standing from the water or
+    // the ground under the deck.
+    const int np = std::max(1, static_cast<int>(std::round((s1 - s0) / span)));
+    for (int k = 0; k <= np; ++k)
+    {
+        const float s = s0 + (s1 - s0) * k / np;
+        float x, y, tx, ty;
+        w.at(s, x, y, tx, ty);
+        const float t = top(s) - thick;
+        const float gy = std::min(height_at(x, y), sea_y()) - 0.02f;
+        if (t - gy < 0.01f)
+            continue;
+        const float nx = -ty, ny = tx;
+        if (timber)
+        {
+            for (int e = 0; e < 2; ++e)
+            {
+                const float sg = e ? -0.8f : 0.8f;
+                const float a[3] = { x + nx * half * sg, gy, y + ny * half * sg }, c[3] = { x + nx * half * sg, t, y + ny * half * sg };
+                b.beam(a, c, 0.005f, k_timber);
+            }
+            const float a[3] = { x + nx * half * 0.8f, gy + 0.2f * (t - gy), y + ny * half * 0.8f };
+            const float c[3] = { x - nx * half * 0.8f, t, y - ny * half * 0.8f };
+            b.beam(a, c, 0.003f, k_timber);
+        }
+        else
+        {
+            const float pw = stone ? (kind == 1 ? 0.022f : 0.03f) : 0.016f;
+            b.set(body);
+            const float a[3] = { x, gy, y };
+            // A pier: a slab across the deck, as wide as the deck, pw along it.
+            const float hx = tx * pw * 0.5f, hy = ty * pw * 0.5f, wx = nx * half * 0.9f, wy = ny * half * 0.9f;
+            const float q[8][3] = { { a[0] - hx - wx, gy, a[2] - hy - wy }, { a[0] + hx - wx, gy, a[2] + hy - wy },
+                                    { a[0] + hx + wx, gy, a[2] + hy + wy }, { a[0] - hx + wx, gy, a[2] - hy + wy },
+                                    { a[0] - hx - wx, t, a[2] - hy - wy }, { a[0] + hx - wx, t, a[2] + hy - wy },
+                                    { a[0] + hx + wx, t, a[2] + hy + wy }, { a[0] - hx + wx, t, a[2] - hy + wy } };
+            b.wall(q[0], q[1], q[5], q[4], a[0], a[2]);
+            b.wall(q[1], q[2], q[6], q[5], a[0], a[2]);
+            b.wall(q[2], q[3], q[7], q[6], a[0], a[2]);
+            b.wall(q[3], q[0], q[4], q[7], a[0], a[2]);
+        }
+    }
+}
+
+// Which tile lies across the end of a piece, heading out along (tx, ty) from (x, y).
+std::size_t across(const ui::ground::bake_source& src, float x, float y, float tx, float ty, int& nc, int& nr)
+{
+    nearest_cell(x + tx * 0.25f, y + ty * 0.25f, nc, nr);
+    if (nr < 0 || nr >= src.gh)
+        return static_cast<std::size_t>(-1);
+    return static_cast<std::size_t>(nr) * src.gw + ((nc % src.gw) + src.gw) % src.gw;
+}
+
+// The height a bridge's end stands at, the same from either side of it: a little over the
+// water, and up to the bank's ground where a bank stands higher.
+float end_height(const ui::ground::bake_source& src, float x, float y, float tx, float ty, bool land_ahead)
+{
+    (void)src;
+    const float clear = sea_y() + 0.06f;
+    return land_ahead ? std::max(clear, height_at(x + tx * 0.15f, y + ty * 0.15f)) : clear;
+}
+
+} // namespace route3d
+
+void build_routes(const ui::ground::bake_source& src, float x0, float y0, float x1, float y1,
+                  std::vector<vertex>& out)
+{
+    using namespace route3d;
+    using ui::ground::k_route_track; using ui::ground::k_route_road; using ui::ground::k_route_highway;
+    using ui::ground::k_route_rail;
+    if (src.route_first.empty() || src.route_pieces.empty())
+        return;
+    const auto water_cls = static_cast<std::uint8_t>(ui::ground::bake_source::tile_class::water);
+    const bool close = x1 - x0 <= 8.0f; // poles, lamps, fences and walls stand close up only
+    const float hs = std::max(0.05f, g.s.buildings);
+    solid_builder b{ out };
+    for_tiles_in(x0, y0, x1, y1, [&](int c, int r) {
+        const int cw = ((c % src.gw) + src.gw) % src.gw;
+        const std::size_t i = static_cast<std::size_t>(r) * src.gw + cw;
+        if (i >= src.route_first.size() || src.route_count[i] == 0 || src.road[i] == 0)
+            return;
+        float cx, cy;
+        centre_of(c, r, cx, cy);
+        const bool built = i < src.inst.of_tile.size() && src.inst.of_tile[i] >= 0;
+        for (int q = 0; q < src.route_count[i]; ++q)
+        {
+            const route_piece& p = src.route_pieces[static_cast<std::size_t>(src.route_first[i] + q)];
+            if ((p.tier & 0x80u) || p.kind == route_piece::yard || p.kind == route_piece::spur)
+                continue;
+            const walk w{ p, cx, cy };
+            const float len = w.length();
+            if (len < 0.02f)
+                continue;
+            const std::uint8_t tier = std::max(p.tier, p.tier_b);
+            const float half = 0.5f * ui::ground::k_route_width[std::min<int>(tier, k_route_rail)];
+            // Both ends: a spoke's first end is its free one, inside the tile.
+            float ex[2], ey[2], etx[2], ety[2];
+            {
+                float tx, ty;
+                w.at(0.0f, ex[0], ey[0], tx, ty); etx[0] = -tx; ety[0] = -ty;
+                w.at(len, ex[1], ey[1], tx, ty);  etx[1] = tx;  ety[1] = ty;
+            }
+            const int first_end = p.kind == route_piece::spoke ? 1 : 0;
+
+            if (p.flags & route_piece::f_deck)
+            {
+                // A bridge over this water tile: its ends' heights as either side agrees them.
+                float eh[2];
+                for (int e = 0; e < 2; ++e)
+                {
+                    int nc, nr;
+                    const std::size_t j = across(src, ex[e], ey[e], etx[e], ety[e], nc, nr);
+                    const bool land = j < src.cls.size() && src.cls[j] != water_cls;
+                    eh[e] = end_height(src, ex[e], ey[e], etx[e], ety[e], land);
+                }
+                const int kind = static_cast<int>(hash3(cw, r, 0xB21D6Eu) % 3u);
+                deck(b, w, 0.0f, len, half + 0.004f, [&](float s) {
+                    const float u = s / len;
+                    return eh[0] + (eh[1] - eh[0]) * u * u * (3.0f - 2.0f * u);
+                }, tier, kind);
+                continue;
+            }
+
+            // On land: an approach rising to a bridge, or a viaduct off a cliff, at either end.
+            bool raised_end[2] = { false, false };
+            for (int e = first_end; e < 2; ++e)
+            {
+                int nc, nr;
+                const std::size_t j = across(src, ex[e], ey[e], etx[e], ety[e], nc, nr);
+                if (j >= src.cls.size())
+                    continue;
+                const float run = std::min(len, 0.45f);
+                const auto from_end = [&](float s) { return e == 0 ? s : len - s; }; // arclength from end e
+                if (src.cls[j] == water_cls && src.road[j] != 0)
+                {
+                    // The approach: an embankment from the bridge's end down to the ground.
+                    const float top0 = end_height(src, ex[e], ey[e], -etx[e], -ety[e], true);
+                    const float s0 = e == 0 ? 0.0f : len - run, s1 = e == 0 ? run : len;
+                    raised(b, w, s0, s1, half + 0.003f, [&](float s) {
+                        float x, y, tx, ty;
+                        w.at(s, x, y, tx, ty);
+                        const float u = std::clamp(from_end(s) / run, 0.0f, 1.0f), f = 1.0f - u * u * (3.0f - 2.0f * u);
+                        return std::max(height_at(x, y) + 0.001f, height_at(x, y) + (top0 - height_at(x, y)) * f);
+                    }, k_bank, tier, 1.4f);
+                    raised_end[e] = true;
+                    continue;
+                }
+                if (src.cls[j] == water_cls)
+                    continue;
+                {
+                    int oc, orr;
+                    nearest_cell(ex[e] - etx[e] * 0.25f, ey[e] - ety[e] * 0.25f, oc, orr);
+                    const std::uint32_t ta = tile_at(nc, nr), tb = tile_at(oc, orr);
+                    const auto shaped = [](std::uint32_t t) {
+                        namespace st = ui::ground::sets;
+                        const std::uint8_t k = set_of(t);
+                        return is_mountain(t) || k == st::k_cone || k == st::k_craters || k == st::k_mesas;
+                    };
+                    if (shaped(ta) || shaped(tb))
+                        continue; // a landform keeps its own shape, and a road climbs it as painted
+                }
+                // A cliff: the neighbour's ground stands well above this tile's at the crossing.
+                const float h_here = height_at(ex[e] - etx[e] * 0.16f, ey[e] - ety[e] * 0.16f);
+                const float h_there = height_at(ex[e] + etx[e] * 0.16f, ey[e] + ety[e] * 0.16f);
+                if (h_there - h_here < 0.035f)
+                    continue;
+                // The viaduct: level with the high tile at the cliff's top, then down on arches
+                // to meet this tile's ground. A short straight stub carries it over the cliff.
+                const float vrun = std::min(len, std::clamp((h_there - h_here) * 6.0f, 0.30f, 0.60f));
+                const float s0 = e == 0 ? 0.0f : len - vrun, s1 = e == 0 ? vrun : len;
+                const auto top = [&](float s) {
+                    float x, y, tx, ty;
+                    w.at(s, x, y, tx, ty);
+                    const float u = std::clamp(from_end(s) / vrun, 0.0f, 1.0f), f = 1.0f - u * u;
+                    return std::max(height_at(x, y) + 0.002f, h_here + (h_there + 0.004f - h_here) * f);
+                };
+                deck(b, w, s0, s1, half + 0.004f, top, tier, 1);
+                // The stub over the cliff's face, from the end into the high tile.
+                const float a[3] = { ex[e], h_there + 0.004f, ey[e] };
+                const float z[3] = { ex[e] + etx[e] * 0.10f, h_there + 0.004f, ey[e] + ety[e] * 0.10f };
+                b.beam(a, z, 2.0f * half, top_of(tier), 0.012f);
+                raised_end[e] = true;
+            }
+
+            // Close up, what stands along the route.
+            if (!close || built || (p.flags & route_piece::f_street))
+                continue;
+            const float out_w = half + static_cast<float>(ui::ground::route_piece_out(p));
+            const float step = tier == k_route_rail ? 0.12f : tier == k_route_highway ? 0.10f : 0.03f;
+            const int n = std::max(1, static_cast<int>(len / step));
+            for (int k = 0; k < n; ++k)
+            {
+                const float sa = len * k / n, sb2 = len * (k + 1) / n;
+                // Leave the raised ends bare: a bank or a deck carries its own edge.
+                if ((raised_end[0] && sa < 0.45f) || (raised_end[1] && sb2 > len - 0.45f))
+                    continue;
+                float xa, ya, ta, tya, xb, yb, tb, tyb;
+                w.at(sa, xa, ya, ta, tya);
+                w.at(sb2, xb, yb, tb, tyb);
+                const std::uint32_t hh = hash3(static_cast<int>(xa * 997.0f), static_cast<int>(ya * 991.0f), 0x7E1Du);
+                for (int e = 0; e < 2; ++e)
+                {
+                    const float sg = e ? -1.0f : 1.0f;
+                    if (tier == k_route_track || tier == k_route_road)
+                    {
+                        const bool hedge = tier == k_route_track;
+                        const float thick = hedge ? 0.022f : 0.010f;
+                        const float o = out_w + 0.5f * thick; // just past the lane's banks or the verge
+                        const float ax = xa - tya * o * sg, ay = ya + ta * o * sg, bx = xb - tyb * o * sg, by = yb + tb * o * sg;
+                        // No hedge or wall across another route (a junction, a crossing).
+                        if (ui::ground::route_clearance(src, 0.5 * (ax + bx), 0.5 * (ay + by)) < -0.002)
+                            continue;
+                        if (unit(hh ^ (e ? 0x55u : 0xAAu)) < (tier == k_route_track ? 0.10f : 0.06f))
+                            continue; // a gap: a gate, a field's opening
+                        const float ht = (hedge ? 0.024f : 0.016f) * hs;
+                        const float pa[3] = { ax, height_at(ax, ay) + 0.5f * ht, ay }, pb[3] = { bx, height_at(bx, by) + 0.5f * ht, by };
+                        b.beam(pa, pb, thick, hedge ? k_hedge : k_wall, ht);
+                    }
+                }
+                if (tier == k_route_highway)
+                {
+                    // Crash barriers each side of the median, a lamp on it.
+                    for (int e = 0; e < 2; ++e)
+                    {
+                        const float o = half * 0.17f * (e ? -1.0f : 1.0f);
+                        const float pa[3] = { xa - tya * o, height_at(xa, ya) + 0.004f * hs, ya + ta * o };
+                        const float pb[3] = { xb - tyb * o, height_at(xb, yb) + 0.004f * hs, yb + tb * o };
+                        b.beam(pa, pb, 0.002f, k_steel, 0.004f * hs);
+                    }
+                    const float gy = height_at(xa, ya);
+                    const float la[3] = { xa, gy, ya }, lb[3] = { xa, gy + 0.075f * hs, ya };
+                    b.beam(la, lb, 0.004f, k_lamp);
+                    for (int e = 0; e < 2; ++e)
+                    {
+                        const float o = half * 0.35f * (e ? -1.0f : 1.0f);
+                        const float lc[3] = { xa - tya * o, gy + 0.075f * hs, ya + ta * o };
+                        b.beam(lb, lc, 0.0035f, k_lamp);
+                    }
+                }
+                else if (tier == k_route_rail)
+                {
+                    // A portal of masts across the bed, the wires along each line to the next.
+                    const float o = half + 0.006f, hgt = 0.07f * hs;
+                    float top_a[2][3], top_b[2][3];
+                    for (int e = 0; e < 2; ++e)
+                    {
+                        const float sg = e ? -1.0f : 1.0f;
+                        const float mx = xa - tya * o * sg, my = ya + ta * o * sg;
+                        const float gy = height_at(mx, my);
+                        const float m0[3] = { mx, gy, my }, m1[3] = { mx, gy + hgt, my };
+                        b.beam(m0, m1, 0.005f, k_steel);
+                        std::copy(m1, m1 + 3, top_a[e]);
+                    }
+                    b.beam(top_a[0], top_a[1], 0.004f, k_steel);
+                    const float ga = height_at(xa, ya), gb = height_at(xb, yb);
+                    for (int e = 0; e < 2; ++e)
+                    {
+                        const float o2 = half * 0.48f * (e ? -1.0f : 1.0f);
+                        top_a[e][0] = xa - tya * o2; top_a[e][1] = ga + hgt * 0.85f; top_a[e][2] = ya + ta * o2;
+                        top_b[e][0] = xb - tyb * o2; top_b[e][1] = gb + hgt * 0.85f; top_b[e][2] = yb + tb * o2;
+                        b.beam(top_a[e], top_b[e], 0.002f, k_steel);
+                    }
+                }
+            }
+        }
+    });
+}
+
 // ---- Trees (BL-1672; RENDERING.md § The 3D ground, "Forests are massed trees") ------
 // One lattice of standing places covers the body, k_tree_n across a tile, each place jittered
 // by a seed of its own: the same wood always stands the same, with no seam at a hex or a
@@ -1979,7 +2385,7 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
                     {
                         // A landform keeps its faces bare, and its tables' brinks wooded.
                         const ui::ground::forms::relief o = ui::ground::forms::relief_at(src, px, py, false);
-                        if (o.wood > p && !(src.near_route[at] & 1u && ui::ground::route_clearance(src, px, py) < 0.05))
+                        if (o.wood > p && !(src.near_route[at] & 1u && ui::ground::route_clearance(src, px, py) < 0.08))
                         {
                             p = o.wood;
                             gr = ts::growth_at(ts::k_oldwood, sp.a, dens);
@@ -2177,6 +2583,7 @@ bool build_chunk(chunk_mesh& m, const ui::ground::bake_source* src)
     if (src && m.x1 - m.x0 <= k_building_max_chunk)
     {
         build_buildings(*src, m.x0, m.y0, m.x1, m.y1, bverts);
+        build_routes(*src, m.x0, m.y0, m.x1, m.y1, bverts);
         build_trees(*src, m.x0, m.y0, m.x1, m.y1, trees, m.n_trees);
     }
     if (!m.vbuf)
