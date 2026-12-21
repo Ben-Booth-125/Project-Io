@@ -163,3 +163,18 @@ const plottedSet = (set, key, m, seed = 5) => { const E = SET_EDGES[set]; return
   if (S.length) K.line([F.j, [(F.j[0] + front[0]) / 2, (F.j[1] + front[1]) / 2], front, turn(F, 0, .45 * F.s)], .04, 0x8e8578, 1, { clear: 1.4 });
   T[key].build(sub(K, F.b[0], F.b[1], F.s, F.a)); SIDE = { verge: 0x6f7a3e, plant: 'hedge' }; E.edge(K, P, front); K.take(F.b[0], F.b[1], .9 * F.s); outline(K); } }; };
 for (const set of Object.keys(SET_EDGES)) for (const i of [4, 7]) layouts['edge_' + set + '_depot_' + String(i).padStart(2, '0')] = plottedSet(set, 'x_depot', LAYOUTS[i]);
+
+// The shipped ground drawings (Ben, 2026-12-21: one rectangle for every building, two forms per
+// layout). gnd_<set>_<layout>_open: the set's ground with the layout's roads; gnd_<set>_<layout>_plot:
+// the same with the one plot, its edge, yard and drive, empty for a building image set in at the bake.
+export const PLOT_S = .45; // the plot is 0.74 x 0.66 of this, half-extents: 0.33 x 0.30 of the hex radius
+SET_EDGES.fields = { ground: 'grass_a', fill: 0x6f7a3e, name: 'Farmland', plant: 'hedge', edge: bushE('hedge', .024, .016, .021), what: 'a hedge' };
+export const fitPlot = m => { const F = fit(m); return { ...F, s: PLOT_S }; };
+const ground = (set, m, withPlot, seed) => { const E = SET_EDGES[set], farm = set === 'fields'; return { ...base, ground: E.ground, bare: E.fill, seed, build(K) {
+  SIDE = { verge: E.fill, plant: E.plant ?? null }; const F = fitPlot(m), S = sidesOf(m);
+  lay(K, m, withPlot ? F.j : [0, 0], true, withPlot ? { b: F.b, r: F.s + .04 } : null);
+  if (withPlot) { const front = turn(F, 0, .66 * F.s), P = roundRect(F, .74 * F.s, .66 * F.s, .1 * F.s); K.poly(P, E.fill, .55);
+    if (S.length) K.line([F.j, [(F.j[0] + front[0]) / 2, (F.j[1] + front[1]) / 2], front, turn(F, 0, .45 * F.s)], .04, 0x8e8578, 1, { clear: 1.4 });
+    SIDE = { verge: 0x6f7a3e, plant: 'hedge' }; E.edge(K, P, front); K.take(F.b[0], F.b[1], .9 * F.s); }
+  SIDE = { verge: 0x6f7a3e, plant: 'hedge' }; if (farm) country(K, m); outline(K); } }; };
+for (const set of Object.keys(SET_EDGES)) LAYOUTS.forEach((m, i) => { for (const p of [0, 1]) layouts['gnd_' + set + '_' + String(i).padStart(2, '0') + (p ? '_plot' : '_open')] = ground(set, m, p, 21 + i); });
