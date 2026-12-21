@@ -219,6 +219,9 @@ bool installation_tile_bounds(const bake_source& src, const geometry& g, const b
 /// Radius (canonical units, from the tile centre) inside which the tree stamp
 /// leaves raster tile @p i clear — the ground an installation stands on.
 float installation_clear_radius(const bake_source& src, std::size_t i);
+/// True where raster tile @p i stands a works with a look by ground (town_forms.hpp raise):
+/// the 3D ground's country trees stand among its buildings rather than clearing a disc (BL-1955).
+bool installation_blends(const bake_source& src, std::size_t i);
 
 /// The depicted-subject name of a key (verify / log use).
 const char* stamp_name(const stamp_key& k);

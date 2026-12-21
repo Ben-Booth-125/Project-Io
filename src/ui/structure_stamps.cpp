@@ -149,7 +149,7 @@ enum class mode : std::uint8_t { colour, ink, shadow };
 
 /// Blend @p c into pixel (x, y) at coverage alpha @p a, with a fine painterly
 /// grain keyed on the ABSOLUTE bake pixel (wrapped on W), so it never crawls.
-inline void put(raster& R, int x, int y, rgb c, float a, bool grain)
+inline void put(raster& R, int x, int y, rgb c, float a, bool grain, float tint = 0.0f)
 {
     const std::size_t idx = static_cast<std::size_t>(y) * R.pw + x;
     if (!R.tag[idx] || a <= 0.0f)
@@ -167,6 +167,14 @@ inline void put(raster& R, int x, int y, rgb c, float a, bool grain)
     const float ig = static_cast<float>(palette::col_g(dst));
     const float ib = static_cast<float>(palette::col_b(dst));
     a = std::min(a, 1.0f);
+    if (tint > 0.0f) // BL-1955: a works' ground is the tile set's ground, worn - its light and dark
+    {                // kept, its colour moved part way to the paint's; a yard (1) more than a track (0.5)
+        const float L = 0.30f * ir + 0.59f * ig + 0.11f * ib, Lc = std::max(8.0f, 0.30f * c.r + 0.59f * c.g + 0.11f * c.b);
+        const float kb = 0.75f - 0.4f * tint, share = 0.81f - 0.26f * tint;
+        const float k = std::clamp(kb + (1.0f - kb) * L / Lc, 0.55f, 1.35f);
+        c = rgb{ share * c.r * k + (1 - share) * ir, share * c.g * k + (1 - share) * ig, share * c.b * k + (1 - share) * ib };
+        a *= 0.92f;
+    }
     dst = palette::col32(
         std::clamp(static_cast<int>(ir + (c.r - ir) * a + 0.5f), 0, 255),
         std::clamp(static_cast<int>(ig + (c.g - ig) * a + 0.5f), 0, 255),
@@ -181,6 +189,7 @@ struct sink
     rgb     c{};
     float   alpha = 1.0f;
     shade   sh{};
+    float   tint = 0.0f;  ///< How far paint tints the ground beneath rather than covers it (put's tint).
     void operator()(int x, int y, float cov) const
     {
         if (cov <= 0.0f)
@@ -201,7 +210,7 @@ struct sink
             put(R, x, y, C_ink, cov * alpha, false);
             return;
         }
-        put(R, x, y, c * sh.at(x + 0.5f, y + 0.5f), cov * alpha, true);
+        put(R, x, y, c * sh.at(x + 0.5f, y + 0.5f), cov * alpha, tint <= 0.0f, tint);
     }
 };
 
@@ -434,6 +443,7 @@ struct part
     bool   cast = true;    ///< Casts a shadow.
     bool   inked = true;   ///< Takes the silhouette contact line.
     bool   wet = false;    ///< A plan's paint that covers standing water (a marsh's pools); else water stays.
+    float  tint = 0.0f;    ///< A works plan's paint: how far it tints the tile set's ground rather than covers it.
     /// BL-1258: a flat-roofed box's storey height (canonical); > 0 draws a
     /// dark window band per storey on its south and east walls where a storey
     /// is tall enough in nominal pixels to carry one.
@@ -640,6 +650,7 @@ void draw_part(raster& R, const view& v, double lift, const part& p, mode m)
     // --- colour ---
     sink sk{ R, mode::colour };
     sk.alpha = p.alpha;
+    sk.tint = is_paint(p.k) ? p.tint : 0.0f;
     const auto P = [&](double x, double y, double z) { return proj(v, lift, x, y, z); };
     const auto quad = [&](pt a, pt b, pt c, pt d, rgb col, shade sh) {
         pt q[4] = { a, b, c, d };
@@ -672,7 +683,27 @@ void draw_part(raster& R, const view& v, double lift, const part& p, mode m)
         {
             const double c = std::cos(p.rot), s = std::sin(p.rot);
             const auto at = [&](double u, double w) { return P(p.x + u * c - w * s, p.y + u * s + w * c, 0.0); };
-            quad(at(-p.hw, -p.hd), at(p.hw, -p.hd), at(p.hw, p.hd), at(-p.hw, p.hd), p.roof, flat(1.0f));
+            if (p.feather <= 0.0f)
+            {
+                quad(at(-p.hw, -p.hd), at(p.hw, -p.hd), at(p.hw, p.hd), at(-p.hw, p.hd), p.roof, flat(1.0f));
+                return;
+            }
+            // A soft yard (BL-1955): nested quads, widest first, so its edge fades into the
+            // ground over its feather instead of stopping on a line. Ring k ends at coverage
+            // alpha * (k + 1) / n; each quad lays what takes the ring below it there.
+            constexpr int n = 6;
+            float below = 0.0f;
+            for (int k = 0; k < n; ++k)
+            {
+                const float want = p.alpha * (k + 1) / n;
+                const float a4 = 1.0f - (1.0f - want) / std::max(1e-4f, 1.0f - below);
+                below = want;
+                const double e = p.feather * (0.5 - k / (n - 1.0));
+                const double hw = std::max(0.0, p.hw + e), hd = std::max(0.0, p.hd + e);
+                pt q[4] = { at(-hw, -hd), at(hw, -hd), at(hw, hd), at(-hw, hd) };
+                sink s2 = sk; s2.c = p.roof; s2.sh = flat(1.0f); s2.alpha = a4;
+                cover_poly(R, q, 4, 0.0f, s2);
+            }
             return;
         }
         case pk::gblob:
@@ -2012,14 +2043,48 @@ towns::work work_of(const stamp_key& k)
         return work::none;
     const auto bt = static_cast<building_type>(k.type);
     if (bt == building_type::extraction_site)
+        switch (static_cast<extraction_family>(k.family))
+        {
+        case extraction_family::mine:       return work::pit;
+        case extraction_family::quarry:     return work::quarry;
+        case extraction_family::oil_well:   return work::oil;
+        case extraction_family::water_well: return work::water;
+        case extraction_family::timber:     return work::timber;
+        case extraction_family::farm:       return work::farm;
+        case extraction_family::plantation: return work::plantation;
+        case extraction_family::peat:       return work::peat;
+        case extraction_family::trapping:   return work::trapping;
+        default:                            return work::none;
+        }
+    switch (bt) // BL-1955: every other type has its look too
     {
-        const auto f = static_cast<extraction_family>(k.family);
-        return f == extraction_family::mine ? work::pit : f == extraction_family::farm ? work::farm : work::none;
+    case building_type::port:                      return work::port;
+    case building_type::launchpad:                 return work::launchpad;
+    case building_type::inland_logistics_hub:      return work::depot;
+    case building_type::military_base:             return work::base;
+    case building_type::research_institute:        return work::research;
+    case building_type::schooling:                 return work::school;
+    case building_type::university:                return work::university;
+    case building_type::planetary_marketplace:     return work::market;
+    case building_type::railway_station:           return work::rail;
+    case building_type::airbase:                   return work::airbase;
+    case building_type::bunker:                    return work::bunker;
+    case building_type::astronaut_training_centre: return work::astro;
+    case building_type::orbital_defence_battery:   return work::battery;
+    case building_type::missile_silo:              return work::silo;
+    case building_type::centre_works:              return work::centre_works;
+    default: break;
     }
     if (bt != building_type::processing_facility)
         return work::none;
     switch (static_cast<processing_family>(k.family))
     {
+    case processing_family::fuel_production:      return work::fuel;
+    case processing_family::construction:         return work::construction;
+    case processing_family::chemical_works:       return work::chemical;
+    case processing_family::refinery:             return work::refinery;
+    case processing_family::computers:            return work::computers;
+    case processing_family::advanced_fabrication: return work::fabrication;
     case processing_family::metal_foundry: return work::smelter;
     case processing_family::construction_materials: case processing_family::artisan_goods: return work::brick_works;
     case processing_family::general: case processing_family::food_processing: case processing_family::welfare_goods: return work::sheds;
@@ -2029,7 +2094,7 @@ towns::work work_of(const stamp_key& k)
         case power_look::burner: return work::cooling;
         case power_look::sun:    return work::panels;
         case power_look::wind:   return work::turbines;
-        default:                 return work::none;
+        default:                 return work::fusion;
         }
     default: return work::none;
     }
@@ -2162,6 +2227,7 @@ void build_tile(const bake_source& src, const geometry& g, const bake_params& p,
                     t.roof = t.roof * 0.74f;
                 t.cast = t.inked = false;
                 t.wet = src.set[i] == sets::k_pools;
+                t.tint = tp.tint ? q.tint : 0.0f;
                 parts.push_back(t);
             }
             end_instance();
@@ -2605,6 +2671,14 @@ int changed_installation_tiles(const bake_source& a, const bake_source& b, const
         }
     }
     return n;
+}
+
+bool installation_blends(const bake_source& src, std::size_t i)
+{
+    if (i >= src.inst.of_tile.size() || src.inst.of_tile[i] < 0)
+        return false;
+    const tile_installation& ti = src.inst.list[static_cast<std::size_t>(src.inst.of_tile[i])];
+    return ti.n_stacks > 0 && ti.settlement.subject == stamp_subject::none && work_of(ti.stacks[0]) != towns::work::none;
 }
 
 float installation_clear_radius(const bake_source& src, std::size_t i)

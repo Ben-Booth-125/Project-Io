@@ -2644,6 +2644,35 @@
    ],
    "title": "Motorway junctions with slip roads",
    "design": "RENDERING.md § Roads and sea lanes, Routes as built things: a motorway meets another route at a junction - a slip road in each angle between a motorway arm and the arm beside it, a crossing route carried over the motorway on a deck (of two motorways, one over the other), and no slip road on the Logistics lens."
+  },
+  {
+   "status": "complete",
+   "glyph": "✓",
+   "version_goal": null,
+   "written": "2026-12-21",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (2026-12-21), from Ben's remaining-building rulings",
+   "requires": [
+    "BL-1952"
+   ],
+   "category": "UI",
+   "priority": "C",
+   "difficulty": 3,
+   "id": "BL-1955",
+   "short_name": "REMAINING_BUILDING_LOOKS",
+   "authority_doc": "docs/ui/RENDERING.md",
+   "files": [
+    "src/ui/town_works.hpp",
+    "src/ui/town_forms.hpp",
+    "src/ui/structure_stamps.cpp",
+    "src/ui/structure_stamps.hpp",
+    "src/core/ground_slice_3d.cpp",
+    "tools/art/town_mocks/towns.js",
+    "tools/art/town_mocks/works_page.mjs"
+   ],
+   "title": "Every remaining building type in its ruled look, blended into its ground",
+   "design": "RENDERING.md § Installations, 'Every other type has its look too' and 'A works blends into its ground': the 29 mocks taken as drawn; a works spans about 70% of its hex, its yards fade, worn ground runs out from them, and the country's trees stand between its buildings."
   }
  ]
 }

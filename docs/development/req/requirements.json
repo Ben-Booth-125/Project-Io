@@ -10300,6 +10300,37 @@
      "status": "active"
     }
    ]
+  },
+  {
+   "brief": "remaining-building-looks",
+   "title": "BL-1955: every remaining building type in its ruled look",
+   "difficulty": 3,
+   "importance": "C",
+   "evaluated_difficulty": 3,
+   "status": "in_progress",
+   "written": "2026-12-21",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Every building type and family that drew its old silhouette draws its ruled look from the 29 mocks; a port faces its sea.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "work_of maps every extraction family, processing family, power look and building type to a look (town_works.hpp). Capture of a truck depot at (106, 26) in its cross-dock look. Most other new types in the verify world share a settlement's tile, where the town is drawn, so they were checked against the mocks, not captured."
+    },
+    {
+     "id": "R2",
+     "text": "A works blends: its yards fade at the edge, worn ground fades out from them, and the country's trees stand among its buildings rather than a cleared disc.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Captures of the depot at (106, 26) before and after the fade, and an open pit near (129, 42). ground_bake_check: 174 PASS, the one FAIL P32 unchanged, as at HEAD."
+    },
+    {
+     "id": "R3",
+     "text": "Ben looks at the new buildings in the live game.",
+     "kind": "visual",
+     "status": "active"
+    }
+   ]
   }
  ]
 }

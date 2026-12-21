@@ -43,6 +43,7 @@ struct paint
     float feather = 0;     ///< A blob's soft edge.
     float rough = 0, phase = 0; ///< How far a blob's edge wanders, and where its lobes lie.
     float alpha = 1;
+    float tint = 0;        ///< A works' paint: how far it takes the tile set's ground (0 covers it, 1 a yard).
     rgb   c;
 };
 
@@ -54,6 +55,7 @@ struct plan
     std::vector<solid> solids; ///< Trees among them (structure_solid::tree).
     std::vector<pit>   pits;
     float clear = 0.5f;        ///< Inside this radius the country stands no tree of its own.
+    bool  tint = false;        ///< A works' ground: its paint tints the tile set's ground, keeping its grain (BL-1955).
 };
 
 /// What a tile's country lends its town.
@@ -1222,7 +1224,16 @@ inline void settle(plan& p, const country& land, int scale, std::uint32_t seed)
 // ---- Buildings ------------------------------------------------------------------
 
 /// The ruled building looks. none: the type keeps its own silhouette.
-enum class work : std::uint8_t { none, pit, farm, brick_works, sheds, smelter, cooling, panels, turbines };
+enum class work : std::uint8_t
+{
+    none, pit, farm, brick_works, sheds, smelter, cooling, panels, turbines,
+    // BL-1955: the remaining types (town_works.hpp)
+    quarry, oil, water, timber, plantation, peat, trapping,
+    fuel, construction, chemical, refinery, computers, fabrication, fusion,
+    port, launchpad, depot, market, rail, astro,
+    research, school, university, centre_works,
+    base, airbase, bunker, silo, battery,
+};
 
 inline void open_pit(kit& K)
 {
@@ -1405,6 +1416,8 @@ inline void turbine_ridge(kit& K)
     opts o; o.roof = hex(0xdfe5ea); o.wall = hex(0x8f979b); o.st = 0.04f; K.box(0.02f, 0.20f, 0.06f, 0.035f, 0.045f, o);
 }
 
+#include "ui/town_works.hpp"
+
 /// A building's plan about (@p ox, @p oy) at @p k of its size: where a road leaves it room.
 inline void raise(plan& p, const country& land, work w, std::uint32_t seed, float ox, float oy, float k)
 {
@@ -1423,7 +1436,76 @@ inline void raise(plan& p, const country& land, work w, std::uint32_t seed, floa
     case work::cooling:     cooling_towers(K); break;
     case work::panels:      panel_field(K); break;
     case work::turbines:    turbine_ridge(K); break;
+    case work::quarry:      quarry(K); break;
+    case work::oil:         oil_field(K); break;
+    case work::water:       waterworks(K); break;
+    case work::timber:      timber_camp(K); break;
+    case work::plantation:  plantation(K); break;
+    case work::peat:        peat_cutting(K); break;
+    case work::trapping:    trapping_lodge(K); break;
+    case work::fuel:        fuel_works(K); break;
+    case work::construction: construction_yard(K); break;
+    case work::chemical:    chemical_works(K); break;
+    case work::refinery:    refinery(K); break;
+    case work::computers:   electronics_campus(K); break;
+    case work::fabrication: fabrication_hall(K); break;
+    case work::fusion:      fusion_station(K); break;
+    case work::port:        harbour(K); break;
+    case work::launchpad:   launch_site(K); break;
+    case work::depot:       truck_depot(K); break;
+    case work::market:      marketplace(K); break;
+    case work::rail:        railway_station(K); break;
+    case work::astro:       astronaut_centre(K); break;
+    case work::research:    research_institute(K); break;
+    case work::school:      school(K); break;
+    case work::university:  university(K); break;
+    case work::centre_works: centre_site(K); break;
+    case work::base:        military_base(K); break;
+    case work::airbase:     airbase(K); break;
+    case work::bunker:      bunker_line(K); break;
+    case work::silo:        missile_silos(K); break;
+    case work::battery:     orbital_battery(K); break;
     case work::none:        break;
+    }
+    // A port is drawn with its water to the south: turn it to its sea, and step it toward the shore.
+    if (w == work::port && land.sea)
+    {
+        int side = 0;
+        while (!(land.sea >> side & 1)) ++side;
+        const float h = kit::heading(side), a = h - k_quarter, c = std::cos(a), s = std::sin(a);
+        const float sx = 0.22f * std::cos(h), sy = 0.22f * std::sin(h);
+        const auto turn = [&](float& x, float& y) { const float u = x, v = y; x = u * c - v * s + sx; y = u * s + v * c + sy; };
+        for (paint& q : p.ground) { turn(q.x, q.y); turn(q.x2, q.y2); q.rot += a; }
+        for (solid& q : p.solids) { turn(q.x, q.y); turn(q.x2, q.y2); q.rot += a; }
+        for (pit& q : p.pits) turn(q.x, q.y);
+    }
+    // THE BLEND (Ben, 2026-12-21: "blend into the surrounding tiles, rather than paste directly on
+    // top of them"): a yard's edge fades over a few hundredths of the tile, and the worn ground under
+    // a works fades wider still, so the country runs in to meet it.
+    bool worn = false;
+    const paint* first_yard = nullptr;
+    for (paint& q : p.ground)
+    {
+        if (q.kind == paint::quad)
+        {
+            q.feather = std::max(q.feather, std::min(0.16f, 0.5f * std::min(q.hw, q.hd)));
+            if (!first_yard && q.hw > 0.3f && q.hd > 0.2f)
+                first_yard = &q;
+        }
+        else if (q.kind == paint::blob && std::max(q.hw, q.hd) > 0.4f)
+        {
+            q.feather = std::max(q.feather, 0.16f);
+            worn = true;
+        }
+    }
+    if (!worn && first_yard) // a yard on open ground: worn ground runs out from it, and fades
+    {
+        paint q;
+        q.kind = paint::blob; q.x = first_yard->x; q.y = first_yard->y;
+        q.hw = first_yard->hw + 0.14f; q.hd = first_yard->hd + 0.16f;
+        q.c = sets::lerp3(first_yard->c, rgb{ 128, 112, 84 }, 0.5f); q.alpha = 0.55f;
+        q.rough = 0.16f; q.feather = 0.24f; q.phase = static_cast<float>(seed % 97u) * 0.1f; q.tint = 1.0f;
+        p.ground.insert(p.ground.begin(), q);
     }
     const auto at = [&](float& x, float& y) { x = ox + x * k; y = oy + y * k; };
     for (paint& q : p.ground)
@@ -1438,6 +1520,10 @@ inline void raise(plan& p, const country& land, work w, std::uint32_t seed, floa
     for (pit& q : p.pits)
     { at(q.x, q.y); q.r *= k; q.deep *= k; }
     p.clear = 0.74f * k;
+    p.tint = true;
+    for (paint& q : p.ground) // a yard is the ground itself, worn; what is drawn on it keeps more of its own
+        if (q.tint == 0.0f)
+            q.tint = q.kind == paint::quad && q.hw > 0.12f && q.hd > 0.08f ? 1.0f : 0.5f;
 }
 
 /// How far the ground is dug down at tile-relative (x, y).

@@ -437,7 +437,34 @@ its size and the rows below its form. Where a row has several looks, the tile's 
 **Buildings sit in their ground the same way** (Ben, 2026-12-20). A mine is an open pit, dug into the
 land. A farm is a family farmstead, a grain estate, or watered circles on dry ground. Factories are a
 brick works, sheds and yards, or a smelter, by what they make. A power station is cooling towers, a
-field of panels or a ridge of turbines, by what it burns. Every other type keeps its own silhouette.
+field of panels or a ridge of turbines, by what it burns; any other plant is a fusion station under its
+dome.
+
+**Every other type has its look too** (Ben, 2026-12-21, taking the 29 mocks in
+`tools/art/town_mocks` as drawn). Extraction: a quarry of square-cut benches, an oil field of nodding
+pumps and a tank farm, waterworks with settling beds and a tower, a timber camp in a clearing of
+stumps, a plantation of terraced bush rows, peat trenches with stacked turves, a trapping lodge by
+the water. Processing: coke ovens and gas holders for fuel, a yard of tower cranes for construction,
+spheres and pipe racks for chemicals, cracking towers and a tank farm for a refinery, a white campus
+for computers, one vast clean hall for advanced fabrication. A truck depot is a cross-dock shed with
+lorries at its bays; a railway station has platforms under canopies; a port has quays, gantry cranes
+and ships, turned to face its sea; the Planetary Marketplace is a domed exchange and a covered
+market; a launchpad has its rocket at a service tower. The astronaut training centre has its
+centrifuge; a research institute an observatory and a dish; schooling a yard of classrooms and a
+running track; a university stone quadrangles and a clock tower. Centre works is a village half
+built. A military base is fenced barracks and a parade square; an airbase a runway across the tile;
+a bunker casemates in earth banks; missile silos flush hatches behind a fence; an orbital defence
+battery great guns aimed at the sky.
+
+**A works blends into its ground** (Ben, 2026-12-21: "buildings take about 70% of the space and
+blend into the surrounding tiles, rather than paste directly on top of them"). It spans about 70% of
+its hex, less where a road steps it aside. **Its ground is the tile set's own, worn** (Ben,
+2026-12-21: "blend them into the tile set, so they look like part of the existing terrain"): a yard
+tints the ground beneath it, keeping the set's light and dark grain and much of its colour, rather
+than laying a slab over it; a pit, a track or a trench keeps more of its own colour. A yard's edge
+fades into the ground rather than stopping on a line, and worn ground runs out from it and fades
+in turn. The country's own trees stand
+between its buildings, kept off what it stands and paves, rather than giving way to a cleared disc.
 
 **The art is static** (Ben, 2026-10-08). No smoke, light, flag or animation distinguishes
 a running building from an idle, starved or mothballed one; running state is read in the
@@ -1104,8 +1131,10 @@ ground is retired, with no flat fallback.
   - **A tile's cover and density give the share of places that stand a tree:** most of them in
     forest, few on scrub, a lone tree here and there on open grass. The share runs into the
     neighbour's across a wandering edge, so a wood thins out instead of stopping at its hex.
-  - **Two crowns:** dark conifers in two tiers, and lighter rounded broadleaves, in stands that
-    drift from one kind to the other. Scrub carries low bushes. Colour leans on the tile's own.
+  - **Two crowns:** dark conifers in two tiers, and lighter broadleaves, in stands that
+    drift from one kind to the other. A broadleaf is a clump of leaf masses on a short trunk,
+    each mass faceted and shaded on its own, so it reads as leaves catching the light and not
+    as a smooth ball (Ben, 2026-12-21: "sharpen the oak trees and give them some leaves"). Scrub carries low bushes. Colour leans on the tile's own.
   - **Trees stand only on painted land, off painted roads and works.** They read the bake's own
     marks, so they follow the drawn coast and river, not the hex. A tile with works on it keeps
     its wood outside their ground; a steep mountain face stands bare.

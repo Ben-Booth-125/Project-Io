@@ -1095,8 +1095,8 @@ SDL_GPUGraphicsPipeline* make_full_pipeline(SDL_GPUShader* vsh, SDL_GPUShader* f
 }
 
 // The crown meshes every tree is an instance of, one unit tall and one in radius: a
-// conifer of two tiers, and a broadleaf's lobed crown on a short trunk. Their normals round
-// the crown as a whole, so a wood lights as foliage and not as facets; uv.x shades the crown
+// conifer of two tiers, and a broadleaf's crown of faceted leaf clumps on a trunk. The conifer's
+// normals round it as a whole; uv.x shades the crown
 // from its foot to its tip. The third is a crag: a split, slanting rock with flat faces.
 bool make_crowns()
 {
@@ -1132,8 +1132,89 @@ bool make_crowns()
     turn(low, 2, 7, 0.10f, 0.45f, 0.45f);
     turn(top, 2, 7, 0.10f, 0.45f, 0.45f);
     const std::size_t n_conifer = v.size();
-    const ring leaf[4] = { { 0.12f, 0.50f, 0.45f }, { 0.50f, 1.0f, 0.78f }, { 0.84f, 0.60f, 1.02f }, { 1.00f, 0.0f, 1.14f } };
-    turn(leaf, 4, 8, 0.09f, -0.35f, 2.2f);
+    {
+        // THE BROADLEAF (Ben, 2026-12-21: "sharpen the oak trees and give them some leaves"):
+        // a trunk under a crown of six faceted leaf clumps - one high in the middle, four round
+        // it, one on top - each an icosahedron pulled out of round. A facet's normal leans
+        // only part way toward its clump's middle, and each facet takes its own shade, so the
+        // crown reads as clusters of leaves catching the light, not one smooth ball.
+        const auto hsh = [](std::uint32_t x) {
+            x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; x ^= x >> 16;
+            return static_cast<float>(x & 0xFFFFu) / 65535.0f;
+        };
+        const auto tri = [&](const float (&a)[3], const float (&b)[3], const float (&c)[3], const float (&mid)[3],
+                             float lean, float shade) {
+            float n[3] = { (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+                           (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+                           (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) };
+            const float fx = (a[0] + b[0] + c[0]) / 3.0f - mid[0], fy = (a[1] + b[1] + c[1]) / 3.0f - mid[1],
+                        fz = (a[2] + b[2] + c[2]) / 3.0f - mid[2];
+            float l = std::max(1e-6f, std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]));
+            if (n[0] * fx + n[1] * fy + n[2] * fz < 0.0f)
+                l = -l;
+            const float fl = std::max(1e-6f, std::sqrt(fx * fx + fy * fy + fz * fz));
+            float m[3] = { (1.0f - lean) * n[0] / l + lean * fx / fl, (1.0f - lean) * n[1] / l + lean * fy / fl,
+                           (1.0f - lean) * n[2] / l + lean * fz / fl };
+            const float ml = std::max(1e-6f, std::sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]));
+            for (const float* p : { a, b, c })
+            {
+                vertex o{};
+                o.x = p[0]; o.y = p[1]; o.z = p[2];
+                o.nx = m[0] / ml; o.ny = m[1] / ml; o.nz = m[2] / ml;
+                o.u = shade;
+                v.push_back(o);
+            }
+        };
+        // The trunk: a six-sided post, dark.
+        for (int i = 0; i < 6; ++i)
+        {
+            const float a0 = 6.2831853f * i / 6.0f, a1 = 6.2831853f * (i + 1) / 6.0f;
+            const float p0[3] = { 0.07f * std::cos(a0), 0.0f, 0.07f * std::sin(a0) }, p1[3] = { 0.07f * std::cos(a1), 0.0f, 0.07f * std::sin(a1) };
+            const float q0[3] = { 0.05f * std::cos(a0), 0.36f, 0.05f * std::sin(a0) }, q1[3] = { 0.05f * std::cos(a1), 0.36f, 0.05f * std::sin(a1) };
+            const float mid[3] = { 0.0f, 0.18f, 0.0f };
+            tri(p0, p1, q0, mid, 1.0f, 0.30f);
+            tri(p1, q1, q0, mid, 1.0f, 0.30f);
+        }
+        // The icosahedron's twelve corners and twenty faces.
+        const float t = 1.6180340f;
+        const float ico[12][3] = { { -1, t, 0 }, { 1, t, 0 }, { -1, -t, 0 }, { 1, -t, 0 }, { 0, -1, t }, { 0, 1, t },
+                                   { 0, -1, -t }, { 0, 1, -t }, { t, 0, -1 }, { t, 0, 1 }, { -t, 0, -1 }, { -t, 0, 1 } };
+        static constexpr int faces[20][3] = { { 0, 11, 5 }, { 0, 5, 1 }, { 0, 1, 7 }, { 0, 7, 10 }, { 0, 10, 11 },
+                                              { 1, 5, 9 }, { 5, 11, 4 }, { 11, 10, 2 }, { 10, 7, 6 }, { 7, 1, 8 },
+                                              { 3, 9, 4 }, { 3, 4, 2 }, { 3, 2, 6 }, { 3, 6, 8 }, { 3, 8, 9 },
+                                              { 4, 9, 5 }, { 2, 4, 11 }, { 6, 2, 10 }, { 8, 6, 7 }, { 9, 8, 1 } };
+        struct clump { float x, y, z, rx, ry; };
+        static constexpr clump clumps[6] = { { 0.00f, 0.64f, 0.00f, 0.52f, 0.33f },
+                                             { 0.50f, 0.50f, 0.08f, 0.42f, 0.28f }, { -0.10f, 0.56f, 0.50f, 0.42f, 0.29f },
+                                             { -0.50f, 0.48f, -0.06f, 0.42f, 0.27f }, { 0.06f, 0.54f, -0.50f, 0.42f, 0.29f },
+                                             { 0.10f, 0.84f, -0.06f, 0.34f, 0.16f } };
+        const float il = std::sqrt(1.0f + t * t);
+        for (int k = 0; k < 6; ++k)
+        {
+            const clump& q = clumps[k];
+            float pts[12][3];
+            for (int i = 0; i < 12; ++i)
+            {
+                const float j = 0.86f + 0.28f * hsh(static_cast<std::uint32_t>(k * 31 + i * 7 + 1)); // out of round
+                pts[i][0] = q.x + q.rx * j * ico[i][0] / il;
+                pts[i][1] = q.y + q.ry * j * ico[i][1] / il;
+                pts[i][2] = q.z + q.rx * j * ico[i][2] / il;
+            }
+            const float mid[3] = { q.x, q.y, q.z };
+            for (int f = 0; f < 20; ++f)
+            {
+                const float* a = pts[faces[f][0]];
+                const float* b = pts[faces[f][1]];
+                const float* c = pts[faces[f][2]];
+                const float cy = (a[1] + b[1] + c[1]) / 3.0f;
+                // Dark low in the crown, bright at its crest; each facet its own leaves.
+                const float shade = (0.50f + 0.62f * std::clamp((cy - 0.22f) / 0.78f, 0.0f, 1.0f))
+                                  * (0.82f + 0.36f * hsh(static_cast<std::uint32_t>(k * 97 + f * 13 + 5)));
+                const float A[3] = { a[0], a[1], a[2] }, B[3] = { b[0], b[1], b[2] }, C[3] = { c[0], c[1], c[2] };
+                tri(A, B, C, mid, 0.45f, shade);
+            }
+        }
+    }
     g.crown_n[0] = static_cast<Uint32>(n_conifer);
     g.crown_n[1] = static_cast<Uint32>(v.size() - n_conifer);
     const std::size_t n_leaf = v.size();
@@ -2394,7 +2475,9 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
             const float clear_r = li >= 0 ? ui::ground::installation_clear_radius(src, at) : 0.0f;
             if (li >= 0) // a town or a work plants its own ground (town_forms.hpp)
             {
-                if (vx * vx + vy * vy < clear_r * clear_r)
+                // A works with a look by ground blends: the country's trees stand between its
+                // buildings, kept off them by its lots and off its yards by the structure mark.
+                if (vx * vx + vy * vy < clear_r * clear_r && !ui::ground::installation_blends(src, at))
                     continue;
                 bool hit = false;
                 const town& t = town_of(c, r);

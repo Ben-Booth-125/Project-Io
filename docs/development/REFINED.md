@@ -1,5 +1,14 @@
 # REFINED — active worklist
 
+## BL-1955 (remaining building looks) — opened 2026-12-21
+
+Ben, 2026-12-21, took all 29 mocks (tools/art/town_mocks, keys x_*) and ruled that buildings take about 70% of the space and blend into the ground. Requirements: remaining-building-looks.
+
+- [x] The 29 looks ported (town_works.hpp); every type and family mapped; a port turned to its sea.
+- [x] Soft yard edges, a worn-ground fringe, the country's trees among the buildings.
+- [x] Captures and ground_bake_check; RENDERING.md.
+- [ ] Ben's live look at the new buildings.
+
 ## BL-1954 (motorway junctions) — opened 2026-12-21
 
 Ben, 2026-12-21: build the motorway junctions next. Requirements: motorway-junctions.
