@@ -3889,6 +3889,12 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
     struct ground_wash { ImVec2 c; float r; ImVec2 p0, p1; ImU32 col; bool hex; };
     static std::vector<ground_wash> washes;
     washes.clear();
+    // THE FOG IS FEATHERED (Ben, 2026-12-21; DISCOVERY.md § Illumination): at the hex fill
+    // each tile's fog is a fan, its own wash at the centre and at each corner the mean of
+    // the three tiles meeting there, so lit ground ends in a soft edge, never a hex.
+    struct fog_fan { ImVec2 c; float r; int centre; int corner[6]; };
+    static std::vector<fog_fan> fog_fans;
+    fog_fans.clear();
     // The lens's own washes (BL-1250) are a list of their own, emitted BEFORE the
     // player/suitability/fog washes so the fog dims the lens answer exactly as it
     // dimmed the lens fill — and so each list's equal-colour run joining sees its
@@ -4054,6 +4060,35 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         for (const ground_wedges& wg : lens_wedges)
             draw_lens_wedges(dl, wg.c, wg.r, wg.cols, wg.n);
         emit_list(washes);
+        if (!fog_fans.empty())
+        {
+            const ImVec2 uv = dl->_Data->TexUvWhitePixel;
+            constexpr std::size_t k_fan_batch = 8192; // x7 vertices stays under 64k
+            for (std::size_t i = 0; i < fog_fans.size(); i += k_fan_batch)
+            {
+                const std::size_t n = std::min(k_fan_batch, fog_fans.size() - i);
+                dl->PrimReserve(static_cast<int>(n) * 18, static_cast<int>(n) * 7);
+                for (std::size_t q = i; q < i + n; ++q)
+                {
+                    const fog_fan& ff = fog_fans[q];
+                    ImVec2 hv[6];
+                    hex_verts_fast(hv, ff.c.x, ff.c.y, ff.r);
+                    const unsigned int base = dl->_VtxCurrentIdx;
+                    dl->_VtxWritePtr[0] = { ff.c, uv, IM_COL32(8, 10, 16, ff.centre) };
+                    for (int v = 0; v < 6; ++v)
+                        dl->_VtxWritePtr[v + 1] = { hv[v], uv, IM_COL32(8, 10, 16, ff.corner[v]) };
+                    dl->_VtxWritePtr += 7;
+                    for (int v = 0; v < 6; ++v)
+                    {
+                        dl->_IdxWritePtr[0] = static_cast<ImDrawIdx>(base);
+                        dl->_IdxWritePtr[1] = static_cast<ImDrawIdx>(base + 1 + v);
+                        dl->_IdxWritePtr[2] = static_cast<ImDrawIdx>(base + 1 + (v + 1) % 6);
+                        dl->_IdxWritePtr += 3;
+                    }
+                    dl->_VtxCurrentIdx += 7;
+                }
+            }
+        }
         // BL-1657: the border rule, over the stroke layer as the vector rule drew
         // after each tile's network. One quad over the view, as the lens table's.
         if (border_gpu)
@@ -6488,7 +6523,38 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                     wash(with_alpha(palette::unprospected, palette::unprospected_alpha));
                     ++state.prospect_drawn.washed;
                 }
-                if (vision < 1.0f)
+                // The feathered fog (fog_fans): a fan whenever this tile or any corner
+                // it shares carries fog, so a lit tile's edge darkens toward fogged
+                // neighbours as theirs lightens toward it.
+                if (!coarse_fill)
+                {
+                    const auto fog_a = [&](float vis) {
+                        return static_cast<int>(std::lround(255.0f * k_fog_strength * (1.0f - std::clamp(vis, 0.0f, 1.0f))));
+                    };
+                    // Neighbours by side, odd rows shifted east: E, SE, SW, W, NW, NE.
+                    const bool odd = (t_row & 1) != 0;
+                    const int ndc[6] = { 1, odd ? 1 : 0, odd ? 0 : -1, -1, odd ? 0 : -1, odd ? 1 : 0 };
+                    const int ndr[6] = { 0, 1, 1, 0, -1, -1 };
+                    int na[6];
+                    for (int k = 0; k < 6; ++k)
+                    {
+                        const int rr = t_row + ndr[k];
+                        na[k] = rr < 0 || rr >= gh ? fog_a(vision)
+                              : fog_a(vision_rc(((t_col + ndc[k]) % gw + gw) % gw, rr));
+                    }
+                    fog_fan ff{ { cx, cy }, step, fog_a(vision), {} };
+                    bool any = ff.centre > 0;
+                    // Corner v (hex_verts_fast: 30 + 60v degrees, y down) lies between
+                    // sides v and v + 1 in E, SE, SW, W, NW, NE order.
+                    for (int v = 0; v < 6; ++v)
+                    {
+                        ff.corner[v] = (ff.centre + na[v] + na[(v + 1) % 6] + 1) / 3;
+                        any = any || ff.corner[v] > 0;
+                    }
+                    if (any)
+                        fog_fans.push_back(ff);
+                }
+                else if (vision < 1.0f)
                 {
                     // fog_dim's wash (lerp toward (8,10,16) by k_fog_strength*(1-vision)),
                     // as an alpha overlay over the baked ground.

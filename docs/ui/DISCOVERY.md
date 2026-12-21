@@ -313,6 +313,12 @@ the lens fill so a fogged region's analytic read dims with it. **Its strength is
 the map in play near black): unseen ground is washed a fifth of the way toward near-black, enough to
 read as unseen without hiding the ground. Survey owns the *unrevealed* tiles.
 
+**The fog's edge is feathered (Ben, 2026-12-21).** Over the baked ground at the hex fill, a tile's
+wash is its own at the centre and, at each corner, the mean of the three tiles meeting there, shaded
+smoothly between. Lit ground ends in a soft edge across the side it shares with fogged ground, so a
+lone unseen tile among seen ones reads as a dimmer hollow, never a dark hex laid on the land. At the
+far rungs' coarse fill the fog stays the grid-step rect, where a tile is a few pixels across.
+
 **Roads take the same wash (BL-185, roads under fog).** The lens fill and the road spans go through
 a single `fog_dim` (`body_surface_canvas.cpp`), so the fog reads as one uniform wash — a road on an
 unreached tile is never the one bright thing on a dark surface. A road edge spans **two** tiles, and
