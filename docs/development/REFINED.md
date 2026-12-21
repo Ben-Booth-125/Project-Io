@@ -1,5 +1,14 @@
 # REFINED — active worklist
 
+## BL-1950 (biome regions) — opened 2026-12-20
+
+Ben, 2026-12-20: neighbours choose their biome together and climate edges wander. Requirements: biome-regions.
+The market dip at handoff accepted by Ben, 2026-12-21.
+
+- [x] The regional pick in the biome tables; the wandering band edge; the ground view’s climate rows follow it.
+- [x] Harness biome_patches (ad hoc); the census and tile harnesses with and without.
+- [x] The world-mover gates old and new; exploration R3b and R3d.1 re-pinned with their cause.
+
 ## BL-1931 (building tiers) — opened 2026-12-17
 
 Ben, 2026-12-17: a method is a building; an upgrade is built over the tier below at 1.5x, with a trade-in;

@@ -2523,7 +2523,7 @@
    "design": "Ben, 2026-12-20, from the tile mocks: \"Oasis: Add\". What it does is not settled: NR-1452 (what an oasis does) carries the choices. It moves generation and the tile record, so it is its own change and waits on that answer. Its look is mock new_oasis."
   },
   {
-   "status": "designed",
+   "status": "complete",
    "glyph": "✓",
    "version_goal": null,
    "written": "2026-12-20",

@@ -486,8 +486,8 @@ on), the cover modulates it (marsh caps habitability at 0.65, scrub at 0.40 with
 0.30; snow, dunes, ash and salt scale it down), and the landform applies a slope/exposure
 modifier (valley ×1.15 habitability).
 
-**Generation order.** Pass 4a — the (band, moisture) tables that decide a tile's biome — returns
-an internal `biome` that Pass 4c decomposes onto the substrate and cover axes with **no RNG
+**Generation order.** Pass 4a — the (band, moisture) tables that decide a tile's biome, choosing between a cell's biomes by a smooth
+regional field rather than a draw — returns an internal `biome` that Pass 4c decomposes onto the substrate and cover axes with **no RNG
 stream** (density varies through a stateless fold), and Pass 4d dresses ground the biome table
 leaves **bare**, also with no stream. So every downstream pass sees the same draws whatever the
 cover axis does, and a change in cover is never attributable to stream drift. The 120-seed

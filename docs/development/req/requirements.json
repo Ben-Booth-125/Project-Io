@@ -10174,6 +10174,38 @@
      "evidence": "market_viability, 16 seeds against main's BL-1867 reading: pooled G1, G1b and G3 pass, and G2 passes on every seed. G1b 2.6 (47/1781). Pooled G1 81.1 (1445/1781) against main 81.6 (1445/1770); G3 92.1 (9001/9777) against 99.8, target 70. By main's seed pairs G1 barely moves: 0+17 78.2->77.4, 46+27 86.8->86.9, 2+63 73.3->73.3, 54+60 84.3->83.0, 7+31 75.7->75.4, 3+22 77.0->77.4, 29+13 89.1->87.9, 92+64 84.5->84.7. G3 falls, most likely as traded-in buildings leave the handoff cohort (not proven): 116-717 upgrades traded a building in per seed on the last four. world_determinism ALL PASS, digests unchanged (B8097F4085E207D2, F38126BC78D68037, F9DFDC1868E91AED)."
     }
    ]
+  },
+  {
+   "brief": "biome-regions",
+   "title": "BL-1950: ground in regions - neighbours choose their biome together, climate edges wander",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "complete",
+   "written": "2026-12-20",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Where a (band, moisture) cell lists two or three biomes, a smooth regional field picks by the tile’s rank within its cell, so neighbours pick together and each table keeps its weights over the body; no RNG stream, so the later passes see the draws they always saw.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "biome_patches (ad hoc; naming it in verifier-headless awaits Ben): like-biome sides ~47% -> ~82%, one-tile patches ~32% -> ~4%. earthlike_tile_census, tile_axes_harness 13/0, continent_drift, tile_contact_harness pass with and without."
+    },
+    {
+     "id": "R2",
+     "text": "Climate band edges wander with a smooth field (a few rows, up to about 4% of the body’s height either way), so a band reads as a region with a ragged edge, not a ruled line; the ground view’s savanna and jungle rows wander with it.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "biome_patches and the old/new captures."
+    },
+    {
+     "id": "R3",
+     "text": "World-mover gates read with and without the change; any move is reported, and pins re-pinned with their cause.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "Old -> new (2026-12-20/21): history_patterns over 96 fresh seeds late culture 83 -> 91, rise and fall 88 -> 90, world war 96/96, civil war 94 -> 91, revolution 36 -> 34; history_sim_harness the same two failures (R3a2, R3a3) both sides; exploration_sim_harness R3b/R3d.1 re-pinned with their cause, then 0 failures; world_determinism determinism passes, R3.6 fails on seed ABCDEF01 (late culture missed on that one world; left failing, not weakened); opening_parity fails identically both sides (the timber camp cost curve row, pre-existing). market_viability G1 at handoff 81.1 -> 77.8% on the 16 curated seeds (target 80.6) and 84.6 -> 82.7% on 32 fresh; pooled 83.4 -> 80.8%, permutation p 0.084; tick 50 unchanged (82.3 -> 82.2, 84.2 -> 84.7); idle reasons rise a little in every class. ACCEPTED by Ben 2026-12-21: the curated reading stands near 78% with this as its reason; the target is unchanged. Digests and seed library not re-blessed: Ben’s call."
+    }
+   ]
   }
  ]
 }

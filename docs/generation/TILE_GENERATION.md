@@ -213,6 +213,11 @@ The cold column's polar band is the outer 30% of rows, not the outer 50%: a
 `band_for_row`, `tile_generation.cpp`; Selene's `polar_frozen` + `cold` is
 load-bearing there).
 
+**A climate's edge wanders.** The table is the raster a tile reads, not quite its own row: each
+tile reads it a few rows north or south, by a smooth seeded field (up to about 4% of the body's
+height either way). So no ground ends along a straight line of latitude, and each band keeps its
+share. The fossil epochs read the table unbent.
+
 A scorching body collapses to temperate/subtropical/tropical only. A cold body
 collapses to polar/subpolar/temperate only. A frozen body is all polar.
 
@@ -246,10 +251,22 @@ terrain).
   reported substrate so Passes 5 and 6 still see the coarse `ocean` they are written
   against.
 
-That structure is what makes the pass auditable: only 4a draws, so every downstream
-pass sees the same draws whatever the cover axis does, and anything that moves is
-attributable to the decomposition rather than to stream drift. The 120-seed
-`earthlike_tile_census` harness is the instrument that pins the biome draws.
+**Regions, not single tiles** (Ben, 2026-12-20: *"the terrain looks best when it's multiple tiles
+grouped together... favour biomes rather than large mixes of tiles"*). Wherever a table lists more
+than one ground, neighbours choose together. Each tile has a **place** from 0 to 1 in a smooth
+regional field, and the table's weights read that place.
+
+- **The place is a rank, so shares hold exactly.** Tiles are ranked by the field among the ground
+  the choice covers: a table cell for 4a, the warm bands for volcanic ground, one substrate's bare
+  ground for 4d. A 60/40 cell is 60/40 on every world, however few regions it holds.
+- **Three fields, one per choice**: the biome, the volcanic overlay and the cover refinement. A
+  desert is not a dune field from edge to edge, and a volcanic province cuts across both.
+- **A region is about 26 tiles from one to the next** (`k_region_tiles`), on a body of any size.
+- **No pass draws.** 4a to 4e hold no RNG stream, so nothing here can shift a later pass's draws;
+  what moves downstream moves because the ground did.
+
+`biome_patches` reads the patch sizes and shares and can draw the map; the 120-seed
+`earthlike_tile_census` reads the world's shape.
 
 Each non-ocean land tile receives a biome by looking up
 `(temperature_band, moisture_value)` in the table below.
@@ -271,8 +288,8 @@ receive `metallic`, minority `rocky` and `regolith`. See the airless table below
 | Subtropical | Barren | Barren / Grassland | Grassland / Wetland |
 | Tropical | Barren | Barren | Forest / Wetland |
 
-Where two compositions are listed, the split is weighted approximately 60/40 and
-resolved by a draw against `M[col][row]`. The high-moisture cutoff sits at 0.55
+Where two compositions are listed, the split is 60/40, resolved by the tile's regional place
+(§ Regions, not single tiles). The high-moisture cutoff sits at 0.55
 (`moisture_column`) so that enough tiles reach the wet branches that produce forest
 and wetland.
 
@@ -294,9 +311,8 @@ repaint every subpolar band.
 | Subtropical | Barren | Barren / Rocky | Barren / Rocky |
 | Tropical | Barren | Barren | Barren / Rocky |
 
-The abiotic branch mirrors `composition_atmospheric()`'s RNG consumption
-draw-for-draw, so the two branches stay stream-aligned and switching between them
-cannot shift any downstream pass. It only bites on a world that *has* an atmosphere
+The abiotic branch reads the same regional place as `composition_atmospheric()`, so a
+world's regions lie where they would have had it lived. It only bites on a world that *has* an atmosphere
 yet never reached land; in the prototype body set the homeworld is the only
 atmospheric body and always lives (`PLANETOLOGY.md` § Verification), so the branch
 is exercised by a synthetic harness case.
@@ -304,7 +320,7 @@ is exercised by a synthetic harness case.
 **Volcanic overlay** — `geological_activity` injects volcanic composition over the
 subtropical and tropical bands before the main lookup. Activity levels:
 
-| `geological_activity` | Volcanic injection probability (subtropical/tropical) |
+| `geological_activity` | Volcanic share of the subtropical and tropical bands |
 |---|---|
 | `high` | 35–40% |
 | `moderate` | 10–15% |
@@ -649,11 +665,6 @@ intermediates (§ Pass 1 — Heightmap).
 Each of the following is a separate sibling pass under the BL-051 convention — design
 its model before promoting; do not take them as one brief.
 
-**Smooth band transitions.** The composition table has hard boundaries between
-moisture and temperature bands. A smoothing pass would blend compositions at band
-edges using noise-weighted mixing, eliminating any visible horizontal banding
-artefact.
-
 **Tectonic landforms beyond mountains.** `run_continents` (`CONTINENTS.md`) feeds a
 plate-boundary height bias into Pass 1 and a `convergent` mask that Pass 5 seeds
 mountain clusters from. The same treatment for **rift** clusters (seeding along
@@ -686,7 +697,7 @@ identity.
   around a circle and fed to 3D noise), so the field is seamless across the
   horizontal wrap — no antimeridian seam. `base_cycles` sets feature scale as a
   number of cycles around the equator, so it is independent of grid width.
-- **Seed management** — the heightmap, moisture noise, composition draws, cluster
+- **Seed management** — the heightmap, moisture noise, composition fields, cluster
   pass, and per-tile deposit draws each consume the body seed XOR'd with a
   distinct prime offset. Deposits additionally fold in the tile index, so a tile's
   deposits are independent of its neighbours. No separate seed bookkeeping.

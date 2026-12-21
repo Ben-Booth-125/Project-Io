@@ -392,14 +392,11 @@ namespace {
 // This pass is where the split is PRODUCED, and its structure is chosen to make
 // the change auditable rather than merely correct:
 //
-//   4a  BIOME. The (band, moisture) tables below, UNCHANGED in their values and
-//       — critically — in their RNG consumption, draw for draw. They now return
-//       an internal `biome` rather than a `terrain_composition`, which is the
-//       same twelve-valued vocabulary under a name that admits it was never one
-//       axis. Keeping this stream bit-identical is what lets every downstream
-//       pass (deposits, environment, clusters, nations, provinces) reproduce
-//       exactly, so anything that DID move is attributable to the new axis
-//       rather than to stream drift.
+//   4a  BIOME. The (band, moisture) tables below return an internal `biome`, a
+//       twelve-valued vocabulary that is not itself an axis. Where a cell lists
+//       two, a smooth regional field picks (regional_place), so neighbours pick
+//       together (Ben, 2026-12-20). No RNG stream: the later passes hold seeds of
+//       their own and see the draws they always saw.
 //
 //   4b  DRAINAGE (BL-338, pre-existing). Still operates on the biome, so it is
 //       unchanged: it converts lowland grassland/forest to wetland before the
@@ -439,31 +436,66 @@ enum class biome : uint8_t
 // (~1% / ~0.5%) on Kepler even after the Pass 2 ocean-bias reduction.
 int moisture_column(float m) { return m < 0.35f ? 0 : (m < 0.55f ? 1 : 2); }
 
-// 60/40 weighting toward `a`, resolved against the per-tile RNG.
-biome pick_60_40(std::mt19937& rng, biome a, biome b)
+// A pick resolves against the tile's PLACE in its region (regional_place below): 0..1,
+// alike between neighbours, spread evenly over the ground the pick covers. So a pick
+// keeps its weights over the body and falls in regions, never tile by tile.
+
+// 60/40 weighting toward `a`.
+biome pick_60_40(float place, biome a, biome b) { return place < 0.6f ? a : b; }
+
+biome pick_weighted2(float place, biome a, int wa, biome b, int wb)
 {
-    std::uniform_real_distribution<float> u(0.0f, 1.0f);
-    return (u(rng) < 0.6f) ? a : b;
+    return place * static_cast<float>(wa + wb) < static_cast<float>(wa) ? a : b;
 }
 
-biome pick_weighted2(std::mt19937& rng,
-                     biome a, int wa,
-                     biome b, int wb)
+biome pick_weighted3(float place, biome a, int wa, biome b, int wb, biome c, int wc)
 {
-    std::uniform_int_distribution<int> d(0, wa + wb - 1);
-    return (d(rng) < wa) ? a : b;
-}
-
-biome pick_weighted3(std::mt19937& rng,
-                     biome a, int wa,
-                     biome b, int wb,
-                     biome c, int wc)
-{
-    std::uniform_int_distribution<int> d(0, wa + wb + wc - 1);
-    const int r = d(rng);
-    if (r < wa)      return a;
-    if (r < wa + wb) return b;
+    const float r = place * static_cast<float>(wa + wb + wc);
+    if (r < static_cast<float>(wa))      return a;
+    if (r < static_cast<float>(wa + wb)) return b;
     return c;
+}
+
+constexpr float k_region_tiles = 26.0f; ///< One region of ground and the next, in tiles.
+constexpr float k_band_wander  = 0.07f; ///< How far a climate's edge strays, of the body's height.
+
+/// Where each tile lies in a smooth regional field, as its rank among the tiles of its
+/// own `group` (-1: none, left at 0): 0..1, evenly spread within every group. Ranking is
+/// what keeps a table's weights exact however few regions a group holds.
+/// Pure: the field is (seed, position), ties fall to the lower tile.
+std::vector<float> regional_place(uint32_t seed, int gw, int gh, const std::vector<int>& group)
+{
+    const std::size_t total = group.size();
+    const simplex_noise noise(seed);
+    const float cycles = std::max(2.0f, static_cast<float>(gw) / k_region_tiles);
+    std::vector<float> field(total, 0.0f), place(total, 0.0f);
+    std::vector<int>   order;
+    order.reserve(total);
+    for (int row = 0; row < gh; ++row)
+        for (int col = 0; col < gw; ++col)
+        {
+            const std::size_t i = static_cast<std::size_t>(col + row * gw);
+            if (group[i] < 0)
+                continue;
+            field[i] = fbm_cylinder(noise, col, row, gw, cycles, /*octaves=*/2);
+            order.push_back(static_cast<int>(i));
+        }
+    std::sort(order.begin(), order.end(), [&](int a, int b) {
+        const std::size_t x = static_cast<std::size_t>(a), y = static_cast<std::size_t>(b);
+        if (group[x] != group[y]) return group[x] < group[y];
+        if (field[x] != field[y]) return field[x] < field[y];
+        return a < b;
+    });
+    for (std::size_t lo = 0; lo < order.size();)
+    {
+        std::size_t hi = lo;
+        while (hi < order.size() && group[static_cast<std::size_t>(order[hi])] == group[static_cast<std::size_t>(order[lo])])
+            ++hi;
+        for (std::size_t k = lo; k < hi; ++k)
+            place[static_cast<std::size_t>(order[k])] = (static_cast<float>(k - lo) + 0.5f) / static_cast<float>(hi - lo);
+        lo = hi;
+    }
+    return place;
 }
 
 // The abiotic partner of the same (band, moisture) cell, for a world that HELD an
@@ -474,10 +506,9 @@ biome pick_weighted3(std::mt19937& rng,
 // every subpolar band. Each cell falls back to its own inorganic member instead —
 // rocky in the cool bands, barren in the warm ones.
 //
-// Mirrors biome_atmospheric's RNG consumption draw-for-draw, so the two
-// branches stay stream-aligned and switching between them cannot shift any
-// downstream pass.
-biome biome_abiotic(lat_band band, float moisture, std::mt19937& rng)
+// Reads the same regional place as biome_atmospheric, so a world's regions lie
+// where they would have had it lived.
+biome biome_abiotic(lat_band band, float moisture, float place)
 {
     using tc = biome;
     const int mc = moisture_column(moisture);
@@ -487,27 +518,27 @@ biome biome_abiotic(lat_band band, float moisture, std::mt19937& rng)
             return tc::icy;
         case lat_band::subpolar:
             if (mc == 0) return tc::rocky;
-            if (mc == 1) return pick_60_40(rng, tc::rocky, tc::rocky);
+            if (mc == 1) return pick_60_40(place, tc::rocky, tc::rocky);
             return tc::rocky;
         case lat_band::temperate:
-            if (mc == 0) return pick_60_40(rng, tc::barren, tc::rocky);
-            if (mc == 1) return pick_60_40(rng, tc::rocky, tc::barren);
-            return pick_60_40(rng, tc::rocky, tc::barren);
+            if (mc == 0) return pick_60_40(place, tc::barren, tc::rocky);
+            if (mc == 1) return pick_60_40(place, tc::rocky, tc::barren);
+            return pick_60_40(place, tc::rocky, tc::barren);
         case lat_band::subtropical:
             if (mc == 0) return tc::barren;
-            if (mc == 1) return pick_60_40(rng, tc::barren, tc::rocky);
-            return pick_60_40(rng, tc::barren, tc::rocky);
+            if (mc == 1) return pick_60_40(place, tc::barren, tc::rocky);
+            return pick_60_40(place, tc::barren, tc::rocky);
         case lat_band::tropical:
             if (mc == 0) return tc::barren;
             if (mc == 1) return tc::barren;
-            return pick_60_40(rng, tc::barren, tc::rocky);
+            return pick_60_40(place, tc::barren, tc::rocky);
     }
     return tc::barren;
 }
 
 // Atmosphere-present composition from the (band, moisture) table. Only reached on
 // bodies that support biology (atmosphere moderate or thick).
-biome biome_atmospheric(lat_band band, float moisture, std::mt19937& rng)
+biome biome_atmospheric(lat_band band, float moisture, float place)
 {
     using tc = biome;
     const int mc = moisture_column(moisture);
@@ -517,20 +548,20 @@ biome biome_atmospheric(lat_band band, float moisture, std::mt19937& rng)
             return tc::icy;
         case lat_band::subpolar:
             if (mc == 0) return tc::rocky;
-            if (mc == 1) return pick_60_40(rng, tc::rocky, tc::tundra);
+            if (mc == 1) return pick_60_40(place, tc::rocky, tc::tundra);
             return tc::tundra;
         case lat_band::temperate:
-            if (mc == 0) return pick_60_40(rng, tc::barren, tc::rocky);
-            if (mc == 1) return pick_60_40(rng, tc::rocky, tc::grassland);
-            return pick_60_40(rng, tc::grassland, tc::forest);
+            if (mc == 0) return pick_60_40(place, tc::barren, tc::rocky);
+            if (mc == 1) return pick_60_40(place, tc::rocky, tc::grassland);
+            return pick_60_40(place, tc::grassland, tc::forest);
         case lat_band::subtropical:
             if (mc == 0) return tc::barren;
-            if (mc == 1) return pick_60_40(rng, tc::barren, tc::grassland);
-            return pick_60_40(rng, tc::grassland, tc::wetland);
+            if (mc == 1) return pick_60_40(place, tc::barren, tc::grassland);
+            return pick_60_40(place, tc::grassland, tc::wetland);
         case lat_band::tropical:
             if (mc == 0) return tc::barren;
             if (mc == 1) return tc::barren;
-            return pick_60_40(rng, tc::forest, tc::wetland);
+            return pick_60_40(place, tc::forest, tc::wetland);
     }
     return tc::barren;
 }
@@ -648,10 +679,11 @@ tile_axes decompose_biome(biome b, float moisture, uint32_t seed, int idx)
 /// add tiles to a cover class but can never take one away — which is why the
 /// old biotic distributions are a floor rather than a moving target.
 ///
-/// Stateless throughout: latitude, moisture, the retained height (BL-517) and a
-/// fold. No RNG stream, so adding it perturbs nothing downstream.
+/// Latitude, moisture, the retained height (BL-517) and the tile's regional place
+/// among ground of its own substrate, so a cover lies in woods and dune fields. No
+/// RNG stream, so it perturbs nothing downstream.
 void refine_cover(tile_axes& a, lat_band band, float moisture, float height,
-                  bool biotic, uint32_t seed, int idx)
+                  bool biotic, float place, uint32_t seed, int idx)
 {
     using su = terrain_substrate;
     using cv = terrain_cover;
@@ -659,7 +691,7 @@ void refine_cover(tile_axes& a, lat_band band, float moisture, float height,
     if (a.cover != cv::none || a.substrate == su::ocean)
         return;
 
-    const float f    = axis_fold(seed, idx, 0x5EEDu);
+    const float f    = place;
     const bool  cold = band == lat_band::polar || band == lat_band::subpolar;
 
     // SNOW — lying snow on cold high ground. Reads latitude × BL-517's retained
@@ -1925,8 +1957,23 @@ std::vector<entity_id> generate_body_surface(
     std::vector<lat_band> band =
         paleo_frame_at(cs, gw, gh, /*epochs_back=*/0, profile.temperature).band;
 
+    // A climate's edge wanders: each tile reads the raster a few rows north or south,
+    // by a smooth field, so no ground ends along a line of latitude (Ben, 2026-12-20).
+    {
+        const std::vector<lat_band> straight = band;
+        const simplex_noise bend(seed_comp ^ 0x42454E44u);
+        const float cycles = std::max(2.0f, static_cast<float>(gw) / k_region_tiles);
+        for (int row = 0; row < gh; ++row)
+            for (int col = 0; col < gw; ++col)
+            {
+                const float stray = fbm_cylinder(bend, col, row, gw, cycles, /*octaves=*/3);
+                const int   at = row + static_cast<int>(std::lround(stray * k_band_wander * static_cast<float>(gh)));
+                band[static_cast<std::size_t>(col + row * gw)] =
+                    straight[static_cast<std::size_t>(col + std::clamp(at, 0, gh - 1) * gw)];
+            }
+    }
+
     // --- Pass 4: composition ---
-    std::mt19937 comp_rng(seed_comp);
     const bool  airless = profile.atmosphere == atmosphere_class::none
                        || profile.atmosphere == atmosphere_class::thin;
     const float volc_p  = volcanic_probability(profile.geology);
@@ -1934,7 +1981,22 @@ std::vector<entity_id> generate_body_surface(
     // forest, wetland or tundra. This one condition is what makes a dead world
     // LOOK dead on the canvas rather than merely reading poorer in a ledger.
     const bool  biotic  = (pl == nullptr) || pl->stage >= life_stage::land;
-    std::uniform_real_distribution<float> u01(0.0f, 1.0f);
+    const auto warm = [&](int idx) { return band[idx] == lat_band::subtropical || band[idx] == lat_band::tropical; };
+
+    // Each choice is read off its own regional field, ranked over the ground it covers:
+    // a table cell's weights hold over that cell, volcanic ground over the warm bands.
+    std::vector<int> cell(static_cast<std::size_t>(total), -1), hot(static_cast<std::size_t>(total), -1);
+    const bool tabled = !airless && profile.bias != composition_bias::metallic;
+    for (int idx = 0; idx < total; ++idx)
+    {
+        if (is_ocean[idx])
+            continue;
+        cell[idx] = tabled ? static_cast<int>(band[idx]) * 3 + moisture_column(moisture[idx]) : 0;
+        if (tabled && warm(idx) && volc_p > 0.0f)
+            hot[idx] = 0;
+    }
+    const std::vector<float> place_c = regional_place(seed_comp, gw, gh, cell);
+    const std::vector<float> place_v = regional_place(seed_comp ^ 0x564F4C43u, gw, gh, hot);
 
     for (int idx = 0; idx < total; ++idx)
     {
@@ -1942,11 +2004,12 @@ std::vector<entity_id> generate_body_surface(
             continue;
 
         const lat_band b = band[idx];
+        const float place = place_c[idx];
         biome c;
 
         if (profile.bias == composition_bias::metallic)
         {
-            c = pick_weighted3(comp_rng, biome::metallic, 55,
+            c = pick_weighted3(place, biome::metallic, 55,
                                          biome::rocky,    30,
                                          biome::regolith, 15);
         }
@@ -1959,24 +2022,23 @@ std::vector<entity_id> generate_body_surface(
             else if (profile.temperature == temperature_class::scorching
                   || profile.temperature == temperature_class::hot)
             {
-                c = pick_weighted3(comp_rng, biome::volcanic, 45,
+                c = pick_weighted3(place, biome::volcanic, 45,
                                              biome::barren,   40,
                                              biome::rocky,    15);
             }
             else
             {
-                c = pick_weighted2(comp_rng, biome::regolith, 65,
+                c = pick_weighted2(place, biome::regolith, 65,
                                              biome::rocky,    30);
             }
         }
         else
         {
-            const bool volcanic_band = (b == lat_band::subtropical || b == lat_band::tropical);
-            if (volcanic_band && volc_p > 0.0f && u01(comp_rng) < volc_p)
+            if (hot[idx] == 0 && place_v[idx] < volc_p)
                 c = biome::volcanic;
             else
-                c = biotic ? biome_atmospheric(b, moisture[idx], comp_rng)
-                           : biome_abiotic(b, moisture[idx], comp_rng);
+                c = biotic ? biome_atmospheric(b, moisture[idx], place)
+                           : biome_abiotic(b, moisture[idx], place);
         }
 
         bio[idx] = c;
@@ -2015,8 +2077,7 @@ std::vector<entity_id> generate_body_surface(
     //
     // Deliberately an OVERRIDE applied after the table, drawing no RNG of its own
     // — the same shape as the deposit_scalar / endowment post-multiplies in Pass
-    // 6. comp_rng's stream is untouched, so this cannot shift any later draw, and
-    // Pass 5 is bit-for-bit unchanged (pick_seeds prefers rocky/barren/regolith
+    // 6. It cannot shift any later draw, and Pass 5 is unchanged (pick_seeds prefers rocky/barren/regolith
     // on HIGH ground; this converts only biotic cover on the lowest ground).
     if (biotic && !airless && ocean_tiles > 0)
     {
@@ -2061,11 +2122,14 @@ std::vector<entity_id> generate_body_surface(
     // to a cover class but never remove one: the pre-split biotic distributions
     // are a floor, not a moving target.
     for (int idx = 0; idx < total; ++idx)
+        cell[idx] = is_ocean[idx] || cov[idx] != terrain_cover::none ? -1 : static_cast<int>(sub[idx]);
+    const std::vector<float> place_r = regional_place(seed_comp ^ 0x434F5645u, gw, gh, cell);
+    for (int idx = 0; idx < total; ++idx)
     {
         if (is_ocean[idx])
             continue;
         tile_axes a{ sub[idx], cov[idx], dens[idx] };
-        refine_cover(a, band[idx], moisture[idx], height[idx], biotic, seed_comp, idx);
+        refine_cover(a, band[idx], moisture[idx], height[idx], biotic, place_r[idx], seed_comp, idx);
         cov[idx]  = a.cover;
         dens[idx] = a.density;
     }

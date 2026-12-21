@@ -1041,7 +1041,11 @@ bake_source prepare_source(const world& w, entity_id body, bool reveal_all,
             const std::uint8_t fam = variant_family(t.substrate, t.cover);
             s.family[i] = fam;
             // The world keeps no temperature class; ground that grows grass is temperate.
-            const lat_band band = band_for_row(t.grid_y, s.gh, temperature_class::temperate);
+            // Its edge wanders by column, whole at the wrap, as the climate's own does.
+            const float turn = 6.2831853f * t.grid_x / s.gw, ring = s.gw / 56.0f;
+            const float stray = sets::fbm(ring * std::cos(turn) + 40.0f, ring * std::sin(turn) + 40.0f, 0xBA4Du, 3) - 0.5f;
+            const int   row = std::clamp(t.grid_y + static_cast<int>(std::lround(stray * 0.14f * s.gh)), 0, s.gh - 1);
+            const lat_band band = band_for_row(row, s.gh, temperature_class::temperate);
             s.set[i] = sets::kind_of(t.substrate, t.cover, band == lat_band::subtropical || band == lat_band::tropical,
                                       band == lat_band::tropical);
             if (s.set[i] == sets::k_none) // a tile set has its group's character, not a variant's
