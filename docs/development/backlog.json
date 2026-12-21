@@ -2274,53 +2274,6 @@
    "design": "FOUND by tracing why minors' markets have no rations (Ben, 2026-12-18: \"Yes, trace it\"). On seeds 0, 12, 28 and 46 the budget walk charters NO farm though raw produce is wanted at 2 to 4.5 times what is made: the produce gap is refused chain_infeasible 1,226 times. CAUSE: best_recipe_for_gaps finds the Hydroponics Bay recipe, which also makes agricultural_produce, so the walk sets go_processing, gap_firm_digs returns false, and the bay's water and steel are not within reach. The produce ladder (a Farm, else a Fishing Wharf) is never asked, against CORPORATION_GENERATION.md § Pass 6, \"A water-gap or produce-gap charter digs its good\". Food processors then find no spare produce and are refused too. The 123 minors open with 4 farms and 6 ration plants between them. FIX: a produce gap is an extraction charter. THE SECOND HALF IS NR-1451, Ben's call. TRIALLED in a side copy, not shipped (base -> farms only -> farms and NR-1451 option A): ration output in the 89 markets with no major capital 53 -> 233 -> 577 a month; share of household want met there 50% -> 62% -> 72%; nations opening with no army 85 -> 70 -> 61 of 140; minors' men alive at month 60 2,118 -> 10,739 -> 51,359. AGAINST IT: men starved over the 60 months rise, 47,177 -> 84,826 -> 85,958, because far more men open (103,500 -> 154,800 -> 202,600); and empty ration shelves in those 89 markets only fall 71 -> 60 -> 60. NOT RUN: market_viability, opening_parity, player_seed_sweep. It moves every generated world, so it needs them and a re-bless. The legacy roster path (generate_background_firms) has the same selection and needs the same look. BUILT 2026-12-18 (Ben: \"Build it\"), both halves, on claude/shq-stockpile-01a09d: a gap in a raw the ground yields is always an extraction charter, and every extraction site of a raw charter digs that raw (NR-1451 option A). FINAL READINGS, seeds 0, 12, 28 and 46, base -> built: rations made a month in the 89 markets with no major capital 53 -> 671; household want met there 50% -> 76%; empty ration shelves there 71 -> 59; nations opening with no army 85 -> 71 of 140; minors' men alive at month 60 2,118 -> 60,149; nations with no army at month 60 116 -> 103; men starved 47,177 -> 78,484 (majors 2,388 -> 0) as twice the men open. market_viability, 16 seeds, all PASS: G1 83.7 -> 83.2, G1t50 84.1 -> 85.8, G1b 2.4 -> 4.9 against a limit of 5, G2 172.0 -> 182.1, G3 99.8 -> 99.7. player_seed_sweep 12 seeds, world_determinism and save_roundtrip pass; opening_parity keeps its one earlier failure (the settle's timber camp billed without curve materials). It moves every generated world."
   },
   {
-   "status": "open",
-   "glyph": "○",
-   "sprint": null,
-   "version_goal": null,
-   "written": "2026-12-18",
-   "parked": false,
-   "blocked_on": null,
-   "author": "Claude (trace asked for by Ben, 2026-12-18)",
-   "requires": [],
-   "category": "World generation",
-   "priority": "B",
-   "difficulty": 3,
-   "id": "BL-1933",
-   "short_name": "HARNESS_REPAIR_LINE",
-   "authority_doc": "docs/generation/CORPORATION_GENERATION.md",
-   "files": [
-    "tools/verify/harness_params.hpp",
-    "src/world/opening_kit.cpp",
-    "src/world/finish_campaign_world.cpp"
-   ],
-   "title": "The harness world lays the repair line the app lays",
-   "design": "finish_campaign_world.cpp lays every nation's repair line (mine_repair_line, Ben 2026-11-27) after the opening kit; the harness mirror in tools/verify/harness_params.hpp (build_app_start_world) never calls it. So market_viability, opening_parity and every census on that builder read a world with fewer timber and stone sites than the one played. FIX: call it at the same point, or fold the mirror into finish_campaign_world so the two cannot drift. Moves gate readings; measure before and after."
-  },
-  {
-   "status": "open",
-   "glyph": "○",
-   "sprint": null,
-   "version_goal": null,
-   "written": "2026-12-18",
-   "parked": false,
-   "blocked_on": null,
-   "author": "Claude (cold review of BL-1932, 2026-12-18)",
-   "requires": [],
-   "category": "World generation",
-   "priority": "C",
-   "difficulty": 2,
-   "id": "BL-1939",
-   "short_name": "CHARTER_SITE_REACH",
-   "authority_doc": "docs/generation/CORPORATION_GENERATION.md",
-   "files": [
-    "src/world/corporation_generation.cpp",
-    "docs/generation/CORPORATION_GENERATION.md"
-   ],
-   "title": "A raw charter's later sites stay near its first, and the edges of the dig rule",
-   "design": "FOUND by the cold review of BL-1932 (WALK_LAYS_FARMS); none blocks it and none is measured. (1) Once the ground by the anchor is full, a charter's later sites take the nearest ground for its raw anywhere in the nation, with no distance, cover or province-cap test, so one can stand far off the network. MEASURE how far they stand, then decide whether to bound it. (2) A charter that opens short of sites pays the full price and takes a whole place under the per-good cap, and can lose its works because the failed slot ends the pattern. (3) body_producible counts produce as producible through the Hydroponics Bay, which the walk no longer charters, and counts deposits on urban and unowned tiles no charter can take; such a good holds a share of the ceiling nothing fills. (4) generate_background_firms, reached only when the opening budget is rejected, spends one of its 600 tries on every nation without ground for a raw, so it can end early with smaller gaps never tried."
-  },
-  {
    "status": "complete",
    "glyph": "✓",
    "sprint": null,
@@ -2479,28 +2432,6 @@
    ],
    "title": "A power plant switched off in the settle can be switched back on",
    "design": "The starved-factory cause behind NR-1453. Rivals stopped every power plant in the settle's second month on a glut, and each restart was refused because the settle's surplus cap on building was also read by restaffing. Restaffing now reads the whole treasury less the wage falling due. Starved factories 5.3% to 3.1% on the curated 16 worlds, before the minors' kit."
-  },
-  {
-   "status": "open",
-   "glyph": "○",
-   "sprint": null,
-   "version_goal": null,
-   "written": "2026-12-20",
-   "parked": false,
-   "blocked_on": null,
-   "author": "session",
-   "requires": [],
-   "category": "Economy",
-   "priority": "B",
-   "difficulty": 3,
-   "id": "BL-1948",
-   "short_name": "EMPTY_TREASURY_BLACKOUT",
-   "authority_doc": "docs/economy/FINANCE.md",
-   "files": [
-    "src/world/state_industry.cpp"
-   ],
-   "title": "A nation with an empty treasury keeps its earners on but not the power plant that runs them",
-   "design": "The gate admits goods-makers that earn more than their bill at a zero treasury, and never the plant they draw on. state_industry_harness row S4: 65 earners admitted, power fill 0.002, none makes anything. Admit the plant with the earners it feeds, its bill set against theirs."
   },
   {
    "status": "complete",
