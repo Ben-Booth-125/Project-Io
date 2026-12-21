@@ -5,8 +5,9 @@
 Ben, 2026-12-21: close-up tiles from authored assets in layers — ground with each road layout per tile set, a building asset per type and set — rendered offline by the mock painter and shipped. Design: RENDERING.md § Installations.
 
 - [x] Mock one tile set (farmland) with its 13 road drawings and a few buildings for a ruling. Ben took all 17 (2026-12-21) and ruled a drawing per building per road layout.
-- [ ] Asset format, resolution and budget; the bake composes the layers.
-- [ ] Every set and building; edge bands blend; captures and ground_bake_check.
+- [x] Plot edges for every set ruled; one plot rectangle for every building, two ground forms per layout (454 images, about 8 MB at 256 px).
+- [ ] Render the set: 16 x 26 ground drawings, 38 building images.
+- [ ] The bake loads, turns and composes the layers; edge bands blend; captures and ground_bake_check.
 - [ ] Ben's live look.
 
 ## BL-1955 (remaining building looks) — opened 2026-12-21

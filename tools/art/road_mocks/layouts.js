@@ -14,10 +14,12 @@ export const variants = m => new Set(Array.from({ length: 12 }, (_, i) => rot6(i
 
 // The ruled Road: setts between dry-stone walls, grass verges.
 const inHex = (x, y) => Math.abs(x) < 1.9 && y > -1.9 && y < 1.7;
+// The roadside: farmland's green verge and hedges unless a tile set gives its own (verge colour, plant or null).
+let SIDE = { verge: 0x6f7a3e, plant: 'hedge' };
 const setts = (K, pts, j, walls = true) => {
   // The fields stop at the road: a grass verge cleared of them, a hedge along its far side.
-  const q = K.line(pts, .09, 0x6f7a3e, .55, { clear: 2.3, blur: .02, take: 1 }); K.line(q, .2, 0x5f6b36, .35, { straight: 1, blur: .03 });
-  for (const sd of [-1, 1]) for (const [x, y] of K.off(q, .1 * sd).filter((_, i) => i % 3 === 0)) if (inHex(x, y) && (!j || Math.hypot(x - j[0], y - j[1]) > .16) && K.free(x, y, .006)) K.tree(x, y, K.rr(.016, .022), 'hedge'); K.line(q, .052, 0x8e8578, 1, { straight: 1 }); K.line(q, .046, 0x6f6a62, .5, { straight: 1, dash: [.004, .006] });
+  const q = K.line(pts, .09, SIDE.verge, .55, { clear: 2.3, blur: .02, take: 1 }); K.line(q, .2, SIDE.verge, .3, { straight: 1, blur: .03 });
+  for (const sd of [-1, 1]) for (const [x, y] of K.off(q, .1 * sd).filter((_, i) => i % 3 === 0)) if (inHex(x, y) && (!j || Math.hypot(x - j[0], y - j[1]) > .16) && SIDE.plant && K.free(x, y, .006)) K.tree(x, y, K.rr(.016, .022), SIDE.plant); K.line(q, .052, 0x8e8578, 1, { straight: 1 }); K.line(q, .046, 0x6f6a62, .5, { straight: 1, dash: [.004, .006] });
   if (walls) for (const sd of [-1, 1]) { const s = K.off(q, .05 * sd).filter(([x, y]) => inHex(x, y) && (!j || Math.hypot(x - j[0], y - j[1]) > .13)); for (let i = 0; i < s.length - 2; i += 2) if (Math.hypot(s[i + 2][0] - s[i][0], s[i + 2][1] - s[i][1]) < .08) K.wall([s[i], s[i + 2]], .016, .007, { roof: 0x9a958a, wall: 0x7f7a70 }); }
   return q;
 };
@@ -52,7 +54,7 @@ function sub(K, ox, oy, s, a = 0) {
   // The building's own approach roads cross the tile: the layout's roads stand in for them.
   const far = q => q.some(([x, y]) => Math.hypot(x, y) > 1.3), skip = q => { const o = q.map(p => [...p]); o.w = 0; return o; };
   // Its yards are the ground worn, not a slab: the field's grass shows through.
-  const worn = (big, c, al) => big ? [mixc(c, 0x6f7442, .35), (al ?? .9) * .6] : [c, al];
+  const worn = (big, c, al) => big ? [mixc(c, SIDE.verge, .35), (al ?? .9) * .6] : [c, al];
   return { ...K,
     road: (q, w, c, o) => far(q) ? skip(q) : I(K.road(Q(q), L(w), c, O(o))), line: (q, w, c, al, o) => far(q) && w > .03 ? skip(q) : I(K.line(Q(q), L(w), c, al, O(o))),
     sink: (q, d, so) => K.sink(Q(q), L(d), so), water: (q, w) => K.water(Q(q), L(w)),
@@ -122,9 +124,42 @@ const plotted = (style, key, m, seed = 5) => ({ ...base, seed, build(K) {
   // The drive: from the junction (or the road's end) to the plot's gate.
   if (S.length) { const q = K.line([F.j, [(F.j[0] + front[0]) / 2, (F.j[1] + front[1]) / 2], front, turn(F, 0, .45 * F.s)], .04, 0x8e8578, 1, { clear: 1.4 }); }
   T[key].build(sub(K, F.b[0], F.b[1], F.s, F.a)); edge(); K.take(F.b[0], F.b[1], .9 * F.s); country(K, m); outline(K); } });
-// Each tile set's plot edge, by its ground. Farmland's is ruled; the rest are drawn and ruled in turn.
+// Farmland's plot edge, by its ground; the other sets' are SET_EDGES below.
 export const EDGE_OF = { grass_a: 'hedge' };
 // Every building fitted to every layout on farmland, in its hedged lot: fit_<key>_<layout index>.
 for (const key of Object.keys(T).filter(k => /^(x_|bfarm_|fac_|pow_|mine_)/.test(k))) LAYOUTS.forEach((m, i) => { layouts['fit_' + key + '_' + String(i).padStart(2, '0')] = plotted(EDGE_OF[base.ground], key, m, 5 + i); });
 // The trial (plot_<style>_...), kept for comparison.
 for (const st of Object.keys(STYLES)) { [0, 2, 4, 7].forEach(i => { layouts['plot_' + st + '_depot_' + String(i).padStart(2, '0')] = plotted(st, 'x_depot', LAYOUTS[i]); }); layouts['plot_' + st + '_chemical_07'] = plotted(st, 'x_chemical', LAYOUTS[7]); }
+
+// Each tile set's plot edge (Ben, 2026-12-21: "similar decal for other terrain types"; all fifteen taken as drawn).
+// The plot is the hedged lot's shape; its fill is the set's own worn ground; its boundary is a thing
+// of the set's own material. edge_<set>_depot_<layout>.
+const dotsOf = (P, gap, gate) => edgeDots(P, gap, (x, y) => Math.hypot(x - gate[0], y - gate[1]) < .07);
+const wallE = (roof, wall, h = .014, w = .006, gap = .03) => (K, P, gate) => { const d = dotsOf(P, gap, gate); for (let i = 0; i + 1 < d.length; i++) if (Math.hypot(d[i + 1][0] - d[i][0], d[i + 1][1] - d[i][1]) < gap * 1.5) K.wall([d[i], d[i + 1]], h, w, { roof, wall }); };
+const fenceE = (post, rail, h = .022, gap = .035, rails = 2) => (K, P, gate) => { const d = dotsOf(P, gap, gate); d.forEach(p => K.beam([...p, 0], [...p, h], .0028, post)); for (let i = 0; i + 1 < d.length; i++) if (Math.hypot(d[i + 1][0] - d[i][0], d[i + 1][1] - d[i][1]) < gap * 1.5) for (let r = 1; r <= rails; r++) K.beam([...d[i], h * r / (rails + .3)], [...d[i + 1], h * r / (rails + .3)], .0016, rail); };
+const bushE = (kind, gap = .026, r0 = .016, r1 = .022) => (K, P, gate) => dotsOf(P, gap, gate).forEach(([x, y]) => K.tree(x, y, K.rr(r0, r1), kind));
+const slatE = (col, h = .02, gap = .012) => (K, P, gate) => dotsOf(P, gap, gate).forEach(p => K.beam([...p, 0], [...p, h * K.rr(.85, 1.1)], .0035, col));
+const both = (...fs) => (K, P, gate) => fs.forEach(f => f(K, P, gate));
+export const SET_EDGES = {
+  crags:   { ground: 'rocky_a', fill: 0x7c7a62, name: 'Rocky', edge: wallE(0x9a958a, 0x76726a, .016, .007), what: 'a dry-stone wall of the crags\' grey stone' },
+  mesas:   { ground: 'barren_a', fill: 0xa08868, name: 'Barren', edge: wallE(0xa8865c, 0x8c6c48, .012, .012, .028), what: 'a low bank of the mesas\' banded earth' },
+  savanna: { ground: 'new_savanna', fill: 0xa89a5c, plant: 'acacia', name: 'Savanna', edge: bushE('acacia', .03, .018, .026), what: 'a thorn-bush boma of low acacias' },
+  gullies: { ground: 'scrub_a', fill: 0x8f8460, name: 'Scrub', edge: fenceE(0x5a4a3a, 0x8a8a86, .02, .04, 3), what: 'a post-and-wire fence' },
+  oldwood: { ground: 'forest_a', fill: 0x5f6a3a, plant: 'round', name: 'Forest', edge: fenceE(0x6a5238, 0x7a5e40, .02, .045, 2), what: 'a split-rail fence of the wood\'s own timber' },
+  jungle:  { ground: 'forest_b', fill: 0x5a6a34, plant: 'jungle', name: 'Jungle', edge: slatE(0x9aa060, .03, .011), what: 'a close bamboo fence' },
+  pools:   { ground: 'marsh_b', fill: 0x6a6c44, name: 'Marsh', edge: both(wallE(0x5f5a3a, 0x4f4a30, .01, .014, .028), bushE('hedge', .03, .01, .014)), what: 'a raised earth dyke, reeds along it' },
+  dunes:   { ground: 'dunes_a', fill: 0xc0a070, name: 'Dunes', edge: slatE(0x6a5236, .018, .013), what: 'a slatted sand fence' },
+  salt:    { ground: 'salt_a', fill: 0xd8d2c2, name: 'Salt flat', edge: wallE(0xeeeae0, 0xc8c2b4, .012, .008), what: 'a low wall of cut salt blocks' },
+  cone:    { ground: 'volcanic_b', fill: 0x5a5450, name: 'Volcanic', edge: wallE(0x3a3836, 0x2a2826, .016, .008), what: 'a black basalt wall' },
+  ash:     { ground: 'ash_a', fill: 0x8a8682, name: 'Ash', edge: wallE(0xa8a49c, 0x86827c, .014, .007), what: 'a wall of grey cinder blocks' },
+  nodules: { ground: 'metallic_a', fill: 0x7a746a, name: 'Metallic', edge: fenceE(0x9aa0a8, 0xb8bcc2, .026, .032, 4), what: 'a chain-link fence on steel posts' },
+  craters: { ground: 'regolith_a', fill: 0x9a968e, name: 'Regolith', edge: wallE(0xa8a49c, 0x8a867e, .01, .016, .028), what: 'a berm of bulldozed regolith' },
+  snow:    { ground: 'snow_b', fill: 0xd8dcdc, name: 'Snow', edge: slatE(0xb84a32, .022, .014), what: 'a red slatted snow fence' },
+  ice:     { ground: 'ice_c', fill: 0xc8dce4, name: 'Ice', edge: wallE(0xe4f0f4, 0xb4ccd6, .016, .008), what: 'a wall of cut ice blocks' },
+};
+const plottedSet = (set, key, m, seed = 5) => { const E = SET_EDGES[set]; return { ...base, ground: E.ground, bare: E.fill, seed, build(K) {
+  SIDE = { verge: E.fill, plant: E.plant ?? null }; const F = fit(m), S = sidesOf(m); lay(K, m, F.j, true, { b: F.b, r: F.s + .04 });
+  const front = turn(F, 0, .66 * F.s), P = roundRect(F, .74 * F.s, .66 * F.s, .1 * F.s); K.poly(P, E.fill, .55);
+  if (S.length) K.line([F.j, [(F.j[0] + front[0]) / 2, (F.j[1] + front[1]) / 2], front, turn(F, 0, .45 * F.s)], .04, 0x8e8578, 1, { clear: 1.4 });
+  T[key].build(sub(K, F.b[0], F.b[1], F.s, F.a)); SIDE = { verge: 0x6f7a3e, plant: 'hedge' }; E.edge(K, P, front); K.take(F.b[0], F.b[1], .9 * F.s); outline(K); } }; };
+for (const set of Object.keys(SET_EDGES)) for (const i of [4, 7]) layouts['edge_' + set + '_depot_' + String(i).padStart(2, '0')] = plottedSet(set, 'x_depot', LAYOUTS[i]);
