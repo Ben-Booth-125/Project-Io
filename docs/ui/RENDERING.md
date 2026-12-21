@@ -50,8 +50,7 @@ Ruled by Ben, 2026-10-09, after walking the sprint 51 build: the ground is viewe
 angle** (22.5°) at every rung, and **zooming bakes no new detail** — one 96 px/hex master
 per body, pre-baked during generation and held in RAM, with every other zoom a downsample
 of it (§ Level of detail; the angle since ruled 3D, § The camera). This supersedes the never-magnify tier ladder and
-the stepped tilt. The two closest rungs add a draw-time detail texture over it (Ben,
-2026-11-15, § Level of detail).
+the stepped tilt.
 
 Ruled by Ben, 2026-11-16, after the 3D slice: **the ground is 3D**, seen through a perspective
 camera whose tilt follows zoom, with no turn; the flat ground retires entirely; ground marks
@@ -809,7 +808,7 @@ step is instant, so a capture never lands mid-glide.
 biggest fix even if we keep a high resolution"*). This supersedes the per-rung bake
 tiers of 2026-09-01 and the never-magnify tier chooser of 2026-10-08: a zoom step had
 been a fresh, expensive bake, and that bake was the lag. The BAKE still adds nothing with
-zoom; the two closest rungs add a draw-time detail texture (Ben, 2026-11-15, below).
+zoom, and neither does the shader (Ben, 2026-12-21, below).
 
 - **One master per body.** The ground is baked ONCE per body, at **96 px per hex** (Ben, 2026-11-05, overturning 128 px, Ben,
   2026-10-10: "simply up the resolution in each tile"), its levels halving from there, at
@@ -851,131 +850,22 @@ zoom; the two closest rungs add a draw-time detail texture (Ben, 2026-11-15, bel
   — the one rung that reads the master near 1:1 — would gain from a 2× bake, at four
   times the bake cost. A 2× master is taken only if the pool's measured pre-bake still
   fits the target in TECH_FOUNDATIONS.md § Target hardware.
-- **The two closest rungs add detail at draw time (Ben, 2026-11-15, BL-1658 (close-zoom
-  detail layer); overturning "zooming does not add detail" for these two rungs, whose
-  ground for that ruling was the lag of a fresh bake per rung).** Where the renderer runs
-  Io's fragment shaders, the ground shader modulates the land's **luminance only**, by a
-  tiling **detail texture** chosen per terrain family, so close zoom stays crisp past the
-  master's 96 px per hex (and past the ~2x magnification of a 4K-height window). Nothing is
-  baked: the bake and its chain are unchanged. The 3D pass applies it (§ The 3D ground).
-  - **Four families**, one greyscale texture each, packed into the four channels of one
-    texture: **vegetation** (grass, scrub, marsh; bare sedimentary ground), **forest**,
-    **arid** (dunes, ash, salt; bare barren ground) and **rock** (snow, urban; bare rocky,
-    volcanic, metallic, regolith and icy ground). A tile's family is its cover first, its substrate
-    when bare. Water and the survey lock fill take none.
-  - **Two scales (Ben, 2026-11-15: "more detail than this", answered "two scales").** A
-    **coarse** layer gives the patches; a **fine** layer over it gives grain inside them.
-    Each family has a texture at each scale.
-  - **The textures are generated files**: the coarse `assets/detail/<family>.png`, 256 px
-    square, and the fine `assets/detail/fine/<family>.png`, also 256 px square (Ben,
-    2026-11-16: "increase the resolution of the fine grain textures, and make them larger"),
-    from its own seed. Both are seamless, written by `tools/art/gen_detail_textures.py` from fixed
-    seeds. They are ordinary art files: repainting one by hand replaces the generator's
-    output for it.
-  - **The textures are hard-edged where the ground is:** forest is small round crowns of
-    varied size in shadowed gaps (Ben, 2026-11-16: whole-cell crowns read "too jagged"), arid ground is steep-faced ripples with pebbles, rock is cracked plates. Soft noise
-    there reads as blur, not detail. **Grass is the exception** (Ben, 2026-11-16: cellular
-    tufts "just look rocky"): soft clumps with a short, bent blade grain, no cells or seams.
-  - **Strength (Ben, 2026-11-16: doubled, the first cut was "not really seeing" it): ±18% of
-    luminance for the coarse layer, ±14% for the fine**, at each
-    texture's extremes (each is normalised so its 99th-percentile deviation is the full
-    swing); the two add. Both apply at the **48 and 96 px rungs**, fading to none from 48
-    down to 24 px drawn radius, so a zoom glide brings them in smoothly.
-  - **The fine layer shows only where it resolves:** it fades out as its texels shrink
-    from 1.5 to 3 per screen pixel, past which it would shimmer.
-  - **World-locked:** the coarse texture repeats every 4 canonical units (one hex
-    circumradius is 1), the fine one every 2, so a grass tuft is about 10 px across at the
-    96 px rung, anchored to the ground through the same inverse camera as the land lift, so
-    it pans and zooms with the map. The family is per tile, softened across a hex side
-    over the lift's band. It touches what is drawn on land - trees, crags - which reads as
-    surface texture, not pattern.
-  - **The detail ends at the painted coast (Ben, 2026-11-22: "fine grain textures drawn over the
-    ocean, or land with no texture where the hexagon spills onto the ocean").** The bake's coast
-    is warped and organic; the hex side is not. So the detail's extent is per pixel, not per
-    tile: the bake **marks every pixel it paints as land** (land weight at least half; the sea,
-    a lake and a river's water are not land) in the **lowest bit of its red channel**, as the
-    structure mark uses blue's, and the shader filters that bit over the four texels round the
-    point, so the detail's edge follows the painted shore softly. The family is still per tile:
-    the hex's own, and where the painted land runs past the hex side into a water tile, the
-    nearest land tile beside it. A land tile does not fade toward a water neighbour at the hex
-    side; the mark is the coast. The draw-time land lift reads the same mark (below).
-  - **Each tile reads on its own (Ben, 2026-11-16: the style "doesn't differentiate between
-    different tiles very well" - both the families looking alike and neighbours running on as
-    wallpaper).** Every tile takes its **own tone**, a small lift or dip of
-    the whole tile (±10% of luminance at the extremes). Each **family carries its own strength**:
-    forest and rock strongest, then arid ground, grass weakest. The textures read
-    **at the group's own offset** (§ Tile sets), so they run on inside a group and break between
-    two. Across a side between groups the two readings blend over the lift's band, as the family
-    does. No rotation or mirroring: the
-    textures carry the bake's light direction in them.
-  - **Buildings and roads draw over the detail (Ben, 2026-11-16: "draw buildings and roads over
-    the detail layer, so it can still be seen in the space between buildings").** A per-tile
-    rule left whole hexes plain; this one is per pixel. The bake **marks every pixel the
-    road-and-installation pass paints** (a road, a pad, a yard, a roof, a town's paving), and
-    **every pixel of a river's water** (Ben, 2026-11-16: "rivers should be painted over the fine
-    grain textures"), in
-    the **lowest bit of its blue channel**, and clears that bit on every other pixel; the
-    shader reads the bit, unfiltered, and applies no detail and no relief there. So the
-    ground between buildings carries its texture and the buildings and roads stay as baked.
-    The bit costs no memory and moves no colour by more than one step in 255. Each mip level
-    keeps it where at least two of the four pixels it averages carry it. A compressed chunk
-    format would not keep it (BL-1662 (compressed ground textures) would need its own mask).
-  - **The ground has relief (Ben, 2026-11-16: "draw-time relief: lit bumps on a smooth height
-    field, with short shadows").** A brightness ripple alone reads faint; light and shadow read.
-    So the detail is also a surface, lit at draw time:
-    - **A smooth height field.** Each tile's generation `height` is a sample at its centre; a
-      pixel's height is the plane through the three nearest tile centres (barycentric), so the
-      ground slopes continuously from tile to tile and never steps at a hex side.
-    - **Rolling ground at draw time (Ben, 2026-11-16: flat tiles showed "no elevation or
-      shading").** A broad, gentle height noise (`assets/detail/rolling.png`, swells about
-      three hex radii across) adds to the height field on all land, so flat country rises
-      and falls under the light at the two closest rungs.
-    - **Bumps on it.** Each family's coarse detail texture is also a height map: the tufts,
-      crowns, ripples and plates stand up from the slope, rock and forest tallest, arid ground
-      lowest; the fine layer adds a smaller roughness over it. **A mountain tile's bumps stand
-      two and a half times taller** (Ben, 2026-11-16: mountains looked "very smooth compared
-      to the detail").
-    - **Lit from the bake's light** (the upper left, about 40° up). The bumps apply what they
-      add: the light on the bumped surface over the light on the bare slope. **The height field
-      is shaded too (Ben, 2026-11-16: "I can't see the height map being rendered at all")**: the
-      bake's own slope shading is too soft to read under the detail, so the shader restates it,
-      the light on the bare slope over the light on flat ground. A tile's height rises 16
-      canonical units per unit of generation height, so a step between neighbours is a slope
-      the light finds. A bump on a slope facing the light lights more
-      than one facing away, so the roughness follows the height map.
-    - **Short shadows.** Each pixel looks toward the light over a short distance (half a hex
-      radius, in four steps) through the slope and the bumps; where they rise above its line
-      of sight it darkens. A crag throws its shadow downhill, and a steep slope facing away
-      from the light lies in its own bumps' shade.
-    - Weighted as the detail is: land only, none at 24 px rising to full at 48 px, none on a
-      structure's or a river's pixel. The values (height scale, bump heights, shadow depth,
-      family strengths, tile tone) are calibration,
-      tuned by eye.
-  - *Superseded the same day by § The 3D ground, which keeps its wind and sand and retires its
-    parallax and shadow marches.* **Depth at the fixed angle (Ben, 2026-11-16: "more elevation, shadows, and possibly
-    animations on the texture", answered "Shader now, 3D slice"; BL-1664 (fixed-angle depth)).**
-    The relief above gains depth the camera can see, still at the one angle and still at draw
-    time:
-    - **Parallax relief.** The bumps are a surface the view ray meets, not only a light. A pixel
-      steps its ray down through the bump heights along the view's tilt and reads the detail
-      where the ray first meets the surface, so a raised crown or crag stands in front of the
-      ground behind it and hides it. The tile-scale slope is not stepped: the bake already lifts
-      it. The parallax runs at a depth of its own, deeper than the bumps' lighting height, tuned
-      by eye.
-    - **Long shadows.** Past the short march through the bumps, a second march runs **three hex
-      radii** toward the light over the height field and the rolling ground, so a high tile
-      shades the low ground beside it and a ridge throws its shadow across a valley. It is
-      softer and lighter than the bumps' own shade.
-    - **Wind and sand.** Grass and forest move: **gusts** - broad bands of the rolling texture
-      drifting downwind - brighten the detail they cross, grass more than forest, and inside a
-      gust **each blade flutters on its own**: the texture's raised parts swing in brightness,
-      each blade-sized cell at its own phase and pace. Nothing moves the texture itself (Ben,
-      2026-11-16: a moving lookup "looks more like the ground is warping than individual blades
-      of grass are waving").
-      Arid ground's ripples **creep downwind**, a pixel or so a second at the closest rung. The
-      clock is § Ambient animation's: render-side real time, never sim state. Rock and snow do
-      not move.
-    - **No-shader path:** the static bake, as for every draw-time pass.
+- **No draw-time detail layer on land (Ben, 2026-12-21: the fine-grain textures and their
+  animations dropped "due to these improvements").** Close zoom reads through the tile sets,
+  the 3D forms and the built things (§ The 3D ground, § Roads and sea lanes): the ground
+  shader lays no tiling grain over land, and nothing on land moves. Water and cloud shadows
+  keep their motion (§ Ambient animation). This overturns the close-zoom detail layer of
+  2026-11-15 and its wind, blade flutter and creeping sand of 2026-11-16.
+  - **The bake marks its pixels for the shader.** Every pixel it paints as land (land weight
+    at least half; the sea, a lake and a river's water are not land) carries the **lowest bit
+    of its red channel**, filtered by the shader over the four texels round the point, so the
+    draw-time land lift and the moving water end at the painted shore, softly, not at the hex
+    side. Every pixel the road-and-installation pass paints (a road, a pad, a yard, a roof, a
+    town's paving) and every pixel of a river's water carries the **lowest bit of its blue
+    channel**, read unfiltered. Neither bit moves a colour by more than one step in 255; each
+    mip level keeps a bit where at least two of the four pixels it averages carry it.
+  - **A bare steep face takes a rock grain**, in beds that follow the height, from the
+    generated textures in `assets/detail/` (`tools/art/gen_detail_textures.py`, fixed seeds).
 - **The farthest rung is a flat map (Ben, 2026-11-16: "flat map, cross-fade from 12 px";
   it shows national colour, inked coastlines and rivers as lines).** At ~6 px a hex the painted
   ground reads as noise: every feature the bake carries is a pixel or two. So the whole-grid
@@ -1178,10 +1068,8 @@ ground is retired, with no flat fallback.
 - **It is lit and shadowed in 3D:** the bake's light, now a sun casting a shadow map over the
   whole view. The bake keeps its own painted shading; the sun applies as a ratio against flat
   ground under the same light, so the two agree.
-- **The close-zoom detail layer draws on the mesh** (§ Level of detail): the per-family detail
-  textures, each group's offset and each tile's tone, the bumps as lit surface, wind and creeping sand,
-  and the far rungs' flat map - each with the weight by drawn radius it had on the flat
-  ground. Parallax and the draw-time shadow marches retire: the mesh and the shadow map are the
+- **The far rungs' flat map draws on the mesh** (§ Level of detail), with the weight by drawn
+  radius it had on the flat ground. Parallax and the draw-time shadow marches retire: the mesh and the shadow map are the
   depth now.
 - **Ground marks are draped.** Everything the canvas draws flat on the ground - lens washes,
   borders, fronts, a province's selection, roads' highlights, the hover and selection hex - is
@@ -1270,7 +1158,7 @@ ground is retired, with no flat fallback.
 
 The default calibration (proposed by Claude at Ben's request, 2026-11-16): tilt rising from
 straight down at the 12 px rung to 50° from straight down at the 96 px rung; a 35° field of
-view; tile height ×4 canonical units; bumps at twice the detail layer's; the sun at the bake's
+view; tile height ×4 canonical units; the mesh's small bumps as the tuning panel sets them; the sun at the bake's
 40° from the north-west; a full shadow darkening by half; the farthest ground at most 45% haze;
 a cloud taking 18% of the sun. Calibration, tuned by eye.
 ---

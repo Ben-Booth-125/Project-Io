@@ -98,55 +98,6 @@ float family_pick(float4 d, float fam)
     return fam < 0.5 ? d.r : fam < 1.5 ? d.g : fam < 2.5 ? d.b : d.a;
 }
 
-// A tile's own variation: a hash of its wrapped cell - xy an offset into the textures
-// (fractions of a period), z a tone.
-float3 tile_hash(int2 cell, int w)
-{
-    const uint c = (uint)(((cell.x % w) + w) % w), r = (uint)max(cell.y, 0);
-    uint hsh = (c * 73856093u) ^ (r * 19349663u) ^ 0x9E3779B9u;
-    hsh ^= hsh >> 16; hsh *= 0x7FEB352Du; hsh ^= hsh >> 15; hsh *= 0x846CA68Bu; hsh ^= hsh >> 16;
-    return float3((hsh & 1023u) / 1024.0, ((hsh >> 10) & 1023u) / 1024.0,
-                  ((hsh >> 20) & 1023u) / 1024.0);
-}
-
-// The detail's bump height at canonical q for the two sides, blended by t; fk the fine
-// layer's share.
-float bump_at(float2 q, float2 s0, float2 s1, float2 o0, float2 o1, float t, float fk)
-{
-    const float4 c0 = u_detail.SampleLevel(u_detail_sampler, q / u_det.y + o0, 0);
-    const float4 c1 = u_detail.SampleLevel(u_detail_sampler, q / u_det.y + o1, 0);
-    const float a0 = family_pick(u_bump, s0.x) * lerp(1.0, u_anim.x, s0.y);
-    const float a1 = family_pick(u_bump, s1.x) * lerp(1.0, u_anim.x, s1.y);
-    float b0 = (family_pick(c0, s0.x) - 0.5) * a0;
-    float b1 = (family_pick(c1, s1.x) - 0.5) * a1;
-    if (fk > 0.0)
-    {
-        const float4 f0 = u_fine.SampleLevel(u_fine_sampler, q / u_det.w + o0, 0);
-        const float4 f1 = u_fine.SampleLevel(u_fine_sampler, q / u_det.w + o1, 0);
-        b0 += (family_pick(f0, s0.x) - 0.5) * a0 * u_misc.y * fk;
-        b1 += (family_pick(f1, s1.x) - 0.5) * a1 * u_misc.y * fk;
-    }
-    return lerp(b0, b1, t);
-}
-
-// A gust at canonical point q: broad bands of the rolling texture drifting downwind, 0..1.
-float gust_at(float2 q)
-{
-    const float2 g = (q - k_wind_dir * u_org.z * 0.6) / 6.0;
-    return smoothstep(0.55, 0.8, u_rolling.SampleLevel(u_rolling_sampler, g, 0).r);
-}
-
-// A blade's flutter at canonical point q, -1..1: each blade-sized cell swings at its own
-// phase and pace, so neighbouring blades are never in step.
-float flutter_at(float2 q)
-{
-    const int2 c = int2(floor(q * 20.0));
-    uint h = ((uint)c.x * 73856093u) ^ ((uint)c.y * 19349663u) ^ 0x68E31DA4u;
-    h ^= h >> 16; h *= 0x7FEB352Du; h ^= h >> 15; h *= 0x846CA68Bu; h ^= h >> 16;
-    const float ph = (h & 1023u) / 1024.0 * 6.2831853, pace = 4.0 + ((h >> 10) & 255u) / 255.0 * 3.0;
-    return sin(u_org.z * pace + ph);
-}
-
 // 0 lit .. 1 shadowed: a 3x3 percentage-closer filter on the shadow map.
 float shadow_at(float4 spos, float ndl)
 {
@@ -470,90 +421,9 @@ float4 main(PSIn i) : SV_Target0
                 const float2 rs = formed(cell, wi, hi) ? float2(0.45, 0.9) : rock_share(set_of(cell, wi, hi)); // a landform's rock is painted
                 c = lerp(c, rock_at(c, float3(p.x, i.wpos.y, p.y), n, rs.y), rs.x * bare);
             }
-            int2 d_cell = cell, d_nb_cell = nb_cell;
-            float4 d_own = own, d_nb = nb;
-            float dt = t;
-            if (own.x < 0.5)
-            {
-                float best = 1e30;
-                d_own = float4(0, 0, 0, 0);
-                [unroll] for (int a = 0; a < 6; ++a)
-                {
-                    const float2 e = float2(cos(a * k_sixth), sin(a * k_sixth));
-                    const int2 c2 = nearest_cell(centre_of(cell) + k_s3 * e);
-                    const float4 t2 = tile_of(c2, wi, hi);
-                    const float2 dv2 = p - centre_of(c2);
-                    const float dd = dot(dv2, dv2);
-                    if (t2.x > 0.5 && dd < best) { best = dd; d_own = t2; d_cell = c2; }
-                }
-                d_nb = d_own; d_nb_cell = d_cell; dt = 0.0;
-            }
-            else if (nb.x < 0.5)
-            {
-                d_nb = own; d_nb_cell = cell;
-            }
-            const float wown = marked ? 0.0 : d_own.x * detail_share(set_of(d_cell, wi, hi));
-            const float wnb = marked ? 0.0 : d_nb.x * detail_share(set_of(d_nb_cell, wi, hi));
-            const float dw = lerp(wown, wnb, dt) * painted * (1.0 - 0.75 * bare);
-            // The detail's weight at this pixel's drawn radius (a glide or a tilt brings it in
-            // smoothly), and each layer's share by its texels per pixel - full to 1.5, gone by 3.
-            const float kr = saturate((r_px - u_detr.x) / max(u_detr.y - u_detr.x, 1e-3));
-            const float strength = u_det.x * kr * kr * (3.0 - 2.0 * kr);
-            uint dwid, dhei, fwid, fhei;
-            u_detail.GetDimensions(dwid, dhei);
-            u_fine.GetDimensions(fwid, fhei);
-            const float fpx = max(fwp.x, fwp.y);
-            const float coarse_share = saturate((3.0 - fpx / u_det.y * (float)dwid) / 1.5);
-            const float fine_share = saturate((3.0 - fpx / u_det.w * (float)fwid) / 1.5);
-            if (dw > 0.0 && strength > 0.0)
-            {
-                const float2 s_own = float2(d_own.y, d_own.z), s_nb = float2(d_nb.y, d_nb.z);
-                const float3 v_own = tile_hash(d_cell, wi), v_nb = tile_hash(d_nb_cell, wi);
-                // A set's ground runs unbroken over its tiles' sides; other ground starts anew.
-                const float2 o_own = set_of(d_cell, wi, hi) > 0 ? float2(0, 0) : v_own.xy;
-                const float2 o_nb = set_of(d_nb_cell, wi, hi) > 0 ? float2(0, 0) : v_nb.xy;
-                // Sand creeps downwind; nothing else moves the lookup.
-                const float2 q_own = p + (d_own.y > 1.5 && d_own.y < 2.5 ? k_wind_dir * u_org.z * u_anim.w : float2(0, 0));
-                const float2 q_nb  = p + (d_nb.y > 1.5 && d_nb.y < 2.5 ? k_wind_dir * u_org.z * u_anim.w : float2(0, 0));
-                const float k_own = family_pick(u_famk, d_own.y), k_nb = family_pick(u_famk, d_nb.y);
-                const float4 dt0 = u_detail.SampleLevel(u_detail_sampler, q_own / u_det.y + o_own, 0);
-                const float4 dt1 = u_detail.SampleLevel(u_detail_sampler, q_nb / u_det.y + o_nb, 0);
-                float dv = lerp(wown * k_own * (family_pick(dt0, d_own.y) - 0.5),
-                                wnb * k_nb * (family_pick(dt1, d_nb.y) - 0.5), dt) * coarse_share;
-                const float fk = (u_det.z / max(u_det.x, 1e-4)) * fine_share;
-                if (fk > 0.0)
-                {
-                    const float4 ft0 = u_fine.SampleLevel(u_fine_sampler, q_own / u_det.w + o_own, 0);
-                    const float4 ft1 = u_fine.SampleLevel(u_fine_sampler, q_nb / u_det.w + o_nb, 0);
-                    dv += lerp(wown * k_own * (family_pick(ft0, d_own.y) - 0.5),
-                               wnb * k_nb * (family_pick(ft1, d_nb.y) - 0.5), dt) * fk;
-                }
-                dv *= strength;
-                dv += lerp(wown * (v_own.z - 0.5), wnb * (v_nb.z - 0.5), dt) * u_ink.w * (strength / max(u_det.x, 1e-4));
-                // A gust lightens what it bends, and each blade flutters on its own inside it.
-                if (u_anim.y > 0.0 || u_anim.z > 0.0)
-                {
-                    const float gust = gust_at(p);
-                    const float tip0 = saturate((family_pick(dt0, d_own.y) - 0.5) * 4.0);
-                    const float tip1 = saturate((family_pick(dt1, d_nb.y) - 0.5) * 4.0);
-                    const float fl = flutter_at(p);
-                    dv += lerp(wown * family_pick(u_wind, d_own.y) * (u_anim.y + u_anim.z * tip0 * fl),
-                               wnb * family_pick(u_wind, d_nb.y) * (u_anim.y + u_anim.z * tip1 * fl), dt)
-                        * gust * (strength / max(u_det.x, 1e-4));
-                }
-                dv *= painted * (1.0 - bare);
-                c = saturate(c * (1.0 + 2.0 * dv));
-                // The detail's relief on the mesh's light: the bumps' slope, one coarse texel apart.
-                if (u_misc.z > 0.0)
-                {
-                    const float eps = u_det.y / (float)dwid;
-                    const float b0 = bump_at(q_own, s_own, s_nb, o_own, o_nb, dt, fine_share);
-                    const float bx = bump_at(q_own + float2(eps, 0), s_own, s_nb, o_own, o_nb, dt, fine_share);
-                    const float by = bump_at(q_own + float2(0, eps), s_own, s_nb, o_own, o_nb, dt, fine_share);
-                    const float2 bg = float2(bx - b0, by - b0) / eps * u_misc.z * dw * (strength / max(u_det.x, 1e-4));
-                    bn = normalize(n + float3(-bg.x, 0.0, -bg.y));
-                }
-            }
+            // No fine-grain detail layer and no grass or sand motion (Ben, 2026-12-21): the
+            // tile sets, the 3D forms and the built things carry the close-up look. The rock
+            // grain on a bare face (rock_at) is the one use of the detail textures left.
             // The flat map, at the far rungs.
             if (u_detr.z > 0.0)
             {

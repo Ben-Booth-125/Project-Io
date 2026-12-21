@@ -380,46 +380,11 @@ constexpr float k_water_glint_strength = 0.55f;
 /// draw-time land lift fades across a land/water hex side (NR-1232 option D: the
 /// land weight is per tile, so the lift's shore is the hex side, softened).
 constexpr float k_lift_edge_band = 0.10f;
-/// BL-1658 (close-zoom detail layer; RENDERING.md § Level of detail): the detail
-/// texture's luminance swing at its extremes, its repeat in canonical units, and the
-/// drawn hex radii (px) it fades in over - none at the 24 px rung, full from 48 px.
-/// Ben, 2026-11-16: doubled in swing and size ("not really seeing" the first cut).
-constexpr float k_detail_strength = 0.18f;
-constexpr float k_detail_period   = 4.0f;
-/// The fine layer over it (Ben, 2026-11-15: "two scales"): its own swing and a repeat a
-/// quarter of the coarse one. The shader fades it out where its texels shrink below the
-/// pixel; at this repeat it shows fully at both of the closest rungs.
-constexpr float k_detail_fine_strength = 0.14f;
-constexpr float k_detail_fine_period   = 2.0f; // 256 px over 2 units (Ben, 2026-11-16)
-constexpr float k_detail_r_none   = 24.0f;
-constexpr float k_detail_r_full   = 48.0f;
-/// BL-1658 (close-zoom detail layer), the relief (Ben, 2026-11-16: "draw-time relief: lit
-/// bumps on a smooth height field, with short shadows"; RENDERING.md § Level of detail,
-/// "The ground has relief"): each family's coarse bump height (full swing; vegetation,
-/// forest, arid, rock), the fine layer's share of it, and a mountain's multiple. The 3D
-/// pass reads them. Calibration, tuned by eye.
-constexpr float k_bump_vegetation     = 0.04f;
-constexpr float k_bump_forest         = 0.08f;
-constexpr float k_bump_arid           = 0.03f;
-constexpr float k_bump_rock           = 0.10f;
-constexpr float k_bump_fine_share     = 0.3f;
-constexpr float k_bump_mountain_mul   = 2.5f;  // a mountain tile's bumps stand this much taller
-/// Tiles read on their own (Ben, 2026-11-16: families looked alike and neighbours ran on
-/// as wallpaper): each tile reads the textures at its own offset, takes its own tone
-/// (full swing of the detail term), and each family carries its own strength.
-constexpr float k_tile_tone_swing     = 0.10f;
-constexpr float k_fam_vegetation      = 0.8f;
-constexpr float k_fam_forest          = 1.3f;
-constexpr float k_fam_arid            = 1.0f;
-constexpr float k_fam_rock            = 1.25f;
-/// The wind: a gust's brightening and each blade's flutter inside it (brightness swings,
-/// not a moved lookup: Ben, 2026-11-16, a sway "looks more like the ground is warping"),
-/// sand's creep (canonical units a second), and each family's share. Calibration.
-constexpr float k_gust_brighten       = 0.06f;
-constexpr float k_blade_flutter       = 0.12f;
-constexpr float k_sand_creep          = 0.008f;
-constexpr float k_wind_vegetation     = 1.0f;
-constexpr float k_wind_forest         = 0.6f;
+/// The detail textures' repeats in canonical units, coarse and fine. Ben, 2026-12-21
+/// retired the fine-grain detail layer and the grass and sand motion; the textures now
+/// carry only the rock grain on a bare face (slice3d.frag.hlsl rock_at).
+constexpr float k_detail_period      = 4.0f;
+constexpr float k_detail_fine_period = 2.0f;
 /// BL-1661 (far-zoom cartographic map; RENDERING.md § Level of detail, "The farthest rung
 /// is a flat map"): the map's weight rises from none at a drawn hex radius of 16 px to
 /// full at 6 px (a third at the 12 px rung); paper, the share of a nation's colour on its
@@ -4983,18 +4948,11 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         d.coarse  = gfx::detail_texture(0);
         d.fine    = gfx::detail_texture(1);
         d.rolling = gfx::detail_texture(2);
-        d.strength = k_detail_strength;           d.period = k_detail_period;
-        d.fine_strength = k_detail_fine_strength; d.fine_period = k_detail_fine_period;
-        d.r_none = k_detail_r_none;   d.r_full = k_detail_r_full;
+        d.period = k_detail_period; d.fine_period = k_detail_fine_period;
         d.map_r_none = k_map_r_none;  d.map_r_full = k_map_r_full;
         d.coast_px = k_map_coast_half_px * fb_scale.x;
         d.river_px = k_map_river_half_px * fb_scale.x;
-        d.edge_band = k_lift_edge_band;       d.tone_swing = k_tile_tone_swing;
-        d.mountain_mul = k_bump_mountain_mul; d.fine_bump_share = k_bump_fine_share;
-        d.gust = k_gust_brighten; d.flutter = k_blade_flutter; d.creep = k_sand_creep;
-        d.bump[0] = k_bump_vegetation; d.bump[1] = k_bump_forest; d.bump[2] = k_bump_arid; d.bump[3] = k_bump_rock;
-        d.famk[0] = k_fam_vegetation;  d.famk[1] = k_fam_forest;  d.famk[2] = k_fam_arid;  d.famk[3] = k_fam_rock;
-        d.wind[0] = k_wind_vegetation; d.wind[1] = k_wind_forest; d.wind[2] = 0.0f;        d.wind[3] = 0.0f;
+        d.edge_band = k_lift_edge_band;
         d.time = state.fixed_frame_clock ? 0.0f : static_cast<float>(ImGui::GetTime());
         if (state.show_frame_hud)
             gfx::slice::draw_panel();

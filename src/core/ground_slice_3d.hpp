@@ -83,10 +83,10 @@ struct detail
     float map_r_none = 16, map_r_full = 6;   ///< ... and the flat map
     float coast_px = 0.75f, river_px = 0.5f; ///< ink half-widths, screen px
     float edge_band = 0.10f, tone_swing = 0.10f, mountain_mul = 2.5f, fine_bump_share = 0.3f;
-    float gust = 0.06f, flutter = 0.12f, creep = 0.008f;
+    float gust = 0, flutter = 0, creep = 0; ///< retired (Ben, 2026-12-21): the grass and sand stand still
     float bump[4] = { 0.04f, 0.08f, 0.03f, 0.10f }; ///< vegetation, forest, arid, rock
     float famk[4] = { 1, 1, 1, 1 };
-    float wind[4] = { 1, 0.6f, 0, 0 };
+    float wind[4] = { 0, 0, 0, 0 };
     float time = 0;
 };
 
