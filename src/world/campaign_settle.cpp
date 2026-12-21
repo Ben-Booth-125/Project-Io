@@ -10,6 +10,7 @@
 #include "world/fronts.hpp" // BL-1504: open_capital_defence, at the handoff
 #include "world/nation_ai.hpp"         // run_nation_shq_ai: the SHQs set again after the garrison cut
 #include "world/nation_step.hpp"       // run_nation_step
+#include "world/shq.hpp"               // shq_handoff_floor (Ben, 2026-12-21)
 #include "world/unit_roster.hpp"       // BL-1452: resolve_unit_upkeep - the settle cap keeps the wage back
 #include "world/nation_tech.hpp"       // clear_research_at_handover (BL-1273)
 #include "world/recipe_registry.hpp"   // logistics_cost, firm_exit
@@ -234,7 +235,10 @@ settle_tick_result run_settle_tick(world& w, const recipe_registry& live_reg, in
     // before the grants. Set them again for the ones that stand, or the first month buys under a
     // cap priced for men and money now gone.
     if (reset_shqs)
+    {
+        std::printf("[handoff floor] %d nation(s) topped up\n", shq_handoff_floor(w, reg));
         run_nation_shq_ai(w, reg);
+    }
     // The settle ends here: from the handoff every nation spends its whole treasury again.
     if (econ_step == k_campaign_settle_ticks - 1)
     {

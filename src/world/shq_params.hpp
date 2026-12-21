@@ -24,6 +24,10 @@ struct shq_params
     /// at generation beside the arms reserve, so no army opens hungry. NR-1440: the opening
     /// reserve opens on the SHQ stockpiles.
     float opening_months = 3.0f;
+    /// THE HANDOFF FLOOR (Ben, 2026-12-21): the settle eats the opening stock, so at its end
+    /// every nation's stock is topped up to this many months of each consumable and to the
+    /// kit reserve, never cut. `shq_handoff_floor`.
+    float handoff_months = 3.0f;
     /// The Goods tab's AUTO button (Ben, 2026-12-19), for each good the army draws: this many
     /// months held, at most this many months bought in one, and the cap x the good's base price.
     /// Rations take their own cap: an army goes hungry where food is scarce and dear.

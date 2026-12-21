@@ -144,8 +144,9 @@ const char* const k_recruit_theatre_names[3] = {"Land", "Air", "Sea"};
 std::string recruit_numbers(const recruit_readout& r, int fit)
 {
     char buf[48];
-    if (fit == 0)      std::snprintf(buf, sizeof buf, "%d / %d", r.held, r.cap);
-    else if (fit == 1) std::snprintf(buf, sizeof buf, "%d", r.held);
+    // Compact (Ben, 2026-12-21): a cap is a share of the people, so it runs to six figures.
+    if (fit == 0)      std::snprintf(buf, sizeof buf, "%s / %s", fmt::abbreviate(r.held).c_str(), fmt::abbreviate(r.cap).c_str());
+    else if (fit == 1) std::snprintf(buf, sizeof buf, "%s", fmt::abbreviate(r.held).c_str());
     else               buf[0] = '\0';
     return buf;
 }

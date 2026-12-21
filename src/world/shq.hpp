@@ -215,6 +215,12 @@ bool shq_feeds(const world& w, const recipe_registry& reg, entity_id nation, flo
 /// Returns the nations stocked.
 int seed_shq_opening(world& w, const recipe_registry& reg);
 
+/// THE HANDOFF FLOOR (Ben, 2026-12-21; MARKETS.md § The one held stock): at the settle's end
+/// each nation's capital stock is raised to `handoff_months` of its army's rations, ordnance
+/// and refined fuel, and to the kit reserve; a stock above it is untouched. Returns the
+/// nations topped up.
+int shq_handoff_floor(world& w, const recipe_registry& reg);
+
 /// Validate a setting as the verb's untrusted input: @p market the site of
 /// @p nation's live SHQ; @p r a military good; target and cap finite in [0, max]. True when legal.
 bool shq_setting_legal(const world& w, entity_id nation, entity_id market, std::size_t r, float target,

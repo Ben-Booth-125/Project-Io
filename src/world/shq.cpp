@@ -608,6 +608,33 @@ int seed_shq_opening(world& w, const recipe_registry& reg)
     return stocked;
 }
 
+int shq_handoff_floor(world& w, const recipe_registry& reg)
+{
+    sync_shqs(w);
+    const shq_params& p = reg.military().shq;
+    int topped = 0;
+    for (auto& [site, s] : w.shqs) // ascending
+    {
+        const std::array<float, resource_count> monthly = shq_monthly_army_draw(w, reg, s.nation);
+        bool any = false;
+        auto floor_to = [&](resource_type rt, float want) {
+            float& have = s.stock[static_cast<std::size_t>(rt)];
+            if (want > have) { have = want; any = true; }
+        };
+        for (const resource_type rt : { resource_type::food_rations, resource_type::ordnance,
+                                        resource_type::refined_fuel })
+            floor_to(rt, std::max(0.0f, p.handoff_months) * monthly[static_cast<std::size_t>(rt)]);
+        if (site == shq_capital_site(w, s.nation))
+        {
+            floor_to(resource_type::small_arms,        p.kit_reserve_small_arms);
+            floor_to(resource_type::armoured_vehicles, p.kit_reserve_armoured_vehicles);
+            floor_to(resource_type::artillery_pieces,  p.kit_reserve_artillery_pieces);
+        }
+        topped += any;
+    }
+    return topped;
+}
+
 bool shq_setting_legal(const world& w, entity_id nation, entity_id market, std::size_t r, float target,
                        float cap)
 {

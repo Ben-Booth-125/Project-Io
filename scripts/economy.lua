@@ -1269,6 +1269,8 @@ economy = {
         --   kit_reserve_*     the opening arms reserve, at the capital's SHQ (was on its shelf)
         --   opening_months    consumables laid on the SHQs at generation (NR-1440), so no
         --                     army opens hungry before the first intake
+        --   handoff_months    the settle eats that stock, so at its end each nation's is topped
+        --                     up to these months of consumables and the kit reserve, never cut
         shq = {
             default_months                = 6,
             default_cap_mult              = 3.0,
@@ -1276,6 +1278,7 @@ economy = {
             kit_reserve_armoured_vehicles = 8,
             kit_reserve_artillery_pieces  = 6,
             opening_months                = 3,
+            handoff_months                = 3,  -- the stock topped up to at the handoff (Ben, 2026-12-21)
             auto_months                   = 6,  -- the Goods tab's Auto button (Ben, 2026-12-19)
             auto_buy_months               = 2,
             auto_cap_mult                 = 2.0,

@@ -1078,6 +1078,7 @@ void recipe_registry::load_from_lua(lua_state& lua)
                 { "kit_reserve_armoured_vehicles", &mp.shq.kit_reserve_armoured_vehicles, 1.0e6 },
                 { "kit_reserve_artillery_pieces",  &mp.shq.kit_reserve_artillery_pieces, 1.0e6 },
                 { "opening_months",                &mp.shq.opening_months, 120.0 },
+                { "handoff_months",                &mp.shq.handoff_months, 120.0 },
             };
             for (const auto& kv : *sq)
             {

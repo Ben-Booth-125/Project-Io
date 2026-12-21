@@ -93,6 +93,11 @@ owner holds; every other good stays on a shelf.
   the SHQs."* It holds its opening stock and buys nothing until its player sets it. The **Army
   supplies not set** alert stands (`../ui/LAYOUT.md` § Alerts) until every good the army draws has a
   target, a cap over 0 and no limit of 0, and the purse is not capped at no units.
+- **Every stock opens topped up (Ben, 2026-12-21).** Ben: *"we should start the game with slightly
+  higher stockpiles."* The settle eats the stock laid at generation, so at its end every nation's
+  stock is raised to **3 months** of its army's rations, ordnance and refined fuel, and to the kit
+  reserve (12 small arms, 8 armoured vehicles, 6 artillery pieces). A stock already above it is
+  untouched.
 - **Auto sets the army's goods at one press (Ben, 2026-12-19).** For each good the army draws: hold
   **6 months** of it, buy at most **2 months'** worth a month, and pay at most **twice** its base
   price, or **three times** for rations, which an army cannot go without where food is scarce. It sets once, for the army as it stands; a good the army does not draw keeps the player's
