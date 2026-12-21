@@ -70,13 +70,13 @@ same labour**. Ben: extraction should produce more with tools or engines.
 | Ancient | Hand | Tooled | tools, per unit of output | ×1.5 the root |
 | Industrial | Hand | Mechanised | engines and refined fuel, per unit of output | ×2.0 the root |
 
-* **The method is the stack's.** Every site of a stack runs one method, and a step moves the whole
-  stack (§ One method per stack).
-* **A step is free and goes both ways (Ben, 2026-12-16).** *"We should change the recipe so it's not
-  an upgrade (doesn't have a cost), and we allow toggling back to the prior setting."* No credit
-  cost and no retool lock: the method's price is the goods it draws. The way back to Hand is open
-  even to an empty treasury. A step forward still asks that the treasury can meet the month's new
-  inputs, and holds that much until the month closes; the step back returns it. A works' upgrade keeps its price and its one way (§ Upgrades and variants).
+* **A mine's method is its building (Ben, 2026-12-17).** A site's method is chosen when it is built
+  and never changes after: a Mechanised Iron Mine is a building of its own, with its own row in the
+  build list. It is built on bare ground at its tier's price, or over a hand-dug mine on the deposit
+  as an upgrade that trades it in (§ Upgrades are buildings). The way back is the same: a hand-dug
+  mine built over nothing. No toggle remains, and the rivals' step back to Hand goes with it.
+* **A deposit's sites may run different methods.** The deposit's cap and its decay share count every
+  site on it, whatever its method; a stack for the card and the map is one method's sites.
 * **More output draws more reserve.** A mechanised site extracts twice as fast and drains its
   deposit twice as fast, exactly as a deeper stack does (§ Building stacks). It buys throughput
   now with the tile's life.
@@ -89,13 +89,12 @@ same labour**. Ben: extraction should produce more with tools or engines.
   (`DG-PR-EX-A`, `tech/DIGITISATION_TREE.md`), as Wind Power opens the Wind Turbine. Tooled needs
   no technology. Generation places no site on a method: every world opens with its mines dug by hand.
 * **A method's input imports as a processor's does** (`MARKETS.md` § An empty shelf imports), so
-  the first mine to step is not stuck waiting for the first engine. Its bid is what the first
+  the first Mechanised mine is not stuck waiting for the first engine. Its bid is what the first
   Engine Works answers. One difference: a shelf that opens the month holding too little does not
   import for a site. It scales the site's output back instead.
-* **The inputs are sized so an importing mine can still gain.** Fed only by imports, a step costs
-  half of what it adds on coal, the cheapest fuel ore, at base prices. Dearer ores gain more, and an
+* **The inputs are sized so an importing mine can still gain.** Fed only by imports, a Mechanised
+  mine's inputs cost half of what it adds over a hand-dug one on coal, the cheapest fuel ore, at base prices. Dearer ores gain more, and an
   Engine Works on the same market cuts the bill to about a third.
-* **A site joining a worked stack runs the stack's method.**
 
 Why: a mine was the one building no industry sold to. Methods give engines, fuel and tools a
 buyer at the bottom of the chain, so an industrial nation's mines are its customers.
@@ -400,9 +399,8 @@ ceiling is not bought, and counts as no cover. There is one model, not a market 
 Every recipe runs on the one generic `processing_facility`, and every processing building makes
 **one product** (§ One building per product): the headings below are the product buildings, and
 the recipes are authored in `scripts/recipes.lua`. Where a building has more than one method, the
-methods are its upgrades and variants (§ Upgrades and variants); the active method is set per
-stack, chosen at construction and changed on the building's own card. Two stacks of one building
-on different tiles may run different methods; one stack runs one.
+methods are its upgrades and variants (§ Upgrades are buildings), each a building of its own: the
+method is chosen when it is built and never changes. One stack runs one method.
 
 #### Steel Mill
 
@@ -495,8 +493,8 @@ sat at its own break-even, the rule floored the price there, and the route never
 
 The second route is the **heavy** one (NR-257): more structural mass and worked machinery, none
 of the refined-computers chain. It is a **variant** of the alloys and computers route
-(§ Upgrades and variants): the two draw different goods at the same required depth (2), so neither
-is the deeper route, and they switch both ways. Their inputs are disjoint, so the no-dominance
+(§ Upgrades are buildings): the two draw different goods at the same required depth (2), so neither
+is the deeper route, and each is built at the root's price. Their inputs are disjoint, so the no-dominance
 guard reads them as a supply route rather than compares their prices. It is also `machinery`'s
 first consumer.
 
@@ -1366,7 +1364,7 @@ every one of them is priced and consumed, per the admission rule.
 \* The Coking Kiln's own required depth, not `charcoal`'s overall depth — the Burner keeps that at
 1, since chain depth is a **min across recipes** (§ Chain depth below). The Kiln is BL-587's
 upgrade of the Charcoal Burner: unreachable until a nation has already smelted blooms, cheaper by the guard's
-reference prices once it is. See § Upgrades and variants.
+reference prices once it is. See § Upgrades are buildings.
 
 **Rows five through eight are BL-585/BL-586's first slice of the wide ancient roster** (2026-08-24)
 — named buildings on existing raws, no new deposit or extraction target. The Toolmaker is that
@@ -1488,12 +1486,10 @@ the tick-0 opening. Measured on the authored recipes, the ancient ladder reaches
 **`tech_locked` reaches a recipe as well as a building type** (BL-588). `unlock_recipe` is a node
 effect arm beside the structure unlock: a node names a `recipe::name`, and
 `recipe_unlocked(w, reg, corp, recipe_id)` (`src/world/nation_tech.hpp`) resolves the id to that
-name and asks whether the owning nation holds the node, at both `construct_building` (returning the
-SAME `construction_result::tech_locked` the structure-level check already used) and
-`try_switch_recipe` (a new `recipe_switch_result::tech_locked`). It is checked at **both** doors,
-and that is not redundancy: guarding only placement would leave a one-click bypass — place an
-ungated method, retool onto the locked sibling in the same group, and the lock never has to be
-cleared. **`tech_locked` is the only recipe-level lock**; the era band decides which roster a
+name and asks whether the owning nation holds the node at `construct_building` (returning the
+SAME `construction_result::tech_locked` the structure-level check already used). The build door is
+the one door: no building changes its method (§ No building changes its method), so there is no
+retool to bypass it. **`tech_locked` is the only recipe-level lock**; the era band decides which roster a
 campaign sees, and within that roster tech decides what a nation may run.
 A recipe no node unlocks is open to every nation. The Toolmaker (BL-586), the Bessemer Converter
 (BL-587) and `refined_copper` (BL-589) are open to every nation from the start — NR-1022 (old gates
@@ -1592,32 +1588,34 @@ arcs are `food_rations` and `refined_copper`; everything else is banded.
 **Every processing product has its own building.** A Steel Mill makes steel, a Refined Copper works
 makes refined copper; a building's type names what it makes, and its marker on the map says so. A
 **method** is a way the one building makes its one product, never a way to make a different one, so
-switching a method can never change what a building produces. Arms Works splits the same way: one
+no method can ever make a building produce something else. Arms Works splits the same way: one
 building per kit good. *Why:* a building that could switch to another product hid what was built
 where, and the method control had no clear place on the building's own card.
 
-**Methods are upgrades or variants, per pair.** Where one method needs a good the other does not and
-is the deeper route to the same product, it is an **upgrade**: paid in place, one way, and the
-building keeps its tile and stack. Where two methods differ only in which raws they draw, they are
-**variants**: switchable both ways at the switch cost. Each method pair is tagged one or the other in
-the recipe data.
+**A method is a building (Ben, 2026-12-17).** *"Let's make variants different buildings"*, and
+*"upgrades generally should require building a new (more expensive) building, which is discounted
+if the previous level is present on the tile."* Each method of a product is a building of its own,
+chosen when it is built, with its own row in the build list. **No building changes its method.**
+A variant is built beside its root at the root's price; an upgrade is built over the tier below
+(§ Upgrades are buildings). This overturns the 2026-11-11 rule that an upgrade is paid in place.
 
-**A tile may hold several products; a stack holds one method.** Buildings of one type on one tile are
-a stack, and every building in a stack runs the same method, so a switch or upgrade applies to the
-whole stack. Different products may still share a tile under the non-extraction cap.
+**A tile may hold several products; a stack holds one method.** Buildings of one method on one tile
+are a stack. A Steel Mill and a Bessemer Converter on one tile are two stacks. Different buildings
+share a tile under the non-extraction cap.
 
-**The method is changed on the building's own card.** The Selection element shows the stack's method
-and, where one exists, its upgrade or variant, with the cost — the one exception to the card
-presenting and never operating.
+**The card names the method; it changes nothing.** The Selection element and the Construction
+ledger say which method a building runs, its goods on hover (§ The method line).
 
 A save from before the split is refused with a clear message, not migrated.
 
 ### What a product building is
 
 Every processing building is the one generic `processing_facility`; what it **is** is the product
-its recipes make. `recipe::group` (`scripts/recipes.lua`) names that product building, and every
-method of the product carries the same name — so "Steel Mill" is the Build door's row, the card's
-title, the map stamp's form, the stack key and the research scope `group:Steel Mill`. The recipe
+its recipes make. `recipe::group` (`scripts/recipes.lua`) names that product, and the research
+scope `group:Steel Mill` reads it. Each method's building is named
+(`recipe_registry::building_name`) by the method's authored name ("Bessemer Converter"), and a
+product's unnamed plain method by the product ("Steel Mill"). That name is the Build door's row,
+the card's title and the Buildings view's group; the stack key is the method. The recipe
 loader refuses a building whose methods make two different goods. A new product is a new building
 name, never a new `building_type` value: the type axis already says *processing*, and the product is
 the one fact that distinguishes one processor from another.
@@ -1655,7 +1653,7 @@ the one fact that distinguishes one processor from another.
 | Small Arms Works, Armoured Vehicle Works, Artillery Works, Guided Weapons Works, Drone Works, Airframe Works, Hull Works | the seven kit goods | one method each |
 | Construction | — | five retired slots (§ Construction as a rate); nothing browses them |
 
-### Upgrades and variants
+### Upgrades are buildings (Ben, 2026-12-17)
 
 Each method of a building that a nation could run beside another — their bands overlap and their
 airs do not exclude each other — is tagged in `scripts/recipes.lua`: `variant_of = "<method>"` or
@@ -1664,14 +1662,29 @@ refuses two untagged methods of one building that could stand side by side. The 
 follow is mechanical: an upgrade's required chain depth is greater than its base's; variants share
 a required depth (`tools/verify/chain_depth.cpp`).
 
-- **A variant** draws different raws at the same depth. Any variant switches to any other variant of
-  the building, both ways, at `economy.recipe_switch.switch_cost` per building.
-- **An upgrade** is the deeper route needing a good the other does not. It is reached only from the
-  method it names, paid in place at `economy.recipe_switch.upgrade_cost` per building, and it does
-  not go back: from an upgrade there is no step at all. The building keeps its tile and its stack.
+- **A tier.** A product's root and its variants are its first tier. Each upgrade is one tier above
+  the method it names (`recipe_registry::building_tier`).
+- **A variant** is a building of its own on the root's tier, built at the root's price. It trades
+  nothing in, and nothing trades it in but an upgrade.
+- **An upgrade costs 1.5× the tier below** (`economy.recipe_switch.upgrade_build_mult`), credits
+  and materials alike, so a third-tier building costs 2.25× its root.
+- **Built over the tier below, it trades that building in.** Where the builder's own building of
+  the tier below — the method the upgrade names, or a variant of it — stands on the tile, the
+  upgrade's site takes the oldest one. The trade-in's full cost comes off: a third of the upgrade's
+  bill is left to pay (Steel Mill to Bessemer Converter: about 728 cr on bare ground, about 243 cr
+  over a Smelter). Built where none stands, it pays in full and takes a slot of its own.
+- **The old building works until the new one is built.** It runs, earns and draws through the
+  site's whole span, and in the quarter the new one opens it makes its days before that one. Once
+  that quarter is produced the old building goes: its workforce dial and its shelf stock pass to
+  the new one. A trade-in site takes no room, so a full tile can still upgrade.
+- **One building at a time.** Each upgrade replaces one building, and the tile's one-site rule still
+  holds: a stack of three upgrades one by one.
+- **A cancelled upgrade keeps the old building.** Its credits are refunded as any cancelled site's.
+- **An extraction method is a tier too.** Tooled and Mechanised are each an upgrade of Hand, built
+  over a hand-dug mine on the same deposit (§ Extraction methods).
 
-`recipe_registry::method_step_between` answers which a step is; every door asks it — the retool
-seam, the card's control, the ledger's grid and the scorer.
+The rivals build the same upgrades at the same price, under the same trade-in
+(`../ai/AI_OPPONENT.md` § 11, Ben 2026-12-17).
 
 ### Era goods' buildings and methods (Ben, 2026-12-12)
 
@@ -1745,53 +1758,37 @@ silicon (`SPACE_ASSETS.md` § Space stations). `chain_depth` names it as the cry
 
 ### One method per stack
 
-A processing stack is every building of one product on one tile (`product_stack_members`, ascending
-id, every stage counted as the placement caps count it). It runs **one** method:
+A processing stack is every building of one method on one tile (`product_stack_members`, ascending
+id, every stage counted as the placement caps count it):
 
-- **Joining a stack takes its method.** The build door seats a new building on its product's stack
-  method, whatever method the caller priced (`construct_building`); the scorer prices only that
-  method on a tile that already stands the product.
-- **A step is the whole stack's.** `try_switch_recipe` moves every member at once, charges the step's
-  cost for each, and refuses if any member is mid-retool.
-- **Generation never leaves a mixed stack.** Its chain walks refuse a method that would mix one
-  (`chain_recipe_tier`), and after the fold `unify_product_stack_methods` sets any member a pass
-  wrote outside both to its stack's oldest member's method.
+- **Building a method joins its stack.** The build door seats a new building on the method its row
+  names; a tile may stand a Steel Mill stack and a Bessemer Converter stack side by side.
+- **Generation never leaves a mixed product.** Its chain walks refuse a method that would stand a
+  second building of one product beside another method's (`chain_recipe_tier`), and after the fold
+  `unify_product_stack_methods` sets any member a pass wrote outside both to its stack's oldest
+  member's method.
 
-### The method control
+### The method line
 
-One **dropdown** (`draw_method_combo`) lists the stack's method and each legal step from it, a step
-that costs money labelled with what it is and its price for the whole stack ("Upgrade to Bessemer
-Converter - 100 cr for the 2 buildings here, one way"), a free one by its name alone. It stands in
-three places (Ben, 2026-12-16): the building's own card; **beside each building in the Construction
-ledger's Buildings view**; and above a type's buildings there, where one choice steps **every stack
-of the type** that can take it (`../ui/ledgers/construction.md` § The method column). All three, and
-the ledger's profit grid, end in one press (`method_grid_press`), so no two can disagree, and a
-refusal is said beneath the control. None offers another building's method, nor a step back down a
-works' upgrade. Its hover is the method's goods in and out (`../ui/TOOLTIP.md` § The method card).
+The building's card, and its levers in the Construction ledger, **name** the method the building
+runs; its hover is the method's goods in and out (`../ui/TOOLTIP.md` § The method card). Nothing
+offers a step: a better method is a row of its own in the build list, its hover saying what it
+trades in.
 
-## Switching a method
+## No building changes its method (Ben, 2026-12-17)
 
-**Switching costs something, except at an extraction site** (§ Extraction methods: free, both ways,
-no cooldown). A step through the *player-grade* seam — the card's control, the
-ledger grid, or `corp_command`'s `set_recipe` verb (which the AI's `dial_recipe` also goes through,
-so it pays the same price) — debits a one-off credit cost per building of the stack and starts a
-cooldown on each, authored in `economy.recipe_switch` (`scripts/economy.lua`; `switch_cost` for a
-variant, `upgrade_cost` for an upgrade, `cooldown_ticks`). The single implementation is
-`try_switch_recipe` (`economy_system.{hpp,cpp}`); a refusal — on cooldown, insufficient funds, an
-unknown or no-op method, another building's method (`cross_group`), the step back down an upgrade
-(`one_way`), locked technology, the wrong air — mutates nothing.
-`building_component.recipe_switch_cooldown` carries the countdown, decremented once per economy
-tick.
+**The way to a different method is to build it.** A works' upgrade or a deeper mine is built over the
+tier below (§ Upgrades are buildings); a variant is built beside. `corp_command`'s `set_recipe` verb
+remains only to refuse a method change whole, mutating nothing, so a wire order naming it is
+refused rather than unknown. The retool cost, its cooldown and `try_switch_recipe` are retired.
 
-**Another building is dismantle and rebuild.** Ben's ruling of 2026-08-16 stands, and one building
-per product makes it structural: *"the only way to access a different building type is fully
-dismantling the building, then using the tile selector to reselect and build a new building."*
+**Another building is dismantle and rebuild.** Ben's ruling of 2026-08-16 stands: *"the only way to
+access a different building type is fully dismantling the building, then using the tile selector to
+reselect and build a new building."*
 
-**The reflex rescue takes only a variant.** A rival's building whose output has floored (the BL-079
-loss-streak reflex in `economy_system.cpp`) may still switch for free — but only to a variant of its
-running method, never to an upgrade and never to another building's method, and the whole stack
-moves with it. A variant makes the same product, so with one output a method the rescue cannot lift
-a floored price; such a plant idles by its loss streak instead.
+**No reflex rescue.** A rival's building whose output has floored is no longer switched to a variant
+for free; it idles by its loss streak (the BL-079 reflex in `economy_system.cpp`), and the rival
+may build the better method in its place.
 
 **The no-dominance guard.** `tools/verify/chain_depth.cpp`'s `R2` buckets every same-output sibling
 pair as a **supply route** (disjoint raws — which one a nation runs is decided by deposit access,
@@ -1814,12 +1811,11 @@ the reagent's own chain, and a market where the reagent is scarce can still make
 better-run method (Ben, 2026-08-23: *"it's not always clear that a more advanced method is better,
 depending on which market it builds to"*).
 
-**AI scoring.** `corp_ai.cpp`'s `dial_recipe` proposes only a legal step from the stack's method,
-once per stack (from its oldest member), with the whole stack's gain and the whole stack's cost as
-the treasury spend. It does not price the switch cost into its projected gain or pre-filter on the
-cooldown; the seam enforces both at apply time (NR-242). Its build candidate is the best method per
-product — one candidate a building — and on a tile that already stands the product, only the stack's
-method is priced.
+**AI scoring.** `corp_ai.cpp` prices every method as the building it is: a build candidate per
+method, ranked by its net over its tier's price. An upgrade over the rival's own building is a
+candidate of its own: proposed by the building it would trade in, scored on the net it adds over
+that building against the third of the bill left to pay, and asked the same glut, materials, supply
+and power questions as any build (`../ai/AI_OPPONENT.md` § 11).
 
 ## Building levels (Ben, 2026-12-10 and 2026-12-11)
 
@@ -1849,9 +1845,9 @@ building makes its product, a level changes how much of it the building is.
 * **The save carries it.** `building_component.level`, one byte, defaulting to 1.
 
 **Where the player meets it** (Ben, 2026-12-10). The Construction ledger lists a building's next
-level beside its method steps. An alert names the player's buildings that can level. The building
+level beside its method. An alert names the player's buildings that can level. The building
 list gains an **Upgradable** group between Idle and the rest. The building card carries an up-arrow
-beside its method control, and each press queues one level.
+beside its method line, and each press queues one level.
 
 Why: the province ceiling made room scarce on purpose, and a player with a full province had no
 way to grow it but research and depots. A level is the third way, paid for in credits rather than

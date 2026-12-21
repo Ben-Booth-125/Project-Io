@@ -45,6 +45,18 @@ int promotion_tier_factor(int tier);
 /// complete, until `take_down_centre_works`.
 entity_id complete_centre_works(world& w, entity_id building);
 
+/// UPGRADES ARE BUILDINGS (Ben, 2026-12-17): once @p building has completed, the building
+/// it replaced is taken down, its staffing and its stock passing to the new one. Nothing
+/// happens where it replaced none, or the old one is already gone.
+void complete_trade_in(world& w, entity_id building);
+
+/// Every completed upgrade still holding the building it trades in completes the trade,
+/// in ascending id - save one that opened in the quarter now running (`completion_day` set),
+/// whose old building still produces that quarter. The economy step calls it first thing at
+/// the quarter's close, so the old building produced the days before its upgrade opened (its
+/// share is set at that close) and nothing after. Returns how many completed.
+int complete_pending_trade_ins(world& w);
+
 /// Take down every COMPLETE Centre Works (BL-1776). Called by the economy step after
 /// the construction draw, so the goods its last days owed are drawn first, at the
 /// price then; a debt the market could not fill goes with the works, as a demolished
@@ -79,9 +91,35 @@ int construction_build_ticks(const world& w, const recipe_registry& reg,
 /// `build_cost` plus the materials at the tile market's current price, times the site
 /// multiplier, plus the construction capacity drawn per build tick. The ONE figure the affordability gate, the Build door and the rival
 /// scorer price a build at, so no reader can commit to less than the build will draw.
+/// BL-1931: what site @p b costs over its whole build, credits and materials at the local
+/// market, at the share of the bill its trade-in left (`building_component::bill_permille`).
+/// A standing site's own price: `construction_capex` would quote the next order on the tile,
+/// which cannot trade in the building this site already claimed.
+float site_capex(const world& w, const recipe_registry& reg, const building_component& b);
+
+/// The materials row a build of @p recipe on @p tile would draw, at the share of the bill
+/// the trade-in the build door would quote leaves (the whole row where none applies).
+std::array<float, resource_count> quoted_build_cost(const world& w, const recipe_registry& reg,
+                                                    entity_id tile, building_type type,
+                                                    resource_type target, std::uint16_t recipe);
+
 float construction_capex(const world& w, const recipe_registry& reg, entity_id tile,
                          building_type type, resource_type target,
                          std::uint16_t recipe = no_recipe);
+
+/// UPGRADES ARE BUILDINGS (Ben, 2026-12-17; PRODUCTION.md § Upgrades are buildings): the
+/// building a build of @p recipe on @p tile would trade in - the oldest one standing there,
+/// of the tile's own nation, that runs a method of the tier below (a mine: of the same
+/// deposit, @p target) - or null. @p skip passes
+/// over that many, for the orders already queued ahead of this one; a building a site is
+/// already replacing is never offered twice.
+entity_id trade_in_building(const world& w, const recipe_registry& reg, entity_id tile,
+                            building_type type, resource_type target, std::uint16_t recipe, int skip = 0);
+
+/// The trade-in a new order on @p tile would get: `trade_in_building` past the orders of the
+/// same building already queued there. What every quote reads.
+entity_id quoted_trade_in(const world& w, const recipe_registry& reg, entity_id tile,
+                          building_type type, resource_type target, std::uint16_t recipe);
 
 /// What generation prices a FOUNDING at: the authored bill, without the live cost scales
 /// (PRODUCTION.md § What a building costs and earns). The curve prices what a nation

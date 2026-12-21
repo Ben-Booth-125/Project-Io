@@ -1285,66 +1285,9 @@ int advance_quarter_to(world& w, const recipe_registry& reg, int day_in_quarter,
 /// partition. Exposed for the harnesses that assert the order.
 std::vector<entity_id> march_visit_order(const world& w);
 
-/// BL-430: outcome of a PLAYER-grade recipe-switch attempt (try_switch_recipe).
-enum class recipe_switch_result : uint8_t
-{
-    applied,              ///< b.recipe changed; cost debited, cooldown started.
-    invalid,              ///< Unknown recipe id, or already the active recipe.
-    on_cooldown,          ///< b.recipe_switch_cooldown has not reached 0 yet.
-    insufficient_funds,   ///< The owner cannot cover the step's price and the rise in its month's bill.
-    cross_group,          ///< BL-434 retraction: new recipe is a DIFFERENT `group` — refused
-                          ///< outright, not priced. See try_switch_recipe's comment.
-    // BL-692 removed `depth_locked` (BL-428): chain depth no longer gates a
-    // retool, so the value became unreachable.
-    tech_locked,          ///< BL-588: the corp has not earned the tech that unlocks the new recipe.
-                          ///< The only method lock left at this door — see try_switch_recipe.
-    wrong_air,            ///< The new recipe cannot run on this building's body's air
-                          ///< (`recipe_runs_at_tile`; propellant routes, Ben 2026-10-09).
-    one_way,              ///< Same building, but not a legal step: the way back down from
-                          ///< an upgrade, or an upgrade of some other method (Ben, 2026-11-11).
-};
-
-/// Attempt a PLAYER-grade recipe switch on `b`, gated by `economy.recipe_switch`
-/// (recipe_registry::recipe_switch()) — a one-off credit cost debited from `corp`
-/// and a cooldown before the SAME building may switch again through this seam.
-/// The single implementation shared by corp_command's set_recipe verb (which the
-/// AI's dial_recipe margin-chase also goes through — same seam, same cost) and the
-/// construction_panel management UI's method dropdown.
-///
-/// Deliberately NOT called by the BL-079 reflex switch (economy_system.cpp's
-/// floored-recipe auto-agency): that is sanctioned auto-agency reacting to a
-/// sustained loss, not a commitment, and stays free/instant. See
-/// recipe_switch_params for the full reasoning.
-///
-/// A rejection mutates nothing.
-///
-/// ONE BUILDING PER PRODUCT (Ben, 2026-11-11; PRODUCTION.md § One building per
-/// product): the switch applies to the WHOLE product stack on `b`'s tile, priced per
-/// building — `switch_cost` for a variant, `upgrade_cost` for the upgrade of the
-/// running method — and refused as `one_way` for the step back down an upgrade.
-///
-/// AN EXTRACTION SITE'S METHOD IS FREE AND GOES BOTH WAYS (Ben, 2026-12-16; PRODUCTION.md
-/// § Extraction methods): no cost and no cooldown, the technology still asked. A step back to
-/// the hand method stores `no_recipe`, as a site that never left it does.
-///
-/// BL-434 retraction (2026-08-16, same session BL-434 landed): a switch to a
-/// recipe in a DIFFERENT `group` than `b`'s current recipe is REFUSED outright
-/// (recipe_switch_result::cross_group), never priced. Ben's call: switching
-/// methods can mean changing to a different building type in effect, and the
-/// only sanctioned way to change building type is dismantle + rebuild via the
-/// tile selector. The cross-group cost tier this superseded (a steep
-/// switch_cost multiplier) lived here for a matter of minutes in the same
-/// session — see the removed `cross_group_multiplier` field's former doc
-/// comment in recipe_registry.hpp if the history matters.
-///
-/// @param w             World; `corp`'s balance is debited on success.
-/// @param reg           Loaded recipe/economy registry (recipe_switch() reads the gate).
-/// @param corp          The owning corporation, debited on success.
-/// @param b             The building whose recipe changes.
-/// @param new_recipe_id The candidate recipe's absolute id (recipe_registry storage id).
-recipe_switch_result try_switch_recipe(world& w, const recipe_registry& reg,
-                                       entity_id corp, building_component& b,
-                                       uint16_t new_recipe_id);
+// A METHOD IS A BUILDING (Ben, 2026-12-17; PRODUCTION.md § A method is a building): no
+// building changes its method, so BL-430's recipe switch (`try_switch_recipe`) is retired.
+// A works' or a mine's method is chosen when it is built; a better one is built over it.
 
 /// The rate one extraction site would yield at full reserve, BEFORE its stack
 /// decay: base_rate × richness × effective workforce × workforce target ×

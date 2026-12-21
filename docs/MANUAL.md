@@ -197,7 +197,7 @@ flow, Nations**; in space **Supply routes** and **Survey**. The cycle keys reach
 | Build | Select a tile → **Construct Buildings** → pick a candidate |
 | Build a road | Same panel, the Road fold below the building folds: Track / Road / Highway / Railroad |
 | Manage a building | Select it, then the gear icon on the Selection band |
-| Change method | The dropdown on the building's card, or beside its name in the Construction ledger's Buildings view; the **All** row there changes a whole type |
+| Build a better method | Its own row in **Construct Buildings**: built over the building it upgrades, it trades that building in at a discount |
 | Set workforce | The workforce slider (0–200% of nominal) |
 | Auto-solve workforce | The **Auto** checkbox — the slider is disabled while it is on |
 | Idle / resume | **Idle** on a running building; **Resume** on an idled one |
@@ -309,17 +309,18 @@ locked row. Check that a chain's inputs can actually be bought before you build 
 
 **Every processing building makes one product** — a Steel Mill makes steel, a Copper Refinery
 refined copper — and never switches to another; a different product is a different building, so
-dismantle and rebuild. Some buildings have more than one **method** for their product. A
-**variant** draws different raws and switches back and forth at a small cost. An **upgrade** is the
-deeper method that needs a good the other does not: you pay for it in place, and it does not go
-back. All the buildings of one product on one tile run one method, and a change moves them
-together. You change it on the building's own card, or beside the building in the Construction
-ledger, where one choice can change every building of a type; hover a method to see what it takes
-and makes. The deeper method is not always the better one: it depends on what its extra input costs
-where you build.
+dismantle and rebuild. Some products have more than one **method**, and each method is a building
+of its own with its own row in the build list; a building never changes its method. A **variant**
+draws different raws and costs what its root costs. An **upgrade** is the deeper method that needs
+a good the other does not, one **tier** up, and costs half as much again. Build it where its tier
+below stands and it **trades that building in**: you pay only a third, it takes no extra room, and
+the old building keeps working until the new one opens, then hands over its workers and stock.
+Hover a method to see what it takes and makes. The deeper method is not always the better one: it
+depends on what its extra input costs where you build.
 
-**A mine has methods too.** Mechanised digs twice as much with the same workers, for engines and
-refined fuel, and empties the deposit twice as fast. Switching costs nothing and goes both ways.
+**A mine has methods too.** A Mechanised mine digs twice as much with the same workers, for engines
+and refined fuel, and empties the deposit twice as fast. It is built like an upgrade, over a
+hand-dug mine on the deposit.
 
 *Authority: `docs/economy/PRODUCTION.md`.*
 

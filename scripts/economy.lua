@@ -1836,36 +1836,14 @@ economy = {
         },
     },
 
-    -- BL-430: switching a processing_facility's recipe through the player-grade
-    -- seam (the management UI's method dropdown, or an AI's dial_recipe margin
-    -- chase — both go through corp_command's set_recipe verb) is a COMMITMENT,
-    -- not a free per-tick optimisation. The BL-079 reflex switch (an idled/
-    -- floored building's automatic recipe change) does NOT read this table and
-    -- stays free/instant — it is sanctioned auto-agency reacting to a loss, not
-    -- a strategic choice. Cost is a round, legible number (half a Track road);
-    -- cooldown is short enough that a genuine trade-off is still worth chasing,
-    -- long enough that a corp cannot flip-flop every tick for a marginal margin.
-    -- BL-434 / BL-1641 (one building per product, Ben 2026-11-11): a recipe's
-    -- group is its PRODUCT BUILDING (Steel Mill, Power Plant, ...), and a step
-    -- between its methods is either a VARIANT (other raws, both ways: switch_cost)
-    -- or an UPGRADE (the deeper method, one way: upgrade_cost). Either price is
-    -- PER BUILDING: a step moves every building of the product on the tile at
-    -- once (one method per stack). Another building's method is refused outright
-    -- by try_switch_recipe (economy_system.cpp); a different product is a
-    -- different building, dismantled and rebuilt. An extraction site's method reads none of
-    -- this table: free, both ways, no cooldown (Ben, 2026-12-16).
+    -- A METHOD IS A BUILDING (Ben, 2026-12-17; PRODUCTION.md § Upgrades are buildings): no
+    -- building switches its method, so BL-430's switch cost, its retool cooldown and the BL-079
+    -- reflex switch are retired. What is left is the price of an upgrade: a building of its own,
+    -- one tier above the method it names, and traded in for the tier below where one stands.
     recipe_switch = {
-        switch_cost    = 4.0,
-        -- An upgrade is a quarter of the processing building's 200-credit build
-        -- cost: a real commitment, far short of rebuilding. Playtest-tunable.
-        upgrade_cost   = 16.666667,
-        -- Was 6 (Ben's playtest, 2026-08-16): 6 ticks x 90 days/tick is ~1.5
-        -- in-game years to change what a building makes, which read as "not
-        -- possible" rather than as a deliberate commitment. Dropped to 1 tick
-        -- (one quarter) — still a real cooldown, not an instant flip, but not
-        -- multi-year friction on a routine dial. Flagged for further playtest
-        -- tuning, see NR-253.
-        cooldown_ticks = 3, -- months (BL-1642: one quarter)
+        -- An upgrade costs this times its tier below, credits and materials; built over a
+        -- building of the tier below, that building's full cost comes off (a third is left).
+        upgrade_build_mult = 1.5,
     },
 
     -- Player-placeable roads, now a three-tier ladder (BL-172; BL-147 shipped a single tier). A

@@ -461,7 +461,9 @@ wounded; the economy is the war's ceiling.
 **Soldiers are recruits, and bases make them.** A `military_base` makes **land recruits** and an
 `airbase` makes **air recruits**, each at a fixed number per quarter authored in `scripts/economy.lua`
 (`economy.military.recruits`). There is no other source: recruits replace the labour-pool draw and the
-conscript or professional choice (BL-1424 (soldiers from labour) is superseded).
+conscript or professional choice (BL-1424 (soldiers from labour) is superseded). The **Service** law
+scales how fast every base makes land recruits (Ben, 2026-12-18; `../politics/NATIONS.md` § Laws,
+stances and Mandate); it opens no second source.
 
 - **Recruits come from the whole nation (Ben, 2026-12-20).** The recruits a nation's bases make are
   heads taken from every population centre on its own ground on its home body, each giving in

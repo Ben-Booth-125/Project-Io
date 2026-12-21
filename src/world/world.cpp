@@ -231,6 +231,13 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_u32(h, id);
                 fnv1a_f32(h, b.construction_paid);
             }
+            // An upgrade's site (Ben, 2026-12-17), sparse on the same argument.
+            if (upgrade_site_fields_set(b))
+            {
+                fnv1a_u32(h, id);
+                fnv1a_u32(h, b.replaces);
+                fnv1a_i32(h, b.bill_permille);
+            }
             // BL-1637: a pad's banked boost, sparse on the same argument (0 on every
             // building that is not a drawing pad).
             if (b.boost != 0.0f)

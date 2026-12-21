@@ -60,7 +60,7 @@ invented vocabulary, and the physics is already written down.
 | `instellation` | S — sunlight reaching the surface | **Moves** |
 | `surface_temp_k` | Surface temperature | **Moves** |
 | `arable_share` | Fraction of land that can be farmed | **Moves.** The number players feel |
-| `life_stage` / `peak` | Biosphere attainment | **Moves, downward only** — the severe case |
+| `life_stage` / `peak` | Biosphere attainment | **Fixed.** Load suppresses what living land yields; it never ends a biosphere, since all of it recovers (§ 3) |
 | `o2_fraction` | Atmospheric oxygen | **Moves slowly**, if at all |
 | `endowment` | Per-resource deposit multiplier | **Fixed.** Deposits are geology |
 | `mass`, `orbit_au`, `v_esc_kms`, `mobile_lid` | Planetary facts | **Fixed** |
@@ -73,15 +73,41 @@ mostly just a tangible benefit for larger settlements on other bodies."* One num
 meaning cannot carry a body-scale state with several, and hazard's design job is the off-world
 settlement calculus.
 
-**Why these scalars are the right surface.** They already have consumers. `arable_share` feeds the
-tile pass and the food chain; `life_stage` gates living resources and the endemic goods;
-`instellation` and `surface_temp_k` are what the generation model reasons in. A climate expressed
-here is felt correctly across the game because the causal wiring was built by the layer that produced
-the world in the first place.
+**Why these scalars are the right surface.** They are what generation reasoned in when it laid the
+ground, so a climate expressed in them agrees with the world it changes. Their consumers are
+generation's, which reads them once. In play the change is therefore applied **where the result is
+read** — a farm's output, a centre's habitability — and no tile is rewritten (§ 3).
 
 ---
 
 ## 3. What actually happens
+
+### The loop
+
+**Load is a stock each body carries**, moved once a month. It rises by what its industry emits and
+falls by what its land absorbs.
+
+- **What adds it.** Every production method states a Load figure per batch, beside its inputs and
+  outputs. Burning fuel is most of it: coal steel and coal power are high, wind, solar and fusion
+  near zero. Extraction adds a little. What a nation emits is the sum over its own buildings, so its
+  share is always known.
+- **What removes it.** Living land absorbs a share of the Load each month. Industry small enough for
+  its land to keep up does no lasting harm.
+- **What it moves.** Load warms the body: `surface_temp_k` rises with it, and the growing bands shift
+  poleward. Farm output and centre habitability are scaled by how far a tile's band has moved from
+  the one it was generated in, better or worse.
+- **An airless body has no climate to harm.** Load emitted there does nothing, so moving heavy
+  industry to one is a real way out.
+- **Who answers for it.** Poor harvests become shortages, and shortages raise Discontent in the
+  provinces that went without (`politics/NATIONS.md` § Taxes and Discontent). Climate reaches
+  politics through that door and needs no rule of its own.
+
+**Load is always recoverable (Ben, 2026-12-18).** No part of it is ever permanent, at any level: cut
+the emissions and the bands come back. **What delay costs is time.** The land absorbs slowly, so a
+body pushed hard for decades takes decades to mend, and its people live with the poor harvests until
+it does.
+
+### What a player meets, in order
 
 **1. Food fails first, and food is a chain.** A falling `arable_share` cuts agricultural output.
 `docs/economy/POPULATION.md` centres demand food rations every tick and already carry **decline and
@@ -94,7 +120,7 @@ somewhere else* (`docs/economy/RESOURCES.md` § Mercantile). When bands migrate,
 moves, shrinks, or ceases to exist. A trade route built on an endemic good is one climate can end.
 
 **3. The coast is a real place.** Population footprints are already coastal-clipped and ports sit on
-water access. The slowest channel, and the least reversible.
+water access. The slowest channel, and the slowest to mend.
 
 **4. The point is redistribution, not penalty.** Climate change does not make everything worse for
 everyone by the same amount — **it moves where value is.** Ground that was too cold becomes arable;
@@ -137,7 +163,7 @@ reachable.
 ## 6. Legibility is part of the mechanism
 
 Same rule Alarm carries. The body's climate state is **visible as a number and a trend**;
-a nation's **own contribution** is visible to it; the consequence is **attributable**. A player
+every nation's **contribution** is visible; the consequence is **attributable**. A player
 who experiences climate as "my output got worse for no stated reason" has been cheated, however
 correct the arithmetic.
 
@@ -156,11 +182,12 @@ place to operate, never a closed one.
 
 ## 8. What this document does not settle
 
-1. **The recovery curve** — how much load is reversible, and where a permanent floor sits.
-3. **What exactly constitutes load**, and the weighting across extraction, processing and throughput.
-4. **Whether remediation is buildable**, which would make it a market rather than only a cost.
-5. **Whether nations act on it** — a levy or a law answering climate would reach the 2026-08-18
-   nation grant (`.claude/rules/io-standing-rules.md`).
+1. **The sizes** — each method's Load, the pace of absorption, and the warming per unit of Load. They
+   are dials, measured over a whole campaign: Load builds from 1960 and should bite around Era 2.
+2. **Whether remediation is buildable**, which would make it a market rather than only a cost.
+3. **How far the Industry and climate law reaches** — the law itself is settled (Ben, 2026-12-18;
+   `politics/NATIONS.md` § Laws, stances and Mandate): Limits cuts a nation's Load and raises its
+   costs. How much of each waits on item 1.
 
 ---
 

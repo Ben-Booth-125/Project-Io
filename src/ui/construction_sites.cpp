@@ -375,7 +375,13 @@ site_gate_result gate_site(const world& w, const recipe_registry& reg, const sit
         return out;
     }
     const placement_rules::placement_result pr =
-        placement_rules::can_place_in_world(w, tid, o.type, o.target, reach, actor, gate, queueing);
+        placement_rules::can_place_in_world(w, tid, o.type, o.target, reach, actor, gate, queueing,
+                                            /*assume_road=*/false,
+                                            // an upgrade trades in the tier below, taking no room;
+                                            // queued, it is what the build door would quote
+                                            (queueing ? quoted_trade_in(w, reg, tid, o.type, o.target, o.recipe)
+                                                      : trade_in_building(w, reg, tid, o.type, o.target, o.recipe))
+                                                != null_entity);
     if (!pr)
     {
         out.why = pr.reason;
@@ -1548,7 +1554,7 @@ void draw_site_grid(const world& w, const recipe_registry& reg, ui_state& ui)
                 const tile_component& bt = w.tiles.at(c.build_tile);
                 why = fmt::credits(static_cast<double>(
                     construction_capex(w, reg, c.build_tile, o.type, o.target, o.recipe)));
-                const auto& mats = reg.resource_build_cost_for(o.type, o.target, o.recipe);
+                const auto mats = quoted_build_cost(w, reg, c.build_tile, o.type, o.target, o.recipe);
                 for (std::size_t r = 0; r < resource_count; ++r)
                 {
                     if (!(mats[r] > 0.0f))
@@ -1731,12 +1737,23 @@ std::vector<site_option> site_options(const world& w, const recipe_registry& reg
     // Extraction: one per extractable good, named as the door names it ("Farm" for
     // produce, which also covers the coastal Fishing Wharf; "Well" ground passes the
     // water option's placement through `can_place_in_world`).
+    // A MINE'S METHOD IS ITS BUILDING (Ben, 2026-12-17): each deeper method this era allows,
+    // and this nation has opened, is an option of its own ("Mechanised Iron Mine").
     if (reg.building_available(building_type::extraction_site))
-        for (const resource_type er : placement_rules::k_extractable)
-            out.push_back({building_type::extraction_site, er, no_recipe,
-                           er == resource_type::agricultural_produce ? std::string("Farm")
-                                                                     : std::string(extraction_building_name(er)),
-                           construction_fold_of(reg, building_type::extraction_site, no_recipe)});
+        for (const std::uint16_t m : reg.extraction_methods())
+        {
+            const bool root = m == reg.extraction_root_id();
+            if (!root && !recipe_offered(w, reg, actor, m))
+                continue;
+            for (const resource_type er : placement_rules::k_extractable)
+            {
+                const std::string base = er == resource_type::agricultural_produce
+                                             ? std::string("Farm") : std::string(extraction_building_name(er));
+                out.push_back({building_type::extraction_site, er, root ? no_recipe : m,
+                               extraction_method_building_name(reg, m, base),
+                               construction_fold_of(reg, building_type::extraction_site, no_recipe)});
+            }
+        }
     // Processing: one per RECIPE in the era-masked browse order the door walks, with
     // the door's unlock filter.
     if (reg.building_available(building_type::processing_facility))
@@ -1747,7 +1764,7 @@ std::vector<site_option> site_options(const world& w, const recipe_registry& reg
             if (!recipe_offered(w, reg, actor, id))
                 continue;
             out.push_back({building_type::processing_facility, resource_type::iron_ore, id,
-                           browsed.display_name,
+                           reg.building_name(id), // a method is a building (Ben, 2026-12-17)
                            construction_fold_of(reg, building_type::processing_facility, id)});
         }
     const std::pair<building_type, const char*> fixed[] = {

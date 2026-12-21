@@ -423,6 +423,8 @@ inline constexpr const char* k_offshore_mechanic = "offshore_drilling";
 ///                   site), and the tile's stack and the province's ceiling count every
 ///                   order already queued, so "up to the tile's room" holds the orders
 ///                   too. False (the default) is the placement check unchanged.
+/// @param trading_in   Ben, 2026-12-17 (PRODUCTION.md § Upgrades are buildings): the build
+///                   replaces a building on this tile, so it needs no room of its own.
 /// @param assume_road  BL-1837 (rival roads to unroaded deposits): asks the check AS IF
 ///                   the tile carried a road - the needs_road rule is passed and every
 ///                   other rule asked as usual - so a caller weighing whether ONE road
@@ -435,7 +437,8 @@ placement_result can_place_in_world(const world& w, entity_id tile_id,
                                     entity_id corp = null_entity,
                                     placement_gate gate = {},
                                     bool queueing = false,
-                                    bool assume_road = false);
+                                    bool assume_road = false,
+                                    bool trading_in = false);
 
 // ---------------------------------------------------------------------------
 // Building stacks (Ben's 2026-07-22 call: "buildings can be stacked, so you can
@@ -536,6 +539,10 @@ int capital_source_slot_held(const world& w, entity_id tile_id);
 /// @param tile_id Tile to count on.
 /// @return        Count of non-extraction buildings on the tile.
 int non_extraction_buildings_on_tile(const world& w, entity_id tile_id);
+
+/// A building the tile's cap and the province's ceiling do not count: a Centre Works
+/// (BL-1776), and an upgrade's site while the building it replaces still stands.
+bool takes_no_room(const world& w, const building_component& b);
 
 /// ONE SITE PER TILE (Ben, 2026-10-26; PRODUCTION.md § One site under construction
 /// per tile): true iff some building on @p tile_id is under construction

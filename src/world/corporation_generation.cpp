@@ -2350,8 +2350,8 @@ int chain_recipe_tier(world& w, const recipe_registry& reg, chain_reach& cr, ent
                     continue;
                 const auto mb = w.buildings.find(m);
                 const recipe* mr = mb == w.buildings.end() ? nullptr : reg.get_recipe(mb->second.recipe);
-                if (mr == nullptr || mr->group != rc.group)
-                    continue;
+                if (mr == nullptr || !reg.same_building(mb->second.recipe, own_id))
+                    continue; // another product, or another tier: a building of its own
                 if (mb->second.recipe != own_id)
                     return chain_tier_none;
                 break;

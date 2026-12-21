@@ -184,7 +184,13 @@ The centre scale ladder — Outpost / Settlement / Town / City / Metropolis (sca
 A surface installation placed on a tile. Buildings are either **extraction** (harvesting raw materials from tile deposits) or **processing** (consuming inputs and producing outputs via a recipe) or **infrastructure** (affecting logistical or economic capacity). Each building holds a `building_component` and a `stockpile_component`.
 
 **Discontent**
-A nation's population mood toward its taxes (Ben, 2026-10-16): one reading per nation between 0 and 1, raised by sustained high tax tiers and lowered by low ones. Above its threshold it cuts output on every building on the nation's ground, up to 15%. Distinct from **Sentiment**, which is a relation between two actors. See `docs/politics/NATIONS.md` § Taxes and Discontent.
+A population's mood toward its nation (Ben, 2026-10-16; held per **province** since 2026-12-18): a reading between 0 and 1, raised by high taxes, shortages of food, water and medicine, war casualties, conquest and harsh laws. Above its threshold it cuts output on every building in the province, up to 15%. The nation's figure is the headcount-weighted mean, and it slows **Mandate**. Distinct from **Sentiment**, which is a relation between two actors. See `docs/politics/NATIONS.md` § Taxes and Discontent.
+
+**Mandate**
+The population's willingness to be led (Ben, 2026-12-18): a stock each nation builds slowly, up to a cap, and spends to change a law's **Stance (law)**. Discontent slows it. It is not a good and has no price. See `docs/politics/NATIONS.md` § Laws, stances and Mandate.
+
+**Stance (law)**
+The one option a nation holds in a category of law (Ben, 2026-12-18), such as Volunteers or Conscription under Service. Not the diplomatic stance of `docs/politics/RELATIONS.md`, which one nation declares toward another. See `docs/politics/NATIONS.md` § Laws, stances and Mandate.
 
 **Domain**
 The three exclusive tile sets a province is partitioned over — **land**, **coastal water**, **open ocean** — and the axis a unit's traversal is declared against. A tile's substrate names exactly one, so the domains never mix and **a province never spans two of them**. Domain is derived from the substrate of any member tile, never stored. It answers *what kind of place is this*; ownership and traversal are separate questions asked of it. See `docs/generation/PROVINCES.md` § Who owns water and `docs/military/MILITARY.md` § Domains and traversal.
@@ -323,7 +329,10 @@ The configured input/output specification of a processing building — in play, 
 A processing building named by the one product it makes — Steel Mill, Copper Refinery, Computer Works, Small Arms Works (Ben, 2026-11-11). Every processing building is the generic `processing_facility`; its product building is its recipe's `group`. A building never switches to another product: that is dismantle and rebuild. Replaces the retired *sub-facility group* ("Metal Foundry", "Advanced Fabrication"), which let one building switch between products. See `docs/economy/PRODUCTION.md` § One building per product.
 
 **Method (upgrade, variant)**
-A way a product building makes its product. An **upgrade** is the deeper method needing a good its base does not: paid in place, one way, keeping the tile and the stack. A **variant** draws different raws at the same depth: switchable both ways at the switch cost. An extraction site's methods go both ways and cost nothing (Ben, 2026-12-16). A stack — the buildings of one product on one tile — runs one method, and a step moves the whole stack. Changed on the building's own card, or beside it in the Construction ledger. See `docs/economy/PRODUCTION.md` § Upgrades and variants.
+A way a product building makes its product, and since Ben, 2026-12-17, a building of its own: chosen when it is built and never changed after. A **variant** draws different raws at the same depth and is built beside its root at the root's price. An **upgrade** is the deeper method needing a good its base does not; it is one **tier** above the method it names. An extraction site's Tooled and Mechanised are upgrades of Hand. A stack — the buildings of one method on one tile — runs that one method. See `docs/economy/PRODUCTION.md` § Upgrades are buildings.
+
+**Tier**
+A building's rung on its product's upgrade ladder (Ben, 2026-12-17): the root and its variants are the first, each upgrade one above the method it names. A tier costs 1.5× the tier below. Built over the builder's own building of the tier below on the tile, it **trades that building in**: the trade-in's full cost comes off, and the old building works until the new one is built, then goes. Not a building **level**, which is capacity in one building. See `docs/economy/PRODUCTION.md` § Upgrades are buildings.
 
 **Resource**
 Any tradeable good in the economy. Resources occupy one of three tiers: raw materials (extracted from tile deposits), refined goods (produced by processing buildings), or products (manufactured from refined goods). See `docs/economy/RESOURCES.md`.

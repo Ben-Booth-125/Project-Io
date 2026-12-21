@@ -81,7 +81,7 @@ and/or a version goal (v0.1.1 etc.).
 - BL-1593 (SPACE_SPECTATOR_CHECK)
 - BL-1615 (RIVAL_SPACE_GROUNDWORK)
 
-### Sprint 66 — Far space (v0.7.0)
+### Sprint 66 — Far space (v0.8.0)
 *Open · opened 2026-11-10 · Claude (Ben, 2026-11-10: deliver v0.4.0 and v0.5.0 in lanes)*
 
 **Goal.** The whole solar system with the next age's technology: designed space units and fleets, convoys as Haulers, battles, debris, bases that run like the home world, prospecting, and wars across every body. Cuts v0.5.0.
@@ -215,7 +215,7 @@ A world-mover sprint: market_viability, opening_parity, world_determinism, lp_po
 
 World-movers (BL-1862, BL-1863, BL-1869, BL-1871, BL-1872) read market_viability before and after; no re-pin without Ben.
 
-### Sprint 79 — Multiplayer netcode (v0.6.0)
+### Sprint 79 — Multiplayer netcode (v0.7.0)
 *Open · opened 2026-12-11 · Claude (Ben, 2026-12-11: multiplayer as v0.6.0, worked in the multiplayer worktree and merged once done)*
 
 **Goal.** Two instances play one world: N seats, host-ordered lockstep in the engine, join and resync by snapshot, desyncs caught by state hash.
@@ -225,7 +225,7 @@ World-movers (BL-1862, BL-1863, BL-1869, BL-1871, BL-1872) read market_viability
 - BL-1902 (MP_NETCODE_CORE)
 - BL-1878 (MP_JOIN_AND_RESYNC)
 
-BL-1879 (private lobby), BL-1880 (dropped-seat AI) and BL-1881 (public lobbies) follow in v0.6.0, unslotted.
+BL-1879 (private lobby), BL-1880 (dropped-seat AI) and BL-1881 (public lobbies) follow in v0.7.0, unslotted.
 
 ## Where things stand
 
@@ -318,15 +318,15 @@ BL-1879 (private lobby), BL-1880 (dropped-seat AI) and BL-1881 (public lobbies) 
 | 69 | UI restyle: the chrome | CLOSED 2026-12-03. All six items delivered: the style standard, one chrome frame on every shell panel, the card form on every hover card and tooltip, the full tech card and the terraced basin. Live click passed in the Release build; merged onto main and pushed. |
 | 75 | The economy holds (v0.5.0) | CLOSED 2026-12-06 on claude/sprint-75-economy-126487, unmerged and unpushed. Eight items delivered and two re-measured and closed; BL-1648 and BL-1673 left open, unscheduled. market_viability G1/G1t50 re-pinned 83.7/81.9 (Ben, NR-1351). |
 | 65 | Near space (v0.4.0) | gated on NR-1203 (trade wall): every item built except BL-1630 (launch goods supply); spectate shows 0 rival launches (BL-1593, NEXT_SESSION.md) |
-| 66 | Far space (v0.7.0) | open: every item built except BL-1611 (far-space spectator check), gated on NR-1203; four live clicks owed (NEXT_SESSION.md) |
+| 66 | Far space (v0.8.0) | open: every item built except BL-1611 (far-space spectator check), gated on NR-1203; four live clicks owed (NEXT_SESSION.md) |
 | 67 | Launch fix and space calls | open: boost (BL-1637), generated body mass (BL-1638), probe retirement (BL-1639) in lanes; B measured for NR-1203 |
 | 70 | Space you can play | open: designed from Ben's space playtest; four layout and rule calls (NR-1281..1284) gate the UI items; the fix round (BL-1785..1791) runs ahead of it |
 | 73 | Military close (v0.3.0) | open: three items left; cuts v0.3.0 |
 | 74 | Near space close (v0.4.0) | open: the near-space tail of sprints 65, 67 and 70; cuts v0.4.0 |
 | 76 | The distributed economy (v0.5.0) | open: BL-1841 and BL-1845 unblocked; BL-1842 and BL-1843 wait on the Opens in LOGISTICS.md |
 | 77 | Playtest QOL (v0.5.0) | open: rulings taken in the 2026-12-10 form; BL-1858, BL-1867 and BL-1868 owe design |
-| 78 | Multiplayer groundwork (v0.6.0) | CLOSED 2026-12-12 on claude/multiplayer-lobbies-nations-92c630, unmerged and unpushed. Both items delivered; live look passed in the Release build. |
-| 79 | Multiplayer netcode (v0.6.0) | open on claude/multiplayer-lobbies-nations-92c630; merges to main once multiplayer is done |
+| 78 | Multiplayer groundwork (v0.7.0) | CLOSED 2026-12-12 on claude/multiplayer-lobbies-nations-92c630, unmerged and unpushed. Both items delivered; live look passed in the Release build. |
+| 79 | Multiplayer netcode (v0.7.0) | open on claude/multiplayer-lobbies-nations-92c630; merges to main once multiplayer is done |
 
 **Next up.** SPRINT 75 CLOSED 2026-12-06 (branch claude/sprint-75-economy-126487, unmerged). SPRINT 76 (the distributed economy) OPEN 2026-12-06 on the same branch: BL-1841 and BL-1845 first; BL-1842 and BL-1843 wait on the LOGISTICS.md Opens.
 

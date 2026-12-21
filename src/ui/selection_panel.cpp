@@ -640,11 +640,14 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     if (sb != w.buildings.end())
     {
         const building_component& bb = sb->second;
-        const recipe*             rc = bb.type == building_type::processing_facility ? reg.get_recipe(bb.recipe) : nullptr;
-        if (rc != nullptr)
-            members = product_stack_members(w, reg, bb.tile, rc->group);
-        else if (bb.type != building_type::processing_facility)
-            members = placement_rules::stack_members(w, bb.tile, bb.type, bb.target_resource);
+        // A METHOD IS A BUILDING (Ben, 2026-12-17): a stack is one method's - the Steel Mills
+        // here, not the Bessemer Converter beside them; the hand-dug mines, not the Mechanised.
+        if (bb.type == building_type::processing_facility)
+            members = product_stack_members(w, reg, bb.tile, bb.recipe);
+        else
+            for (const entity_id m : placement_rules::stack_members(w, bb.tile, bb.type, bb.target_resource))
+                if (const auto mit = w.buildings.find(m); mit != w.buildings.end() && mit->second.recipe == bb.recipe)
+                    members.push_back(m);
     }
     if (std::find(members.begin(), members.end(), id) == members.end())
         members = {id};
@@ -1087,222 +1090,26 @@ void draw_selection_action(const world& w, const recipe_registry& reg,
     }
 }
 
-// --- BL-431: production method selector -------------------------------------
+// --- The method line (BL-431; A METHOD IS A BUILDING, Ben 2026-12-17) ----------
 //
-// Chain trace and Depth readout are gone (2026-08-15 playtest rework): Chain's
-// input-basket content folded into the Profitability page as a chart
-// (draw_input_basket_chart above); Depth was cut outright. Method remains the
-// one accordion page from the original BL-431 toggle trio.
+// Once a selector, a grid of every method with a Switch control; since no building changes
+// its method, the levers only name the one it runs (draw_production_method_section below).
 
-// "Which way should this building make its output?" — every era-allowed
-// recipe for this building side by side with its input basket, so the BL-430
-// switch trade-off is legible BEFORE committing, the way the Build door shows
-// a credit total before placing. Calls try_switch_recipe (economy_system.hpp)
-// exactly as construction_panel.cpp's management dropdown already does —
-// never assigns b.recipe / b.active_recipe_index directly, so a refused switch
-// (cooldown / funds) leaves the building's state untouched.
-//
-// Formerly a hide/reveal toggle (BL-431); now one PAGE of the building card's
-// accordion (this rework), so the whole comparison list renders unconditionally
-// while the page is showing — there is nothing left inside it to fold.
-//
-// One narrow column (2026-08-15 second playtest pass — supersedes this same
-// session's earlier 2-column square-tile grid): each method is a compact row
-// ~1.5 button-heights tall (name + expected profit on one line, a smaller
-// glyph Switch control at the row's right edge) rather than a big square
-// tile. "Same amount of scroll but much more legible" — Ben's call was a
-// slimmer strip, not a denser fit.
-//
-// Cross-group retraction (BL-434 follow-up, same session): the candidate
-// list is now filtered to the ACTIVE recipe's own `group` — a cross-group
-// recipe is refused outright by try_switch_recipe (economy_system.cpp) as of
-// this same pass, so it must never be offered as a choice here either.
-//
-// tile_icon_button / glyph_swap are defined further down this same anonymous
-// namespace (beside the rest of the action-grid glyph vocabulary); forward
-// declared here rather than reordering the whole file.
+// tile_icon_button is defined further down this same anonymous namespace (beside the rest of
+// the action-grid glyph vocabulary); declared here, with its default, for its callers above it.
 bool tile_icon_button(const char* id, ImVec2 sz, bool enabled, const char* tip,
                       void (*glyph)(ImDrawList*, ImVec2, float, ImU32), ImU32 glyph_col_override = 0);
-void glyph_swap(ImDrawList* dl, ImVec2 c, float r, ImU32 col);
 
 } // namespace
 
-// Drawn at namespace scope rather than file-local since Ben's 2026-08-29 ruling that
-// the Selection card's centre presents and never operates: this page's whole content
-// is a control, so its CALLER is now the Construction ledger's Buildings view
-// (construction_panel.cpp) and it needs external linkage. The body is untouched — the
-// point of relocating rather than reimplementing is that there stays exactly one
-// recipe switcher writing try_switch_recipe. The file-local helpers it calls
-// (tile_icon_button, glyph_swap) stay in the anonymous namespace above; unqualified
-// lookup still finds them from here.
-// The method grid's last refused Switch press (presentation only: which
-// building, and the seam's reason). One slot — only one building's grid is
-// ever on screen.
-static entity_id            s_switch_refused_building = null_entity;
-static recipe_switch_result s_switch_refused_result   = recipe_switch_result::applied;
-
-std::vector<int> method_grid_candidates(const world& w, const recipe_registry& reg,
-                                        const building_component& b)
-{
-    // Same-group filter (BL-434 cross-group retraction): a cross-group recipe is
-    // no longer a legal switch target at all, so it is never OFFERED. A null
-    // active recipe (no resolvable group, e.g. mid-construction) falls back to
-    // every era-allowed recipe — the no-group fallback try_switch_recipe uses.
-    const recipe* cur = reg.get_recipe(b.recipe);
-    const int total_n = reg.play_recipe_count(b.type);
-    std::vector<int> candidates;
-    candidates.reserve(static_cast<std::size_t>(std::max(total_n, 0)));
-    for (int i = 0; i < total_n; ++i)
-    {
-        const recipe& ri = reg.play_recipe_at(b.type, i);
-        // The body's air (Ben, 2026-10-09; BL-593, "the door not showing what the
-        // gate would refuse"): a route try_switch_recipe refuses as `wrong_air`
-        // is never offered. The ACTIVE recipe is always listed, whatever it is.
-        const bool is_active = (cur != nullptr && ri.name == cur->name);
-        // ONE BUILDING PER PRODUCT (Ben, 2026-11-11): only the building's own methods,
-        // and of those only a legal step from the running one - a variant, or its
-        // upgrade - never the way back down (try_switch_recipe's `one_way`).
-        const bool a_step = cur == nullptr
-            || reg.method_step_between(b.recipe, reg.recipe_id(ri.name)) != method_step::none;
-        if ((cur == nullptr || ri.group == cur->group)
-            && (is_active || a_step)
-            && (is_active
-                || (recipe_runs_at_tile(w, ri, b.tile)
-                    && recipe_offered(w, reg, viewing_seat(w), reg.recipe_id(ri.name))))) // same actor as the press
-            candidates.push_back(i);
-    }
-    return candidates;
-}
-
-// The buildings one method step moves together: a processing building's product stack, or
-// (BL-1867; PRODUCTION.md § Extraction methods) the sites working one deposit of the tile.
+// The buildings one method card reads together: a works' stack of its own method, or (BL-1867;
+// PRODUCTION.md § Extraction methods) the sites working one deposit of the tile.
 static std::vector<entity_id> method_stack_members(const world& w, const recipe_registry& reg,
                                                    const building_component& b)
 {
     if (b.type == building_type::extraction_site)
         return placement_rules::stack_members(w, b.tile, b.type, b.target_resource);
-    const recipe* rc = reg.get_recipe(b.recipe);
-    return rc != nullptr ? product_stack_members(w, reg, b.tile, rc->group) : std::vector<entity_id>{};
-}
-
-// One method per stack (Ben, 2026-11-11): the stack's retool lock - the longest
-// recipe-switch cooldown of any member, @p b included - since try_switch_recipe refuses
-// a step while ANY member is still retooling. Zero when none is.
-static int stack_switch_cooldown(const world& w, const recipe_registry& reg,
-                                 const building_component& b)
-{
-    int left = b.recipe_switch_cooldown;
-    for (const entity_id m : method_stack_members(w, reg, b))
-        if (const auto it = w.buildings.find(m); it != w.buildings.end())
-            left = std::max(left, it->second.recipe_switch_cooldown);
-    return left;
-}
-
-// One building per product (Ben, 2026-11-11; PRODUCTION.md § Upgrades and variants):
-// what taking method @p to on building @p id's stack is and costs, in the seam's own
-// figures (try_switch_recipe: per building of the stack, the variant's switch cost or
-// the upgrade's). One function, so the card and the ledger grid say one price.
-struct method_step_offer
-{
-    method_step kind   = method_step::none;
-    int         stack  = 1;      ///< Buildings the step moves: the whole product stack.
-    float       total  = 0.0f;   ///< What it debits, all of them.
-    std::string label;           ///< "Upgrade to <method> - 100 cr (2 buildings)".
-};
-
-static method_step_offer method_step_offer_for(const world& w, const recipe_registry& reg,
-                                               entity_id id, std::uint16_t to, int stack = 0)
-{
-    method_step_offer o;
-    const auto bit = w.buildings.find(id);
-    const recipe* nr = reg.get_recipe(to);
-    if (bit == w.buildings.end() || nr == nullptr)
-        return o;
-    const building_component& b = bit->second;
-    o.kind = reg.method_step_between(b.type == building_type::extraction_site
-                                         ? reg.extraction_method_id(b.recipe) : b.recipe, to);
-    // @p stack: its size where the caller has counted it; 0 counts it here.
-    o.stack = std::max<int>(1, stack > 0 ? stack : static_cast<int>(method_stack_members(w, reg, b).size()));
-    o.total = reg.method_step_cost(o.kind, to) * static_cast<float>(o.stack);
-    if (!(o.total > 0.0f) && o.kind != method_step::upgrade)
-    {
-        o.label = nr->display_name; // free and both ways (Ben, 2026-12-16): the name is the whole offer
-        return o;
-    }
-    char buf[160];
-    const char* verb = (o.kind == method_step::upgrade) ? "Upgrade to" : "Switch to";
-    const char* note = (o.kind == method_step::upgrade) ? ", one way" : "";
-    if (o.stack > 1)
-        std::snprintf(buf, sizeof buf, "%s %s - %.0f cr for the %d buildings here%s", verb,
-                      nr->display_name.c_str(), static_cast<double>(o.total), o.stack, note);
-    else
-        std::snprintf(buf, sizeof buf, "%s %s - %.0f cr%s", verb, nr->display_name.c_str(),
-                      static_cast<double>(o.total), note);
-    o.label = buf;
-    return o;
-}
-
-recipe_switch_result method_grid_press(world& w, const recipe_registry& reg, entity_id id,
-                                       std::uint16_t recipe)
-{
-    const auto bit = w.buildings.find(id);
-    if (bit == w.buildings.end())
-        return recipe_switch_result::invalid;
-    // BL-1406: the player acts as its nation once folded (try_switch_recipe
-    // takes a nation switching one of its own buildings).
-    const recipe_switch_result r = try_switch_recipe(w, reg, viewing_seat(w), bit->second, recipe);
-    if (r != recipe_switch_result::applied)
-    {
-        s_switch_refused_building = id;
-        s_switch_refused_result   = r;
-    }
-    else if (s_switch_refused_building == id)
-        s_switch_refused_building = null_entity;
-    return r;
-}
-
-// The frame's presses, oldest first: the Buildings view's whole-type choice queues one a stack.
-static std::vector<std::pair<entity_id, std::uint16_t>> s_pending_switches;
-
-void queue_method_switch(entity_id id, std::uint16_t recipe)
-{
-    s_switch_refused_building = null_entity; // a verdict for the press before this one
-    s_pending_switches.emplace_back(id, recipe);
-}
-
-bool take_method_switch(entity_id& id, std::uint16_t& recipe)
-{
-    if (s_pending_switches.empty())
-        return false;
-    id     = s_pending_switches.front().first;
-    recipe = s_pending_switches.front().second;
-    s_pending_switches.erase(s_pending_switches.begin());
-    return true;
-}
-
-// Which building's grid DREW its status line on the last frame it drew (null when
-// it drew none) — the surface reporting what it drew, for the air_gate check.
-static entity_id s_status_drawn_for = null_entity;
-
-entity_id method_grid_status_drawn_for() { return s_status_drawn_for; }
-
-const char* method_grid_status(entity_id id)
-{
-    // The last Switch press on THIS building that the seam refused, said rather
-    // than discarded. Cleared by the next press that applies.
-    if (s_switch_refused_building != id || id == null_entity)
-        return "";
-    switch (s_switch_refused_result)
-    {
-        case recipe_switch_result::insufficient_funds: return "Switch refused: not enough funds for it and its inputs.";
-        case recipe_switch_result::tech_locked:        return "Switch refused: not researched yet.";
-        case recipe_switch_result::on_cooldown:        return "Switch refused: still locked from the last switch.";
-        case recipe_switch_result::wrong_air:          return "Switch refused: that method cannot run on this body's air.";
-        case recipe_switch_result::one_way:            return "Switch refused: an upgrade goes one way.";
-        case recipe_switch_result::cross_group:        return "Switch refused: that is another building's method.";
-        default: break;
-    }
-    return "Switch refused.";
+    return product_stack_members(w, reg, b.tile, b.recipe);
 }
 
 // What @p b would run with method @p to: the same building, its recipe replaced (a site on the
@@ -1469,447 +1276,28 @@ void draw_method_card(const world& w, const recipe_registry& reg, const std::vec
     ImGui::EndTooltip();
 }
 
-bool building_has_methods(const world& w, const recipe_registry& reg, const building_component& b)
-{
-    if (b.ticks_remaining > 0)
-        return false; // no method to change until it stands, as the card and the levers have it
-    if (b.type == building_type::extraction_site)
-        return reg.extraction_methods().size() > 1;
-    return b.type == building_type::processing_facility && method_grid_candidates(w, reg, b).size() > 1;
-}
-
-// One stack a method dropdown may step: every building of it, and its longest retool lock.
-struct method_stack
-{
-    entity_id              rep = null_entity; ///< The building the choice names it by.
-    std::vector<entity_id> members;
-    int                    cooldown = 0;
-};
-
-// The stacks @p ids stand in, in the order given. One pass over the buildings, however many
-// stacks: the whole-type list is open for many frames.
-static std::vector<method_stack> method_stacks(const world& w, const recipe_registry& reg,
-                                               const std::vector<entity_id>& ids)
-{
-    using stack_key = std::tuple<entity_id, int, int, std::string>;
-    const auto key_of = [&](const building_component& b) {
-        const bool    site = b.type == building_type::extraction_site;
-        const recipe* rc   = site ? nullptr : reg.get_recipe(b.recipe);
-        return stack_key{b.tile, static_cast<int>(b.type), site ? static_cast<int>(b.target_resource) : -1,
-                         rc != nullptr ? rc->group : std::string()};
-    };
-    std::vector<method_stack>        stacks;
-    std::map<stack_key, std::size_t> at;
-    std::set<entity_id>              tiles;
-    for (const entity_id id : ids)
-        if (const auto it = w.buildings.find(id); it != w.buildings.end()
-            && at.emplace(key_of(it->second), stacks.size()).second)
-        {
-            stacks.push_back({id, {}, 0});
-            tiles.insert(it->second.tile);
-        }
-    for (const auto& [id, b] : w.buildings)
-    {
-        if (tiles.count(b.tile) == 0)
-            continue;
-        const auto it = at.find(key_of(b));
-        if (it == at.end())
-            continue;
-        stacks[it->second].members.push_back(id);
-        stacks[it->second].cooldown = std::max(stacks[it->second].cooldown, b.recipe_switch_cooldown);
-    }
-    return stacks;
-}
-
-// One row of a method dropdown's list: a method some stack of the choice runs or may step to.
-struct method_option
-{
-    std::uint16_t          to = no_recipe;
-    std::string            label;
-    std::string            note;           ///< The hover's closing line: why it is closed; "" when it is not.
-    bool                   running = true; ///< Every stack runs it.
-    std::vector<entity_id> moves;   ///< One building of each stack the choice would step.
-    std::vector<entity_id> subject; ///< What the hover counts: the buildings it would move, or all where it moves none.
-};
-
-// The list for @p stacks. One stack keeps its step's own label (method_step_offer_for);
-// several say the sum.
-static std::vector<method_option> method_options(const world& w, const recipe_registry& reg,
-                                                 const std::vector<method_stack>& stacks)
-{
-    std::vector<std::uint16_t> methods;
-    const auto add = [&](std::uint16_t m) {
-        if (m != no_recipe && std::find(methods.begin(), methods.end(), m) == methods.end())
-            methods.push_back(m);
-    };
-    for (const method_stack& st : stacks)
-    {
-        const building_component& b = w.buildings.at(st.rep);
-        if (b.type == building_type::extraction_site)
-            for (const std::uint16_t m : reg.extraction_methods())
-                add(m);
-        else if (b.type == building_type::processing_facility)
-            for (const int i : method_grid_candidates(w, reg, b))
-                add(reg.recipe_id(reg.play_recipe_at(b.type, i).name));
-    }
-
-    std::vector<method_option> out;
-    for (const std::uint16_t to : methods)
-    {
-        const recipe& m = *reg.get_recipe(to);
-        method_option o;
-        o.to = to;
-        float total = 0.0f;
-        int   buildings = 0;
-        bool  one_way = false, offered = true, retooling = false;
-        for (const method_stack& st : stacks)
-        {
-            const building_component& b = w.buildings.at(st.rep);
-            if (building_method_id(reg, b) == to)
-                continue;
-            o.running = false;
-            const method_step_offer offer = method_step_offer_for(w, reg, st.rep, to, static_cast<int>(st.members.size()));
-            if (offer.kind == method_step::none || (!m.extraction && !recipe_runs_at_tile(w, m, b.tile)))
-                continue;
-            if (!recipe_offered(w, reg, viewing_seat(w), to))
-            {
-                offered = false;
-                continue;
-            }
-            if (st.cooldown > 0)
-            {
-                retooling = true;
-                continue;
-            }
-            o.moves.push_back(st.rep);
-            o.subject.insert(o.subject.end(), st.members.begin(), st.members.end());
-            o.label = offer.label;
-            total     += offer.total;
-            buildings += offer.stack;
-            one_way    = one_way || offer.kind == method_step::upgrade;
-        }
-        if (o.moves.empty())
-            for (const method_stack& st : stacks)
-                o.subject.insert(o.subject.end(), st.members.begin(), st.members.end());
-        if (o.moves.empty() || (o.moves.size() > 1 && !(total > 0.0f)))
-            o.label = m.display_name;
-        else if (o.moves.size() > 1)
-        {
-            char buf[160];
-            std::snprintf(buf, sizeof buf, "%s - %.0f cr for %d buildings%s", m.display_name.c_str(),
-                          static_cast<double>(total), buildings, one_way ? ", one way" : "");
-            o.label = buf;
-        }
-        if (!o.running && !offered)
-        {
-            std::string needs(recipe_unlock_node_name(m.name));
-            if (needs.empty())
-                needs = "further research";
-            o.label += " - needs " + needs;
-            o.note   = "Needs: " + needs;
-        }
-        else if (!o.running && o.moves.empty() && retooling)
-            o.note = "Retooling this month.";
-        out.push_back(std::move(o));
-    }
-    return out;
-}
-
-void draw_method_combo(const world& w, const recipe_registry& reg, const std::vector<entity_id>& ids,
-                       const char* imgui_id, const char* face, float width,
-                       std::vector<std::string>* steps_out)
-{
-    if (ids.empty())
-        return;
-    const auto bit = w.buildings.find(ids.front());
-    if (bit == w.buildings.end())
-        return;
-    const bool one    = ids.size() == 1;
-    // A site is never retooling; a works is while any building of its stack is.
-    const bool locked = one && bit->second.type == building_type::processing_facility
-                        && stack_switch_cooldown(w, reg, bit->second) > 0;
-    bool       closed = locked;
-    if (steps_out != nullptr) // the card publishes its steps, list open or shut
-    {
-        steps_out->clear();
-        for (const method_option& o : method_options(w, reg, method_stacks(w, reg, ids)))
-            if (!o.running)
-                steps_out->push_back(o.label);
-        closed = closed || steps_out->empty();
-    }
-    ImGui::SetNextItemWidth(width);
-    ImGui::BeginDisabled(closed);
-    const bool open = ImGui::BeginCombo(imgui_id, face, ImGuiComboFlags_HeightLargest);
-    if (open)
-    {
-        for (const method_option& o : method_options(w, reg, method_stacks(w, reg, ids)))
-        {
-            ImGui::PushID(static_cast<int>(o.to));
-            if (ImGui::Selectable(o.label.c_str(), o.running,
-                                  o.running || !o.moves.empty() ? ImGuiSelectableFlags_None
-                                                                : ImGuiSelectableFlags_Disabled))
-                for (const entity_id id : o.moves)
-                    queue_method_switch(id, o.to); // BL-1879: applied by app::render
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                draw_method_card(w, reg, o.subject, o.to, o.note);
-            ImGui::PopID();
-        }
-        ImGui::EndCombo();
-    }
-    ImGui::EndDisabled();
-    if (!open && one && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        draw_method_card(w, reg, method_stack_members(w, reg, bit->second), building_method_id(reg, bit->second),
-                         locked ? "Retooling this month." : "");
-}
-
+// A METHOD IS A BUILDING (Ben, 2026-12-17; PRODUCTION.md § A method is a building): no
+// building changes its method, so the levers NAME it - with its card on hover - and offer
+// nothing. A better method is a building of its own, built from the Construction ledger.
 void draw_production_method_section(world& w, const recipe_registry& reg,
                                      const economy_report& report, entity_id id)
 {
-    s_status_drawn_for = null_entity;
+    (void)report;
     const auto bit = w.buildings.find(id);
     if (bit == w.buildings.end())
         return;
-    building_component& b = bit->second;
-    if (b.type != building_type::processing_facility)
+    const building_component& b = bit->second;
+    if (b.type != building_type::processing_facility && b.type != building_type::extraction_site)
         return;
-
-    const recipe* cur = reg.get_recipe(b.recipe);
+    const recipe* cur = reg.get_recipe(building_method_id(reg, b));
+    if (cur == nullptr)
+        return;
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::selection), "Method");
     ImGui::SameLine();
-    ImGui::TextDisabled("%s", cur ? cur->display_name.c_str() : "-");
-
-    // Retooling progress bar (Ben's playtest note: a switch that's on cooldown
-    // read as simply "not possible", with the ticks-remaining count buried in a
-    // hover-only tooltip on the disabled Switch glyph). Visible whenever a
-    // cooldown is running, independent of the candidate list below it, since
-    // it's informative even with only one same-group method on screen.
-    const int cooldown_total = std::max(1, static_cast<int>(reg.recipe_switch().cooldown_ticks));
-    const int stack_cooldown = stack_switch_cooldown(w, reg, b); // any member retooling locks the stack
-    if (stack_cooldown > 0)
-    {
-        const float frac = 1.0f - static_cast<float>(stack_cooldown) /
-                                   static_cast<float>(cooldown_total);
-        char overlay[48];
-        std::snprintf(overlay, sizeof overlay, "Retooling - %d tick%s left",
-                      stack_cooldown, stack_cooldown == 1 ? "" : "s");
-        ImGui::ProgressBar(frac, {ImGui::GetContentRegionAvail().x, 0.0f}, overlay);
-    }
-
-    // Same-group filter (BL-434 cross-group retraction, this session): a
-    // cross-group recipe is no longer a legal switch target at all, so it
-    // must never even be OFFERED as a choice. `cur == nullptr` (no resolvable
-    // group, e.g. mid-construction) falls back to every era-allowed recipe —
-    // the same no-group fallback try_switch_recipe itself uses.
-    const std::vector<int> candidates = method_grid_candidates(w, reg, b);
-
-    if (candidates.size() <= 1)
-    {
-        ImGui::TextDisabled("Only one method available.");
-        // A refused press (e.g. onto a route the body's air can't run, through the
-        // seam) is still said here: the one-method grid is exactly the air-gated case.
-        if (const char* why = method_grid_status(id); why[0] != '\0')
-        {
-            ImGui::TextDisabled("%s", why);
-            s_status_drawn_for = id;
-        }
-        return;
-    }
-
-    // One narrow column, each row ~1.5 button-heights tall (see the function
-    // doc comment above for the rationale).
-    ImDrawList* dl      = ImGui::GetWindowDrawList();
-    // Full available width, capped (NR-255). This was `avail * 0.62` — an
-    // arbitrary factor that left the row 160 px to fit 248 px of content, so the
-    // name got 16 px against the 103 px "Food Rations" needs and the profit was
-    // painted straight over it. The 2026-08-15 "slimmer strip, not a denser fit"
-    // call was about row HEIGHT (1.5 button-heights, against the square tiles it
-    // replaced) and explicitly argues AGAINST cramming, so the width had no
-    // reason to be held back.
-    const float row_w   = std::min(ImGui::GetContentRegionAvail().x, 280.0f);
-    const float row_h   = ImGui::GetFrameHeight() * 1.5f;
-    const float glyph_w = row_h; // the Switch control's own square, right edge of the row
-
-    // The Method figure is the door's quote, asked for this running plant. Its context
-    // is built once per stamp: the per-frame cost is the rows' own lookups.
-    static struct
-    {
-        int           tick = 0;
-        std::size_t   buildings = 0;
-        std::uint64_t generation = 0;
-        const economy_report* report = nullptr;
-        std::uint64_t plants = 0;
-        std::optional<site_quote_context> cx;
-    } s_lever_quote;
-    // The reach index describes every building as first asked, and a Switch or a dial
-    // writes one at once, inside the tick: a commutative sum, as the map is unordered.
-    std::uint64_t plants_now = 0;
-    for (const auto& [plant_id, p] : w.buildings)
-        plants_now += std::hash<std::uint64_t>{}((static_cast<std::uint64_t>(plant_id) << 32)
-                                                 ^ (static_cast<std::uint64_t>(p.recipe) << 16)
-                                                 ^ (p.decommissioned ? 0x8000u : 0u)
-                                                 ^ static_cast<std::uint64_t>(p.ticks_remaining > 0))
-                    + std::hash<float>{}(p.workforce_assigned) * 3u + std::hash<float>{}(static_cast<float>(p.workforce_target)) * 5u
-                    + static_cast<std::uint64_t>(p.supply_factor_permille) * 7u
-                    + static_cast<std::uint64_t>(p.condition_permille) * 11u;
-    if (!s_lever_quote.cx.has_value() || s_lever_quote.tick != w.current_econ_tick
-        || s_lever_quote.buildings != w.buildings.size()
-        || s_lever_quote.generation != w.logistics_cache_generation
-        || s_lever_quote.report != &report)
-    {
-        s_lever_quote.tick       = w.current_econ_tick;
-        s_lever_quote.buildings  = w.buildings.size();
-        s_lever_quote.generation = w.logistics_cache_generation;
-        s_lever_quote.report     = &report;
-        s_lever_quote.plants     = plants_now;
-        s_lever_quote.cx.emplace(make_site_quote_context(w, reg, &report));
-    }
-    else if (s_lever_quote.plants != plants_now)
-    {
-        s_lever_quote.plants = plants_now;
-        input_reach_invalidate(s_lever_quote.cx->reach);
-    }
-    const float lever_cover = site_lp_cover(w, b.tile);
-
-    for (int idx : candidates)
-    {
-        const recipe& ri     = reg.play_recipe_at(b.type, idx);
-        const bool    active = (cur != nullptr && ri.name == cur->name);
-        ImGui::PushID(idx);
-
-        const ImVec2 p0 = ImGui::GetCursorScreenPos();
-        const ImVec2 p1 = {p0.x + row_w, p0.y + row_h};
-        dl->AddRectFilled(p0, p1, ui::style::well_alt, 3.0f); // BL-1781: chrome tokens (STYLE.md § 5)
-        dl->AddRect(p0, p1, active ? palette::selection : ui::style::rule, 3.0f, 0,
-                   active ? 2.0f : 1.0f);
-
-        ImGui::BeginChild("##method_row", {row_w, row_h}, false, ImGuiWindowFlags_NoScrollbar);
-
-        // Pip + name + profit share one line, so the PROFIT IS MEASURED FIRST and
-        // the name is fitted to whatever is genuinely left (NR-255). Before this
-        // the name drew at full length and the right-aligned profit was painted
-        // over the top of it — "Food Rations" with "+7.0/tick" printed through it,
-        // both of the row's load-bearing values illegible at once.
-        const float  pipr         = row_h * 0.24f;
-        const float  name_x       = 6.0f + pipr * 2.0f + ui::px(6.0f);
-        const float  profit_col_w = row_w - glyph_w - ui::px(6.0f);
-
-        // Expected profit for a recipe switch: the Build door's quote (obtainable
-        // inputs, settling output price, the tile's Logistic Point cover), asked for
-        // THIS plant - its real staffing, supply and condition, and a market with its
-        // own last quarter taken out. A row it cannot feed reads upkeep alone.
-        constexpr float profit_scale = 1.1f;
-        const building_profit fp = quote_site(w, reg, *s_lever_quote.cx, b.tile, b.type, b.target_resource,
-                                              reg.recipe_id(ri.name), lever_cover, id, &b).profit;
-
-        char        profit_buf[32];
-        ImU32       profit_col = palette::neutral;
-        bool        profit_dim = false;
-        if (fp.has_data)
-        {
-            const float net = fp.net();
-            profit_col = (net < 0.0f) ? palette::negative
-                       : (net > 0.0f) ? palette::positive
-                                      : palette::neutral;
-            std::snprintf(profit_buf, sizeof profit_buf, "%+.1f/tick",
-                          static_cast<double>(net));
-        }
-        else
-        {
-            std::snprintf(profit_buf, sizeof profit_buf, "no market");
-            profit_dim = true;
-        }
-
-        // Measure at the scale it will actually be drawn at — a width taken at
-        // 1.0x would under-reserve and put the overlap straight back.
-        ImGui::SetWindowFontScale(profit_scale);
-        const float profit_w = ImGui::CalcTextSize(profit_buf).x;
-        ImGui::SetWindowFontScale(1.0f);
-
-        // Resource pip, vertically centred.
-        ImGui::SetCursorPos({6.0f, row_h * 0.5f - pipr});
-        const ImVec2 gp = ImGui::GetCursorScreenPos();
-        icons::resource(dl, {gp.x + pipr, gp.y + pipr}, pipr, primary_output_resource(ri));
-
-        // Name — kept at the prior rework's larger scale (1.15x), now elided to
-        // the space the profit column leaves rather than overrunning it. Routed
-        // through ui::fit_text so a name that does not fit is elided with the
-        // full string one hover away AND recorded in BL-215's overflow ledger,
-        // instead of silently clipping. Box 9 (table_cell): this row is a fixed
-        // single line, so eliding is the sanctioned recovery, not wrapping.
-        const float name_gap   = ui::px(8.0f);
-        const float     name_max_w = std::max(ui::px(16.0f), profit_col_w - profit_w - name_gap - name_x);
-
-        constexpr float name_scale = 1.15f;
-        ImGui::SetWindowFontScale(name_scale);
-        ImGui::SetCursorPos({name_x, (row_h - ImGui::GetFontSize()) * 0.5f});
-        ImGui::PushStyleColor(ImGuiCol_Text,
-                              active ? ImGui::ColorConvertU32ToFloat4(palette::selection)
-                                     : ImGui::GetStyle().Colors[ImGuiCol_Text]);
-        ui::fit_text(ui::text_box::table_cell, "selection.method.name",
-                     ri.display_name.c_str(), name_max_w);
-        ImGui::PopStyleColor();
-        ImGui::SetWindowFontScale(1.0f);
-
-        // Profit, right-aligned, ending just before the Switch glyph's column.
-        ImGui::SetWindowFontScale(profit_scale);
-        ImGui::SetCursorPos({profit_col_w - profit_w, (row_h - ImGui::GetFontSize()) * 0.5f});
-        if (profit_dim)
-            ImGui::TextDisabled("%s", profit_buf);
-        else
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(profit_col), "%s", profit_buf);
-        ImGui::SetWindowFontScale(1.0f);
-
-        // The input/wage/rate detail line is gone (2026-08-15 playtest
-        // rework): now implied by the Profitability page's Expenses hover
-        // instead — a row shows just name + profit + the Switch control.
-
-        if (!active)
-        {
-            const bool  on_cooldown = stack_cooldown > 0;
-
-            // BL-692: the BL-428 chain-depth lock this row used to show ("Your
-            // industry cannot make what this needs yet", drawn greyed) is gone
-            // along with the gate behind it. try_switch_recipe no longer refuses
-            // on depth, so a greyed row here would be the UI inventing a refusal
-            // the seam would not make. try_switch_recipe's other refusals:
-            // cross-group and wrong-air recipes are never candidates (the filter
-            // above), cooldown disables the control here, and a press the seam
-            // still refuses (funds, tech) is said in the status line below — the
-            // result is no longer discarded.
-            const std::uint16_t row_id = reg.recipe_id(ri.name);
-
-            // Selection tone, a shade darker than palette::hover's accent blue —
-            // Ben's playtest call: the Switch glyph should read as an interactive
-            // accent, not the same neutral grey every other glyph button uses.
-            constexpr ImU32 switch_glyph_col = IM_COL32(90, 150, 210, 255);
-            ImGui::SetCursorPos({row_w - glyph_w, 0.0f});
-            if (tile_icon_button("##switch", {glyph_w, row_h}, !on_cooldown,
-                                 nullptr, glyph_swap, switch_glyph_col)) // the row's method card says what it is
-            {
-                queue_method_switch(id, row_id); // BL-1879: applied by app::render
-            }
-        }
-
-        ImGui::EndChild();
-        // The hover is the method itself, and under it what the press costs (Ben, 2026-12-16).
-        if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) && ImGui::IsMouseHoveringRect(p0, p1))
-        {
-            const std::uint16_t row_id = reg.recipe_id(ri.name);
-            draw_method_card(w, reg, method_stack_members(w, reg, b), row_id,
-                             active               ? std::string()
-                             : stack_cooldown > 0 ? std::string("Retooling this month.")
-                                                  : method_step_offer_for(w, reg, id, row_id).label);
-        }
-        ImGui::PopID();
-    }
-
-    // The last Switch press on THIS building that the seam refused, said rather
-    // than discarded. Cleared by the next press that applies.
-    if (const char* why = method_grid_status(id); why[0] != '\0')
-    {
-        ImGui::TextDisabled("%s", why);
-        s_status_drawn_for = id;
-    }
+    ImGui::TextDisabled("%s", cur->display_name.c_str());
+    if (ImGui::IsItemHovered())
+        draw_method_card(w, reg, method_stack_members(w, reg, b), building_method_id(reg, b),
+                         "A better method is a building of its own.");
 }
 
 namespace {
@@ -2079,22 +1467,6 @@ void glyph_goto(ImDrawList* dl, ImVec2 c, float r, ImU32 col)
 void glyph_reserved(ImDrawList* dl, ImVec2 c, float r, ImU32 col)
 {
     dl->AddCircle(c, r * 0.30f, col, 12, 1.5f);
-}
-
-// Two opposed arrows — the Method page's big Switch glyph (2026-08-15
-// playtest rework), replacing the former small text "Switch" button. Sized to
-// be the tile's dominant visual element via tile_icon_button's own sizing.
-void glyph_swap(ImDrawList* dl, ImVec2 c, float r, ImU32 col)
-{
-    const float y1 = c.y - r * 0.32f;
-    dl->AddLine({c.x - r * 0.6f, y1}, {c.x + r * 0.55f, y1}, col, 2.4f);
-    dl->AddLine({c.x + r * 0.55f, y1}, {c.x + r * 0.2f, y1 - r * 0.3f}, col, 2.4f);
-    dl->AddLine({c.x + r * 0.55f, y1}, {c.x + r * 0.2f, y1 + r * 0.3f}, col, 2.4f);
-
-    const float y2 = c.y + r * 0.32f;
-    dl->AddLine({c.x + r * 0.6f, y2}, {c.x - r * 0.55f, y2}, col, 2.4f);
-    dl->AddLine({c.x - r * 0.55f, y2}, {c.x - r * 0.2f, y2 - r * 0.3f}, col, 2.4f);
-    dl->AddLine({c.x - r * 0.55f, y2}, {c.x - r * 0.2f, y2 + r * 0.3f}, col, 2.4f);
 }
 
 // A box with a line through it — the building card's Mothball toggle glyph
@@ -4525,23 +3897,6 @@ void draw_building_recipe_rows(const world& w, const recipe_registry& reg, const
     ImGui::PopStyleVar();
 }
 
-/// THE METHOD CONTROL (Ben, 2026-11-11; PRODUCTION.md § One building per product;
-/// SELECTION.md § A selected building): the one control the card carries - since Ben,
-/// 2026-12-08, a DROPDOWN above the status line. Its face is the method the stack runs; its
-/// list is `draw_method_combo`'s, the same control the Construction ledger draws beside each
-/// building (Ben, 2026-12-16), so the two surfaces cannot disagree. A refusal is said beneath.
-void draw_card_method_steps(world& w, const recipe_registry& reg, ui_state& ui, entity_id bid,
-                            const std::string& method)
-{
-    ui.tile_card.method_steps.clear();
-    if (w.buildings.count(bid) == 0)
-        return;
-    draw_method_combo(w, reg, {bid}, "##card_method", method.c_str(), -FLT_MIN, &ui.tile_card.method_steps);
-    if (!ui.tile_card.method_steps.empty())
-        if (const char* why = method_grid_status(bid); why[0] != '\0')
-            ImGui::TextDisabled("%s", why);
-}
-
 void draw_expanded_building_card(world& w, const recipe_registry& reg,
                                  const economy_report& report, ui_state& ui, entity_id tile_id,
                                  entity_id bid, const std::vector<production_stack>& stacks)
@@ -4614,8 +3969,7 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
                                                        construction_days_left(b));
         const std::string status = construction_status(rd, construction_days_left(b));
         const float       frac   = construction_progress_fraction(w, reg, b);
-        const float       capex  = construction_capex(w, reg, b.tile, b.type, b.target_resource,
-                                                      b.recipe);
+        const float       capex  = site_capex(w, reg, b); // its own trade-in's share
         const float       left   = std::max(0.0f, capex - b.construction_paid);
         std::string       method;
         if (open)
@@ -4789,13 +4143,9 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
     {
         std::string       market;
         const std::string method = building_method_line(w, reg, report, bid, b, &market);
-        // The method control: the player's own processing stack (Ben, 2026-11-11), a
-        // dropdown above the status line (Ben, 2026-12-08). Any other building names its
-        // method as text.
-        // An extraction site's methods (BL-1867) take the same control.
-        if (mine && (b.type == building_type::processing_facility || b.type == building_type::extraction_site))
-            draw_card_method_steps(w, reg, ui, bid, method);
-        else if (!my_pad) // a pad's section says what it does
+        // A METHOD IS A BUILDING (Ben, 2026-12-17): the card names the method as text;
+        // no building changes its method.
+        if (!my_pad) // a pad's section says what it does
         {
             fit_text(text_box::table_cell, "selection.building.method", method.c_str(),
                      std::max(ui::px(24.0f), ImGui::GetContentRegionAvail().x));
@@ -6305,7 +5655,7 @@ void draw_tile_build_here(world& w, const recipe_registry& reg, ui_state& ui, en
             {
                 tip = (list.queueing ? "Queue here: " : "Construct here: ")
                     + fmt::credits(static_cast<double>(r.capex));
-                const auto& mats = reg.resource_build_cost_for(o.type, o.target, o.recipe);
+                const auto mats = quoted_build_cost(w, reg, tile_id, o.type, o.target, o.recipe);
                 for (std::size_t m = 0; m < resource_count; ++m)
                 {
                     if (!(mats[m] > 0.0f))
@@ -7572,10 +6922,10 @@ namespace {
 /// prices these at the local market on top of the flat build cost: the flat credits
 /// leave the treasury at placement, and the materials are bought at the posted
 /// price as each tick draws them (Ben, 2026-10-26: costs depend on market prices).
-std::string build_material_line(const recipe_registry& reg, building_type type,
-                                resource_type target, std::uint16_t recipe)
+std::string build_material_line(const world& w, const recipe_registry& reg, entity_id tile,
+                                building_type type, resource_type target, std::uint16_t recipe)
 {
-    const auto& row = reg.resource_build_cost_for(type, target, recipe);
+    const auto row = quoted_build_cost(w, reg, tile, type, target, recipe); // a trade-in's share
     std::string out;
     for (std::size_t r = 0; r < resource_count; ++r)
     {
@@ -7859,16 +7209,6 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
     // on a tile where food rations clear well. The chosen recipe survives to construction
     // via construction.pending_recipe → construct_building's trailing recipe parameter,
     // so the bar always prices what the Build button would actually build.
-    // BL-428: absolute-id group lookup, replacing a browse-position recipe_at.
-    // A null id falls back to the same literal "General" recipe_registry.hpp
-    // documents as the absent-group default, so a caller never sees an empty key.
-    static const auto recipe_group_of = [](const recipe_registry& r,
-                                           std::uint16_t id) -> const std::string&
-    {
-        static const std::string general = "General";
-        const recipe* rc = r.get_recipe(id);
-        return rc ? rc->group : general;
-    };
 
     struct candidate
     {
@@ -7939,14 +7279,30 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
     // a river runs along the tile or a lake lies beside it.
     if (placement_rules::is_well_site(w, tile_id, resource_type::water))
         cands.push_back({building_type::extraction_site, resource_type::water, "Well"});
+    // A MINE'S METHOD IS ITS BUILDING (Ben, 2026-12-17; PRODUCTION.md § Extraction methods):
+    // each deeper method this era allows is a row of its own beside the hand-dug one, built
+    // over a hand-dug mine where one stands (the trade-in) or on bare ground.
+    {
+        const std::size_t mines = cands.size();
+        const std::uint16_t root = reg.extraction_root_id();
+        for (const std::uint16_t m : reg.extraction_methods())
+            if (m != root)
+                for (std::size_t i = 0; i < mines; ++i)
+                {
+                    candidate mc = cands[i];
+                    mc.name   = extraction_method_building_name(reg, m, mc.name);
+                    mc.recipe = m;
+                    cands.push_back(std::move(mc));
+                }
+    }
     // One processing row per recipe (BL-429: its authored display_name, "Bloomery"
     // rather than "Processing: Iron Blooms"), each priced on its own economics.
     for (int ri = 0; ri < reg.play_recipe_count(building_type::processing_facility); ++ri)
     {
         const recipe& browsed = reg.play_recipe_at(building_type::processing_facility, ri);
+        const std::uint16_t rid = reg.recipe_id(browsed.name); // browse -> ABSOLUTE, see candidate::recipe
         cands.push_back({building_type::processing_facility, resource_type::iron_ore,
-                         browsed.display_name,
-                         reg.recipe_id(browsed.name)}); // browse -> ABSOLUTE, see candidate::recipe
+                         reg.building_name(rid), rid});
     }
     cands.push_back({building_type::port,                 resource_type::iron_ore, "Port"});
     cands.push_back({building_type::planetary_marketplace, resource_type::iron_ore, "Planetary Marketplace"}); // BL-1269
@@ -8028,10 +7384,14 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         // BL-344: the player's own corp is named, so a tech-gated type reads as
         // "Locked - not researched" in the ledger rather than offering a Build
         // button that construct_building would then refuse.
+        // An upgrade over the tier below trades that building in, and takes no room of its own.
+        const entity_id trades = trade_in_building(w, reg, tile_id, c.type, c.target, c.recipe);
         c.pr = placement_rules::can_place_in_world(w, tile_id, c.type, c.target,
                                                   ui.max_logistics_reach,
                                                   actor, // BL-1406: own ground + tech
-                                                  reg.placement_gate_for(c.type, c.recipe));
+                                                  reg.placement_gate_for(c.type, c.recipe),
+                                                  /*queueing=*/false, /*assume_road=*/false,
+                                                  /*trading_in=*/trades != null_entity);
         // A promotion row other than the tile's next rung: held already, or a rung ahead.
         if (c.tier > 0)
         {
@@ -8046,14 +7406,13 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         // persistent stock, the capacity row and the fair-price ceiling, exactly
         // as run_construction reads them.
         c.crd       = read_construction(w, reg, c.type, c.target, c.recipe, tile_id);
-        // The row's own identity: a processing row is its recipe's GROUP (the name
-        // the BL-434 collapse gives it below), everything else its own name.
-        c.room      = candidate_stack_room(w, reg, tile_id, tile, c.type, c.target,
-                                           c.type == building_type::processing_facility
-                                               ? recipe_group_of(reg, c.recipe)
-                                               : c.name);
-        c.materials = build_material_line(reg, c.type, c.target, c.recipe);
+        // The row's own identity: its building's name (a method is a building, BL-1931).
+        c.room      = candidate_stack_room(w, reg, tile_id, tile, c.type, c.target, c.name);
+        c.materials = build_material_line(w, reg, tile_id, c.type, c.target, c.recipe);
         c.effect    = candidate_effect_line(reg, c.type, c.target, c.recipe);
+        if (trades != null_entity)
+            c.effect += "; trades in the " + building_group_name(w, reg, w.buildings.at(trades))
+                      + " here, which works on until this is built";
         if (c.tier > 0)
         {
             char eb[200];
@@ -8109,56 +7468,9 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
                                                          : 1;
     }
 
-    // BL-434: collapse the one-row-per-recipe processing rows above into one row
-    // PER GROUP — "Steel Mill" once (its product building), not six steel methods stacked
-    // in the Processing fold. The representative recipe is the best-expected-profit
-    // one among that group's era-allowed recipes (an invalid/no-data row loses to
-    // any priced one; among priced rows, highest net wins; ties keep the first
-    // seen, i.e. recipe-authored order, for determinism). Placing the group's
-    // candidate seeds the building with THIS recipe (construct_building's trailing
-    // recipe param, via pending_recipe below) — the group's own default/best
-    // method, not an arbitrary one.
-    {
-        std::map<std::string, std::size_t> best_idx; // recipe group -> winning index into cands
-        for (std::size_t i = 0; i < cands.size(); ++i)
-        {
-            if (cands[i].type != building_type::processing_facility)
-                continue;
-            const std::string& grp =
-                recipe_group_of(reg, cands[i].recipe);
-            // ONE METHOD PER STACK (Ben, 2026-11-11): where the tile already stands
-            // this product, a new building runs the stack's method (construct_building
-            // seats it there), so that method is the only one this row may quote.
-            if (const std::uint16_t sm = product_stack_method(w, reg, tile_id, grp);
-                sm != no_recipe && sm != cands[i].recipe)
-                continue;
-            const auto it = best_idx.find(grp);
-            if (it == best_idx.end())
-            {
-                best_idx.emplace(grp, i);
-                continue;
-            }
-            const candidate& cur   = cands[i];
-            const candidate& incum = cands[it->second];
-            const bool cur_better =
-                (cur.group == 0 && incum.group != 0) ||
-                (cur.group == 0 && incum.group == 0 && cur.profit.net() > incum.profit.net());
-            if (cur_better)
-                it->second = i;
-        }
-        std::vector<candidate> collapsed;
-        collapsed.reserve(cands.size());
-        for (candidate& c : cands)
-            if (c.type != building_type::processing_facility)
-                collapsed.push_back(std::move(c));
-        for (auto& [grp, idx] : best_idx)
-        {
-            candidate winner = cands[idx];
-            winner.name      = grp; // the group name IS the row's identity now
-            collapsed.push_back(std::move(winner));
-        }
-        cands = std::move(collapsed);
-    }
+    // A METHOD IS A BUILDING (Ben, 2026-12-17; PRODUCTION.md § A method is a building): every
+    // method is its own row - the Steel Mill, the Bessemer Converter, the iron-nickel mill -
+    // priced on its own economics, an upgrade at its trade-in where the tier below stands here.
 
     // Two-tier alphabetical (BL-326): group name, then row name — Ben's explicit call
     // against the old profit-ranked flat list ("not most profit first"). A refused

@@ -636,6 +636,7 @@ struct seed_reading
     int    trade_corps_at_build = 0; ///< BL-1306: corporations of trade focus (the port archetype)
     std::string g1b_why; ///< G1b's settle read per starved plant (settle_starve_class)
     int    firms_handoff = 0, firms_survived = 0, firms_end = 0, last_tick = 0;
+    int    traded_in = 0; ///< BL-1931, report only: upgrades standing at the end that traded a building in
     // BL-1453 fix round (battles have no maximum duration, Ben 2026-10-29): a
     // REPORT-ONLY read of the play's battles. `bt_stuck` counts live battles at the
     // end in which no readiness moved over the last 30 rounds - the edge Ben named
@@ -997,7 +998,11 @@ void lg_after_lap(const world& cw, int lap, void* vctx)
     p->proc_best.clear();
     for (const auto& [bid, s] : p->snap)
     {
-        const recipe* rc = reg.get_recipe(w.buildings.at(bid).recipe);
+        // BL-1931: a works traded in for its upgrade goes at the quarter's open, inside
+        // the tick; one snapped before it and gone now is not read.
+        const auto bit = w.buildings.find(bid);
+        if (bit == w.buildings.end()) continue;
+        const recipe* rc = reg.get_recipe(bit->second.recipe);
         if (rc == nullptr) continue;
         for (std::size_t g = 0; g < resource_count; ++g)
         {
@@ -2010,6 +2015,11 @@ void run_seed(std::uint32_t seed, int ticks, seed_reading& r)
     for (const entity_id c : cohort)
         if (w.buildings.count(c) != 0) ++r.firms_survived; // BL-1407: buildings
     r.firms_end = static_cast<int>(w.buildings.size());
+    // BL-1931 (report only, no verdict moves): an upgrade takes down the building it trades
+    // in, which G3 counts as gone. A built upgrade keeps its bill share, so the ones that
+    // traded something in are counted here - each took one building, from the cohort or later.
+    for (const auto& [bid, b] : w.buildings)
+        if (cohort.count(bid) == 0 && b.bill_permille < 1000) ++r.traded_in;
     (void)folded_cohort;
     {
         const std::map<entity_id, int> heads1 = centre_heads(w);
@@ -2104,7 +2114,16 @@ int main(int argc, char** argv)
     {
         rs.emplace_back();
         seed_reading& r = rs.back();
-        run_seed(seed, ticks, r);
+        try
+        {
+            run_seed(seed, ticks, r);
+        }
+        catch (const std::exception& e) // a throw mid-play is a failed seed, said, never a silent exit
+        {
+            r.built = false;
+            r.fail  = std::string("the run threw: ") + e.what();
+            std::fprintf(stderr, "market_viability: seed %u threw: %s\n", seed, e.what());
+        }
         std::printf("\n=== seed %u  (%.0f s: build %.0f, settle %.0f, play %.0f)%s%s ===\n", seed, r.secs,
                     r.secs_build, r.secs_settle, r.secs_play,
                     r.fail.empty() ? "" : "  HONESTY FAIL: ", r.fail.c_str());
@@ -2121,10 +2140,11 @@ int main(int argc, char** argv)
                     "   (context: settle mean %.0f, play 26-50 mean %.0f)\n",
                     r.inc_close, r.inc_t50, r.inc_close > 0 ? pct(r.inc_t50 / r.inc_close) : 0.0,
                     r.inc_settle_mean, r.inc_t26_50_mean);
-        std::printf(" G3 firms  handoff %d  alive of those at tick %d: %d (%5.1f%%)  total corps then %d\n",
+        std::printf(" G3 firms  handoff %d  alive of those at tick %d: %d (%5.1f%%)  total corps then %d"
+                    "  (upgrades that traded a building in: %d)\n",
                     r.firms_handoff, r.last_tick, r.firms_survived,
                     r.firms_handoff ? pct(static_cast<double>(r.firms_survived) / r.firms_handoff) : 0.0,
-                    r.firms_end);
+                    r.firms_end, r.traded_in);
         std::printf(" B battles (report only): peak live %d, live at the end %d, longest live %d rounds,"
                     " live with no readiness moved in 30 rounds %d\n",
                     r.bt_peak_live, r.bt_live_end, r.bt_longest_rounds, r.bt_stuck);

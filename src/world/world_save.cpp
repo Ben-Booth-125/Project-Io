@@ -3250,7 +3250,24 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1920 =====
-    // ===== BEGIN BL-1868 (v124): THE SHQ STOCKPILES, the last section =====
+    // ===== BEGIN BL-1931 (v124): UPGRADE SITES, the last section =====
+    if (world_stream_has_upgrade_sites(version))
+    {
+        std::vector<entity_id> sites;
+        for (const auto& [bid, b] : w.buildings)
+            if (upgrade_site_fields_set(b))
+                sites.push_back(bid);
+        std::sort(sites.begin(), sites.end()); // `buildings` is unordered
+        w_u32(out, static_cast<uint32_t>(sites.size()));
+        for (const entity_id bid : sites)
+        {
+            w_id(out, bid);
+            w_id(out, w.buildings.at(bid).replaces);
+            w_i32(out, w.buildings.at(bid).bill_permille);
+        }
+    }
+    // ===== END BL-1931 =====
+    // ===== BEGIN BL-1868 (v125): THE SHQ STOCKPILES, the last section =====
     if (world_stream_has_shq(version))
     {
         w_u32(out, static_cast<uint32_t>(w.shqs.size()));
@@ -3582,7 +3599,7 @@ void write_world_snapshot_pre_late_chain(const world& w, std::ostream& out)
 
 void write_world_snapshot_pre_shq(const world& w, std::ostream& out)
 {
-    // VERIFICATION ONLY (BL-1868): the v123 stream shape - no SHQ section.
+    // VERIFICATION ONLY (BL-1868): the v124 stream shape - no SHQ section.
     write_world_snapshot_at(w, out, k_world_save_version_pre_shq);
 }
 
@@ -3693,7 +3710,22 @@ std::size_t world_save_engines_bytes(const world& w)
     std::ostringstream wide(std::ios::binary), narrow(std::ios::binary);
     write_world_snapshot(w, wide);
     write_world_snapshot_pre_engines(w, narrow);
-    return wide.str().size() - narrow.str().size() - world_save_shq_section_bytes(w); // BL-1868 (v124)
+    return wide.str().size() - narrow.str().size() - world_save_upgrade_sites_section_bytes(w)
+         - world_save_shq_section_bytes(w); // BL-1868 (v125)
+}
+
+void write_world_snapshot_pre_upgrade_sites(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1931): the v123 stream shape - no upgrade sites.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_upgrade_sites);
+}
+
+std::size_t world_save_upgrade_sites_section_bytes(const world& w)
+{
+    std::size_t n = 4;
+    for (const auto& [bid, b] : w.buildings)
+        n += upgrade_site_fields_set(b) ? 12 : 0;
+    return n;
 }
 
 void write_world_snapshot_pre_rockets(const world& w, std::ostream& out)
@@ -3719,7 +3751,8 @@ std::size_t world_save_rocket_width_bytes(const world& w)
     write_world_snapshot(w, wide);
     write_world_snapshot_pre_rockets(w, narrow);
     return wide.str().size() - narrow.str().size() - world_save_rockets_section_bytes(w)
-         - world_save_shq_section_bytes(w); // BL-1868 (v124)
+         - world_save_upgrade_sites_section_bytes(w)
+         - world_save_shq_section_bytes(w); // BL-1868 (v125)
 }
 
 std::size_t world_save_era_goods_bytes(const world& w)
@@ -3737,7 +3770,8 @@ std::size_t world_save_era_goods_bytes(const world& w)
          - world_save_rival_held_section_bytes(w) - world_save_held_research_section_bytes(w)
          - world_save_qualification_score_section_bytes(w) // BL-1885 (v121)
          - world_save_rockets_section_bytes(w) // BL-1920 (v122)
-         - world_save_shq_section_bytes(w);    // BL-1868 (v124)
+         - world_save_upgrade_sites_section_bytes(w) // BL-1931 (v124)
+         - world_save_shq_section_bytes(w);    // BL-1868 (v125)
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4579,8 +4613,10 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_qualification_score, world_save_qualification_score_section_bytes }, // v121
         // BL-1920: after the qualification score in writer order.
         { 2 * k_space_key + k_world_save_version_rockets, world_save_rockets_section_bytes }, // v122
+        // BL-1931: after the rockets in writer order.
+        { 2 * k_space_key + k_world_save_version_upgrade_sites, world_save_upgrade_sites_section_bytes }, // v124
         // BL-1868: after the rockets in writer order.
-        { 2 * k_space_key + k_world_save_version_shq, world_save_shq_section_bytes }, // v124
+        { 2 * k_space_key + k_world_save_version_shq, world_save_shq_section_bytes }, // v125
     };
     // BL-1891: v113 adds no section either (it widens the arrays: world_save_era_goods_bytes).
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
@@ -4608,9 +4644,11 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1885: v121 the qualification score.
     // BL-1920: v122 the rockets, and widens the arrays (world_save_rocket_width_bytes).
     // BL-1867: v123 widens the arrays (engines, automobiles), no section.
-    // BL-1868: v124 the SHQ stockpiles.
+    // BL-1931: v124 the upgrade sites.
+    // BL-1868: v125 the SHQ stockpiles.
     static_assert(world_save_version == k_world_save_version_shq
-                      && k_world_save_version_shq == k_world_save_version_engines + 1
+                      && k_world_save_version_shq == k_world_save_version_upgrade_sites + 1
+                      && k_world_save_version_upgrade_sites == k_world_save_version_engines + 1
                       && k_world_save_version_engines == k_world_save_version_rockets + 1
                       && k_world_save_version_rockets == k_world_save_version_qualification_score + 1
                       && k_world_save_version_qualification_score == k_world_save_version_held_research + 1
@@ -4749,6 +4787,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_carve_pricing // BL-1841: v111, no carve pricing
             && version != k_world_save_version_pre_qualification_score // BL-1885: v120, every score unseeded
             && version != k_world_save_version_pre_era_goods // BL-1891: v112, arrays 56 wide
+            && version != k_world_save_version_pre_upgrade_sites // BL-1931: v123, no upgrade site
             && version != k_world_save_version_pre_engines // BL-1867: v122, arrays 67 wide
             && version != k_world_save_version_pre_antimatter // BL-1894: v115, arrays 65 wide
             && version != k_world_save_version_pre_late_chain // BL-1893: v114, arrays 59 wide
@@ -4756,7 +4795,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_seats // BL-1899: v116, one seat or none
             && version != k_world_save_version_pre_seat_views // BL-1882: v117, no seat's own views
             && version != k_world_save_version_pre_rival_held // BL-1880: v118, no seat held by the rival layer
-            && version != k_world_save_version_pre_shq // BL-1868: v123, no SHQ record
+            && version != k_world_save_version_pre_shq // BL-1868: v124, no SHQ record
             && version != k_world_save_version_pre_rockets // BL-1920: v121, 66 wide, no rocket
             && version != k_world_save_version_pre_held_research // NR-1412: v119, no held seat's research queue
             && version != k_world_save_version_pre_launch_boost // BL-1637: v95, no pad boost
@@ -8861,7 +8900,46 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
     }
     // ===== END BL-1920 =====
-    // ===== BEGIN BL-1868 (v124): the SHQ stockpiles. Untrusted, refused whole on any breach
+    // ===== BEGIN BL-1931 (v124): UPGRADE SITES =====
+    if (world_stream_has_upgrade_sites(version))
+    {
+        uint32_t count = 0;
+        if (!r_u32(in, count) || count > s.buildings.size())
+            return false;
+        entity_id prev = null_entity;
+        std::set<entity_id> claimed;
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            entity_id bid = null_entity, old = null_entity;
+            int32_t   share = 0;
+            if (!r_id(in, bid) || bid == null_entity || (k > 0 && bid <= prev) || !r_id(in, old)
+                || !r_i32(in, share) || share < 1 || share > 1000)
+                return false;
+            prev = bid;
+            const auto bit = s.buildings.find(bid);
+            if (bit == s.buildings.end() || (bit->second.type != building_type::processing_facility
+                                             && bit->second.type != building_type::extraction_site))
+                return false;
+            building_component& b = bit->second; // `s` is scratch until the whole stream passes
+            if (old != null_entity)
+            {
+                // A replaced building may have been taken down since; one that stands is
+                // another works on this tile, replaced by this site alone. The site may
+                // have completed: the trade waits for the quarter's production.
+                const auto oit = s.buildings.find(old);
+                if (old == bid || !claimed.insert(old).second
+                    || (oit != s.buildings.end()
+                        && (oit->second.tile != b.tile || oit->second.type != b.type)))
+                    return false;
+            }
+            b.replaces      = old;
+            b.bill_permille = share;
+            if (!upgrade_site_fields_set(b))
+                return false; // only sites off the defaults are written
+        }
+    }
+    // ===== END BL-1931 =====
+    // ===== BEGIN BL-1868 (v125): the SHQ stockpiles. Untrusted, refused whole on any breach
     // of world_save.hpp's v124 paragraph. A v123 (and older) stream ends before it: no record,
     // and the next sync_shqs stands an empty SHQ at every capital. =====
     if (world_stream_has_shq(version))

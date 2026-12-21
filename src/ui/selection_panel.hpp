@@ -118,45 +118,14 @@ std::string unit_roster_display_name(std::uint16_t type);
 void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_state& ui,
                                    float lp_cover = 1.0f);
 
-/// The **Method** lever — the tiled recipe grid whose Switch buttons call
-/// `try_switch_recipe`. Only meaningful for a `processing_facility`; draws nothing
-/// for any other type, so a caller may call it unconditionally.
-///
-/// Lived on the building Selection card's accordion until Ben's 2026-08-29 ruling that
-/// the card's centre presents and never operates. Declared here so the Construction
-/// ledger's Buildings view can call THE SAME BODY rather than grow a second recipe
-/// switcher: two sets of controls writing the same field is how two surfaces come to
-/// disagree.
+/// The **Method** line on the levers: the method the building runs, named, with its card on
+/// hover. A METHOD IS A BUILDING (Ben, 2026-12-17): nothing here changes it. Draws nothing for
+/// a building with no method, so a caller may call it unconditionally.
 void draw_production_method_section(world& w, const recipe_registry& reg,
                                      const economy_report& report, entity_id id);
 
-/// The method grid's OFFER for building @p b: the browse indices (recipe_at) of
-/// the rows the grid lists — same group as the active recipe, and runnable on
-/// the building's body's air (the active recipe always listed). The one list
-/// `draw_production_method_section` draws from; exposed so a verify check reads
-/// what the grid offers rather than re-deriving it.
-std::vector<int> method_grid_candidates(const world& w, const recipe_registry& reg,
-                                        const building_component& b);
-
-/// The method grid's Switch press onto ABSOLUTE recipe id @p recipe for building
-/// @p id: `try_switch_recipe` for the player, and the refusal recorded for the
-/// status line under the grid. The one body the grid's own button runs.
-recipe_switch_result method_grid_press(world& w, const recipe_registry& reg, entity_id id,
-                                       std::uint16_t recipe);
-
-/// BL-1879 (review 2): a Switch press from the grid or a method dropdown is QUEUED here,
-/// not applied in the draw; app::render takes each (`take_method_switch`, until it answers
-/// false) and sends it through the session in a networked game (`corp_verb::set_recipe`),
-/// or runs `method_grid_press` in single player. A whole-type choice queues one a stack.
-void queue_method_switch(entity_id id, std::uint16_t recipe);
-bool take_method_switch(entity_id& id, std::uint16_t& recipe);
-
 /// The method @p b runs, as a registry id: a hand-dug site's is the root's, though it stores none.
 std::uint16_t building_method_id(const recipe_registry& reg, const building_component& b);
-
-/// Whether @p b has a method to choose: more than one its era authors (a site), or more than
-/// one the grid would list (a works).
-bool building_has_methods(const world& w, const recipe_registry& reg, const building_component& b);
 
 /// THE METHOD CARD (Ben, 2026-12-16; TOOLTIP.md § The method card): the hover every method
 /// control shares. The method's name, then its inputs and its outputs as item glyph, good and
@@ -164,23 +133,6 @@ bool building_has_methods(const world& w, const recipe_registry& reg, const buil
 /// the technology it waits on, or the price.
 void draw_method_card(const world& w, const recipe_registry& reg, const std::vector<entity_id>& ids,
                       std::uint16_t to, const std::string& note);
-
-/// THE METHOD DROPDOWN (Ben, 2026-12-16), one function for the building card, a building's row
-/// in the Construction ledger and that ledger's whole-type row: the methods of the stacks
-/// @p ids stand in, a choice queued (`queue_method_switch`) once for each stack that would
-/// step, a locked method listed with its technology. @p steps_out, when given, receives the
-/// labels of the methods not running.
-void draw_method_combo(const world& w, const recipe_registry& reg, const std::vector<entity_id>& ids,
-                       const char* imgui_id, const char* face, float width,
-                       std::vector<std::string>* steps_out = nullptr);
-
-/// The status line the grid draws under building @p id's rows after a refused
-/// press, or "" when there is none.
-const char* method_grid_status(entity_id id);
-
-/// The building whose grid actually DREW that status line on the grid's last
-/// drawn frame, `null_entity` when it drew none. Read by the air_gate check.
-entity_id method_grid_status_drawn_for();
 
 /// The WORKFORCE ROW, read-only (BL-1322, Ben 2026-10-13: the game sets the
 /// player's workforce, one 25 % step a quarter (50 internal); the slider and Auto retired). A

@@ -3999,29 +3999,6 @@ void app::render()
         }
     }
 
-    // The method grid's / card's Switch (BL-1879 review 2: deferred from the draw,
-    // and a session command in a networked game, so every instance retools alike).
-    {
-        entity_id     sw_building = null_entity;
-        std::uint16_t sw_recipe   = no_recipe;
-        while (ui::take_method_switch(sw_building, sw_recipe)) // a whole-type choice queues one a stack
-        {
-            if (m_net)
-            {
-                corp_command cmd;
-                cmd.tick    = static_cast<int>(m_sim_loop.day_tick());
-                cmd.corp    = viewing_seat(m_world);
-                cmd.verb    = corp_verb::set_recipe;
-                cmd.subject = sw_building;
-                cmd.recipe  = sw_recipe;
-                (void)player_command(cmd);
-                m_ui.construction.last_message = "Switch ordered.";
-            }
-            else
-                (void)ui::method_grid_press(m_world, m_registry, sw_building, sw_recipe);
-        }
-    }
-
     // A Construction ledger queue row's cancel (Ben, 2026-11-25).
     if (m_net && m_ui.construction.pending_cancel_queued >= 0)
     {

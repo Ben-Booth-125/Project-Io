@@ -12,15 +12,13 @@
 --       (`verify.build_door`, the recipe ids behind the folded rows) — and does
 --       list propellant_atmospheric, so the absence is the air filter and not
 --       the era or tech mask hiding the whole Propellant Plant group.
---   A2  A FINISHED player Propellant Plant on Kepler running propellant_atmospheric:
---       its method grid (`verify.method_grid`, the grid's own offer) does not
---       offer propellant_electrolysis.
---   A3  Switching it onto propellant_electrolysis is refused: through the
---       set_recipe verb (`rejected_wrong_air`) and through the grid's own Switch
---       press (`wrong_air`), and the status line under the grid says so.
+--   A2  A FINISHED player Propellant Plant on Kepler running propellant_atmospheric,
+--       its levers drawn in the Construction ledger.
+--   A3  Retooling it onto propellant_electrolysis is refused by the set_recipe verb:
+--       A METHOD IS A BUILDING (Ben, 2026-12-17), so no building changes its method.
 --   A5  The first airless body: a seeded Propellant Plant running
---       propellant_electrolysis does not offer the atmospheric route, and the
---       set_recipe verb refuses it (or the seed's refusal is printed, SKIPPED).
+--       propellant_electrolysis, and the set_recipe verb refuses the atmospheric
+--       route (or the seed's refusal is printed, SKIPPED).
 --   A4  Every airless body in the verify world (surveyed first, through the
 --       verify set_survey fixture, so the door has ground to stand on): the Build
 --       door does not list propellant_atmospheric, and does list
@@ -35,7 +33,6 @@
 local VERB_SET_RECIPE = 2 -- corp_verb::set_recipe
 local ELEC = "propellant_electrolysis"
 local ATMO = "propellant_atmospheric"
-local REFUSED_AIR = "Switch refused: that method cannot run on this body's air."
 
 local function join(list, sep) -- the verify sandbox opens no `table` library
     local s = ""
@@ -94,7 +91,7 @@ verify.expect(has(d.recipes, ATMO),
     .. "(so the absence above is the air filter, not the group masked out)")
 verify.capture("air_gate_door_kepler")
 
--- --- A2: the method grid of a finished Propellant Plant on Kepler ------------
+-- --- A2: a finished Propellant Plant on Kepler ------------------------------
 verify.set_balance(100000.0)
 local works = verify.seed_processing(ATMO)
 verify.expect(works.result == "placed",
@@ -112,29 +109,15 @@ local c = verify.construction_controls()
 verify.expect(c.levers_ok and c.levers_for == works.id,
     string.format("A2 the Buildings view drew the levers for the works: levers_for=%d id=%d",
         c.levers_for, works.id))
-local g = verify.method_grid(works.id)
-print("air_gate: Kepler works grid offers: " .. join(g.recipes, ", "))
-verify.expect(g.active == ATMO, "A2 the works' active method is " .. tostring(g.active))
-verify.expect(not has(g.recipes, ELEC), "A2 the method grid does not offer propellant_electrolysis")
-verify.expect(has(g.recipes, ATMO), "A2 the method grid lists the active route")
-verify.capture("air_gate_method_grid_kepler")
+verify.capture("air_gate_levers_kepler")
 
--- --- A3: the wrong-air switch is refused, and said -------------------------
+-- --- A3: the wrong-air retool is refused ------------------------------------
+-- A METHOD IS A BUILDING (Ben, 2026-12-17): the set_recipe verb refuses every method, and
+-- the levers offer none; the airless route is a building the Kepler door never lists (A1).
 local r = verify.corp_command{ verb = VERB_SET_RECIPE, subject = works.id, recipe_name = ELEC }
-verify.expect(r == "rejected_wrong_air", "A3 set_recipe onto propellant_electrolysis: " .. r)
-
-local pr = verify.method_grid_press(works.id, ELEC)
-verify.expect(pr == "wrong_air", "A3 the grid's Switch press onto propellant_electrolysis: " .. pr)
-verify.frames(2)
-local g2 = verify.method_grid(works.id)
-verify.expect(g2.active == ATMO, "A3 the refusal changed nothing: active=" .. tostring(g2.active))
-verify.expect(g2.status == REFUSED_AIR, "A3 the grid recorded the refusal: " .. g2.status)
--- The line must be DRAWN, not merely recorded. The grid returns early on "Only one
--- method available." before its status line, and an air-gated Propellant Plant
--- always has exactly one runnable method, so this is where that shows.
-verify.expect(g2.status_drawn,
-    "A3 the status line under the grid SHOWS the refusal (status_drawn=" .. tostring(g2.status_drawn) .. ")")
-verify.capture("air_gate_method_grid_refused")
+verify.expect(r:sub(1, 8) == "rejected", "A3 set_recipe onto propellant_electrolysis is refused: " .. r)
+local again = verify.corp_command{ verb = VERB_SET_RECIPE, subject = works.id, recipe_name = ELEC }
+verify.expect(again == r, "A3 and refused alike a second time, so the first moved nothing: " .. again)
 
 -- --- A4: the airless bodies ------------------------------------------------
 local airless = 0
@@ -157,12 +140,12 @@ print(string.format("air_gate: %d airless bod%s checked", airless,
     airless == 1 and "y" or "ies"))
 verify.expect(airless > 0, "A4 the verify world carries at least one airless body")
 
--- --- A5: the method grid on an airless body --------------------------------
+-- --- A5: a Propellant Plant on an airless body -----------------------------
 -- The same seed through the real construct_building. The player has no reach on
 -- an airless body in the verify world, so the seed falls back to inserting the
 -- works (`direct`) — placement is not the subject here; the air is, and the
 -- fallback still refuses a recipe the body cannot run. Any other refusal is
--- printed and the grid half reported SKIPPED, never counted as a pass.
+-- printed and the half reported SKIPPED, never counted as a pass.
 for _, b in ipairs(airs) do
     if b.airless then
         verify.goto_surface(b.name)
@@ -176,14 +159,10 @@ for _, b in ipairs(airs) do
             verify.show_panel("construction", true)
             verify.construction_view(1)
             verify.frames(2)
-            local ga = verify.method_grid(w2.id)
-            print("air_gate: " .. b.name .. " works grid offers: " .. join(ga.recipes, ", "))
-            verify.expect(ga.active == ELEC, "A5 the airless works runs " .. tostring(ga.active))
-            verify.expect(not has(ga.recipes, ATMO),
-                "A5 the " .. b.name .. " method grid does not offer propellant_atmospheric")
+            verify.expect(w2.recipe == ELEC, "A5 the airless works runs " .. tostring(w2.recipe))
             local ra = verify.corp_command{ verb = VERB_SET_RECIPE, subject = w2.id, recipe_name = ATMO }
-            verify.expect(ra == "rejected_wrong_air", "A5 set_recipe onto propellant_atmospheric: " .. ra)
-            verify.capture("air_gate_method_grid_airless")
+            verify.expect(ra:sub(1, 8) == "rejected", "A5 set_recipe onto propellant_atmospheric is refused: " .. ra)
+            verify.capture("air_gate_levers_airless")
         end
         break
     end

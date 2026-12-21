@@ -1820,13 +1820,13 @@ void extract_installations(const world& w, entity_id body, const recipe_registry
         {
             const building_component& bc = *recs[k].b;
             // stack_members' grouping: (type, target), target only for extraction -
-            // and, ONE BUILDING PER PRODUCT (Ben, 2026-11-11), a processing stack is
-            // one product: a Steel Mill and a Copper Refinery on one tile stand as two
-            // structures, each its own form, never folded into the oldest one's.
+            // and, A METHOD IS A BUILDING (Ben, 2026-12-17), a processing stack is one
+            // method: a Steel Mill, a Bessemer Converter and a Copper Refinery on one tile
+            // stand as three structures, never folded into the oldest one's.
             const bool ext = bc.type == building_type::extraction_site;
             const recipe* prc = (bc.type == building_type::processing_facility && reg)
                                     ? reg->get_recipe(bc.recipe) : nullptr;
-            const std::string* product = prc ? &prc->group : nullptr;
+            const std::string* product = prc ? &prc->name : nullptr;
             bool found = false;
             for (stk& st : stacks)
                 if (st.type == bc.type && (!ext || st.target == bc.target_resource)

@@ -101,6 +101,9 @@ struct recipe
     /// with a title-cased `name` (the old Build-door behaviour), so every recipe
     /// always carries a legible label without requiring one to be authored.
     std::string display_name;
+    /// Whether `display_name` was authored (the loader title-cases `name` otherwise): an
+    /// authored name is the building's own; an unnamed plain method is its product's building.
+    bool display_authored = false;
 
     /// THE PRODUCT BUILDING this recipe is a method of (Ben, 2026-11-11, BL-1641;
     /// PRODUCTION.md § One building per product): "Steel Mill", "Copper Refinery".
@@ -119,8 +122,8 @@ struct recipe
     /// or `variant_of = "<recipe>"`, naming a recipe of the same building; empty =
     /// the building's root method. A VARIANT draws different raws at the same depth
     /// and switches both ways at the switch cost; an UPGRADE is the deeper route
-    /// needing a good the other does not, paid in place, one way. Read through
-    /// `recipe_registry::method_step`.
+    /// needing a good the other does not, and for a works it is ANOTHER BUILDING, one
+    /// tier up (Ben, 2026-12-17), never a switch: `recipe_registry::building_tier`.
     std::string variant_of;
     std::string upgrade_of;
 
@@ -208,19 +211,9 @@ inline float extraction_method_scalar(const recipe& m, float fill)
     return 1.0f + (m.output_multiplier - 1.0f) * f;
 }
 
-/// What moving a processing building between two of its methods is (Ben,
-/// 2026-11-11; PRODUCTION.md § Upgrades and variants). `recipe_registry::
-/// method_step_between` answers it.
-enum class method_step : uint8_t
-{
-    none,    ///< Not a legal step: another product, the way back down, or no change.
-    variant, ///< Different raws at the same depth: both ways, at the switch cost. Two extraction
-             ///< methods too, both ways and free (Ben, 2026-12-16; `method_step_cost`).
-    upgrade, ///< The deeper route needing a good the other does not: one way, paid in place.
-};
-
-/// One building per product: the processing buildings on @p tile that make the
-/// product @p group names (the building's `recipe::group`), ascending id —
+/// ONE BUILDING PER METHOD (Ben, 2026-12-17; PRODUCTION.md § A method is a building): the
+/// processing buildings on @p tile running method @p recipe (`recipe_registry::same_building`),
+/// ascending id —
 /// every stage, decommissioned and under construction included, the population
 /// the placement caps count. @p except is left out (a building asking about the
 /// stack it is joining). A building whose recipe is unset is in no product's
@@ -228,13 +221,13 @@ enum class method_step : uint8_t
 struct world;
 class recipe_registry;
 std::vector<entity_id> product_stack_members(const world& w, const recipe_registry& reg,
-                                             entity_id tile, const std::string& group,
+                                             entity_id tile, std::uint16_t recipe,
                                              entity_id except = null_entity);
-/// The method the product stack on @p tile runs — its oldest member's recipe — or
-/// `no_recipe` where no building of that product stands. Every building joining
+/// The method @p recipe's stack on @p tile runs — its oldest member's recipe — or
+/// `no_recipe` where no such building stands. Every building joining
 /// the stack takes it (one method per stack). construction.cpp.
 std::uint16_t product_stack_method(const world& w, const recipe_registry& reg,
-                                   entity_id tile, const std::string& group,
+                                   entity_id tile, std::uint16_t recipe,
                                    entity_id except = null_entity);
 /// Make every product stack run one method: each member takes its oldest member's
 /// recipe. Generation's last word on the rule (finish_campaign_world, after the
@@ -877,29 +870,15 @@ struct construction_params
     // its materials and its days alone. The loader refuses either key by name.
 };
 
-/// BL-430 player-facing recipe-switch tunables, authored in scripts/economy.lua under
-/// `economy.recipe_switch`. Read by the seam that changes a processing_facility's
-/// active recipe on the PLAYER path (corp_command's set_recipe verb, and the
-/// construction_panel management UI, which shares its gate). Deliberately NOT read
-/// by the BL-079 reflex switch (economy_system.cpp's floored-recipe auto-agency) —
-/// that stays free/instant, since it is sanctioned auto-agency reacting to a loss,
-/// not a player (or the AI's dial_recipe margin-chase, which goes through the same
-/// seam and so pays the same cost) committing to a new method. See PRODUCTION.md.
+/// The upgrade tunables (economy.recipe_switch in Lua; the table keeps the name of the
+/// method switch it once priced). A METHOD IS A BUILDING (Ben, 2026-12-17; PRODUCTION.md
+/// § A method is a building): no building switches its method, so BL-430's switch cost and
+/// retool cooldown are retired with the switch.
 struct recipe_switch_params
 {
-    /// One-off credit cost debited from the corp on a successful switch. 0 = free
-    /// (pre-BL-430 behaviour), the default so a hand-built harness registry that
-    /// never authors this table switches recipes for free, same as before.
-    float switch_cost = 0.0f;
-
-    /// Economy ticks after a switch before the SAME building may switch again
-    /// through this seam. 0 = no cooldown (pre-BL-430 behaviour).
-    int cooldown_ticks = 0;
-
-    /// One building per product (Ben, 2026-11-11): the credit cost, per building of
-    /// the stack, of taking an UPGRADE in place. A variant switch pays `switch_cost`
-    /// per building. 0 = free, the hand-built-registry default.
-    float upgrade_cost = 0.0f;
+    /// UPGRADES ARE BUILDINGS (Ben, 2026-12-17): what an upgrade's building costs over the
+    /// building it replaces, credits and materials alike. Always above 1.
+    float upgrade_build_mult = 1.5f;
 
     // BL-434 added a `cross_group_multiplier` here (a steep price tier on a
     // cross-group retool) and it was removed again minutes later in the same
@@ -1249,39 +1228,109 @@ public:
         return out;
     }
 
-    /// One building per product (Ben, 2026-11-11; PRODUCTION.md § Upgrades and
-    /// variants): what moving a building from method @p from to method @p to is.
-    /// `upgrade` when @p to names @p from as the method it upgrades (one way);
-    /// `variant` when both are methods of the same building and neither is an
-    /// upgrade (both ways); `none` otherwise — another building's method, the step
-    /// back down from an upgrade, a retired slot, or the same method. Two methods
-    /// neither of which tags the other and whose era bands never meet (the ancient
-    /// and industrial roots of one building: `steel_bloomery` / `steel`,
-    /// `ordnance_from_blooms` / `ordnance`) are `none` too: no campaign runs both, so
-    /// they are not a step anyone takes. Pure data.
-    ///
-    /// EXTRACTION METHODS GO BOTH WAYS (Ben, 2026-12-16; PRODUCTION.md § Extraction methods):
-    /// any two of one era are a `variant` of each other, though a deeper one is still tagged
-    /// `upgrade_of` the root - that tag is how the registry tells the root from the rest.
-    method_step method_step_between(uint16_t from, uint16_t to) const
+    // --- A METHOD IS A BUILDING (Ben, 2026-12-17; PRODUCTION.md § A method is a building).
+    // No building changes its method: each method of a product is a building of its own,
+    // chosen when it is built. A method tagged `upgrade_of` is one TIER above the one it
+    // names; a product's untagged and variant methods are its first tier.
+
+    /// The method @p id's building is the upgrade of, or `no_recipe` for a first-tier
+    /// building. A mine's method is one too (Ben, 2026-12-17): Tooled and Mechanised are
+    /// mines one tier above a hand-dug one.
+    uint16_t upgrade_base_id(uint16_t id) const
     {
-        const recipe* a = get_recipe(from);
-        const recipe* b = get_recipe(to);
-        if (a == nullptr || b == nullptr || from == to || a->retired || b->retired
-            || a->group != b->group)
-            return method_step::none;
-        if (a->extraction && b->extraction)
-            return a->era == era_band::any || b->era == era_band::any || a->era == b->era
-                       ? method_step::variant : method_step::none;
-        if (!b->upgrade_of.empty())
-            return b->upgrade_of == a->name ? method_step::upgrade : method_step::none;
-        if (!a->upgrade_of.empty())
-            return method_step::none; // an upgrade goes one way
-        const bool tagged = a->variant_of == b->name || b->variant_of == a->name;
-        const bool bands_meet = a->era == era_band::any || b->era == era_band::any || a->era == b->era;
-        if (!tagged && !bands_meet)
-            return method_step::none; // roots of two eras: never the same campaign
-        return method_step::variant;
+        const recipe* r = get_recipe(id);
+        if (r == nullptr || r->upgrade_of.empty())
+            return no_recipe;
+        return recipe_id(r->upgrade_of);
+    }
+    /// Is @p id a method a building of @p type is built on, one tier above another? The
+    /// question every price and trade-in asks before it scales anything.
+    bool is_upgrade_method(building_type type, uint16_t id) const
+    {
+        const recipe* r = get_recipe(id);
+        return r != nullptr && upgrade_base_id(id) != no_recipe
+            && (r->extraction ? type == building_type::extraction_site : type == building_type::processing_facility);
+    }
+    /// 1 for a product's first building, one more for each upgrade above it.
+    int building_tier(uint16_t id) const
+    {
+        int tier = 1;
+        for (uint16_t b = upgrade_base_id(id); b != no_recipe && tier <= static_cast<int>(m_recipes.size());
+             b = upgrade_base_id(b))
+            ++tier;
+        return tier;
+    }
+    /// The first-tier method @p id's chain of upgrades starts from (itself, on tier one).
+    uint16_t tier_root_id(uint16_t id) const
+    {
+        for (std::size_t n = 0; n < m_recipes.size(); ++n)
+        {
+            const uint16_t b = upgrade_base_id(id);
+            if (b == no_recipe)
+                break;
+            id = b;
+        }
+        return id;
+    }
+    /// What @p id's building costs over its product's first: `upgrade_build_mult` a tier.
+    float tier_cost_factor(uint16_t id) const
+    {
+        float f = 1.0f;
+        for (int t = building_tier(id); t > 1; --t)
+            f *= m_recipe_switch.upgrade_build_mult;
+        return f;
+    }
+    /// Are methods @p a and @p b run by the same building? Only when they are one method of
+    /// a works: every method is a building of its own.
+    bool same_building(uint16_t a, uint16_t b) const
+    {
+        const recipe* ra = get_recipe(a);
+        return a == b && ra != nullptr && !ra->extraction;
+    }
+    /// Are @p a and @p b two first-tier methods of one product that one campaign can both run -
+    /// a root and its variants, or two roots whose era bands meet? Pure data.
+    bool same_tier_siblings(uint16_t a, uint16_t b) const
+    {
+        const recipe* ra = get_recipe(a);
+        const recipe* rb = get_recipe(b);
+        if (ra == nullptr || rb == nullptr || a == b || ra->retired || rb->retired || ra->extraction
+            || rb->extraction || ra->group != rb->group || !ra->upgrade_of.empty() || !rb->upgrade_of.empty())
+            return false;
+        const bool tagged = ra->variant_of == rb->name || rb->variant_of == ra->name;
+        return tagged || ra->era == era_band::any || rb->era == era_band::any || ra->era == rb->era;
+    }
+    /// Is a building running @p from the one @p to's building is the upgrade of? Any method
+    /// of the tier below counts, a variant as well as the one the tag names.
+    bool is_upgrade_of(uint16_t to, uint16_t from) const
+    {
+        const uint16_t base = upgrade_base_id(to);
+        if (base == no_recipe)
+            return false;
+        if (const recipe* r = get_recipe(to); r != nullptr && r->extraction)
+            return extraction_method_id(from) == base; // a hand-dug site stores no method
+        return from == base || same_tier_siblings(from, base);
+    }
+    /// The share of an upgrade's own bill still to pay, per-mille, once the building below it
+    /// is traded in: the rest is that building's full cost.
+    int trade_in_bill_permille() const
+    {
+        return 1000 - static_cast<int>(1000.0f / m_recipe_switch.upgrade_build_mult + 0.5f);
+    }
+    /// What the player calls @p id's building: its authored name ("Bessemer Converter",
+    /// "Bloomery Furnace"); else, for a product's plain method, the product's building
+    /// (`group`, "Steel Mill"); else its method's display name or name.
+    const std::string& building_name(uint16_t id) const
+    {
+        static const std::string none;
+        const recipe* r = get_recipe(id);
+        if (r == nullptr)
+            return none;
+        if (r->display_authored && !r->display_name.empty())
+            return r->display_name;
+        const bool root = r->upgrade_of.empty() && r->variant_of.empty();
+        if (root && !r->group.empty())
+            return r->group;
+        return r->display_name.empty() ? r->name : r->display_name;
     }
 
     /// Economy constants for a building type.
@@ -1305,9 +1354,14 @@ public:
     /// preview (the Build door's capex, the management view's rate) can never
     /// disagree with the real per-tick draw — the same argument BL-436 makes
     /// about richness, applied here to materials.
-    const std::array<float, resource_count>&
+    ///
+    /// An UPGRADE's building (Ben, 2026-12-17) costs its product's first building's bill,
+    /// times `tier_cost_factor`: no row of its own is read.
+    std::array<float, resource_count>
     resource_build_cost_for(building_type type, resource_type target, std::uint16_t recipe) const
     {
+        if (is_upgrade_method(type, recipe))
+            return scaled_row(resource_build_cost_for(type, target, tier_root_id(recipe)), tier_cost_factor(recipe));
         if (type == building_type::extraction_site)
         {
             const auto it = m_extraction_material_overrides.find(target);
@@ -1326,9 +1380,11 @@ public:
     /// The row as AUTHORED: what generation prices a founding at and what the settle's sites
     /// draw (PRODUCTION.md § What a building costs and earns). The live row where no
     /// curve is loaded, so a harness's hand-built economics answer one bill.
-    const std::array<float, resource_count>&
+    std::array<float, resource_count>
     authored_build_cost_for(building_type type, resource_type target, std::uint16_t recipe) const
     {
+        if (is_upgrade_method(type, recipe))
+            return scaled_row(authored_build_cost_for(type, target, tier_root_id(recipe)), tier_cost_factor(recipe));
         if (!m_has_cost_curve)
             return resource_build_cost_for(type, target, recipe);
         if (type == building_type::extraction_site)
@@ -1344,6 +1400,25 @@ public:
                 return it->second;
         }
         return m_authored_type_cost[static_cast<std::size_t>(type)];
+    }
+
+    static std::array<float, resource_count> scaled_row(std::array<float, resource_count> row, float by)
+    {
+        for (float& v : row)
+            v *= by;
+        return row;
+    }
+
+    /// What site @p b draws in materials and pays in credits over its whole build: its
+    /// building's bill, at the share a traded-in building left (`building_component::bill_permille`).
+    std::array<float, resource_count> site_build_cost(const building_component& b) const
+    {
+        return scaled_row(resource_build_cost_for(b.type, b.target_resource, b.recipe),
+                          static_cast<float>(b.bill_permille) / 1000.0f);
+    }
+    float site_build_credits(const building_component& b) const
+    {
+        return live_build_credits(b.type, b.target_resource, b.recipe) * static_cast<float>(b.bill_permille) / 1000.0f;
     }
 
     /// True once a loaded table authored a cost curve.
@@ -1468,6 +1543,8 @@ public:
     /// founding's price.
     float build_credits_for(building_type type, resource_type target, std::uint16_t recipe) const
     {
+        if (is_upgrade_method(type, recipe))
+            return build_credits_for(type, target, tier_root_id(recipe)) * tier_cost_factor(recipe);
         if (type == building_type::extraction_site)
         {
             const auto it = m_extraction_credit_overrides.find(target);
@@ -1569,19 +1646,8 @@ public:
     /// `k_acquisition_trailing_quarters` (components.hpp), a constant on purpose.
     const acquisition_params& acquisition() const { return m_acquisition; }
 
-    /// BL-430 player-facing recipe-switch cost/cooldown (economy.recipe_switch in Lua).
+    /// The upgrade tunables (economy.recipe_switch in Lua).
     const recipe_switch_params& recipe_switch() const { return m_recipe_switch; }
-
-    /// What a step onto method @p to costs each building of the stack: an upgrade's price, a
-    /// variant's, and nothing for an extraction method (Ben, 2026-12-16). The one price the
-    /// seam charges, the player is quoted and a rival's scorer spends.
-    float method_step_cost(method_step step, uint16_t to) const
-    {
-        const recipe* r = get_recipe(to);
-        if (r != nullptr && r->extraction)
-            return 0.0f;
-        return step == method_step::upgrade ? m_recipe_switch.upgrade_cost : m_recipe_switch.switch_cost;
-    }
 
     /// Base logistics cost per unit distance per unit cargo for the given convoy mode.
     float logistics_cost(convoy_mode m) const

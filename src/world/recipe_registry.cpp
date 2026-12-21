@@ -249,6 +249,7 @@ void recipe_registry::load_from_lua(lua_state& lua)
         // BL-429: named-building identity. Falls back to a title-cased `name`
         // when the author didn't give the recipe a building name of its own.
         r.display_name = entry->get_or<std::string>("display_name", "");
+        r.display_authored = !r.display_name.empty();
         if (r.display_name.empty())
             r.display_name = title_case(r.name);
 
@@ -1945,13 +1946,11 @@ void recipe_registry::load_from_lua(lua_state& lua)
     if (recipe_switch)
     {
         recipe_switch_params rs;
-        rs.switch_cost    = recipe_switch->get_or("switch_cost",    rs.switch_cost);
-        rs.cooldown_ticks = recipe_switch->get_or("cooldown_ticks", rs.cooldown_ticks);
-        rs.upgrade_cost   = recipe_switch->get_or("upgrade_cost",   rs.upgrade_cost);
+        rs.upgrade_build_mult = recipe_switch->get_or("upgrade_build_mult", rs.upgrade_build_mult);
         // Refused, never clamped: a cost is a finite non-negative figure.
-        if (!(rs.switch_cost >= 0.0f) || !(rs.upgrade_cost >= 0.0f) || !std::isfinite(rs.switch_cost)
-            || !std::isfinite(rs.upgrade_cost))
-            throw std::runtime_error("recipe_registry: economy.recipe_switch costs must be finite and >= 0");
+        // An upgrade costs MORE than the building it replaces, or the trade-in would cover it all.
+        if (!(rs.upgrade_build_mult > 1.0f) || !(rs.upgrade_build_mult <= 100.0f))
+            throw std::runtime_error("recipe_registry: economy.recipe_switch.upgrade_build_mult must be above 1 (100 at most)");
         // cross_group_multiplier retired (BL-434 retraction, 2026-08-16): cross-group
         // switching is refused outright now, not priced — see recipe_switch_params.
         m_recipe_switch = rs;

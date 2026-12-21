@@ -651,8 +651,10 @@ corp_command_result apply_state_command(world& w, const recipe_registry& reg,
             // nation builds ANY type in ANY sector for itself - the strategic-sector
             // limit retired with the state/private split. A stated recipe must name
             // a processor and reach it, as on the corporation path (BL-388).
+            // A mine may name its method (Ben, 2026-12-17); construct_for asks which.
             if (cmd.recipe != no_recipe
-                && (cmd.type != building_type::processing_facility
+                && ((cmd.type != building_type::processing_facility
+                     && cmd.type != building_type::extraction_site)
                     || reg.get_recipe(cmd.recipe) == nullptr))
                 return corp_command_result::rejected_invalid;
             if (w.tiles.find(cmd.tile) == w.tiles.end())
@@ -700,19 +702,9 @@ corp_command_result apply_state_command(world& w, const recipe_registry& reg,
             if ((b.type == building_type::extraction_site ? reg.extraction_method_id(b.recipe) : b.recipe)
                 == cmd.recipe)
                 return corp_command_result::rejected_state;
-            // The shared retool gate, with the NATION as the payer (cost from
-            // the treasury's uncommitted part; the recipe must stay strategic).
-            switch (try_switch_recipe(w, reg, nation, b, cmd.recipe))
-            {
-                case recipe_switch_result::applied:            return corp_command_result::applied;
-                case recipe_switch_result::on_cooldown:         return corp_command_result::rejected_cooldown;
-                case recipe_switch_result::insufficient_funds:  return corp_command_result::rejected_funds;
-                case recipe_switch_result::invalid:             return corp_command_result::rejected_invalid;
-                case recipe_switch_result::cross_group:         return corp_command_result::rejected_invalid;
-                case recipe_switch_result::tech_locked:         return corp_command_result::rejected_tech_locked;
-                case recipe_switch_result::wrong_air:           return corp_command_result::rejected_wrong_air;
-                case recipe_switch_result::one_way:             return corp_command_result::rejected_invalid;
-            }
+            // A METHOD IS A BUILDING (Ben, 2026-12-17): no building changes its method. The
+            // verb stays in the dictionary so a wire order naming it is refused, not unknown;
+            // another method is built (corp_verb::build with its recipe).
             return corp_command_result::rejected_invalid;
         }
         case corp_verb::set_workforce:

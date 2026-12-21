@@ -1153,8 +1153,20 @@ inline constexpr uint32_t k_world_save_version_pre_qualification_score = k_world
 /// every per-resource array 67 wide (`k_resource_count_pre_engines`), the two new goods zero and
 /// repriced from the authored table as the kit goods are.
 ///
-/// **124 (BL-1868 (MILITARY_STANDING_WANTS); MARKETS.md § The one held stock) - THE SHQ
-/// STOCKPILES.** Appended last, after v122's rockets: a u32 count of `world::shqs` records,
+/// **124 (BL-1931, PRODUCTION.md § Upgrades are buildings) - UPGRADE SITES.**
+/// A trailing section after the rockets: u32 count, then per building off the defaults its id
+/// (ascending), `replaces` and `bill_permille`, 12 bytes. The building must be a works or a
+/// mine; a replaced building still standing must be another of its type on the same tile, claimed once, and
+/// the claimant still a site; the share is 1..1000. Refused whole otherwise. v123 is read too
+/// (`k_world_save_version_pre_upgrade_sites`): its strict prefix, every building at the defaults.
+/// BL-1931: the first version carrying upgrade sites (see above).
+inline constexpr uint32_t k_world_save_version_upgrade_sites = 124;
+
+/// BL-1931: v123, the v124 layout without the section.
+inline constexpr uint32_t k_world_save_version_pre_upgrade_sites = k_world_save_version_upgrade_sites - 1;
+
+/// **125 (BL-1868 (MILITARY_STANDING_WANTS); MARKETS.md § The one held stock) - THE SHQ
+/// STOCKPILES.** Appended last, after v124's upgrade sites: a u32 count of `world::shqs` records,
 /// ascending site id, each (site - the nation's capital tile - nation, u8 settled 0/1, u8 good count, then per good ascending
 /// (u8 resource, f32 stock, f32 target, f32 cap, f32 intake, f32 drawn, f32 drawn_last,
 /// f32 limit: -1 none)) - only the goods with any figure nonzero or a limit set; then (BL-1940) a u32
@@ -1162,16 +1174,16 @@ inline constexpr uint32_t k_world_save_version_pre_qualification_score = k_world
 /// tile of the stream; each nation a nation of the stream; goods strictly ascending, each a
 /// military good (`shq_good`); every figure finite and >= 0, target, cap and limit at most 1e7,
 /// a limit may be exactly -1; supply nations strictly ascending, of the stream, units at most 10000.
-/// Refused whole otherwise. v123 is a STRICT PREFIX of v124 and is read too
+/// Refused whole otherwise. v124 is a STRICT PREFIX of v125 and is read too
 /// (`k_world_save_version_pre_shq`), as a world with no SHQ record: the next `sync_shqs`
 /// stands an empty one at each capital (no stock, unsettled: a rival's takes the default
 /// settings at its first intake pass, a player's waits for its player).
-inline constexpr uint32_t world_save_version = 124;
+inline constexpr uint32_t world_save_version = 125;
 
 /// BL-1868: the first version carrying the SHQ stockpile section (see above).
-inline constexpr uint32_t k_world_save_version_shq = 124;
+inline constexpr uint32_t k_world_save_version_shq = 125;
 
-/// BL-1868: v123, a strict prefix of v124.
+/// BL-1868: v124, a strict prefix of v125.
 inline constexpr uint32_t k_world_save_version_pre_shq = k_world_save_version_shq - 1;
 
 /// BL-1867: the first version whose per-resource arrays are 69 wide.
@@ -1686,6 +1698,8 @@ inline constexpr bool world_stream_has_seats(uint32_t v) { return v >= k_world_s
 inline constexpr bool world_stream_has_seat_views(uint32_t v) { return v >= k_world_save_version_seat_views && !world_stream_is_space_line(v); }
 /// BL-1880: the rival-held seats section.
 inline constexpr bool world_stream_has_rival_held(uint32_t v) { return v >= k_world_save_version_rival_held && !world_stream_is_space_line(v); }
+/// BL-1931: the upgrade sites section.
+inline constexpr bool world_stream_has_upgrade_sites(uint32_t v) { return v >= k_world_save_version_upgrade_sites && !world_stream_is_space_line(v); }
 /// BL-1920: the rockets section.
 inline constexpr bool world_stream_has_rockets(uint32_t v) { return v >= k_world_save_version_rockets && !world_stream_is_space_line(v); }
 /// BL-1868: the SHQ stockpile section.
@@ -2128,13 +2142,19 @@ std::size_t world_save_held_research_section_bytes(const world& w);
 /// BL-1920, VERIFICATION ONLY: the v121 stream shape - arrays 66 wide, no rockets section.
 void write_world_snapshot_pre_rockets(const world& w, std::ostream& out);
 
+/// BL-1931, VERIFICATION ONLY: the v123 stream shape - no upgrade sites.
+void write_world_snapshot_pre_upgrade_sites(const world& w, std::ostream& out);
+
+/// BL-1931: the v124 trailing section's bytes.
+std::size_t world_save_upgrade_sites_section_bytes(const world& w);
+
 /// BL-1920: the v122 trailing section's bytes.
 std::size_t world_save_rockets_section_bytes(const world& w);
 
-/// BL-1868, VERIFICATION ONLY: the v123 stream shape - no SHQ section.
+/// BL-1868, VERIFICATION ONLY: the v124 stream shape - no SHQ section.
 void write_world_snapshot_pre_shq(const world& w, std::ostream& out);
 
-/// BL-1868: the v124 trailing section's bytes (4, then per record 10 + 29 per good written; 4, then 8 per supply figure).
+/// BL-1868: the v125 trailing section's bytes (4, then per record 10 + 29 per good written; 4, then 8 per supply figure).
 std::size_t world_save_shq_section_bytes(const world& w);
 
 /// BL-1920: what widening the arrays from v121's 66 to today's width adds, the section apart.

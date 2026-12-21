@@ -591,7 +591,7 @@ placement_result can_place_in_world(const world& w, entity_id tile_id,
                                     building_type type, resource_type target,
                                     float max_reach, entity_id corp,
                                     placement_gate gate, bool queueing,
-                                    bool assume_road)
+                                    bool assume_road, bool trading_in)
 {
     const auto tc_it = w.tiles.find(tile_id);
     if (tc_it == w.tiles.end())
@@ -823,6 +823,11 @@ placement_result can_place_in_world(const world& w, entity_id tile_id,
     if (type == building_type::centre_works)
         return placement_reason::ok;
 
+    // UPGRADES ARE BUILDINGS (Ben, 2026-12-17): one that trades a building in stands in its
+    // room, so neither the tile nor the province holds any more than it did.
+    if (trading_in)
+        return placement_reason::ok;
+
     // Stack ceiling: a tile carries several sites working one deposit, but not
     // without limit. Checked last — a full stack is the least interesting reason
     // to refuse, and the terrain reasons above teach the player more.
@@ -1011,10 +1016,17 @@ int non_extraction_buildings_on_tile(const world& w, entity_id tile_id)
     for (const auto& [bid, bc] : w.buildings)
     {
         if (bc.tile == tile_id && bc.type != building_type::extraction_site
-            && bc.type != building_type::centre_works) // BL-1776: the works take no room
+            && !takes_no_room(w, bc))
             ++n;
     }
     return n;
+}
+
+bool takes_no_room(const world& w, const building_component& b)
+{
+    // BL-1776: the Centre Works. Ben, 2026-12-17: an upgrade's site, while what it replaces stands.
+    return b.type == building_type::centre_works
+        || (b.replaces != null_entity && w.buildings.count(b.replaces) != 0);
 }
 
 bool maybe_transform_to_urban(world& w, entity_id tile_id)

@@ -1303,6 +1303,15 @@ struct building_component
     /// The pad's boost production method (SPACE_ASSETS.md § Boost); 0 is the first.
     uint8_t boost_method = 0;
 
+    /// UPGRADES ARE BUILDINGS (Ben, 2026-12-17; PRODUCTION.md § Upgrades are buildings):
+    /// the building this SITE was placed to replace, which runs on until the site completes
+    /// and is taken down that day. Null on every other building. Saved in v124.
+    entity_id replaces = null_entity;
+    /// The share of its building's bill this site pays, per-mille: 1000, or what the
+    /// traded-in building left to pay. Outlives the build, whose last materials are drawn
+    /// in arrears. Saved in v124, hashed only when off 1000.
+    int bill_permille = 1000;
+
     // --- Construction is measured in DAYS (Ben, 2026-10-24; PRODUCTION.md
     // § Construction is measured in days). A building can finish between quarters.
     // `ticks_remaining` stays the "still building" gate every pass reads, kept equal
@@ -1434,6 +1443,13 @@ struct building_component
     /// Saved sparsely in world_save v65's air section; hashed only when < 1000.
     int32_t condition_permille = 1000;
 };
+
+/// Ben, 2026-12-17: is @p b off the defaults of an upgrade's site (`replaces`, `bill_permille`)?
+/// What the save's v124 section writes and the state hash folds.
+inline bool upgrade_site_fields_set(const building_component& b)
+{
+    return b.replaces != null_entity || b.bill_permille != 1000;
+}
 
 /// BL-641. The output scalar `building_component::supply_factor_permille`
 /// expresses, as a multiplier on nominal output. THE ONE CONVERSION — the live

@@ -1,7 +1,8 @@
 # Project Io — Nations
 
 > **Settles:** what a nation is once generation has finished making it · what it holds — territory,
-> treasury, budget weights, law · how a law reaches the market · what an import tariff does and
+> treasury, budget weights, law · what a nation's population will bear, and what changing a law
+> costs · how a law reaches the market · what an import tariff does and
 > which direction it points · what a nation may do, what it does each tick, and in what order it
 > spends · what a nation wants · what separates a major nation from a minor one.
 > **Not here:** how a nation comes to exist — territory placement, resource profile, character,
@@ -397,16 +398,32 @@ lowers the nation's net wage bill. The tier rates are dials in `scripts/economy.
 its nation's tier on the Budget ledger's Taxes control; a rival nation's scorer sets its own, under
 the 2026-08-18 grant ("a nation setting a tariff or tax rate").
 
-**High taxes breed Discontent, and Discontent costs output.** Every nation carries a Discontent
-reading between 0 and 1. A tier above the middle raises it each month; the middle tier holds it;
-a tier below lowers it. At tier IV it takes **two years** of high taxes before Discontent starts to
-bite; tier V bites sooner. Once it bites, every building on the nation's ground loses output in
-proportion, up to **15%** at full Discontent. Cutting taxes lets it ebb at the same pace.
+**Discontent is the people's, and it is held per province** (Ben, 2026-12-18, re-graining the
+2026-10-16 reading per nation). Every province carries a Discontent reading between 0 and 1. Above
+the bite threshold every building in the province loses output in proportion, up to **15%** at full
+Discontent. **Lost output is the worst it does to the ground** (Ben, 2026-12-18): no strike stops a
+building and no province breaks away.
 
-This is the downside of a high budget, and it is a **systemic force with a visible cause**: the
-penalty sits on the ground, not inside any scorer, and the tier that caused it is on the ledger.
-A nation that raises taxes to fund a programme pays for it in output two years on; a scorer that
-weighs the tier sees the same Discontent the player does.
+What raises it, each read where it happens:
+
+- **High taxes**, in every province alike. A tier above the middle raises it each month, the middle
+  tier holds it, and a tier below lowers it. At tier IV it takes **two years** of high taxes before
+  Discontent starts to bite; tier V bites sooner. Cutting taxes lets it ebb at the same pace.
+- **Shortages of food, water and medicine** (Ben, 2026-12-18), in the province whose centres went
+  without: the unmet share of that month's basket.
+- **War casualties** (Ben, 2026-12-18), in the provinces the dead were recruited from, shared over
+  the nation's recruiting provinces by the heads each gave (`../military/MILITARY.md` § Recruits).
+- **Conquered ground** (Ben, 2026-12-18): a province taken at a peace opens high, and calms at the
+  pace its Conquered ground law sets.
+- **Harsh laws**, at the pace each stance states (§ Laws, stances and Mandate).
+
+**The national figure is the headcount-weighted mean of the provinces.** It is derived, never
+stored, and it is what the tax scorer, Mandate and Alarm read.
+
+This is a **systemic force with a visible cause**: the penalty sits on the ground, not inside any
+scorer, and each province shows what is raising its figure and by how much. A nation that raises
+taxes to fund a programme pays for it in output two years on; a scorer that weighs the tier sees the
+same Discontent the player does.
 
 ### 4. Law authorship
 
@@ -421,8 +438,64 @@ Generation seeds **no extraction levy** (Ben, 2026-10-23): `LAW-EXTRACTION-LEVY`
 what it extracted on its author's ground, and with no firms the author would charge itself. The laws
 a world opens with are its tariffs (§ The import tariff), authored by its history.
 
-Enactment is **the author nation's act, never a player checkbox.** The Budget ledger's Laws
-section is browse-only and shows each law's author and rate.
+**Enactment is the author nation's act, and the player is the author for its own nation** (Ben,
+2026-12-18, overturning the browse-only Laws section). The player sets its own nation's stances; every
+other nation's laws it can only read.
+
+### Laws, stances and Mandate (Ben, 2026-12-18)
+
+Ben: *"We should make sure each legal category has at least two options with pros and cons to
+either. We could introduce a new resource type which builds up slowly and gets spent on laws."*
+
+**A nation answers to its own population through its laws.** Law is grouped into **categories**, and
+a nation holds exactly one **stance** in each. There is no empty slot and no free bonus: every
+category has at least two stances, and every stance carries a gain and a cost. A category whose best
+stance is the same in every situation is mis-tuned.
+
+**Mandate is what changing a stance costs.** It is the population's willingness to be led.
+
+- **It builds slowly**, a little each month, up to a cap. It is a stock of the nation's, and it is
+  never bought, traded or converted to credits.
+- **Discontent slows it.** The monthly gain falls as the national Discontent figure rises. This is
+  Discontent's second cost, beside lost output.
+- **Changing a stance spends it**, at the price the stance states. The change is refused whole when
+  Mandate is short, and the press says by how much.
+- **Holding a stance costs no Mandate.** A harsh stance is paid for in Discontent instead.
+- **Changing back costs again**, so a reversal has a price and there is no separate repeal rule.
+
+**The nine categories.** The first stance is the gentler one, and in every category but three it
+leaves the authored base rates as they are. Tariffs open where history set them, Conquered ground
+has no base, and a Civil space programme moves Mandate and Alarm from the start.
+
+| Category | First stance | Second stance |
+|---|---|---|
+| **Service** | *Volunteers*: the base recruit rate; no Discontent | *Conscription*: bases make recruits faster, taking heads faster from their provinces' centres; raises Discontent |
+| **Hours** | *Standard week*: the base labour share; no Discontent | *Long shifts*: a larger share of each centre's people works; raises Discontent |
+| **Household goods** | *Open shops*: households buy their whole basket | *Rationing*: households bid for less of the basket above food, water and medicine, leaving it on the shelf; raises Discontent |
+| **Wages** | *Market wage*: the clearing wage, and no relief | *Wage floor*: the treasury pays at least the floor in every province; lowers Discontent |
+| **Tariffs** | *Low*: cheap imports and better sentiment; little revenue | *High*: a duty on every foreign nation's goods; raises revenue and costs sentiment with those who pay it |
+| **Conquered ground** | *Self-rule*: taken provinces calm quickly and yield less | *Military rule*: full yield; taken provinces calm slowly |
+| **Press** | *Free*: Mandate at its full rate; casualties raise Discontent in full | *Censored*: casualties raise less Discontent; Mandate builds slower |
+| **Space programme** | *Civil*: launches add a little Mandate, and space facilities raise less Alarm | *Military*: space units cost less, and space facilities raise more Alarm |
+| **Industry and climate** | *Unchecked*: full output, full Load | *Limits*: less Load on the body, better sentiment with nations losing farm output to it, and less Discontent in the nation's own hard-hit provinces; output costs more |
+
+The rates, prices, cap and paces are dials in `scripts/economy.lua`.
+
+- **Laws are national; provinces feel them differently.** One stance binds all the nation's ground,
+  and each province's Discontent moves by its own shortages, losses and history.
+- **A stance is a modifier over the market**, like every law (§ The enforcement seam). Rationing
+  lowers what households bid and Limits adds a cost; neither sets a price or forbids a building.
+- **The tariff stance sets the blanket rate.** Generation still writes the opening tariff from
+  history (§ 4 of the settled rulings), and that rate stands until the nation first changes stance.
+- **Industry and climate acts on Load** (`../CLIMATE.md` § 3), which every nation on the body shares. Limits
+  costs one nation and helps them all, so it carries a return of its own; without one, *Unchecked*
+  would always be the better stance.
+- **Every nation is under the same rules.** A rival major's scorer changes its stances with its own
+  Mandate, under the 2026-08-18 grant ("a nation enacting a law"). A minor keeps the stances it
+  opens with.
+- **Stances are public.** Any nation can read another's.
+
+**No parties, elections or parliament.** The population speaks through Discontent and Mandate.
 
 ---
 
@@ -474,15 +547,15 @@ setup from the Era −1 sim's pair outcomes.
 per nation whose inherited protection clears the floor, authored by that nation — so the duty falls
 in the author's own market and credits the author's own treasury, through the single
 `enacting_nation` field every law carries. No second author, no branch in `market_clearing`, no
-verb and no control: the *only* path that writes a tariff is the handoff out of pre-history
+branch for the player: the *opening* tariff is written only by the handoff out of pre-history
 (§ 4 Tariffs).
 
 That is what closes the ordering this section used to record. `import_tariff` was **vocabulary ahead
 of its consumer** — a member of the law-effect enum and of the save format, with the whole duty pass
 built and nothing enacting one — the same shape META_LAYER.md's unwired modifier subjects have, and
 subject to the same discipline: *a shape is proven by an instance, and an instance is owed*. The
-instance is the generated posture, and it arrives from history rather than from a dial, which is the
-only form of it § 4 Tariffs would accept.
+instance is the generated posture, and it arrives from history. After the opening, the Tariffs stance
+may replace it (§ Laws, stances and Mandate).
 
 **`any_import_tariff_enacted` therefore answers a real question now**, and the answer varies by
 world: a world whose pre-history produced no protective polity enacts nothing and pays nothing for
@@ -810,7 +883,7 @@ of another nation is `docs/politics/RELATIONS.md`'s.
 | The scorer | `src/world/nation_ai.{hpp,cpp}` § `score_national_budgets`, `nation_ai_params` |
 | The tick-level caller | `src/world/nation_step.{hpp,cpp}` § `run_nation_step` |
 | Law seeding | `src/world/hard_coded_world.cpp` § `seed_prototype_laws` |
-| The browse-only Laws surface | `src/ui/balance_ledger.cpp` |
+| The Laws surface | `src/ui/balance_ledger.cpp` |
 | Save and hash | `src/world/world_save.cpp` (nation and law records), `src/world/world.cpp` § `state_hash` |
 | Checks | `tools/verify/law_harness.cpp`, `law_author_harness.cpp`, `money_conservation.cpp`, `nation_budget_harness.cpp`, `nation_scorer_harness.cpp`, `nation_wiring.cpp` |
 

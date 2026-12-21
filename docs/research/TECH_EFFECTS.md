@@ -93,7 +93,7 @@ hydroponics bay, the propellant pair, silicon, refined copper, REE alloy, machin
 electronics, spacecraft components, clean water, consumer goods, medical supplies, and the ancient
 routes (charcoal, iron blooms and their kin). Production methods are therefore the *easiest*
 target to hang effects on — the registry exists and recipe selection is already a validation
-point (`try_switch_recipe`, era-allowed per recipe).
+point (the build door, era-allowed per recipe; no building changes its method since 2026-12-17).
 
 **Units.** `unit_component` is id-keyed, with an owner (nation *or* corporation), a tile-canonical
 position, an opaque roster-type index into `unit_roster_table()`, a count and a strength scalar

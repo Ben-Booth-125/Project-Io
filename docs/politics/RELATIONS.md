@@ -478,7 +478,12 @@ ties the subject severed, its military posture, and its domestic unrest. Where e
   the firer, per warhead and whether or not it was intercepted, the struck nation counting it
   twice; severe, above anything a declaration of war raises in one row
   (`../military/MILITARY.md` § Missiles).
-- **Unrest** — nowhere yet: it has no store, so it moves nothing. Technology effects that read
+- **Unrest** — the subject's national Discontent figure above its bite threshold
+  (`NATIONS.md` § Taxes and Discontent; Ben, 2026-12-18); seen by every other nation.
+- **A space programme's law** — the subject's Space programme stance scales the Alarm its space
+  facilities raise (`NATIONS.md` § Laws, stances and Mandate).
+
+Technology effects that read
 *"Alarm toward you"* write to this dimension (`../economy/tech/DIGITISATION_TREE.md`). **What
 relieves it** — decay toward neutral like every sentiment dimension, live trade between the pair, and
 the nodes that cut it.

@@ -613,24 +613,13 @@ void rows_electrolysis()
         const construction_result c1 = construct_nation(f.w, r.reg, f.a, mt(f, 3, 3), building_type::processing_facility,
                                                         resource_type::propellant, r.atmo, o2);
         const bool none = to_bytes(f.w) == b0 && f.w.state_hash(0) == h0;
-        // The retool door: a plant on the airless route, its key then withdrawn.
-        set_key(f.w, f.a, space_keys::electrolysis_plant, true);
-        entity_id p = null_entity;
-        construct_nation(f.w, r.reg, f.a, mt(f, 3, 3), building_type::processing_facility, resource_type::propellant,
-                         r.elec, p);
-        set_key(f.w, f.a, space_keys::electrolysis_plant, false);
-        recipe_switch_result sw = recipe_switch_result::applied;
-        if (p != null_entity)
-        {
-            building_component& b = f.w.buildings.at(p);
-            b.recipe = r.atmo; // stage it on the sibling route, then ask to switch back
-            sw = try_switch_recipe(f.w, r.reg, f.a, b, r.elec);
-        }
+        // No retool door: a method is a building (Ben, 2026-12-17), and the set_recipe verb
+        // refuses every switch, so the build door is the one gate.
         check(c0 == construction_result::tech_locked && c1 == construction_result::wrong_air && o1 == null_entity
-                  && o2 == null_entity && none && sw == recipe_switch_result::tech_locked,
+                  && o2 == null_entity && none,
               "E1", fmt("without Electrolysis Plants: the airless route refused %d (tech_locked), the atmospheric %d "
-                        "(wrong_air), nothing written; the retool refused %d (tech_locked)",
-                        static_cast<int>(c0), static_cast<int>(c1), static_cast<int>(sw)));
+                        "(wrong_air), nothing written",
+                        static_cast<int>(c0), static_cast<int>(c1)));
     }
     fixture g; build(g);
     const loop_state s = run_loop(g, r);

@@ -10,6 +10,23 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-17 — A method is a building
+
+**Runtime:** long; the same side session on claude/extraction-methods-b67cf9, after BL-1867 merged; Full mode.
+
+- Ben: upgrades leave the recipe selection; an upgrade is a dearer building, discounted where the tier below stands. Then: retire recipe changes, and make variants buildings too. BL-1931 (building tiers); answers NR-1435.
+- Each method is a building with its own build-list row. An upgrade costs 1.5x its tier below; built over the tier below it trades it in, pays a third and takes no room. The old building works until the quarter the new one opens is produced, then hands over its dial and stock.
+- set_recipe is refused whole. The paid retool, its cooldown, the reflex rescue switch, the method dropdowns and the method grid are gone. A mine's method is chosen at the build door.
+- Rivals build upgrades over their own buildings under the same rule (AI_OPPONENT.md § 11); the method dial and the NR-1434 step back are retired.
+- World save v124: a trailing section for the upgrade sites. v123 reads.
+- Cold review: nine findings, six real and fixed. The worst: the old building produced nothing in the quarter its upgrade opened.
+- Harnesses: extraction_methods and recipe_switch_harness 0 failures; save_roundtrip OK; construction_harness ALL PASS. corp_ai_harness and state_industry_harness fail main's own rows, no more. extraction_method_card.lua passes; air_gate.lua fails its three A4 control rows, as on main.
+- The gate first threw on four seeds. Its own reader looked up a works an upgrade had just traded in. The takedown now runs as the next quarter closes, before anything else, and the reader skips a building gone mid-tick.
+- market_viability, 16 seeds, against main's BL-1867 reading: pooled G1 81.1 (main 81.6), G1b 2.6, G3 92.1 (main 99.8, target 70); G2 passes every seed. G3 falls, most likely as traded-in buildings leave the handoff cohort (not proven); 116 to 717 upgrades traded one in per seed.
+- world_determinism ALL PASS; the three digests do not move (B8097F4085E207D2, F38126BC78D68037, F9DFDC1868E91AED).
+
+---
+
 ## 2026-12-16 — Methods change from the ledger, free at a mine
 
 **Runtime:** short; the same side session on claude/extraction-methods-b67cf9, unmerged.

@@ -1,5 +1,18 @@
 # REFINED — active worklist
 
+## BL-1931 (building tiers) — opened 2026-12-17
+
+Ben, 2026-12-17: a method is a building; an upgrade is built over the tier below at 1.5x, with a trade-in;
+no building changes its method. Requirements: building-tiers. Answers NR-1435.
+
+- [x] Tiers and the price in the registry; the trade-in site, its completion and cancel; save v124.
+- [x] set_recipe refused; the retool, its cooldown and the reflex rescue retired; stacks per method.
+- [x] Rivals build the upgrade (AI_OPPONENT.md § 11); the method dial retired.
+- [x] Build-list rows per method and per mine method; the method dropdowns and grid removed.
+- [x] Harnesses: extraction_methods (M6, M7, M12, W), recipe_switch_harness (T), corp_ai R8 and R9, save_roundtrip QF.
+- [x] Cold review; the 16-seed gate; the visual run.
+- [ ] Ben's live click on the build list's method and upgrade rows.
+
 ## BL-1867 (engines and extraction methods) — opened 2026-12-15
 
 Ben, 2026-12-11, built 2026-12-15 on claude/extraction-methods-b67cf9: mines draw engines and fuel and dig
@@ -2040,7 +2053,7 @@ takes a cold review per item. **Wave 2:** BL-1243 (terrain variant families) aft
 
 **Closed 2026-10-10.** Every lane merged. Grown on Ben's walks: BL-1246 (ground one master), BL-1250 (lens washes ground), BL-1251 (tiles hold their own ground), BL-1253 (roads painted), BL-1254 (ground crisper), BL-1256 (ground look C-F), BL-1257 (roads thin lens), BL-1258 (towns denser), BL-1259 (ground disk cache), BL-1260 (canvas wide-rung build), BL-1291 (roads as tile sets), BL-1292 (borders hard edges). Carried to sprint 52: BL-1247 (ground benchmark), BL-1293 (anchor rings clip), BL-1255 (rail rung). Live clicks still owed are the pending rows in requirements.json.
 
-## Sprint 78 — multiplayer groundwork (opened 2026-12-11, v0.6.0)
+## Sprint 78 — multiplayer groundwork (opened 2026-12-11, v0.7.0)
 
 Ben's multiplayer rulings (2026-12-11); the design is in `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md`
 and `docs/ui/STARTUP.md` § The seat. Base: `claude/multiplayer-lobbies-nations-92c630` at 28af3d568;
@@ -2062,7 +2075,7 @@ review per item.
   - [x] merged (L1 ef0e46cfe, L2 e7cc2cda1), integrating build OK, harness gate green bar the base-identical spectator_determinism rows, cold review per item (findings fixed).
   - [x] live look at the preview: Ben, release build, 2026-12-12 ("Preview looks good"; heading drops "drawn at random").
 
-## Sprint 79 — multiplayer netcode (opened 2026-12-12, v0.6.0)
+## Sprint 79 — multiplayer netcode (opened 2026-12-12, v0.7.0)
 
 Design: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md` (§ Host-ordered lockstep, § Seats, § Desync, § Preserve now 5).
 Base: `claude/multiplayer-lobbies-nations-92c630` after the sprint 78 close. Requirement group
@@ -2083,7 +2096,7 @@ on the merged branch, since it needs both.
 - [x] **Main session.** Merge L1 then L2; wire the session's connection table to the seat set; build; gate harnesses; cold review per item.
 - [x] **L3 — BL-1878 (join and resync)**, on the merged branch: snapshot join in framed pieces (R9), per-tick hash exchange (R10), reload and replay with a desync folder (R11).
 
-## Sprint 80 — multiplayer you can play (opened 2026-12-13, v0.6.0)
+## Sprint 80 — multiplayer you can play (opened 2026-12-13, v0.7.0)
 
 Ben, 2026-12-13: "Begin on these" (BL-1879, BL-1880, BL-1882; BL-1881 public lobbies stays
 blocked on the directory call). Design: `docs/multiplayer/MULTIPLAYER_PRINCIPLES.md` § Lobbies,
