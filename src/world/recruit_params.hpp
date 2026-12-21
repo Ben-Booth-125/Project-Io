@@ -12,18 +12,14 @@
 // recruits.hpp (and world.hpp) into every TU. The mechanism is recruits.hpp.
 // ---------------------------------------------------------------------------
 
-/// The cap is FIFTEEN QUARTERS of output (MILITARY.md § Recruits): a design constant,
-/// not a tuning knob, so it is not authored. Counted in quarters of the authored
-/// per-quarter rates below (BL-1642: the tick is a month, the rates stay a quarter's).
-inline constexpr int k_recruit_cap_quarters = 15;
+/// The most a theatre's share of the people may be authored at, per thousand.
+inline constexpr int k_recruit_share_max_permille = 1000;
 
 /// The most a pool can ever hold: the save reader's ceiling (2^30, world_save.cpp), and
 /// what every cap is clamped to, so a pool always reloads and never nears int32.
 inline constexpr int32_t k_recruit_pool_max = 1 << 30;
 
 /// The most recruits the loader admits per base per quarter (economy.military.recruits).
-/// 20x the authored land rate; at it a nation reaches the pool ceiling only past 71,582
-/// bases of one theatre (15 x 1000 x 71,583 > 2^30), where the cap is clamped anyway.
 inline constexpr int k_recruit_rate_max = 1000;
 
 struct recruit_params
@@ -41,6 +37,13 @@ struct recruit_params
     /// make sea recruits). 20 matches an airbase: an in-band choice made before any ship
     /// spends the pool - nothing spends it yet, so it only sets how fast the pool fills.
     int sea_per_port = 20; // a quarter; granted 6, 7, 7 over its months
+    /// THE MANPOWER LIMIT (Ben, 2026-12-20; MILITARY.md § Recruits): the most of a nation's
+    /// people each theatre may hold, per thousand - the men serving and the recruits waiting
+    /// together. Land 20 (2%): 100,000 men of five million. Air and sea keep their own share,
+    /// so a large army leaves crews to be found.
+    int land_share_permille = 20;
+    int air_share_permille  = 1;
+    int sea_share_permille  = 1;
     /// Logistic Points one recruit costs when it refills a unit, paid at the unit's
     /// paying road as its supply is (LOGISTICS.md: one point admits one unit of cargo; a
     /// recruit is priced as one unit of it).

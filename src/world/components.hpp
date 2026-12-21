@@ -1753,26 +1753,35 @@ struct market_component
     bool  trade_value_known = false;
 };
 
+/// A good's monthly buying limit when none is set (`shq_component::limit`).
+inline constexpr float k_shq_no_limit = -1.0f;
+inline constexpr std::array<float, resource_count> shq_no_limits()
+{
+    std::array<float, resource_count> a{};
+    for (float& x : a) x = k_shq_no_limit;
+    return a;
+}
+
 /// BL-1868 (MILITARY_STANDING_WANTS; MARKETS.md § The one held stock, Ben 2026-12-18) —
 /// A STRATEGIC HEADQUARTERS' MILITARY STOCKPILE: the one stock any owner holds. One per
-/// market centre (`world::shqs`, keyed by market id), the nation's whose ground the
-/// centre stands on (`shq_holder`). Its intake buys military goods off its own market's
-/// shelf toward `target`, faster the further the posted price is under `cap`
-/// (`run_shq_intake`); every military draw comes off these stocks (shq.hpp). When the
-/// centre passes to another nation the record is reset: the stock is destroyed and the
-/// new holder's SHQ opens empty, with no settings. SERIALISED (world_save v124), folded
+/// nation (Ben, 2026-12-19), at its capital (`world::shqs`, keyed by the capital's tile).
+/// Its intake buys military goods off the shelf of the market the capital clears against, toward `target`, faster the further the posted price is under `cap`
+/// (`run_shq_intake`); every military draw comes off this stock (shq.hpp). When the
+/// capital is lost or moves the record is erased and its stock destroyed. SERIALISED (world_save v124), folded
 /// into `state_hash`. Arrays indexed by `resource_type`; only the military goods
 /// (`shq_good`) are ever nonzero.
 struct shq_component
 {
-    entity_id nation = null_entity; ///< The holder the stock belongs to; reset on capture.
+    entity_id nation = null_entity; ///< The holder the stock belongs to; its nation.
     /// Whether its intake has been set (by generation, the verb, or the defaults at its first
-    /// intake pass). An SHQ stood since - a new centre, a capture, a v123 load - opens unset and
-    /// takes `shq_default_settings` at its first pass, so it never sits at a cap of 0 unasked.
+    /// intake pass). An SHQ stood since - a moved capital, a v123 load - opens unset; a player's
+    /// stays so until its player sets it, a rival's takes `shq_default_settings` at its first pass.
     bool settled = false;
     std::array<float, resource_count> stock  = {}; ///< Held, off the shelf, private.
     std::array<float, resource_count> target = {}; ///< Intake buys toward this.
     std::array<float, resource_count> cap    = {}; ///< Price cap: no intake at or over it; 0 buys nothing.
+    /// The most of a good it buys in a month (Ben, 2026-12-19); `k_shq_no_limit` sets none, 0 buys nothing.
+    std::array<float, resource_count> limit  = shq_no_limits();
     std::array<float, resource_count> intake = {}; ///< Bought at the last intake pass (a reading).
     std::array<float, resource_count> drawn  = {}; ///< Drawn since the last intake pass (a reading).
     std::array<float, resource_count> drawn_last = {}; ///< Drawn in the month the last intake pass closed (a reading).
@@ -3273,13 +3282,13 @@ struct nation_component
 
     /// BL-1463 (MILITARY.md § Recruits, Ben 2026-10-30): the nation's ONE land pool and
     /// ONE air pool of recruits, in heads. Filled each quarter by its bases
-    /// (`run_recruitment`, recruits.hpp) up to 15 quarters of its theatre's output, spent
+    /// (`run_recruitment`, recruits.hpp) under the theatre's share of the people, spent
     /// by a hire (a unit's men, a wing's crew) and by a land unit's refill. Never
     /// negative. Saved (world_save_version 68) and hashed only when non-zero.
     int32_t land_recruits = 0;
     int32_t air_recruits  = 0;
     /// Ben, 2026-11-02 (MILITARY.md § Recruits): the ONE sea pool, filled by the nation's
-    /// ports (`run_recruitment`) up to 15 quarters of their output. Nothing spends it
+    /// ports (`run_recruitment`) under its share of the people. Nothing spends it
     /// until ships are raised. Saved (world_save_version 73) and hashed only when non-zero.
     int32_t sea_recruits  = 0;
 

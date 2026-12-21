@@ -99,7 +99,7 @@ int main()
 
     std::printf("=== muster queue (BL-1435) ===\n");
     const recipe_registry reg{};
-    constexpr uint16_t levy = 0; // ungated, every band: infantry, 90 days
+    const uint16_t levy = campaign_opening_unit_row(); // ungated modern infantry, 90 days (BL-1941: no pre-modern type is raised)
 
     std::printf("\nQ1/Q2 — a hire queues, a tick raises it\n");
     {

@@ -446,10 +446,16 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     // laid with the active kit, owned by the nation. After the ports (kept) and BEFORE the
     // site roads and the seeding, so both road and cover the kit. No kit configured: nothing.
     const opening_kit_config* const kit = cfg.opening_kit.active_config();
+    const opening_kit_config* const minor_kit = cfg.opening_kit.minor_config();
     if (kit != nullptr)
     {
         out.kit = lay_major_opening_kits(w, reg, *kit);
         print_opening_kit(out.kit);
+        if (minor_kit != nullptr) // after the majors, so theirs are laid on the ground they had
+        {
+            out.minor_kit = lay_major_opening_kits(w, reg, *minor_kit, /*minors=*/true);
+            print_opening_kit(out.minor_kit);
+        }
     }
     // THE REPAIR LINE IS MINED (Ben, 2026-11-27; CORPORATION_GENERATION.md § The repair
     // line is mined): a site mines its target alone, so every nation is laid the sites its
@@ -522,6 +528,8 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
                 ++flattened;
             }
         w.handoff_chest = kit->handoff_treasury; // the settle's last step grants it
+        if (minor_kit != nullptr)
+            apply_minor_kit_treasury(w, *minor_kit);
         // The reserve below refunds nothing into the flat figure, and nothing for a
         // founding the take-up or the cap removed (release_kit_foundings).
         release_kit_foundings(w, out.state);
@@ -540,6 +548,10 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     if (kit != nullptr && kit->has_army())
         print_major_armies(seed_major_opening_armies(w, kit->army_capital, kit->army_border,
                                                      kit->army_men, kit->land_recruits));
+    if (minor_kit != nullptr && minor_kit->has_army())
+        print_major_armies(seed_major_opening_armies(w, minor_kit->army_capital, minor_kit->army_border,
+                                                     minor_kit->army_men, minor_kit->land_recruits,
+                                                     /*minors=*/true));
     out.capital_bases = seed_capital_military_bases(w);
     print_capital_bases(out.capital_bases);
     // BL-1382 economy follow-up (NATION_GENERATION.md § Pass 7, Ben 2026-10-19:
@@ -559,7 +571,9 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     // can run, its capital's source first, so no capital starts dark.
     // BL-1473: the cut does not run on a major when a kit is laid -- its kit is sized to
     // its chest by construction (NATION_GENERATION.md § Pass 7).
-    print_opening_state_cut(size_opening_state_to_chest(w, reg, /*skip_majors=*/kit != nullptr));
+    // Nor on a minor set to its kit's figure; one held to a ceiling is still cut to its chest.
+    if (minor_kit == nullptr || minor_kit->treasury_ceiling)
+        print_opening_state_cut(size_opening_state_to_chest(w, reg, /*skip_majors=*/kit != nullptr));
     // BL-1731 (Ben, 2026-11-22, option A): a line ends at a station. After the last step
     // that takes up a station (the cap, the cut), track no station
     // serves is pruned back (LOGISTICS.md § 4c, "A line ends at a station").

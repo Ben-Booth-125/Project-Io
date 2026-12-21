@@ -739,7 +739,7 @@
   ],
   [
    "gameplay.set_unit_obsolete",
-   "The Military ledger's Design tab (nav rail slot 7), 'Unit types': one checkbox per roster row. Also a corp_verb (corp_verb::set_unit_obsolete, 39) on the command seam."
+   "The Military ledger's Design tab (nav rail slot 7), 'Unit types': one checkbox per modern unit type. Also a corp_verb (corp_verb::set_unit_obsolete, 39) on the command seam."
   ],
   [
    "gameplay.refit_unit",
@@ -783,7 +783,7 @@
   ],
   [
    "ledger.military_show_obsolete",
-   "The Military ledger's Recruit tab (nav rail slot 7): the 'Show obsolete (N)' checkbox above the roster."
+   "The Military ledger's Recruit tab (nav rail slot 7): the 'Show obsolete (N)' checkbox above the roster, drawn while a type is marked obsolete."
   ],
   [
    "canvas.front_select",
@@ -1270,12 +1270,20 @@
    "Military ledger (nav rail slot 7): the 'Goods' tab, fourth after Recruit, Design and Groups (docs/ui/ledgers/military.md § Goods)."
   ],
   [
-   "ledger.military_goods_pick_shq",
-   "Military ledger, Goods tab: an SHQ's line in the picker."
+   "ledger.military_goods_auto",
+   "Military ledger, Goods tab: the Auto button at its head."
   ],
   [
    "gameplay.set_shq_intake",
-   "Military ledger, Goods tab: a good's Target and Cap inputs in the chosen SHQ's table. Issued the same way against the corp-command seam, or over --serve; a rival nation's scorer issues it for its own SHQs under the AI_OPPONENT.md § 11 grant (2026-12-18)."
+   "Military ledger, Goods tab: a good's Target and Cap inputs. Issued the same way against the corp-command seam, or over --serve; a rival nation's scorer issues it for its own SHQ under the AI_OPPONENT.md § 11 grant (2026-12-18)."
+  ],
+  [
+   "gameplay.set_shq_limit",
+   "Military ledger, Goods tab: a good's Max input. Issued the same way against the corp-command seam, or over --serve."
+  ],
+  [
+   "gameplay.set_army_supply",
+   "Military ledger, Goods tab: the Cap at N units input at its head. Issued the same way against the corp-command seam, or over --serve."
   ],
   [
    "ledger.military_open_ship_designer",

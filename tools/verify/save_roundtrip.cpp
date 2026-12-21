@@ -3537,7 +3537,7 @@ int main()
                       "SQ pins v124 as the SHQ section over v123");
         world k = w;
         sync_shqs(k);
-        check(!k.shqs.empty(), "SQ the world stands at least one SHQ at a held centre");
+        check(!k.shqs.empty(), "SQ the world stands at least one SHQ at a capital");
         if (!k.shqs.empty())
         {
             const entity_id mid = k.shqs.begin()->first;

@@ -200,11 +200,12 @@ for the *distribution* of that number across the world — wide, with real tails
 answerable for nothing at all about any individual region's value. No start is clamped up to
 viability or down to fairness.
 
-**One exception: a major's plant, chest and army (Ben, 2026-11-02).** Every major opens on the same
-kit, treasury and army (`CORPORATION_GENERATION.md` § A major's opening kit). A major's start is
+**One exception: a nation's plant, chest and army (Ben, 2026-11-02; minors Ben, 2026-12-20).** Every
+major opens on the same kit, treasury and army, and every minor on one smaller kit with the same
+treasury and army (`CORPORATION_GENERATION.md` § A major's opening kit, § A minor's opening kit). A major's start is
 asymmetric through its land, its population and the strength of the nations bordering it. The supply
-asymmetry this section asks for is untouched: deposits stay regional, the kit's slots substitute to
-what the ground holds, and every minor's industry is the walk's.
+asymmetry this section asks for is untouched: deposits stay regional, and each kit's slots
+substitute to what the ground holds.
 
 That is the same discipline the rest of this document runs on: a stage is a **deterministic
 consequence of upstream scalars, not a roll**. The machinery to produce the spread already exists

@@ -124,6 +124,7 @@ struct finish_campaign_result
     colonial_port_report    colonial_ports; ///< ports in history (Ben, 2026-10-26)
     /// BL-1473: what the major opening kit took up and laid (empty: no kit configured).
     opening_kit_report      kit;
+    opening_kit_report      minor_kit; ///< the minors' kit, when one is active
     lp_seed_report          lp;    ///< BL-1309: the Logistic Point sources seeded at the fold
     capital_base_report     capital_bases; ///< BL-1439: every capital's military base
     /// BL-1347: the crossings laid to the sites the WINNER's charters, the state handover

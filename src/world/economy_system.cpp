@@ -2513,8 +2513,8 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     phase_stamp(0);
 
     economy_report report;
-    // BL-1868 (MARKETS.md § The one held stock): one SHQ per held market centre, the captured
-    // emptied, before anything this step draws on them.
+    // BL-1868 (MARKETS.md § The one held stock): one SHQ a nation, at its capital; a lost
+    // capital's is gone before anything this step draws on it.
     sync_shqs(w);
 
     // BL-1427 (fronts): re-anchor before anything this tick reads a front. On a
@@ -3073,7 +3073,8 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
             float qualified_heads = row.spare;
             for (int t = 0; t < k_qualification_tier_count; ++t)
                 qualified_heads += row.heads[t];
-            nc.qualification = std::clamp(qualified_heads / row.workforce, 0.0f, 1.0f);
+            // No workers (an emptied town): 0 of 0 is no share, never a NaN the save refuses.
+            nc.qualification = row.workforce > 0.0f ? std::clamp(qualified_heads / row.workforce, 0.0f, 1.0f) : 0.0f;
             report.qualification_ladder[nid] = row;
         }
     }
@@ -4764,7 +4765,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     // line and billed at this tick's clear. After every draw this step makes (the units' supply
     // above included), so the month's draws roll into `drawn_last` here and the stockpile it
     // leaves is what the next month's draws find.
-    report.shq_intake = run_shq_intake(w, reg, report);
+    report.shq_intake = run_shq_intake(w, reg, report, spectating);
 
     // BL-1427 (fronts): re-anchor once more at the tick's end, after everything
     // that can move a border or kill a unit, so a save taken between ticks holds
@@ -5150,11 +5151,10 @@ bool draw_goods_or_bid(world& w, const recipe_registry& reg, economy_report& rep
 }
 
 /// BL-1868 (MARKETS.md § The one held stock; MILITARY.md § Carried supplies): THE MILITARY
-/// DRAW. A military good (`shq_good`) comes off the owner's SHQ stockpiles only, nearest
-/// first (`shq_take`): no shelf, no bid, no bill - the SHQ bought it. Every other good the
-/// draw names goes the one shelf path (`draw_goods_or_bid`). @p routes orders the SHQs by
-/// the haul the unit pays and admits only those that reach it; null orders by grid distance
-/// on the tile's body. Returns true when anything went unmet, as draw_goods_or_bid does.
+/// DRAW. A military good (`shq_good`) comes off the owner's SHQ stockpile only
+/// (`shq_take`): no shelf, no bid, no bill - the SHQ bought it. Every other good the
+/// draw names goes the one shelf path (`draw_goods_or_bid`). With @p routes the SHQ
+/// must reach the unit by its nation's network; null reads the body alone (`shq_sources`). Returns true when anything went unmet, as draw_goods_or_bid does.
 bool draw_military_or_bid(world& w, const recipe_registry& reg, economy_report& report,
                           entity_id owner, entity_id body, entity_id tile,
                           const std::array<float, resource_count>& need,
@@ -5374,10 +5374,10 @@ unit_upkeep_tick run_unit_upkeep(world& w, const recipe_registry& reg, economy_r
                     if (any)
                     {
                         // BL-1868 (Ben, 2026-12-18; MILITARY.md § Carried supplies): A UNIT
-                        // DRAWS FROM ITS SHQs, NEVER THE SHELF - each good off the nearest of
-                        // its nation's own SHQs holding it, by the haul it pays (the tick's
-                        // route cache, the bill's own). The bought share is the share those
-                        // stockpiles held. A kit good no SHQ holds (computers) still buys.
+                        // DRAWS FROM ITS SHQ, NEVER THE SHELF - its nation's, at the
+                        // capital, where a route reaches it (the tick's
+                        // route cache, the bill's own). The bought share is the share that
+                        // stockpile held. A kit good no SHQ holds (computers) still buys.
                         if (unit_routes == nullptr)
                             unit_routes = lp_tick_routes(w, &reg);
                         draw_outcome rec;
@@ -5962,17 +5962,16 @@ float unit_supplies_haul_bill(world& w, lp_route_cache& routes, entity_id nation
             bill += hw * base_per_weight;
             continue;
         }
-        // THE BILL FOLLOWS THE DRAW (cold review, 2026-12-18): walk the sources nearest first
-        // as shq_take does, each covering what it holds, so a near SHQ holding a sliver bills
-        // the sliver at its rate and the rest at the next one's; what no SHQ holds bills nothing.
-        // Per unit: two units at one SHQ may each be billed its stock (the draw serves the first).
+        // THE BILL FOLLOWS THE DRAW (cold review, 2026-12-18): walk the sources
+        // as shq_take does, each covering what it holds; what the SHQ does not hold bills nothing.
+        // Per unit: two units may each be billed its stock (the draw serves the first).
         const float per_unit = hw / goods[r];
         float left = goods[r];
         for (const shq_source& s : shq_sources(w, &routes, nation, tile, r, /*any_body=*/false))
         {
             if (!(left > 0.0f))
                 break;
-            const float held = std::max(0.0f, w.shqs.at(s.market).stock[r]);
+            const float held = std::max(0.0f, w.shqs.at(s.site).stock[r]);
             const float q = std::min(left, held);
             bill += q * per_unit * s.per_weight;
             left -= q;
@@ -6713,7 +6712,7 @@ military_day_result run_military_day(world& w, const recipe_registry& reg, int d
     // OUT OF CONTACT, READINESS AND MORALE RECOVER DAILY (Ben, 2026-10-28), after the
     // march, so a unit whose march opened a battle today is in contact and does not.
     recover_out_of_contact(w);
-    // BL-1868 (MARKETS.md § The one held stock): a centre that changed hands today loses its
+    // BL-1868 (MARKETS.md § The one held stock): a capital that fell today loses its
     // SHQ's stock today - before tomorrow's draws could reach it.
     sync_shqs(w);
     return out;

@@ -3678,6 +3678,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["tab_goods_x"]   = m.tab_goods_x; // BL-1868: the Goods tab, the player's own SHQs only
         out["tab_goods_y"]   = m.tab_goods_y;
         out["shq_count"]     = m.shq_count;
+        out["auto_x"] = m.auto_x; out["auto_y"] = m.auto_y; // the Goods tab's Auto press
         out["goods_rows"]    = m.goods_rows;
         out["no_base_x"]  = m.no_base_x;
         out["no_base_y"]  = m.no_base_y;
@@ -3936,7 +3937,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
                            : t == 1 ? nit->second.air_recruits : nit->second.sea_recruits);
             e["bases"] = bases;
             e["rate"]  = t == 0 ? rp.land_per_base : t == 1 ? rp.air_per_base : rp.sea_per_port;
-            e["cap_quarters"] = k_recruit_cap_quarters;
+            e["cap"]   = recruit_cap(m_world, m_registry, nation, static_cast<recruit_theatre>(t));
             out[t == 0 ? "land" : t == 1 ? "air" : "sea"] = e;
         }
         return out;

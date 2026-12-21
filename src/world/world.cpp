@@ -405,7 +405,7 @@ uint64_t world::state_hash(int tick) const
     }
 
     // BL-1868 (MARKETS.md § The one held stock): the SHQ stockpiles, a saved stock every
-    // tick moves - ascending market id (std::map), only the nonzero goods, so a world with
+    // tick moves - ascending site id (std::map), only the nonzero goods, so a world with
     // no SHQ hashes exactly as before.
     for (const auto& [mid, s] : shqs)
     {
@@ -421,6 +421,19 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_f32(h, s.target[r]);
                 fnv1a_f32(h, s.cap[r]);
             }
+        for (std::size_t r = 0; r < resource_count; ++r) // only a limit set: none hashes as before
+            if (s.limit[r] >= 0.0f)
+            {
+                fnv1a_u32(h, 0x5A02u);
+                fnv1a_u32(h, static_cast<uint32_t>(r));
+                fnv1a_f32(h, s.limit[r]);
+            }
+    }
+    for (const auto& [nid, units] : shq_supply_units)
+    {
+        fnv1a_u32(h, 0x5A03u);
+        fnv1a_u32(h, nid);
+        fnv1a_u32(h, units);
     }
 
     // BL-1885 (qualification ladder): each nation's qualification score, a saved

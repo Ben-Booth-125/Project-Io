@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*268 entries — 112 open, 156 resolved.*
+*271 entries — 113 open, 158 resolved.*
 
 ---
 
@@ -1320,6 +1320,20 @@ A rival's hiring (`score_nation_force`) reads income and surplus, never whether 
 > **Recommendation:** B, as its own item.
 
 *Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`*
+
+### NR-1452 — How is an army on another body fed from the one stockpile at the capital?
+*question · raised 2026-12-19 · from BL-1942 (ONE_SHQ_AT_CAPITAL) build, 2026-12-19*
+
+With an SHQ at each market centre, a unit on another body drew on the one at its nation's centre there. With one stockpile at the capital, nothing stands on that body. Built to keep the same units fed: the stock serves any body where the nation holds a market centre, the unit pays the haul from that centre, and the crossing between bodies costs nothing.
+
+**Why it matters.** Supplying an army on another body is free of rockets and cannot be interdicted, while every other good sent there goes by rocket.
+
+- A) Keep as built for now.
+- B) Military goods travel by rocket to a pad there, as other cargo does, and wait at the base.
+
+> **Recommendation:** A now, B as its own item when off-world war is worked on.
+
+*Files: `src/world/shq.cpp`, `docs/economy/MARKETS.md`*
 
 ---
 
@@ -3401,4 +3415,37 @@ CORPORATION_GENERATION.md § Pass 6 says a charter for any raw but water and pro
 > **RESOLVED.** Ben, 2026-12-18: "Build it", on the fix where every mine and farm digs the good it was bought for: A, at every site of the charter. Built as BL-1932 (WALK_LAYS_FARMS); CORPORATION_GENERATION.md § Pass 6 carries the rule.
 
 *Files: `src/world/corporation_generation.cpp`, `docs/generation/CORPORATION_GENERATION.md`*
+
+### NR-1453 — The starved-factory gate reads 5.3% against its 5% limit on the curated worlds
+*question · raised 2026-12-20 · from BL-1942 (ONE_SHQ_AT_CAPITAL) gate run, 2026-12-20*
+
+market_viability full tier, 16 curated seeds: input-starved processors at handoff 142/2703 (5.3%) with the one stockpile, 133/2711 (4.9%) on f1917099c; every other row passes. The extra plants make civilian goods, short of silica, coal, copper ore or farm produce, in clusters of one to four on one site. On 16 fresh seeds (101-116) the same row fell, 56/2445 (2.3%) to 48/2448 (2.0%). Over all 32 worlds it is 189/5156 against 190/5151.
+
+**Why it matters.** The gate fails as written, and only Ben moves its limit. The fresh seeds say the worlds reshuffled rather than that the stockpile starves anyone; two curated worlds (92 and 22) carry 91 of the 142.
+
+- A) Accept this reading; leave the limit at 5%.
+- B) Hold the change until the curated worlds read under 5%.
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Closed by work Ben asked for rather than by accepting the reading: BL-1947 (SETTLE_RESTART_FUNDS) and BL-1945 (MINOR_KIT_AND_ARMY) bring the row to 1.2% on the curated worlds and 0.3% on seeds 101-116. The limit stays at 5%.
+
+*Files: `tools/verify/market_viability.cpp`*
+
+### NR-1454 — A military base can recruit a small town down to nobody
+*question · raised 2026-12-20 · from BL-1945 (minors open on a small kit and 4,000 men)*
+
+A land base takes 1,000 recruits a quarter from the centres in its province, with nothing held back. One minor in the stockpile harness world opened on a town of 10,000 and stood at 0 after thirty months: no labour, and a centre at 0 never regrows.
+
+**Why it matters.** Every minor opens with a capital base, so one on a small town can empty it by recruiting in about two and a half years. It also made the educated share 0 of 0, which the save refuses; that part is fixed (no workers reads 0).
+
+- A) Stop recruiting at a share of the town, so a base takes only what growth replaces
+- B) Stop at a floor, such as the village rung
+- C) Leave it: a nation may spend its people
+
+> **Recommendation:** A. It keeps a small nation small without killing it, and big ones never notice.
+
+> **RESOLVED.** Ben, 2026-12-20: "Bases should draw from the entire pool at a proportional rate... Rather than limiting by a portion of production, we should limit by a portion of total population, and then we can only draw up to that limit." Built as BL-1949 (MANPOWER_BY_POPULATION): MILITARY.md § Recruits.
+
+*Files: `src/world/recruits.cpp`*
 

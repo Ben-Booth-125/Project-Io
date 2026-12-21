@@ -984,7 +984,13 @@ units, and a depot it builds there cuts the occupier's bill.
 **A lane gives no route into a hostile port (Ben, 2026-11-05; `../military/MILITARY.md` § Sea,
 landings).** An army that has landed must take a port; a port it occupies serves it as its own.
 
-**A unit's haul is billed from its market centre, by way of the road (Ben, 2026-12-06, sprint 76 form).** Its supplies pay the
+**A unit's haul is billed from its nation's capital, by way of the road (Ben, 2026-12-19;
+`MARKETS.md` § The one held stock).** Its supplies, recruits and equipment pay the whole walk: the
+capital to the nearest road tile to the unit, then the off-road leg. So a front far from the capital
+costs more to hold, and a railroad to it is the answer. This overturns a haul from the nearest of the
+nation's market centres on the capital's own body; the rule below holds on any other body.
+
+**Off that body, a unit's haul is billed from its market centre, by way of the road (Ben, 2026-12-06, sprint 76 form).** Its supplies pay the
 whole walk — centre to the nearest road tile to the unit, then the off-road leg — so a front far
 from any market costs more to hold. **The centre is its own nation's nearest (Ben, 2026-12-08,
 NR-1366):** an enemy's market never feeds an army, even where the road it stands by clears there.

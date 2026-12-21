@@ -90,7 +90,7 @@ station launch is not a ship and keeps its cues on every rung. It fades in and o
 table's times, sits in the event volume group, and is outside the voice cap and the merge window,
 as the battle layer is; `scripts/sounds.lua`'s `engine` table holds its sound and distances.
 
-**Alert tiers.** High: at war. Low: research not set. Every other alert is mid. **The low-runway
+**Alert tiers.** High: at war. Low: research not set, army supplies not set. Every other alert is mid. **The low-runway
 alert is silent (Ben, 2026-11-25: "it's not useful"):** the header's runway figure already says it.
 A count rising within one alert (one stalled site becoming two) does not sound again.
 

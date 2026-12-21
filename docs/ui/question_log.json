@@ -1861,11 +1861,13 @@
    "status": "drafted"
   },
   "military_goods": {
-   "surface": "Military ledger - Goods tab: the player's Strategic Headquarters, a picker, then one SHQ's goods",
+   "surface": "Military ledger - Goods tab: the player's Strategic Headquarters, Auto, then one row per good",
    "answers": "What does my army hold, where, and is it buying enough?",
-   "because": "Ben, 2026-12-18 (MARKETS.md § The one held stock): every military draw - a unit's monthly supply, a refit, a hire, the campaign gate - now comes off a Strategic Headquarters' stockpile at each market centre, and no unit buys off a shelf. That stockpile is state the player sets (a target and a price cap per good, per SHQ) and pays for (the strategic_reserve line), so it needs a surface where the setting and its effect sit side by side: stock against target, the market's price against the cap, last month's intake against last month's draws. Without it, a starving army abroad has no visible cause - the SHQ nearest it may be empty or priced out - and the verb has no door. A picker shows one SHQ at a time because a nation holds several and each is set apart; stock never moves between them. Only the player's own SHQs are listed: a rival's stockpile is private, as its production is.",
+   "because": "Ben, 2026-12-18 (MARKETS.md § The one held stock): every military draw - a unit's monthly supply, a refit, a hire, the campaign gate - now comes off a Strategic Headquarters' stockpile at its nation's capital, and no unit buys off a shelf. That stockpile is state the player sets (a target and a price cap per good) and pays for (the strategic_reserve line), so it needs a surface where the setting and its effect sit side by side: stock against target, the market's price against the cap, last month's intake against last month's draws. Without it, a starving army abroad has no visible cause - the headquarters may be empty or priced out - and the verb has no door. Ben, 2026-12-19, asked for further levers to cap spending: the nation's month of buying may be capped in units supplied at the tab's head, and a good may carry a monthly limit. A player's headquarters opens with no settings, so one press (Auto) sets every good the army draws. Only the player's own is shown: a rival's stockpile is private, as its production is.",
    "backlog_item": [
-    "BL-1868"
+    "BL-1868",
+    "BL-1940",
+    "BL-1942"
    ],
    "files": [
     "src/ui/military_ledger.cpp",

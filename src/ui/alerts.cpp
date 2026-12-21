@@ -13,6 +13,7 @@
 #include "world/carried_supplies.hpp" // unit_carries_fuel
 #include "world/economy_system.hpp"
 #include "world/nation_ai.hpp"    // research_queue_idle
+#include "world/shq.hpp"          // shq_unset_goods
 #include "world/war.hpp"          // at_war
 #include "world/world.hpp"
 
@@ -51,6 +52,9 @@ const char* alert_why(alert_kind k)
     case alert_kind::research_not_set:
         return "Your nation has nothing in its research queue, so its research points buy nothing.\n"
                "Opens Research.";
+    case alert_kind::supplies_not_set:
+        return "Your Strategic Headquarters is not set to buy every good your army draws, so its stock\n"
+               "will run out. Opens Goods, where Auto sets them all.";
     case alert_kind::idle_buildings:
         return "These buildings produced nothing last month. Opens the Buildings tab, which says why.";
     case alert_kind::wars:
@@ -108,6 +112,10 @@ void open_answer(alert_kind k, ui_state& ui)
     case alert_kind::units_low_supply:
         ui.show_military_ledger = true;
         break;
+    case alert_kind::supplies_not_set:
+        ui.show_military_ledger = true;
+        ui.military.view = 3; // Goods
+        break;
     case alert_kind::rocket_lost:
         ui.show_convoys_ledger = true;
         break;
@@ -149,6 +157,9 @@ std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
 
     if (research_queue_idle(w, nation))
         add(alert_kind::research_not_set, "Research not set");
+
+    if (const std::size_t unset = shq_unset_goods(w, reg, nation).size(); unset > 0)
+        add(alert_kind::supplies_not_set, "Army supplies not set");
 
     // The last quarter's verdicts, aggregated. A building the player idled on purpose
     // is a decision, not a surprise, so it does not count; a spent deposit is its own

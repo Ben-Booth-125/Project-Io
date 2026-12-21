@@ -17,6 +17,7 @@
 #include "world/lp_bill.hpp"
 #include "world/nation_ai.hpp"
 #include "world/shq.hpp"
+#include "world/spawn_seat.hpp"
 #include "world/world.hpp"
 #include "world/world_save.hpp"
 
@@ -58,12 +59,6 @@ float total_stock(const world& w, std::size_t r)
     return t;
 }
 
-entity_id centre_of(const world& w, entity_id market)
-{
-    const auto it = w.markets.find(market);
-    return it == w.markets.end() ? null_entity : it->second.centre_tile;
-}
-
 } // namespace
 
 int main(int argc, char** argv)
@@ -98,20 +93,15 @@ int main(int argc, char** argv)
     // ---- O: THE OPENING ON THE SHQS (NR-1440) ----
     {
         int nations = 0, with_shq = 0, capital_kit = 0, fed = 0, armies = 0, unhoused = 0, unhoused_units = 0;
-        bool one_per_centre = true;
-        for (const auto& [mid, m] : w.markets)
-        {
-            const entity_id holder = shq_holder(w, mid);
-            if (holder != null_entity && shq_of(w, mid, holder) == nullptr) one_per_centre = false;
-        }
+        bool one_per_capital = true;
+        for (const auto& [site, s] : w.shqs)
+            one_per_capital = one_per_capital && w.nations.at(s.nation).capital_tile == site;
         for (const auto& [nid, nc] : w.nations)
         {
             ++nations;
-            const auto mids = shq_markets_of(w, nid);
-            if (mids.empty())
+            if (shq_capital_site(w, nid) == null_entity)
             {
-                // NR-1445 (Ben, 2026-12-18): a nation holding no market centre keeps its SHQ at its
-                // capital, so a nation with units and no SHQ at all is a failure.
+                // Every nation's SHQ is at its capital, so a nation with units and none is a failure.
                 int n_units = 0;
                 for (const auto& [uid, u] : w.units) n_units += (u.owner == nid && u.count > 0) ? 1 : 0;
                 if (n_units > 0) { ++unhoused; unhoused_units += n_units; }
@@ -129,19 +119,16 @@ int main(int argc, char** argv)
             }
         }
         std::printf("  OPENING: %d nations, %d with an SHQ, %d with the capital kit, %d of %d armies fed; "
-                    "%d nations with units and no SHQ (%d units, NR-1445)\n",
+                    "%d nations with units and no SHQ (%d units)\n",
                     nations, with_shq, capital_kit, fed, armies, unhoused, unhoused_units);
-        check(one_per_centre, "O1 every held market centre stands its holder's SHQ");
+        check(one_per_capital && static_cast<int>(w.shqs.size()) == with_shq, "O1 every nation has one SHQ, at its capital (Ben, 2026-12-19)");
         check(with_shq > 0 && capital_kit == with_shq, "O2 every nation with an SHQ opens with the kit reserve");
         check(armies > 0 && fed == armies, "O3 every nation with an SHQ and an army opens with rations and ordnance stocked");
         bool shelf_clear = true; // the kit reserve no longer opens on a shelf
         for (const auto& [mid, m] : w.markets)
             if (m.inventory[idx(resource_type::small_arms)] > 1e3f) shelf_clear = false;
         check(shelf_clear, "O4 no shelf carries the old arms reserve's mass");
-        int capital_sites = 0;
-        for (const auto& [site, s] : w.shqs) capital_sites += shq_site_is_capital(w, site) ? 1 : 0;
-        std::printf("  CAPITAL SHQs: %d (nations holding no market centre)\n", capital_sites);
-        check(unhoused == 0 && capital_sites > 0, "O5 every nation with units has an SHQ: a nation with no centre keeps one at its capital (NR-1445)");
+        check(unhoused == 0, "O5 every nation with units has an SHQ");
         // O6: the monthly draw passes the tick's route cache. A capital-SHQ nation's unit on
         // its roads must find that SHQ by the routed path, not only by grid distance.
         {
@@ -153,14 +140,14 @@ int main(int argc, char** argv)
             {
                 if (u.count <= 0) continue;
                 const entity_id site = shq_capital_site(probe, u.owner);
-                if (site == null_entity || !shq_site_is_capital(probe, site)) continue;
+                if (site == null_entity) continue;
                 const auto st = probe.tiles.find(u.position);
                 const auto ct = probe.tiles.find(site);
                 if (st == probe.tiles.end() || ct == probe.tiles.end() || st->second.body != ct->second.body) continue;
                 if (lp_quote_unit(probe, *routes, u.owner, u.position).road_tile == null_entity) continue;
                 ++on_road;
                 for (const shq_source& s : shq_sources(probe, routes.get(), u.owner, u.position, fr, false))
-                    if (s.market == site) { ++routed; break; }
+                    if (s.site == site) { ++routed; break; }
             }
             std::printf("  CAPITAL ROUTES: %d of %d on-road units of capital-SHQ nations reach their SHQ by route\n",
                         routed, on_road);
@@ -260,7 +247,7 @@ int main(int argc, char** argv)
             const bool ok = shq_feeds(w, reg, nid, nc.treasury, draw);
             (ok ? fed_minors : unfed_minors)++;
             resettled = resettled && choose_shq_settings(w, reg, nid).empty();
-            for (const entity_id s : shq_buying_sites_of(w, nid)) fed_stock += w.shqs.at(s).stock[idx(resource_type::food_rations)];
+            fed_stock += shq_nation_stock(w, nid, idx(resource_type::food_rations));
             fed_need += draw[idx(resource_type::food_rations)];
         }
         std::printf("  OPENING ARMIES: minors fed %d, not fed %d, with no army %d; the fed ones hold %.2f rations against %.2f a month\n",
@@ -281,8 +268,8 @@ int main(int argc, char** argv)
         bool pass = false;
         for (const auto& [nid, nc] : w.nations)
         {
-            const auto sites = shq_buying_sites_of(f, nid);
-            if (!nc.is_major || sites.size() < 2) continue;
+            const std::vector<entity_id> sites{ shq_capital_site(f, nid) };
+            if (!nc.is_major || sites.front() == null_entity) continue;
             // Every SHQ wants both goods without end; each shelf is full of both at a low price.
             for (const entity_id s : sites)
             {
@@ -302,17 +289,20 @@ int main(int argc, char** argv)
         check(pass, "P1 a line too small for both buys rations, not fuel");
     }
 
-    // ---- F: AN UNSET SHQ (A NEW CENTRE, A CAPTURE, A v123 LOAD) TAKES THE DEFAULTS ----
+    // ---- F: AN UNSET SHQ TAKES THE DEFAULTS, BUT NOT A PLAYER'S ----
     {
         world f = w;
-        shq_component& q = f.shqs.begin()->second;
+        f.settle_build_gate = false;
+        entity_id rival = null_entity; // an unseated nation's SHQ
+        for (const auto& [site, s] : f.shqs) if (!is_seated(f, s.nation)) { rival = site; break; }
+        shq_component& q = f.shqs.at(rival);
         q.settled = false;
         q.target.fill(0.0f);
         q.cap.fill(0.0f);
         // The intake alone: a full tick would also run the rival scorer, which retunes SHQs.
         economy_report rf;
         (void)run_shq_intake(f, reg, rf);
-        const shq_component& after = f.shqs.begin()->second;
+        const shq_component& after = f.shqs.at(rival);
         float caps = 0.0f;
         for (const float c : after.cap) caps += c;
         check(after.settled && caps > 0.0f, "F1 an SHQ stood unset takes the default settings at its first intake");
@@ -328,136 +318,110 @@ int main(int argc, char** argv)
               "F2 an owner's setting is never overwritten by the defaults");
     }
 
-    // ---- N: THE NEAREST SHQ PER GOOD; A: AN ARMY ABROAD FED FROM HOME ----
+    // ---- G: A PLAYER'S SHQ OPENS WITH NO SETTINGS; THE ALERT; AUTO (Ben, 2026-12-19) ----
     {
-        entity_id nation = null_entity, near_mid = null_entity, far_mid = null_entity;
-        for (const auto& [nid, nc] : w.nations)
+        world g = w;
+        g.settle_build_gate = false;
+        const entity_id seat = g.player_entity;
+        const entity_id site = shq_capital_site(g, seat);
+        check(site != null_entity && is_seated(g, seat), "G0 the world seats a nation with an SHQ");
+        if (site != null_entity && is_seated(g, seat))
         {
-            const auto mids = shq_markets_of(w, nid);
-            for (const entity_id a : mids)
+            const auto monthly = shq_monthly_army_draw(g, reg, seat);
+            std::size_t needed = 0;
+            for (const resource_type r : k_shq_goods) needed += monthly[idx(r)] > 0.0f ? 1 : 0;
+            const std::array<float, resource_count> stock = g.shqs.at(site).stock;
+            shq_clear_settings(g, seat);
+            for (int i = 0; i < 3; ++i) { economy_report r; (void)run_shq_intake(g, reg, r); }
+            float set = 0.0f, got = 0.0f;
+            for (const resource_type r : k_shq_goods) { set += g.shqs.at(site).target[idx(r)] + g.shqs.at(site).cap[idx(r)]; got += g.shqs.at(site).intake[idx(r)]; }
+            check(set == 0.0f && got == 0.0f && g.shqs.at(site).stock == stock, "G1 a player's SHQ takes no default and buys nothing; its stock stands");
+            check(needed > 0 && shq_unset_goods(g, reg, seat).size() == needed, "G2 the alert names every good the army draws");
+            const auto give = [&](corp_verb v, resource_type r, float q, float cap) {
+                corp_command c;
+                c.corp = seat; c.verb = v; c.subject = site; c.target = r; c.quantity = q; c.floor_price = cap; c.order = 1;
+                return apply_corp_command(g, reg, c) == corp_command_result::applied;
+            };
+            const auto set_auto = shq_auto_settings(g, reg, seat);
+            bool ok = set_auto.size() == needed, figures = true;
+            const market_component& m = g.markets.at(shq_site_market(g, site));
+            const shq_params& sp = reg.military().shq;
+            for (const shq_auto_setting& a : set_auto)
             {
-                for (const entity_id b : mids)
-                    if (b != a && w.tiles.at(centre_of(w, a)).body == w.tiles.at(centre_of(w, b)).body)
-                    { nation = nid; near_mid = a; far_mid = b; break; }
-                if (nation != null_entity) break;
+                const std::size_t r = idx(a.good);
+                figures = figures && a.target >= sp.auto_months * monthly[r] && a.target < sp.auto_months * monthly[r] + 1.0f
+                       && a.limit >= sp.auto_buy_months * monthly[r] && a.limit < sp.auto_buy_months * monthly[r] + (a.limit > 10.0f ? 1.0f : 0.101f)
+                       && std::fabs(a.cap - (r == static_cast<std::size_t>(resource_type::food_rations) ? sp.auto_cap_mult_rations : sp.auto_cap_mult) * m.base_price[r]) <= 1e-3f * a.cap;
+                if (&a == &set_auto.back()) check(!shq_unset_goods(g, reg, seat).empty(), "G3 the alert stands until every good is set");
+                ok = ok && give(corp_verb::set_shq_intake, a.good, a.target, a.cap) && give(corp_verb::set_shq_limit, a.good, a.limit, 0.0f);
             }
-            if (nation != null_entity) break;
+            check(ok && figures, "G4 Auto names every good the army draws, at the authored months and price, and the verbs take it");
+            check(shq_unset_goods(g, reg, seat).empty(), "G5 with every good set the alert clears");
+            const resource_type first = set_auto.front().good;
+            give(corp_verb::set_shq_limit, first, 0.0f, 0.0f);
+            check(shq_unset_goods(g, reg, seat).size() == 1, "G6 a limit of 0 counts as not set");
         }
-        check(nation != null_entity, "N0 a nation holds two SHQs on one body");
-        if (nation != null_entity)
-        {
-            world k = w;
-            const std::size_t ra = idx(resource_type::food_rations), ord = idx(resource_type::ordnance);
-            for (const entity_id m : shq_markets_of(k, nation)) { k.shqs.at(m).stock[ra] = 0.0f; k.shqs.at(m).stock[ord] = 0.0f; }
-            k.shqs.at(near_mid).stock[ra]  = 10.0f;
-            k.shqs.at(far_mid).stock[ra]   = 50.0f;
-            k.shqs.at(far_mid).stock[ord]  = 30.0f;
-            const entity_id at = centre_of(k, near_mid);
-            const auto src = shq_sources(k, nullptr, nation, at, ra, false);
-            check(!src.empty() && src.front().market == near_mid, "N1 the nearest SHQ holding a good is first");
-            const float took = shq_take(k, nullptr, nation, at, ra, 25.0f, false);
-            check(took == 25.0f && k.shqs.at(near_mid).stock[ra] == 0.0f && k.shqs.at(far_mid).stock[ra] == 35.0f,
-                  "N2 the nearest is drawn dry first, the rest from the next nearest");
-            const float tord = shq_take(k, nullptr, nation, at, ord, 5.0f, false);
-            check(tord == 5.0f && k.shqs.at(far_mid).stock[ord] == 25.0f,
-                  "N3 per good: a good the nearest lacks comes from the nearest that holds it");
-            const float none = shq_take(k, nullptr, nation, at, idx(resource_type::steel), 5.0f, true);
-            check(none == 0.0f, "N4 a non-military good is never drawn off an SHQ");
+    }
 
-            // An army abroad: a tile another nation holds, on the same body.
+    // ---- N: ONE STOCK; A: AN ARMY ABROAD FED FROM HOME; C: A LOST OR MOVED CAPITAL; B: ANOTHER BODY ----
+    {
+        world k = w;
+        const std::size_t ra = idx(resource_type::food_rations);
+        const entity_id nation = k.player_entity, site = shq_capital_site(k, nation);
+        check(site != null_entity, "N0 the nation has an SHQ");
+        if (site != null_entity)
+        {
+            k.shqs.at(site).stock[ra] = 40.0f;
+            check(shq_take(k, nullptr, nation, site, ra, 25.0f, false) == 25.0f && k.shqs.at(site).stock[ra] == 15.0f,
+                  "N1 a draw comes off the one stock");
+            check(shq_take(k, nullptr, nation, site, ra, 25.0f, false) == 15.0f, "N2 and never more than it holds");
+            check(shq_take(k, nullptr, nation, site, idx(resource_type::steel), 5.0f, true) == 0.0f, "N3 a non-military good is never drawn off an SHQ");
+            k.shqs.at(site).stock[ra] = 40.0f;
+
             entity_id abroad = null_entity, foreign = null_entity;
-            const entity_id body = k.tiles.at(at).body;
+            const entity_id body = k.tiles.at(site).body;
             for (const auto& [tid, owner] : k.tile_to_nation)
-                if (owner != nation && k.tiles.count(tid) && k.tiles.at(tid).body == body)
+                if (owner != nation && k.tiles.count(tid) && k.tiles.at(tid).body == body && shq_capital_site(k, owner) != null_entity)
                 { abroad = tid; foreign = owner; break; }
             check(abroad != null_entity, "A0 a foreign tile stands on the nation's body");
             if (abroad != null_entity)
             {
-                const float own0 = shq_nation_stock(k, nation, ra), their0 = shq_nation_stock(k, foreign, ra);
-                const float t = shq_take(k, nullptr, nation, abroad, ra, 7.0f, true);
-                check(t == 7.0f && std::fabs(shq_nation_stock(k, nation, ra) - (own0 - 7.0f)) < 1e-3f
+                const float their0 = shq_nation_stock(k, foreign, ra);
+                check(shq_take(k, nullptr, nation, abroad, ra, 7.0f, true) == 7.0f && shq_nation_stock(k, nation, ra) == 33.0f
                           && shq_nation_stock(k, foreign, ra) == their0,
-                      "A1 an army abroad is fed from its own SHQs, never the host's");
-            }
-
-            // ---- C: CAPTURE DESTROYS THE STOCK ----
-            if (foreign != null_entity)
-            {
+                      "A1 an army abroad is fed from its own SHQ, never the host's");
                 world c = k;
-                c.shqs.at(far_mid).stock[ra] = 40.0f;
-                const float before = shq_nation_stock(c, nation, ra);
-                c.tile_to_nation[centre_of(c, far_mid)] = foreign;
-                (void)shq_take(c, nullptr, nation, centre_of(c, far_mid), ra, 1.0f, false);
-                check(shq_of(c, far_mid, nation) == nullptr && c.shqs.at(far_mid).stock[ra] == 40.0f,
-                      "C1 a captured centre's stock is out of the old holder's reach at once");
-                const int destroyed = sync_shqs(c);
-                const shq_component* s = shq_of(c, far_mid, foreign);
-                bool empty = s != nullptr;
-                if (s != nullptr) for (const float q : s->stock) empty = empty && q == 0.0f;
-                check(destroyed >= 1 && empty && shq_nation_stock(c, nation, ra) < before,
-                      "C2 capture destroys the stock: the taker opens an empty SHQ there");
+                c.tile_to_nation[site] = foreign;
+                check(shq_of(c, site, nation) == nullptr && shq_nation_stock(c, nation, ra) == 0.0f, "C1 a captured capital's stock is out of reach at once");
+                check(sync_shqs(c) >= 1 && c.shqs.count(site) == 0, "C2 and is destroyed; its taker gains nothing");
+                // The capital moves: the old stock is lost, the new SHQ opens empty and unset.
+                entity_id other = null_entity;
+                for (const auto& [tid, owner] : c.tile_to_nation)
+                    if (owner == nation && tid != site && c.tiles.at(tid).body == body) { other = tid; break; }
+                c.nations.at(nation).capital_tile = other;
+                (void)sync_shqs(c);
+                const shq_component* s = shq_of(c, other, nation);
+                check(s != nullptr && !s->settled && shq_nation_stock(c, nation, ra) == 0.0f, "C3 a moved capital stands a new SHQ, empty and unset");
             }
-        }
-    }
-
-    // ---- K: A CAPITAL SHQ CLOSES EMPTY, NEVER WITH STOCK IN IT (NR-1447) ----
-    {
-        world k = w;
-        const std::size_t ra = idx(resource_type::food_rations);
-        entity_id nation = null_entity, cap = null_entity, centre_market = null_entity;
-        for (const auto& [site, s] : k.shqs)
-            if (shq_site_is_capital(k, site)) { cap = site; nation = s.nation; break; }
-        for (const auto& [site, s] : k.shqs)
-            if (nation != null_entity && !shq_site_is_capital(k, site) && s.nation != nation
-                && k.tiles.at(centre_of(k, site)).body == k.tiles.at(cap).body) { centre_market = site; break; }
-        check(cap != null_entity && centre_market != null_entity, "K0 a capital SHQ and a centre to take stand on one body");
-        if (cap != null_entity && centre_market != null_entity)
-        {
-            for (float& q : k.shqs.at(cap).stock) q = 0.0f;
-            k.shqs.at(cap).stock[ra] = 40.0f;
-            k.nations.at(nation).treasury = 1.0e5f;
-            k.tile_to_nation[centre_of(k, centre_market)] = nation; // the nation takes its first centre
-            (void)sync_shqs(k);
-            check(k.shqs.count(cap) == 1 && k.shqs.at(cap).stock[ra] == 40.0f && shq_closing(k, cap)
-                      && shq_of(k, centre_market, nation) != nullptr,
-                  "K1 the capital SHQ stands, its stock whole, beside the new centre's");
-            check(!shq_setting_legal(k, nation, cap, ra, 100.0f, 5.0f)
-                      && shq_setting_legal(k, nation, centre_market, ra, 100.0f, 5.0f)
-                      && shq_capital_site(k, nation) == centre_market,
-                  "K2 a closing SHQ takes no setting; the centre's does, and is the nation's main one");
-            economy_report rk;
-            (void)run_shq_intake(k, reg, rk);
-            float bought = 0.0f, want = 0.0f;
-            for (const float q : k.shqs.at(cap).intake) bought += q;
-            for (const float q : k.shqs.at(cap).target) want += q;
-            check(bought == 0.0f && want == 0.0f && k.shqs.at(cap).stock[ra] == 40.0f,
-                  "K3 a closing SHQ buys nothing");
-            // Losing the capital still destroys what it holds.
+            // Another body is served only through a market centre the nation holds there (NR-1452).
+            entity_id away = null_entity;
+            for (const auto& [tid, t] : k.tiles) if (t.body != body && t.body != null_entity) { away = tid; break; }
+            check(away != null_entity, "B0 another body has ground");
+            if (away != null_entity)
             {
-                world lost = k;
-                entity_id taker = null_entity;
-                for (const auto& [n, nc] : lost.nations) if (n != nation && (taker == null_entity || n < taker)) taker = n;
-                lost.tile_to_nation[cap] = taker;
-                check(sync_shqs(lost) >= 1 && lost.shqs.count(cap) == 0, "K4 losing the capital destroys a closing SHQ's stock");
+                const entity_id ab = k.tiles.at(away).body;
+                check(shq_serves_body(k, nation, body) && !shq_serves_body(k, nation, ab)
+                          && shq_take(k, nullptr, nation, away, ra, 1.0f, false) == 0.0f,
+                      "B1 a body where the nation holds no market centre is not served");
+                const entity_id mid = k.create_entity();
+                market_component mc{};
+                mc.body = ab;
+                mc.centre_tile = away;
+                k.markets[mid] = mc;
+                k.tile_to_nation[away] = nation;
+                check(shq_serves_body(k, nation, ab) && shq_take(k, nullptr, nation, away, ra, 1.0f, false) == 1.0f,
+                      "B2 one where it holds a centre is");
             }
-            {
-                world back = k; // it loses the centre again before the stock is gone
-                back.tile_to_nation[centre_of(back, centre_market)] = w.tile_to_nation.at(centre_of(w, centre_market));
-                (void)sync_shqs(back);
-                economy_report rb;
-                (void)run_shq_intake(back, reg, rb);
-                check(back.shqs.count(cap) == 1 && !shq_closing(back, cap) && back.shqs.at(cap).settled,
-                      "K5 with no centre again, the capital SHQ stands and buys again");
-            }
-            {
-                std::istringstream in(to_bytes(k), std::ios::binary);
-                world back;
-                check(read_world_snapshot(back, in) && back.state_hash(1) == k.state_hash(1) && shq_closing(back, cap),
-                      "K6 a closing SHQ round-trips a save");
-            }
-            const float took = shq_take(k, nullptr, nation, cap, ra, 40.0f, false);
-            const int destroyed = sync_shqs(k);
-            check(took == 40.0f && destroyed == 0 && k.shqs.count(cap) == 0, "K7 drawn empty, it closes, and nothing is destroyed");
         }
     }
 
@@ -474,20 +438,179 @@ int main(int argc, char** argv)
                   && !shq_setting_legal(w, nid, mid, idx(resource_type::steel), 100.0f, 5.0f)
                   && !shq_setting_legal(w, other, mid, ra, 100.0f, 5.0f),
               "V2 NaN, negative, past the max, a non-military good or another nation's SHQ is refused");
-        // V3 (NR-1445): the verb reaches a capital SHQ, keyed by its tile, as it does a centre's.
-        entity_id cap_site = null_entity, cap_nation = null_entity;
-        for (const auto& [m, s] : w.shqs) if (shq_site_is_capital(w, m) && shq_holder(w, m) == s.nation) { cap_site = m; cap_nation = s.nation; break; }
-        bool v3 = false;
-        if (cap_site != null_entity)
+        // ---- L: THE TWO SPENDING LEVERS (BL-1940) ----
+        const entity_id seat = w.player_entity;
+        check(seat != null_entity && is_seated(w, seat) && shq_capital_site(w, seat) != null_entity, "L0 the world seats a nation with an SHQ");
+        if (seat != null_entity && is_seated(w, seat) && shq_capital_site(w, seat) != null_entity)
         {
+            const auto order = [&](world& x, corp_verb v, entity_id site, uint32_t o, float qty, entity_id who) {
+                corp_command c;
+                c.corp = who; c.verb = v; c.subject = site; c.target = resource_type::food_rations; c.order = o; c.quantity = qty;
+                return apply_corp_command(x, reg, c);
+            };
+            // A world where the seat wants rations everywhere and the shelves hold them, cheap.
             world x = w;
-            corp_command c;
-            c.corp = cap_nation; c.verb = corp_verb::set_shq_intake; c.subject = cap_site;
-            c.target = resource_type::food_rations; c.quantity = 42.0f; c.floor_price = 7.0f;
-            v3 = apply_corp_command(x, reg, c) == corp_command_result::applied
-                 && x.shqs.at(cap_site).target[ra] == 42.0f && x.shqs.at(cap_site).cap[ra] == 7.0f;
+            x.settle_build_gate = false;
+            x.nations.at(seat).treasury = 1.0e6f;
+            const std::vector<entity_id> sites{ shq_capital_site(x, seat) };
+            for (const entity_id site : sites)
+            {
+                shq_component& s = x.shqs.at(site);
+                s.settled = true;
+                s.target.fill(0.0f);
+                s.target[ra] = 1000.0f; s.cap[ra] = 1.0e6f; s.stock[ra] = 0.0f;
+                x.markets.at(shq_site_market(x, site)).inventory[ra] = 5000.0f;
+            }
+            const auto bought = [&](const world& from, float& spent) {
+                world y = from;
+                economy_report r;
+                run_shq_intake(y, reg, r);
+                const auto sp = r.shq_spend.find(seat);
+                spent = sp == r.shq_spend.end() ? 0.0f : sp->second;
+                float n = 0.0f;
+                for (const entity_id site : sites) n += y.shqs.at(site).intake[ra];
+                return n;
+            };
+            float spent = 0.0f;
+            const float open_buy = bought(x, spent);
+            world lim = x;
+            bool ok = true;
+            for (const entity_id site : sites) ok = ok && order(lim, corp_verb::set_shq_limit, site, 1, 2.0f, seat) == corp_command_result::applied;
+            const float lim_buy = bought(lim, spent);
+            std::printf("  LIMIT: %.1f rations a month with none, %.1f with 2 at each of %zu SHQs\n", open_buy, lim_buy, sites.size());
+            check(ok && open_buy > 2.5f * static_cast<float>(sites.size())
+                      && std::fabs(lim_buy - 2.0f * static_cast<float>(sites.size())) < 1e-2f,
+                  "L1 a monthly limit bounds what each SHQ buys");
+            for (const entity_id site : sites) order(lim, corp_verb::set_shq_limit, site, 1, 0.0f, seat);
+            check(bought(lim, spent) == 0.0f, "L2 a limit of 0 buys none");
+            for (const entity_id site : sites) order(lim, corp_verb::set_shq_limit, site, 0, 0.0f, seat);
+            check(bought(lim, spent) == open_buy, "L3 clearing the limit restores the buying");
+            // The purse: N units cost N times one, the spend never passes it, and 0 spends nothing.
+            world p = x;
+            const float c1 = shq_supply_cost(p, reg, seat, 1), c5 = shq_supply_cost(p, reg, seat, 5);
+            check(c1 > 0.0f && std::fabs(c5 - 5.0f * c1) < 1e-3f * c5, "L4 the purse scales with the units");
+            check(order(p, corp_verb::set_army_supply, null_entity, 1, 0.0f, seat) == corp_command_result::applied
+                      && p.shq_supply_units.at(seat) == 1, "L5 set_army_supply sets the units");
+            const float one_buy = bought(p, spent);
+            std::printf("  PURSE: one unit's month costs %.2f, %u forces; spent %.2f, bought %.2f\n", c1, shq_force_units(p, seat), spent, one_buy);
+            check(one_buy > 0.0f && spent <= c1 * 1.0001f && one_buy < open_buy, "L6 the month's spend stays inside the purse");
+            order(p, corp_verb::set_army_supply, null_entity, 0, 0.0f, seat);
+            check(bought(p, spent) == 0.0f, "L7 supply for 0 units spends nothing");
+            check(order(p, corp_verb::set_army_supply, null_entity, k_shq_supply_no_cap, 0.0f, seat) == corp_command_result::applied
+                      && p.shq_supply_units.empty() && bought(p, spent) == open_buy,
+                  "L8 cleared, the purse has no cap");
+            // A limit is a player's: one left on a nation nobody plays binds nothing.
+            world away = x;
+            for (const entity_id site : sites) away.shqs.at(site).limit[ra] = 0.0f;
+            const float kept_shut = bought(away, spent);
+            away.player_entity = null_entity;
+            away.extra_seats.clear();
+            check(kept_shut == 0.0f && bought(away, spent) > 0.0f, "L13 a limit binds only a player's nation");
+
+            // TAKING A SEAT CLEARS THE SETTINGS, the stock standing (Ben, 2026-12-19), by each way in.
+            const auto unset = [](const world& z, entity_id n) {
+                const shq_component& q = z.shqs.at(z.nations.at(n).capital_tile);
+                float set = 0.0f, stock = 0.0f;
+                for (std::size_t r = 0; r < resource_count; ++r)
+                {
+                    set += q.target[r] + q.cap[r] + (q.limit[r] >= 0.0f ? 1.0f : 0.0f);
+                    stock += q.stock[r];
+                }
+                return !q.settled && set == 0.0f && stock > 0.0f;
+            };
+            entity_id next = null_entity;
+            for (const auto& [site, q] : x.shqs)
+                if (q.nation != seat && q.settled && !unset(x, q.nation)
+                    && (next == null_entity || q.nation < next)) next = q.nation;
+            check(next != null_entity, "Z0 another nation stands a set SHQ");
+            if (next != null_entity)
+            {
+                x.shqs.at(x.nations.at(next).capital_tile).stock[ra] = 5.0f;
+                x.nations.at(next).is_major = true; // a seat is taken over majors
+                world z1 = x, z2 = x, z3 = x;
+                check(repoint_player(z1, next) && unset(z1, next), "Z1 the draw opens its SHQ unset, its stock standing");
+                corp_command take;
+                take.corp = z2.player_entity;
+                take.verb = corp_verb::take_seat;
+                take.corp = next;
+                const corp_command_result tr = apply_corp_command(z2, reg, take);
+                std::printf("  TAKE_SEAT: result %d\n", static_cast<int>(tr));
+                check(tr == corp_command_result::applied && unset(z2, next), "Z2 so does the pick (take_seat)");
+                check(add_seat(z3, next) && unset(z3, next), "Z3 and an extra seat");
+                // A DROPPED PLAYER RETURNS TO THE SETTINGS AS LEFT: nothing retunes them meanwhile.
+                const auto same = [&](const world& a, const world& b) {
+                    const shq_component& p = a.shqs.at(a.nations.at(next).capital_tile);
+                    const shq_component& q = b.shqs.at(b.nations.at(next).capital_tile);
+                    return p.settled == q.settled && p.target == q.target && p.cap == q.cap && p.limit == q.limit;
+                };
+                world z4 = z3;
+                check(hand_seat_to_rival(z4, next), "Z4 the seat is handed to a rival");
+                run_nation_shq_ai(z4, reg);
+                economy_report zr;
+                (void)run_shq_intake(z4, reg, zr);
+                check(same(z3, z4) && return_seat_to_human(z4, next) && same(z3, z4),
+                      "Z5 a month away leaves the settings as the player left them");
+                // A spectated session has no player: the viewpoint anchor's SHQ is a rival's.
+                world z5 = z1;
+                economy_report zs;
+                (void)run_shq_intake(z5, reg, zs, /*spectating=*/true);
+                check(z5.shqs.at(z5.nations.at(next).capital_tile).settled, "Z6 a spectated anchor takes the defaults");
+            }
+            world none = x;
+            none.shq_supply_units.clear();
+            for (auto& [uid, u] : none.units) if (u.owner == seat) u.count = 0;
+            for (auto& [wid, wg] : none.wings) if (wg.owner == seat) wg.owner = null_entity;
+            for (auto& [sid, sh] : none.ships) if (sh.owner == seat) sh.owner = null_entity;
+            check(shq_supply_units(none, seat) == 1 && shq_supply_cost(none, reg, seat, 1) > 0.0f,
+                  "L9 a nation with no army still has one unit's purse, so it can stock a first one's goods");
+            // Refusals mutate nothing.
+            world bad = x;
+            const std::string before = to_bytes(bad);
+            entity_id rival = null_entity;
+            for (const auto& [id, nc] : w.nations) if (!is_seated(w, id) && (rival == null_entity || id < rival)) rival = id;
+            const corp_command_result inv = corp_command_result::rejected_invalid;
+            check(order(bad, corp_verb::set_shq_limit, sites.front(), 2, 1.0f, seat) == inv
+                      && order(bad, corp_verb::set_shq_limit, sites.front(), 1, nan, seat) == inv
+                      && order(bad, corp_verb::set_shq_limit, sites.front(), 1, -1.0f, seat) == inv
+                      && order(bad, corp_verb::set_shq_limit, sites.front(), 1, 2.0e7f, seat) == inv
+                      && order(bad, corp_verb::set_shq_limit, sites.front(), 1, 1.0f, rival) == inv
+                      && order(bad, corp_verb::set_army_supply, null_entity, k_shq_supply_units_max + 1, 0.0f, seat) == inv
+                      && order(bad, corp_verb::set_army_supply, null_entity, 3, 0.0f, rival) == inv
+                      && to_bytes(bad) == before,
+                  "L10 a figure out of range, another nation's SHQ or an unseated nation is refused, and nothing changes");
+            // Both survive a save, and both are in the hash.
+            world sv = x;
+            sv.shq_supply_units[seat] = 7;
+            sv.shqs.at(sites.front()).limit[ra] = 12.5f;
+            const std::string sb = to_bytes(sv);
+            world rd;
+            std::istringstream is(sb, std::ios::binary);
+            const bool rok = read_world_snapshot(rd, is);
+            check(rok && rd.shq_supply_units == sv.shq_supply_units && rd.shqs.at(sites.front()).limit == sv.shqs.at(sites.front()).limit
+                      && to_bytes(rd) == sb && rd.state_hash(1) == sv.state_hash(1),
+                  "L11 both levers round-trip a save");
+            world b1 = sv, b2 = sv, rb;
+            b1.shq_supply_units[seat] = k_shq_supply_units_max + 1;
+            std::istringstream i1(to_bytes(b1), std::ios::binary);
+            const bool r1 = read_world_snapshot(rb, i1);
+            b2.shqs.at(sites.front()).limit[ra] = 2.0e7f;
+            std::istringstream i3(to_bytes(b2), std::ios::binary);
+            world rb2;
+            check(!r1 && !read_world_snapshot(rb2, i3), "L15 a save with a figure out of range is refused whole");
+            world h1 = sv, h2 = sv;
+            h1.shq_supply_units[seat] = 8;
+            h2.shqs.at(sites.front()).limit[ra] = 13.0f;
+            check(h1.state_hash(1) != sv.state_hash(1) && h2.state_hash(1) != sv.state_hash(1), "L12 both levers are in the state hash");
+            // A reading (no check): the seat's default purse beside what its budget line gave it.
+            world rv = w;
+            rv.settle_build_gate = false;
+            const float now = shq_supply_cost(rv, reg, seat, shq_supply_units(rv, seat));
+            rv.player_entity = null_entity;
+            rv.extra_seats.clear();
+            std::printf("  SEAT PURSE: %u units cost Cr %.1f a month; the budget line gave Cr %.1f of a treasury of %.0f\n",
+                        shq_supply_units(w, seat), now, shq_month_purse(rv, reg, seat, rv.nations.at(seat).treasury),
+                        rv.nations.at(seat).treasury);
         }
-        check(v3, "V3 set_shq_intake applies to a capital SHQ (NR-1445)");
     }
 
     // ---- S: SAVE ROUND TRIP; D: DETERMINISM ----

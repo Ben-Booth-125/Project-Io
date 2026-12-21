@@ -24,7 +24,7 @@ seam by design, and the order book's buy side has a save format but no verb yet.
 > **Generated file.** Produced by `node tools/session/render_actions.js`.
 > Edit the JSON, then re-run; hand edits here are overwritten.
 
-*333 entries — 93 gameplay · 47 canvas · 15 lens · 126 ledger · 52 chrome.*
+*335 entries — 95 gameplay · 47 canvas · 15 lens · 126 ledger · 52 chrome.*
 
 ---
 
@@ -750,7 +750,7 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Start the plan over.
 
-### `gameplay.set_unit_obsolete` — The Military ledger's Design tab (nav rail slot 7), 'Unit types': one checkbox per roster row. Also a corp_verb (corp_verb::set_unit_obsolete, 39) on the command seam.
+### `gameplay.set_unit_obsolete` — The Military ledger's Design tab (nav rail slot 7), 'Unit types': one checkbox per modern unit type. Also a corp_verb (corp_verb::set_unit_obsolete, 39) on the command seam.
 
 **Press.** Open the Military ledger, Design tab. Tick a unit type to mark it obsolete, untick to mark it live. The press queues the command, applied through apply_corp_command at the frame's end.
 
@@ -761,12 +761,12 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Valid when:**
 - The actor is the seat (the player's nation); any other nation is rejected_not_owner. An AI nation's scorer reads the flags and their defaults and never sets them.
-- `unit_type` indexes unit_roster_table() and `order` is 0 or 1 (rejected_invalid otherwise).
+- `unit_type` indexes a modern row of unit_roster_table() - a pre-modern type is no campaign type (Ben, 2026-12-19) - and `order` is 0 or 1 (rejected_invalid otherwise).
 - The row does not already read that way (rejected_state otherwise — a repeated press changes nothing).
 
-**Expected output.** The nation's obsolete state for that row flips (nation_component::roster_obsolete_flips holds the rows that differ from the default; every row below the modern band starts obsolete). Recruit and the base tile card hide obsolete rows; units already raised are untouched. Saved (world_save_version 60).
+**Expected output.** The nation's obsolete state for that row flips (nation_component::roster_obsolete_flips holds the rows that differ from the default; every type starts live). Recruit and the base tile card hide obsolete rows; units already raised are untouched. Saved (world_save_version 60).
 
-**Reason to select.** Keep Recruit to the types you raise. Every pre-modern row starts obsolete; un-mark one if your ground cannot field better, or mark a modern type obsolete once a better one replaces it.
+**Reason to select.** Keep Recruit to the types you raise. Mark a type obsolete once a better one replaces it.
 
 ### `gameplay.refit_unit` — The unit card's Refit press in the Selection element (the fifth action slot), for the player's own unit: a menu of the newer types it can refit to - led, when the unit's recorded design differs from its class's live design, by its own type marked '(live design)', a design refit. Also a corp_verb (corp_verb::refit_unit, 40) on the command seam.
 
@@ -1696,26 +1696,60 @@ NOTE (BL-389): through `ProjectIo --serve` the world is generated WITHOUT script
 
 **Reason to select.** Put an army ashore where the road does not go, once the water is won.
 
-### `gameplay.set_shq_intake` — Military ledger, Goods tab: a good's Target and Cap inputs in the chosen SHQ's table. Issued the same way against the corp-command seam, or over --serve; a rival nation's scorer issues it for its own SHQs under the AI_OPPONENT.md § 11 grant (2026-12-18).
+### `gameplay.set_shq_intake` — Military ledger, Goods tab: a good's Target and Cap inputs. Issued the same way against the corp-command seam, or over --serve; a rival nation's scorer issues it for its own SHQ under the AI_OPPONENT.md § 11 grant (2026-12-18).
 
-**Press.** Type a value in a good's Target or Cap input and leave it (Enter, Tab or a click away); the edit issues the verb with both figures. Over the seam: verb set_shq_intake with subject = the market, target = the good, quantity = the target stock, floor_price = the price cap.
+**Press.** Type a value in a good's Target or Cap input and leave it (Enter, Tab or a click away); the edit issues the verb with both figures. Over the seam: verb set_shq_intake with subject = the capital tile, target = the good, quantity = the target stock, floor_price = the price cap.
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `market` | `entity_id` | The market whose SHQ is set, carried in `subject`. |
+| `site` | `entity_id (tile)` | The actor's capital tile, its SHQ's site, carried in `subject`. |
 | `good` | `resource_type` | A military good (small arms, armoured vehicles, artillery pieces, guided weapons, drones, airframes, ship hulls, ordnance, food rations, refined fuel), carried in `target`. |
 | `target` | `float in [0, 1e7]` | The stock the SHQ buys toward, carried in `quantity`. |
 | `cap` | `float in [0, 1e7]` | The highest price it pays, carried in `floor_price`. 0 buys nothing. |
 
 **Valid when:**
 - BL-1407 (the player IS its nation): the input files as the seat and app::player_command re-points it to the nation; on the wire `COMMAND corp=<nation> nation=<nation> ...`.
-- The market has a live SHQ and it is the actor's own: its centre stands on the actor's ground (rejected_invalid; no oracle says whether another nation's exists), and it is not a closing capital SHQ (NR-1447).
+- The tile is the actor's own capital, with a live SHQ (rejected_invalid; no oracle says whether another nation's exists).
 - The good is a military good (rejected_invalid).
 - Target and cap are finite and in [0, 1e7] (rejected_invalid). The whole command is refused; nothing is clamped.
 
-**Expected output.** That SHQ's target and cap for the good are set. From the next economy tick it buys toward the target at a rate of (cap - price) / cap of the gap: nothing at or over the cap, the whole gap at a price of nothing; its spend comes from the strategic_reserve budget line, no more than the line's share and the treasury allow. A refusal mutates nothing.
+**Expected output.** That SHQ's target and cap for the good are set. From the next economy tick it buys toward the target at a rate of (cap - price) / cap of the gap: nothing at or over the cap, the whole gap at a price of nothing; at most the good's monthly limit (gameplay.set_shq_limit); its spend is bounded by the nation's purse - a player's is its cap in units supplied, when set (gameplay.set_army_supply), a rival's its strategic_reserve line's share - and by the treasury. A refusal mutates nothing.
 
-**Reason to select.** Raise a target where units stand and draw, lower one where stock sits idle; raise a cap when the army is short and the price is high, lower it to stop buying in a dear market.
+**Reason to select.** Raise a target for a good the army draws, lower one that sits idle; raise a cap when the army is short and the price is high, lower it to stop buying in a dear market.
+
+### `gameplay.set_shq_limit` — Military ledger, Goods tab: a good's Max input. Issued the same way against the corp-command seam, or over --serve.
+
+**Press.** Type a value in a good's Max input and leave it; clear the box for no limit. Over the seam: verb set_shq_limit with subject = the capital tile, target = the good, order = 1 and quantity = the limit, or order = 0 to clear it.
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `site` | `entity_id (tile)` | The actor's capital tile, its SHQ's site, carried in `subject`. |
+| `good` | `resource_type` | A military good, carried in `target`. |
+| `limit` | `float in [0, 1e7]` | The most that SHQ buys of the good in a month, carried in `quantity`. 0 buys none. |
+| `set` | `0 or 1` | 1 sets the limit, 0 clears it; carried in `order`. |
+
+**Valid when:**
+- As gameplay.set_shq_intake: the actor's own live SHQ; a military good; the figure finite and in range (rejected_invalid). Nothing is clamped.
+
+**Expected output.** From the next economy tick that SHQ buys no more than the limit of the good in a month, and bids for no more. A refusal mutates nothing.
+
+**Reason to select.** Spread a purchase over several months, or stop one dear good taking the month's purse.
+
+### `gameplay.set_army_supply` — Military ledger, Goods tab: the Cap at N units input at its head. Issued the same way against the corp-command seam, or over --serve.
+
+**Press.** Type a number of units and leave the box; clear it for no cap. Over the seam: verb set_army_supply with order = the units, or 4294967295 for no cap.
+
+| Arg | Type | Meaning |
+|---|---|---|
+| `units` | `integer in [0, 10000], or 4294967295` | The units the month's purse pays for, carried in `order`. |
+
+**Valid when:**
+- The actor is a seated nation: a rival's purse is its strategic_reserve line's share (rejected_invalid).
+- The figure is in range (rejected_invalid). Nothing is clamped.
+
+**Expected output.** The nation's SHQ spends no more in a month than a month of supply for that many of its units costs at the posted prices. 0 spends nothing; no cap leaves the treasury as the bound. A refusal mutates nothing.
+
+**Reason to select.** Cap what the army's supply may cost: raise it to rebuild stock after a war or before a raise, lower it when the treasury is short.
 
 ### `gameplay.stock_missiles` — A launcher's card, Buy beside a missile kind (ledger.selection_missile_buy). Also a corp_verb (corp_verb::stock_missiles, 61) on the command seam.
 
@@ -3426,7 +3460,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 **Reason to select.** To see or change what this kind of unit carries, straight from a unit in front of you.
 
-### `ledger.military_show_obsolete` — The Military ledger's Recruit tab (nav rail slot 7): the 'Show obsolete (N)' checkbox above the roster.
+### `ledger.military_show_obsolete` — The Military ledger's Recruit tab (nav rail slot 7): the 'Show obsolete (N)' checkbox above the roster, drawn while a type is marked obsolete.
 
 **Press.** Tick it to list obsolete unit types (dimmed, '(obsolete)') among the roster; untick to hide them. A view filter for this session, not saved and not a command.
 
@@ -4225,7 +4259,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 - The hull has a saved design and the nation holds its research and every module's (else 'No saved design' / 'Not researched: <node>').
 - A pad: the hull launches from a surface (else 'Built at a Shipyard only.'); the pad is the body's working (staffed, not idled) pad; the body is not blockaded; the pad has banked the climb's boost.
 - A Shipyard: at least one of the station's Shipyards is working.
-- The shelf sells the kit and a full tank (a pad: the pad's market; a Shipyard: the home shelf), the treasury pays, and the astronaut pool holds the crew. BL-1868: a warship's ordnance is a military good, taken off the nation's SHQs on that market's body at no price (MARKETS.md § The one held stock); with too little held there the raise is refused as shelf-short. Each failing check greys Raise with its reason.
+- The shelf sells the kit and a full tank (a pad: the pad's market; a Shipyard: the home shelf), the treasury pays, and the astronaut pool holds the crew. BL-1868: a warship's ordnance is a military good, taken off the nation's SHQ at no price, when it serves that market's body (MARKETS.md § The one held stock); with too little held there the raise is refused as shelf-short. Each failing check greys Raise with its reason.
 
 **Expected output.** BL-1828: the raise is checked and paid whole now - kit and tank off the shelf, the climb's boost off the pad, the crew drawn from the pool - and the hull is UNDER CONSTRUCTION at the site for its build days: it shows under 'Under construction' with its days left, and is no unit yet (not drawn, not orderable, no upkeep). The tab's result line reads 'Raise: under construction, joins in N days.'; a refusal is the pressed row's Raise tooltip. On its last build day it joins to the hull's saved design: at a pad, idle in the body's low orbit with a full tank; at a Shipyard, docked at the station. A pad-built hull whose body is blockaded that day waits, built, until the orbit opens; a site lost first drops it and returns its crew to the pool.
 
@@ -4310,25 +4344,21 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - The Military ledger is open.
 
-**Expected output.** Lists 'Strategic Headquarters (N)' - the player's own SHQs only, one at each market centre it holds - as a picker, one line each: the market's place ('(capital)' for a nation holding no market centre, NR-1445; '(closing)' for a capital's SHQ once the nation holds a centre: its inputs are greyed, NR-1447) and what it holds in all. The chosen SHQ's table follows: one row per military good: its item glyph (the name on hover), Stock, Target (an input), Cap (an input), the market's Price, and In/out '+bought -drawn' for last month (drawn by units, refits and hires). A stock under last month's draws, and a price at or over the cap, read in the loss colour. With no SHQ, the heading alone. No rival's SHQ is ever listed. No world change.
+**Expected output.** Shows the player's one Strategic Headquarters, at its capital: Auto, 'Cap at [ ] units', then one row per military good: its item glyph (the name on hover), Stock, Target, Cap and Max (inputs), the market's Price, and In/out '+bought -drawn' for last month (drawn by units, refits and hires). A stock under last month's draws, and a price at or over the cap, read in the loss colour. With no capital, the heading alone. No rival's SHQ is ever shown. No world change.
 
-**Reason to select.** See whether the army's goods are held where its units stand, and whether each SHQ is buying enough.
+**Reason to select.** See whether the army's goods are held, and whether the headquarters is buying enough.
 
-### `ledger.military_goods_pick_shq` — Military ledger, Goods tab: an SHQ's line in the picker.
+### `ledger.military_goods_auto` — Military ledger, Goods tab: the Auto button at its head.
 
-**Press.** Click an SHQ's line. A target selector, exempt from the toggle rule: re-clicking the chosen one does nothing.
-
-| Arg | Type | Meaning |
-|---|---|---|
-| `market` | `entity_id (market)` | The market whose SHQ is shown. |
+**Press.** Click Auto. It issues gameplay.set_shq_intake then gameplay.set_shq_limit for each good the army draws.
 
 **Valid when:**
 - The Military ledger is open on Goods.
-- Only the player's own SHQs are listed.
+- The nation has an army (the button is off without one).
 
-**Expected output.** The table shows that SHQ's goods. No world change.
+**Expected output.** Each good the army draws is set to hold 6 months of it, to buy at most 2 months' worth a month, and to pay at most twice its base price (three times for rations); the Army supplies not set alert clears. A good the army does not draw keeps its setting. It sets once: a larger army wants another press.
 
-**Reason to select.** Compare one SHQ's stock and intake with another's.
+**Reason to select.** Supply the army at one press, then trim the goods that cost too much.
 
 ### `ledger.military_open_ship_designer` — Military ledger, Design, Sea tab: one row per ship class with its numbers.
 
@@ -4467,12 +4497,12 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 
 | Arg | Type | Meaning |
 |---|---|---|
-| `alert` | `one of the alerts on the strip` | Research not set; N idle buildings; At war / N wars; Runway Nmo; N sites stalled; N deposits exhausted; Trades exceed trade points; N units low on supplies; Rocket lost / N rockets lost; Lander lost / N Landers lost. |
+| `alert` | `one of the alerts on the strip` | Research not set; Army supplies not set; N idle buildings; At war / N wars; Runway Nmo; N sites stalled; N deposits exhausted; Trades exceed trade points; N units low on supplies; Rocket lost / N rockets lost; Lander lost / N Landers lost. |
 
 **Valid when:**
 - App is in game; the alert is on the strip. Recomputed from the live world: an alert leaves when its cause does, and cannot be dismissed. The lost-rocket alert reports an event, so it leaves once the Convoys ledger has shown the loss.
 
-**Expected output.** Opens the surface that answers the alert, closing any other ledger: Research not set opens Research; idle buildings and exhausted deposits open the Construction ledger on Buildings; a stalled site opens it on Construction; a war opens the Diplomacy ledger on Wars; low runway (under 24 months) opens the Budget; trades exceeding trade points opens the Market ledger on Trades, arming its lens; units low on supplies (food, or fuel where carried, under the 667 per mille break-even cover, so draining) opens the Military ledger; a lost rocket or Lander opens the Convoys ledger, whose Lost heading says from where, to where and at which node. Nothing is acted on: the press only opens a surface. Hovering says why it is up.
+**Expected output.** Opens the surface that answers the alert, closing any other ledger: Research not set opens Research; Army supplies not set opens the Military ledger on Goods; idle buildings and exhausted deposits open the Construction ledger on Buildings; a stalled site opens it on Construction; a war opens the Diplomacy ledger on Wars; low runway (under 24 months) opens the Budget; trades exceeding trade points opens the Market ledger on Trades, arming its lens; units low on supplies (food, or fuel where carried, under the 667 per mille break-even cover, so draining) opens the Military ledger; a lost rocket or Lander opens the Convoys ledger, whose Lost heading says from where, to where and at which node. Nothing is acted on: the press only opens a surface. Hovering says why it is up.
 
 **Reason to select.** To go straight from what wants attention to where it is answered. Offers of peace or friendship are not alerts (Ben, 2026-11-05).
 
@@ -5071,7 +5101,7 @@ TRADES (BL-1269; TRADE.md) shows FIVE headed sections in one scroller, the long 
 **Valid when:**
 - In-game (the header is always drawn).
 
-**Expected output.** A tooltip: '<Theatre> recruits: held / cap', what the pool is for and where it comes from (the military bases, airbases or ports of your nation, from their provinces' people), the output every 3 months as sources x rate (50 a military base, 20 an airbase), the cap (forty-five months, fifteen times that output), that a full pool takes none, and 'Full now' or 'nothing fills it' where either holds. Sea reads 0 / 0 until ports make sea recruits. Nothing in the world changes.
+**Expected output.** A tooltip: '<Theatre> recruits: held / cap', what the pool is for and where it comes from (the military bases, airbases or ports of your nation, from their provinces' people), the output every 3 months as sources x rate (1000 a military base, 20 an airbase), the theatre's share of the people, how many serve now and what the pool can hold (MILITARY.md § Recruits), that a full pool takes none, and 'Full now' or 'nothing fills it' where either holds. A theatre with no source holds 0 against its cap. Nothing in the world changes.
 
 **Reason to select.** Before raising: is there the manpower, how fast does it come back, and has a full pool stopped your bases making any? A hire the pool cannot fill is refused before money moves (MILITARY.md § Recruits).
 

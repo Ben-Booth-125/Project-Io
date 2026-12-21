@@ -21,8 +21,8 @@
 //       pre-BL-461 behaviour for the 1960 arc is unchanged.
 //   R3  Over a real world+corp fixture with every stockpile gate satisfied,
 //       available_rows() offers no industrial-band row at the ancient
-//       band, and offers every band up to and including industrial at the
-//       industrial band. This is the observable defect surface: what
+//       band, and the modern rows alone at the industrial one (Ben,
+//       2026-12-19). This is the observable defect surface: what
 //       hire actually lists.
 //   R4  Single source of truth: every one of the three former call sites
 //       computed its band by literally the same expression,
@@ -126,15 +126,12 @@ int main()
         check(!contains_band(ancient_rows, roster_band::industrial),
               "R3 (the defect itself) a 0 CE company is offered no industrial-band row");
 
-        check(contains_band(industrial_rows, roster_band::classical) &&
-                  contains_band(industrial_rows, roster_band::medieval) &&
-                  contains_band(industrial_rows, roster_band::gunpowder) &&
-                  contains_band(industrial_rows, roster_band::industrial) &&
+        check(!contains_band(industrial_rows, roster_band::classical) &&
+                  !contains_band(industrial_rows, roster_band::medieval) &&
+                  !contains_band(industrial_rows, roster_band::gunpowder) &&
+                  !contains_band(industrial_rows, roster_band::industrial) &&
                   contains_band(industrial_rows, roster_band::modern),
-              "R3 the industrial band offers every band, the modern rows included (BL-1422)");
-
-        check(ancient_rows.size() < industrial_rows.size(),
-              "R3 the ancient band's hire list is a strict subset in size of the industrial one");
+              "R3 the industrial era offers the modern rows alone (BL-1941; Ben, 2026-12-19)");
     }
 
     // --- R4: the three former call sites share one function ----------------

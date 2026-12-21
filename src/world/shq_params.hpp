@@ -9,7 +9,7 @@
 // so a Lua-free harness registry behaves as the game does.
 struct shq_params
 {
-    /// A good's default target, summed over a nation's SHQs: this many months of what its
+    /// A good's default target: this many months of what its
     /// units draw of it at their camp drain (`carried_month_drain`), their kit's wear included.
     float default_months = 6.0f;
     /// A good's default price cap, x its base price. The intake buys the whole gap at a price
@@ -20,8 +20,15 @@ struct shq_params
     float kit_reserve_small_arms       = 12.0f;
     float kit_reserve_armoured_vehicles = 8.0f;
     float kit_reserve_artillery_pieces  = 6.0f;
-    /// The opening's months of consumables (rations, ordnance, refined fuel) laid on the SHQs
+    /// The opening's months of consumables (rations, ordnance, refined fuel) laid on the SHQ
     /// at generation beside the arms reserve, so no army opens hungry. NR-1440: the opening
     /// reserve opens on the SHQ stockpiles.
     float opening_months = 3.0f;
+    /// The Goods tab's AUTO button (Ben, 2026-12-19), for each good the army draws: this many
+    /// months held, at most this many months bought in one, and the cap x the good's base price.
+    /// Rations take their own cap: an army goes hungry where food is scarce and dear.
+    float auto_months     = 6.0f;
+    float auto_buy_months = 2.0f;
+    float auto_cap_mult   = 2.0f;
+    float auto_cap_mult_rations = 3.0f;
 };

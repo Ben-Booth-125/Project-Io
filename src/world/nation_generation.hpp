@@ -539,6 +539,7 @@ void seed_nation_garrisons(world& w, const nation_garrison_params& params = {});
 /// What `seed_major_opening_armies` did.
 struct major_army_report
 {
+    bool minors = false; ///< the minors' army: `majors` counts minors
     int majors         = 0; ///< majors given the army
     int units          = 0; ///< units raised, all majors
     int units_removed  = 0; ///< the garrisons and opening units they replace
@@ -570,7 +571,7 @@ struct major_army_report
 /// adopts the capital's first unit as it adopts a garrison).
 major_army_report seed_major_opening_armies(world& w, const std::vector<std::uint8_t>& capital,
                                             const std::vector<std::uint8_t>& border, int men,
-                                            int land_recruits);
+                                            int land_recruits, bool minors = false);
 
 /// Print the `[opening_kit] army` line.
 void print_major_armies(const major_army_report& r);

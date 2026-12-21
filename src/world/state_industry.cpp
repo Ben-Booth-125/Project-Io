@@ -742,7 +742,15 @@ bool state_commit_change(world& w, const recipe_registry& reg, entity_id nation,
     const float total = std::max(0.0f, delta) + bill;
     if (!(total > 0.0f))
         return true;
-    if (!std::isfinite(total) || total > state_uncommitted_treasury(w, nation))
+    // RUNNING A PLANT IS NOT BUILDING ONE. The settle's "builds only from surplus" (Ben,
+    // 2026-10-29) caps builds; read here too, it let a dial switch a plant off and never on:
+    // a nation under its opening chest has no surplus, so every raise and resume was refused
+    // and its grid stayed dark. A standing plant is staffed out of the treasury itself, what
+    // this tick has committed and the garrison's pending wage kept back.
+    float room = purse_room_ungated_of(w, nation);
+    if (const auto wit = w.settle_wage.find(nation); w.settle_build_gate && wit != w.settle_wage.end())
+        room = std::max(0.0f, room - wit->second);
+    if (!std::isfinite(total) || total > room)
         return false;
     w.state_ledger[nation].committed += total;
     if (extra_committed != nullptr)

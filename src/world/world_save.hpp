@@ -1155,16 +1155,17 @@ inline constexpr uint32_t k_world_save_version_pre_qualification_score = k_world
 ///
 /// **124 (BL-1868 (MILITARY_STANDING_WANTS); MARKETS.md § The one held stock) - THE SHQ
 /// STOCKPILES.** Appended last, after v122's rockets: a u32 count of `world::shqs` records,
-/// ascending site id, each (site - a market, or for a nation holding no market centre its capital
-/// tile, NR-1445 - nation, u8 settled 0/1, u8 good count, then per good ascending
-/// (u8 resource, f32 stock, f32 target, f32 cap, f32 intake, f32 drawn, f32 drawn_last))
-/// - only the goods with any figure nonzero. Untrusted: site ids strictly ascending, each a
-/// market of the stream or the capital tile of the record's nation; each nation a nation of the stream; goods strictly ascending, each a
-/// military good (`shq_good`); every figure finite and >= 0, target and cap at most 1e7.
+/// ascending site id, each (site - the nation's capital tile - nation, u8 settled 0/1, u8 good count, then per good ascending
+/// (u8 resource, f32 stock, f32 target, f32 cap, f32 intake, f32 drawn, f32 drawn_last,
+/// f32 limit: -1 none)) - only the goods with any figure nonzero or a limit set; then (BL-1940) a u32
+/// count of `world::shq_supply_units`, ascending nation id, each (nation, u32 units). Untrusted: site ids strictly ascending, each a
+/// tile of the stream; each nation a nation of the stream; goods strictly ascending, each a
+/// military good (`shq_good`); every figure finite and >= 0, target, cap and limit at most 1e7,
+/// a limit may be exactly -1; supply nations strictly ascending, of the stream, units at most 10000.
 /// Refused whole otherwise. v123 is a STRICT PREFIX of v124 and is read too
 /// (`k_world_save_version_pre_shq`), as a world with no SHQ record: the next `sync_shqs`
-/// stands an empty one at every held centre (no stock, unsettled: it takes the default settings
-/// at its first intake pass).
+/// stands an empty one at each capital (no stock, unsettled: a rival's takes the default
+/// settings at its first intake pass, a player's waits for its player).
 inline constexpr uint32_t world_save_version = 124;
 
 /// BL-1868: the first version carrying the SHQ stockpile section (see above).
@@ -2133,7 +2134,7 @@ std::size_t world_save_rockets_section_bytes(const world& w);
 /// BL-1868, VERIFICATION ONLY: the v123 stream shape - no SHQ section.
 void write_world_snapshot_pre_shq(const world& w, std::ostream& out);
 
-/// BL-1868: the v124 trailing section's bytes (4, then per record 10 + 25 per good written).
+/// BL-1868: the v124 trailing section's bytes (4, then per record 10 + 29 per good written; 4, then 8 per supply figure).
 std::size_t world_save_shq_section_bytes(const world& w);
 
 /// BL-1920: what widening the arrays from v121's 66 to today's width adds, the section apart.

@@ -30,6 +30,9 @@ enum class alert_kind
     /// BL-1925: rockets or Landers of the player's destroyed on their way, until the
     /// Convoys ledger has shown them.
     rocket_lost,
+    /// Goods the player's army draws that its Strategic Headquarters is not set to buy (Ben,
+    /// 2026-12-19); cleared once every one has a setting.
+    supplies_not_set,
 };
 
 /// One alert as drawn this frame, so a check presses the real control.

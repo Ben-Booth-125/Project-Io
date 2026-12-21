@@ -991,7 +991,7 @@ int draw_goods_at_tile(world& w, const recipe_registry& reg, economy_report& rep
 
 /// BL-1868 (MARKETS.md § The one held stock): the same draw for a MILITARY need - a wing's
 /// upkeep at its airbase, a ship's at its port and its refit - each military good off the
-/// owner's SHQs nearest the tile (same body), every other good off the shelf as above.
+/// owner's SHQ (shq_sources), every other good off the shelf as above.
 int draw_military_at_tile(world& w, const recipe_registry& reg, economy_report& report,
                           entity_id owner, entity_id tile,
                           const std::array<float, resource_count>& need);
@@ -1184,7 +1184,7 @@ float unit_supply_weight(const unit_component& u, const unit_upkeep_params& up);
 /// BL-1868 (MARKETS.md § The one held stock; LOGISTICS.md § A unit pays its haul from the
 /// nearest road): THE HAUL BILL of a unit's supplies @p goods to @p tile. Each good's quantity
 /// x its haul weight x the haul from where it comes: a military good from the nearest of
-/// @p nation's SHQs holding it (`shq_sources` on @p routes; none holding it and reaching the
+/// @p nation's SHQ holding it (`shq_sources` on @p routes; none holding it and reaching the
 /// unit: nothing comes, nothing is billed), any other good at @p base_per_weight (the unit
 /// quote's own market). Resource order: a fixed sum.
 float unit_supplies_haul_bill(world& w, lp_route_cache& routes, entity_id nation, entity_id tile,

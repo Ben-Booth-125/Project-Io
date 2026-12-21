@@ -2623,7 +2623,7 @@ int run_nation_pad_ai(world& w, const recipe_registry& reg, std::vector<pad_sett
 }
 
 // ---------------------------------------------------------------------------
-// BL-1868 — a rival sets its own SHQs' intake. Contract in nation_ai.hpp.
+// BL-1868 — a rival sets its own SHQ's intake. Contract in nation_ai.hpp.
 // ---------------------------------------------------------------------------
 
 std::vector<shq_setting_pick> choose_shq_settings(const world& w, const recipe_registry& reg, entity_id nation)
@@ -2632,11 +2632,10 @@ std::vector<shq_setting_pick> choose_shq_settings(const world& w, const recipe_r
     const auto nit = w.nations.find(nation);
     if (nit == w.nations.end() || nit->second.ended)
         return out;
-    const std::vector<entity_id> mids = shq_buying_sites_of(w, nation); // never a closing one (NR-1447)
-    if (mids.empty())
+    const entity_id site = shq_capital_site(w, nation);
+    if (site == null_entity)
         return out;
     const std::array<float, resource_count> monthly = shq_monthly_army_draw(w, reg, nation);
-    const entity_id cap_mid = shq_capital_site(w, nation);
     // The treasury's factor on the caps: a year of the army's goods at base prices.
     const float factor = shq_cap_factor(w, reg, nation, nit->second.treasury, monthly);
     const auto moved = [](float was, float now) {
@@ -2644,14 +2643,10 @@ std::vector<shq_setting_pick> choose_shq_settings(const world& w, const recipe_r
             return true;
         return std::fabs(now - was) > 0.05f * std::max(was, now);
     };
-    const int n = static_cast<int>(mids.size());
-    for (const entity_id mid : mids)
+    const shq_component* s = &w.shqs.at(site);
     {
-        const shq_component* s = shq_of(w, mid, nation);
-        if (s == nullptr)
-            continue;
         std::array<float, resource_count> target{}, cap{};
-        shq_default_settings(w, reg, nation, mid, n, mid == cap_mid, monthly, target, cap);
+        shq_default_settings(w, reg, site, monthly, target, cap);
         for (const resource_type rt : k_shq_goods)
         {
             const std::size_t r = static_cast<std::size_t>(rt);
@@ -2661,7 +2656,7 @@ std::vector<shq_setting_pick> choose_shq_settings(const world& w, const recipe_r
                 continue;
             shq_setting_pick k;
             k.nation = nation;
-            k.market = mid;
+            k.market = site;
             k.good   = rt;
             k.target = t;
             k.cap    = c;
@@ -2671,14 +2666,14 @@ std::vector<shq_setting_pick> choose_shq_settings(const world& w, const recipe_r
     return out;
 }
 
-int run_nation_shq_ai(world& w, const recipe_registry& reg, std::vector<shq_setting_pick>* out)
+int run_nation_shq_ai(world& w, const recipe_registry& reg, std::vector<shq_setting_pick>* out, bool spectating)
 {
     if (w.nations.empty() || w.shqs.empty())
         return 0;
     int changed = 0;
     for (const entity_id n : sorted_nation_ids(w))
     {
-        if (is_seated(w, n)) // any seat; a dropped human's nation is a rival's (BL-1880)
+        if (shq_player_run(w, n, spectating)) // any seat, a dropped human's too: its settings stand
             continue;
         for (shq_setting_pick& k : choose_shq_settings(w, reg, n))
         {

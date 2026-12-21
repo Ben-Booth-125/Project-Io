@@ -3254,7 +3254,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
     if (world_stream_has_shq(version))
     {
         w_u32(out, static_cast<uint32_t>(w.shqs.size()));
-        for (const auto& [mid, s] : w.shqs) // std::map: ascending market id
+        for (const auto& [mid, s] : w.shqs) // std::map: ascending site
         {
             w_id(out, mid);
             w_id(out, s.nation);
@@ -3262,7 +3262,7 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
             std::vector<uint8_t> goods;
             for (std::size_t r = 0; r < resource_count; ++r)
                 if (s.stock[r] != 0.0f || s.target[r] != 0.0f || s.cap[r] != 0.0f || s.intake[r] != 0.0f
-                    || s.drawn[r] != 0.0f || s.drawn_last[r] != 0.0f)
+                    || s.drawn[r] != 0.0f || s.drawn_last[r] != 0.0f || s.limit[r] >= 0.0f)
                     goods.push_back(static_cast<uint8_t>(r));
             w_u8(out, static_cast<uint8_t>(goods.size()));
             for (const uint8_t r : goods)
@@ -3274,7 +3274,14 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
                 w_f32(out, s.intake[r]);
                 w_f32(out, s.drawn[r]);
                 w_f32(out, s.drawn_last[r]);
+                w_f32(out, s.limit[r]);
             }
+        }
+        w_u32(out, static_cast<uint32_t>(w.shq_supply_units.size())); // BL-1940
+        for (const auto& [nid, units] : w.shq_supply_units)
+        {
+            w_id(out, nid);
+            w_u32(out, units);
         }
     }
     // ===== END BL-1868 =====
@@ -3581,14 +3588,14 @@ void write_world_snapshot_pre_shq(const world& w, std::ostream& out)
 
 std::size_t world_save_shq_section_bytes(const world& w)
 {
-    std::size_t n = 4;
+    std::size_t n = 8 + 8 * w.shq_supply_units.size(); // BL-1940
     for (const auto& [mid, s] : w.shqs)
     {
         n += 10;
         for (std::size_t r = 0; r < resource_count; ++r)
             if (s.stock[r] != 0.0f || s.target[r] != 0.0f || s.cap[r] != 0.0f || s.intake[r] != 0.0f
-                || s.drawn[r] != 0.0f || s.drawn_last[r] != 0.0f)
-                n += 25;
+                || s.drawn[r] != 0.0f || s.drawn_last[r] != 0.0f || s.limit[r] >= 0.0f)
+                n += 29;
     }
     return n;
 }
@@ -8856,11 +8863,11 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // ===== END BL-1920 =====
     // ===== BEGIN BL-1868 (v124): the SHQ stockpiles. Untrusted, refused whole on any breach
     // of world_save.hpp's v124 paragraph. A v123 (and older) stream ends before it: no record,
-    // and the next sync_shqs stands an empty SHQ at every held centre. =====
+    // and the next sync_shqs stands an empty SHQ at every capital. =====
     if (world_stream_has_shq(version))
     {
         uint32_t n = 0;
-        if (!r_u32(in, n) || n > s.markets.size() + s.nations.size()) // a site per centre, or a capital per nation
+        if (!r_u32(in, n) || n > s.nations.size()) // one a nation, at its capital
             return false;
         entity_id prev = null_entity;
         for (uint32_t k = 0; k < n; ++k)
@@ -8869,12 +8876,10 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             uint8_t goods = 0, settled = 0;
             if (!r_id(in, mid) || !r_id(in, nation) || !r_u8(in, settled) || settled > 1 || !r_u8(in, goods))
                 return false;
-            // A site is a market (its centre's SHQ) or a tile, a capital's (NR-1445). Structure
-            // only: a peace verb can move or clear a capital between syncs, and a record whose
-            // holder has changed is screened out by `shq_holder` and dropped by `sync_shqs`,
-            // as a captured market's is - never a reason to refuse the save.
-            const bool capital_site = s.markets.find(mid) == s.markets.end();
-            if ((k > 0 && mid <= prev) || (capital_site && s.tiles.find(mid) == s.tiles.end())
+            // A site is a tile, its nation's capital. Structure only: a peace verb can move or
+            // clear a capital between syncs, and a record whose holder has changed is screened
+            // out by `shq_holder` and dropped by `sync_shqs` - never a reason to refuse the save.
+            if ((k > 0 && mid <= prev) || s.tiles.find(mid) == s.tiles.end()
                 || s.nations.find(nation) == s.nations.end() || goods > resource_count)
                 return false;
             shq_component rec;
@@ -8890,7 +8895,9 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 for (float& x : f)
                     if (!r_f32(in, x) || !std::isfinite(x) || x < 0.0f)
                         return false;
-                if (f[1] > k_shq_target_max || f[2] > k_shq_cap_max)
+                float lim = 0.0f;
+                if (f[1] > k_shq_target_max || f[2] > k_shq_cap_max || !r_f32(in, lim)
+                    || !(lim == k_shq_no_limit || (lim >= 0.0f && lim <= k_shq_limit_max)))
                     return false;
                 const std::size_t r = rb;
                 rec.stock[r]      = f[0];
@@ -8899,10 +8906,23 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 rec.intake[r]     = f[3];
                 rec.drawn[r]      = f[4];
                 rec.drawn_last[r] = f[5];
+                rec.limit[r]      = lim;
                 last = rb;
             }
             s.shqs.emplace(mid, rec);
             prev = mid;
+        }
+        uint32_t sn = 0; // BL-1940
+        if (!r_u32(in, sn) || sn > s.nations.size())
+            return false;
+        for (uint32_t k = 0; k < sn; ++k)
+        {
+            entity_id nid = null_entity;
+            uint32_t units = 0;
+            if (!r_id(in, nid) || !r_u32(in, units) || s.nations.find(nid) == s.nations.end() || units > k_shq_supply_units_max
+                || (!s.shq_supply_units.empty() && nid <= s.shq_supply_units.rbegin()->first))
+                return false;
+            s.shq_supply_units.emplace(nid, units);
         }
     }
     // ===== END BL-1868 =====

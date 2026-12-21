@@ -341,7 +341,7 @@ indexed by them):
 | `academic_research` | nothing: research is free and no credit buys RP (Ben, 2026-11-13; `../economy/RESEARCH.md` § Research points). The line keeps its slot and its weight, which reads only as the nation's appetite for research buildings; it spends nothing |
 | `public_exploration` | state-funded survey — DISCOVERY.md's geographic fog |
 | `contracted_force` | buying force the nation does not raise — BL-572 (contract offers) derives an offer from this line's spendable share; the contract form itself carries no sell side to buy through (CONTRACTS.md § Explicitly out of scope) |
-| `strategic_reserve` | buying goods to **hold**, off a market's shelf: the SHQ military stockpiles' intake (Ben, 2026-12-18; `../economy/MARKETS.md` § The one held stock). Distinct from `reserve_fraction`, which withholds credits; this line spends them |
+| `strategic_reserve` | buying goods to **hold**, off a market's shelf: the SHQ military stockpiles' intake (Ben, 2026-12-18; `../economy/MARKETS.md` § The one held stock). It does not bound a rival's rations, which its treasury buys (Ben, 2026-12-20). Distinct from `reserve_fraction`, which withholds credits; this line spends them |
 | `public_works` | **retired** (Ben, 2026-10-23): it paid a corporation to build works; the nation builds its own |
 | `charters` | **retired** (Ben, 2026-10-23): it paid a corporation to exist; there are none |
 | `space_programme` | government satellite launches — `spacecraft_components` and `propellant`, bought through the procurement seam and **consumed** (a terminal sink: the satellite launched). The first buyer for space goods that is not a militia contract, and the state's own stake in the gate into space (BL-644) |
@@ -553,7 +553,9 @@ The cadence key is `world::current_econ_tick` — the month counter, never the d
 **Until the budget verbs exist, the scorer stands in for the player (Ben, 2026-10-16, NR-1048).**
 The player's nation has no way yet to set its own weights, so move 1 scores it like a rival and
 writes its slot. The rule below holds the moment the budget verbs exist; the stand-in is the gap
-between the two, not a second rule.
+between the two, not a second rule. **`strategic_reserve` is the first line the player may cap (Ben,
+2026-12-19)**: in units supplied rather than as a weight (`../economy/MARKETS.md` § The one held
+stock), so the scorer's weight for it no longer sizes the player's military buying, which has no cap until the player sets one.
 
 **The player's nation is never scored (Ben, 2026-10-10).** Its weights are the player's: move 1
 skips it, so no scorer ever writes its slot of `w.nation_budgets`, and the player sets the slot

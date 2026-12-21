@@ -9,17 +9,19 @@
 // no other source. The tick is a month (BL-1642): each month grants its share of the
 // quarter's rate (`quarter_count_this_tick`), so three months make the rate exactly.
 //
-//   * FROM THE PROVINCE'S PEOPLE. Each recruit is one head taken from the population
-//     centres of the base's province, the centre with the most heads first, ties to the
-//     lowest id. A province whose centres cannot give makes fewer. A head comes off the
-//     centre's thousands through its carry (`population_centre_component::
-//     recruit_heads_taken`), so the count is exact.
+//   * FROM THE WHOLE NATION (Ben, 2026-12-20). A month's recruits are taken from every
+//     population centre on the nation's ground on its home body, each giving in proportion
+//     to its heads (whole heads, the odd ones to the largest remainders, ties to the lowest
+//     id). A head comes off the centre's thousands through its carry
+//     (`population_centre_component::recruit_heads_taken`), so the count is exact.
 //   * ONE POOL PER THEATRE PER NATION, the base's OWNER's (`owner_nation_of`), wherever
 //     the base stands (`nation_component::land_recruits` / `air_recruits`).
-//   * THE CAP IS FIFTEEN QUARTERS of the theatre's output: 15 x (its running bases x the
-//     rate) - the NOMINAL output, so the cap does not move with what the provinces gave.
-//     A full pool takes no more; its bases make none that month. The cap stops intake
-//     only: a pool above it (its bases gone) is never cut.
+//   * THE LIMIT IS A SHARE OF THE PEOPLE (Ben, 2026-12-20), not of what the bases make:
+//     a theatre's men serving and recruits waiting together hold at most its authored share
+//     (`land_share_permille`...) of the nation's total - the people in its towns and every
+//     man it has under arms. At the limit its bases make none. It stops intake only: a
+//     nation over it is never cut, and recruits no more until its losses or its growth make
+//     room. Drawing moves a man from the towns to the pool, so it never moves the limit.
 //   * A HIRE SPENDS ITS MEN (`hire_unit_recruits`, a land unit's `hire_batch_manpower`)
 //     or ITS CREW (`wing_crew`); the seam refuses a hire the pool cannot fill before any
 //     money moves (`rejected_no_recruits`).
@@ -31,9 +33,9 @@
 //     planned recruits x the share it was granted (`apply_recruit_refills`). Past the
 //     6-tile reach the share is 0 and nothing refills.
 //   * PORTS MAKE SEA RECRUITS (Ben, 2026-11-02). Every completed, running `port` makes
-//     `sea_per_port` SEA recruits a quarter, from its province's centres exactly as a
+//     `sea_per_port` SEA recruits a quarter, from the nation's centres exactly as a
 //     base does, into the nation's one sea pool (`nation_component::sea_recruits`),
-//     capped at 15 quarters of its ports' output. Nothing spends the sea pool until ships
+//     under its own share of the people. Nothing spends the sea pool until ships
 //     are raised: no hire, no refill and no refund touches it, so it fills and stops.
 //
 // DETERMINISM. Nations, bases, centres and units are walked in ascending id; all of it is
@@ -73,11 +75,20 @@ int wing_crew(const recipe_registry& reg, uint16_t row);
 int recruit_pool(const world& w, entity_id nation, recruit_theatre t);
 
 /// The recruits @p nation's running bases of theatre @p t make a quarter at the authored
-/// rate - the nominal output the cap is measured on.
+/// rate.
 int recruit_quarter_output(const world& w, const recipe_registry& reg, entity_id nation,
                            recruit_theatre t);
 
-/// 15 x `recruit_quarter_output`: the most the pool takes in.
+/// The heads in the towns @p nation recruits from: the live centres on its own ground, on its
+/// home body.
+int64_t nation_people_heads(const world& w, entity_id nation);
+
+/// The men @p nation has serving in theatre @p t, its pool apart: land units standing and
+/// mustering, or the crews of its wings (less those a damaged wing has lost) or ships.
+int64_t recruits_serving(const world& w, const recipe_registry& reg, entity_id nation, recruit_theatre t);
+
+/// The most the pool takes in: theatre @p t's share of the nation's total (its towns' people,
+/// its pools and every man serving) less the men of @p t serving. 0 when they already fill it.
 int recruit_cap(const world& w, const recipe_registry& reg, entity_id nation, recruit_theatre t);
 
 /// The heads @p p can still give: its population in heads less its carry; 0 once razed.
@@ -92,7 +103,7 @@ struct recruitment_row
     entity_id nation     = null_entity;
     int       land_made  = 0; ///< land recruits into the pool this quarter
     int       air_made   = 0; ///< air recruits into the pool this quarter
-    int       land_short = 0; ///< land recruits the bases' rate asked that the provinces could not give
+    int       land_short = 0; ///< land recruits the bases' rate asked that the towns could not give
     int       air_short  = 0;
     int       sea_made   = 0; ///< sea recruits into the pool this quarter (ports)
     int       sea_short  = 0;

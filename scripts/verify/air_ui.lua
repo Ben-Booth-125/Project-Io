@@ -97,14 +97,14 @@ if #led.air_bases == 0 then ok("no airbase: the Air picker is empty") end
 
 -- BL-1472 (HEADER.md § Contents, Recruits): the header's air readout reads what the
 -- world holds - the nation's air pool, its running airbases x the authored rate,
--- fifteen quarters of that.
+-- and the room under the air share of its people.
 local function check_air_pool(label)
     local h  = verify.header_recruits()
     local p  = h.drawn and h.air or nil
     local wp = verify.recruit_pools().air
     if not p or p.x < 0 then fail("the header's air readout was not drawn (" .. label .. ")"); return nil end
     local want_out = wp.bases * wp.rate
-    local want_cap = wp.cap_quarters * want_out
+    local want_cap = wp.cap
     print(string.format("air_ui: header air readout (%s) %d / %d +%d a quarter; world held %d, %d airbase(s) x %d",
                         label, p.held, p.cap, p.output, wp.held, wp.bases, wp.rate))
     if p.held == wp.held and p.cap == want_cap and p.output == want_out then
@@ -115,8 +115,8 @@ local function check_air_pool(label)
 end
 local pool0 = check_air_pool("no airbase")
 if pool0 and #led.air_bases == 0 then
-    if pool0.cap == 0 and pool0.output == 0 then ok("with no airbase the air pool reads no cap and no output") else
-        fail("no airbase, yet the header's air readout shows a cap or output") end
+    if pool0.output == 0 and pool0.held == 0 then ok("with no airbase the air pool makes and holds nothing") else
+        fail("no airbase, yet the header's air readout shows recruits or output") end
 end
 
 local airbase = verify.stage_building(home.x, home.y, "airbase")
@@ -124,8 +124,8 @@ assert(airbase ~= 0, "could not stage an airbase")
 settle()
 led = verify.military_ledger()
 local pool1 = check_air_pool("one airbase")
-if pool1 and pool1.output > 0 and pool1.cap == 15 * pool1.output then
-    ok("the airbase feeds the air pool: cap is fifteen quarters of its output") else
+if pool1 and pool0 and pool1.output > 0 and pool1.cap == pool0.cap then
+    ok("the airbase feeds the air pool, and the cap is the people's, not the airbase's") else
     fail("the staged airbase did not show in the header's air readout output and cap") end
 -- The Air theatre on screen with the header's air readout hovered, for the capture.
 led = press_theatre(0, "air")

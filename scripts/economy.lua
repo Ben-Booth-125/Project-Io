@@ -948,9 +948,8 @@ economy = {
         -- BL-1463 (MILITARY.md § Recruits, Ben 2026-10-30): soldiers are RECRUITS, and
         -- bases make them. Each quarter a completed, running military base makes
         -- `land_per_base` land recruits and an airbase `air_per_base` air recruits, each
-        -- one head taken from the population centres of the base's province, largest
-        -- first. They go to the nation's one land pool and one air pool, each capped at
-        -- 15 quarters of its theatre's output. A hire spends its men (a land unit's
+        -- one head taken from every town in the nation, in proportion to its people
+        -- (Ben, 2026-12-20). They go to the nation's one land pool and one air pool. A hire spends its men (a land unit's
         -- establishment x recruits per element: 1000 for a rifle unit, 200 for a tank unit,
         -- BL-1748) or its crew (air.classes.*.crew); a unit below its
         -- full men refills from the land pool, each recruit costing `lp_per_recruit`
@@ -964,15 +963,23 @@ economy = {
         --   lp_per_recruit 1: one point admits one unit of cargo (LOGISTICS.md); a
         --                     recruit is priced as one unit of it.
         --   sea_per_port  20: Ben, 2026-11-02 - a completed, running port makes sea
-        --                     recruits into the nation's one sea pool (cap 15 quarters).
+        --                     recruits into the nation's one sea pool.
         --                     20 matches an airbase; a ship's hire spends the pool.
         -- Per QUARTER (BL-1642: the tick is a month). Each month grants its share of
         -- the quarter's rate (quarter_count_this_tick: 20 -> 6, 7, 7), so a quarter makes
-        -- exactly 1000 / 20 / 20 and the cap stays fifteen quarters.
+        -- exactly 1000 / 20 / 20.
+        -- THE LIMIT IS A SHARE OF THE PEOPLE (Ben, 2026-12-20), per thousand: a theatre's
+        -- men serving and recruits waiting together hold at most this much of the nation's
+        -- total, and at it the bases make none. Land 20 is 2%: 100,000 men of five million,
+        -- and a minor's 4,000-man opening army from 200,000 people. Air and sea hold their
+        -- own, so a large army leaves crews to be found.
         recruits = {
             land_per_base  = 1000,
             air_per_base   = 20,
             sea_per_port   = 20,
+            land_share_permille = 20,
+            air_share_permille  = 1,
+            sea_share_permille  = 1,
             lp_per_recruit = 1.0,
         },
 
@@ -1269,6 +1276,10 @@ economy = {
             kit_reserve_armoured_vehicles = 8,
             kit_reserve_artillery_pieces  = 6,
             opening_months                = 3,
+            auto_months                   = 6,  -- the Goods tab's Auto button (Ben, 2026-12-19)
+            auto_buy_months               = 2,
+            auto_cap_mult                 = 2.0,
+            auto_cap_mult_rations         = 3.0, -- rations alone
         },
 
         -- BL-1455 (Ben, 2026-10-29; MILITARY.md § Terrain and the classes): GROUND

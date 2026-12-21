@@ -337,6 +337,13 @@ function raise_player_force(corp)
     verify.grant_stock("iron_ore", 50)
     verify.grant_stock("agricultural_produce", 50)
     verify.grant_stock("coal", 50)
+    verify.grant_stock("small_arms", 50) -- BL-1868: a hire's kit is drawn off the SHQs
+
+    -- AND THE MEN (BL-1941, BL-1942). Only modern rows hire in the campaign, and a rifle unit
+    -- takes 1000 recruits. No player opens with stockpile settings, so the opening army has gone
+    -- unfed while the base stood up (4000 men a unit down to 2957, measured 2026-12-20) and
+    -- refilling it takes every recruit the base makes: lend the one unit its men.
+    verify.grant_recruits("land", 1000)
 
     local units_before = player_unit_count()
     local r, why = hire_onto_base(base.tile)
@@ -396,7 +403,7 @@ function hire_onto_base(tile, max_months)
     local seen, order = {}, {}
     for month = 0, max_months do
         local waiting = false
-        for row = 0, 15 do
+        for row = 0, 25 do
             local r = verify.corp_command{ verb = VERB_HIRE_UNIT, tile = tile, unit_type = row }
             if r == "applied" then
                 if month > 0 then

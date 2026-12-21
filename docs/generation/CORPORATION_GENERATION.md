@@ -35,8 +35,10 @@ no behaviour below.
 eight corporations by weighted nation draw is retired. Every world's industry is the landscape
 search spending each population centre's **charter budget** (`INDUSTRIALISATION.md` § 1; § This
 phase sets budgets; the search spends them). What a centre's budget bought as firms it now buys as
-**buildings owned by the centre's nation**. The walk's buildings stand on a minor's ground; a
-major's ground opens on the kit (§ A major's opening kit, Ben, 2026-11-02).
+**buildings owned by the centre's nation**. Every nation's ground then opens on a kit laid in the
+walk's place: a major's (§ A major's opening kit, Ben, 2026-11-02) or a minor's smaller one
+(§ A minor's opening kit, Ben, 2026-12-20). The walk's record stays the history's: which centres
+accumulated industry is what picks the majors.
 
 **A charter is the unit the budget buys.** A charter is one priced set of buildings for one good,
 placed together around a centre — the holding set a firm used to stand on. It owns nothing and
@@ -51,9 +53,9 @@ nation's tiles — never another nation's, never ground no nation owns (`../poli
 extractor on a deposit, a processor where its inputs are within reach, a depot near traffic.
 Placement uses the same tile data as the economy.
 
-**Density follows the city, on a minor's ground.** Where industry accumulated, the ground opens thick with plant; where
-it was spent or never lit, thin (`INDUSTRIALISATION.md` § 1). A major's ground opens on the kit
-instead (§ A major's opening kit).
+**Density follows the city, in the walk.** Where industry accumulated, the walk lays plant thick; where
+it was spent or never lit, thin (`INDUSTRIALISATION.md` § 1). The opening ground holds the nation's kit
+instead (§ A major's opening kit, § A minor's opening kit).
 
 ---
 
@@ -267,7 +269,7 @@ have materials from turn one:
   ordering. Deterministic: one draw per prototype resource in fixed order.
 
 **The opening stock goes on the shelves (Ben, 2026-10-10; `../economy/MARKETS.md` § The shelf
-economy).** No nation holds a stockpile of goods but its SHQ military stockpiles, which buy off
+economy).** No nation holds a stockpile of goods but its SHQ military stockpile, which buys off
 the shelf in play (`../economy/MARKETS.md` § The one held stock). The
 stock this pass generates is placed on the shelves of the markets the charter's buildings sit in. It
 is the market's from then on; nothing holds it back from sale.
@@ -392,12 +394,12 @@ Market-clearing consequences of its output are `docs/economy/MARKETS.md`'s.
 
 ## A major's opening kit (Ben, 2026-11-02)
 
-**Every major opens on the same kit; a minor opens on the walk.** Ben: *"Asymmetrical starts are an
+**Every major opens on the same kit; a minor opens on a smaller one (§ A minor's opening kit).** Ben: *"Asymmetrical starts are an
 intended aim, however this comes from who has more land, population, and who has stronger nations
 bordering them … we will collapse the initial treasury and buildings to be roughly equal for each
 major power."* A major's ground holds the kit below and nothing else from industry generation: what
 the walk placed there before the majors were known (`NATION_GENERATION.md` § The nation count is a
-target) is taken up, and the kit is laid in its place. Every minor keeps its walk. So a major's
+target) is taken up, and the kit is laid in its place. So a major's
 start differs from another's by its ground, its people and its neighbours, never by the size of its
 plant.
 
@@ -463,7 +465,7 @@ refined copper, and the two make machinery. Ordnance, which every unit draws, is
 so a major can make it as its first build. A works whose inputs are out of reach still opens, idle
 until they arrive (`../military/MILITARY.md` § What a force costs). **Every nation, major or minor, opens with a reserve
 of small arms, armoured vehicles and artillery pieces at its capital's Strategic Headquarters, and months of its army's rations,
-ordnance and fuel over all its SHQs** (`../economy/MARKETS.md` § The one held stock; NR-1440), so a nation can raise and feed its
+ordnance and fuel with them** (`../economy/MARKETS.md` § The one held stock; NR-1440), so a nation can raise and feed its
 first force before its works or its imports arrive.
 
 **Every kit placement passes § Pass 3's rules, with want read at the major's own markets (Ben,
@@ -556,6 +558,30 @@ the opening).
 **The kit is data.** Its slots, counts, treasury, army and fleet are one authored table, so a configuration
 under test is an edit, not a code change. Standard (27 buildings) is the comparison point Rich-core
 was chosen over (Ben, 2026-11-03).
+
+## A minor's opening kit (Ben, 2026-12-20)
+
+**Every minor opens on the same small kit, the same credits and the same army.** Ben: *"We should limit
+minors to 1000 cr opening the same as majors. Perhaps we should give them smaller kits to start with
+rather than just letting them buy out."* Laid by the walk, a minor could open with more buildings and
+many times the credits of a major, and most of its factories stood on grids with no power plant.
+
+| Category | Slots | Count |
+|---|---|---|
+| Logistics | the capital's source | the source |
+| Extraction | agricultural produce ×4, water, coal, petroleum, copper ore ×3, one flex slot | 11 |
+| Processing | power, food rations, refined copper | 3 |
+| Civic | `planetary_marketplace`, `schooling` | 2 |
+
+- **It is laid by the major kit's own rules**, after every major's kit, so a major's is laid on the
+  ground it would have had. That includes the plant laid on every dark grid.
+- **Its treasury is the major's figure**, set at the handoff (`NATION_GENERATION.md` § Pass 7).
+- **Its army is the major's** (`../military/MILITARY.md` § Nation garrisons). Ben: *"so the opening
+  strategy isn't immediate war on minors."*
+- **It carries no arms works, no research and no fleet.** A minor is smaller than a major by its plant.
+
+A minor's scorer builds through the settle as any nation's does, so minors open apart from each other
+by what their ground and their surplus let them add.
 
 ## The repair line is mined (Ben, 2026-11-27)
 

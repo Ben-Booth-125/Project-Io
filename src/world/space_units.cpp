@@ -10,7 +10,7 @@
 #include "space_bombard.hpp"    // BL-1599: space_blockaded, prune_space_bombard_orders
 #include "space_tech_keys.hpp"
 #include "world.hpp"
-#include "shq.hpp"             // BL-1868: a warship's ordnance comes off its nation's SHQs
+#include "shq.hpp"             // BL-1868: a warship's ordnance comes off its nation's SHQ
 
 #include <algorithm>
 #include <cmath>
@@ -173,7 +173,7 @@ struct lot_quote
     float credits  = 0.0f;
 };
 
-/// BL-1868 (MARKETS.md § The one held stock): what @p nation's live SHQs on @p market's body
+/// BL-1868 (MARKETS.md § The one held stock): what @p nation's live SHQ on @p market's body
 /// hold of military good @p r - the stock a raise at that market may draw.
 float shq_stock_on_body(const world& w, entity_id nation, entity_id market, std::size_t r)
 {
@@ -183,18 +183,11 @@ float shq_stock_on_body(const world& w, entity_id nation, entity_id market, std:
     const auto ct = w.tiles.find(mit->second.centre_tile);
     if (ct == w.tiles.end())
         return 0.0f;
-    float held = 0.0f;
-    for (const entity_id mid : shq_markets_of(w, nation))
-    {
-        const auto t = w.tiles.find(shq_site_tile(w, mid)); // NR-1445: a capital SHQ stands on its tile
-        if (t != w.tiles.end() && t->second.body == ct->second.body)
-            held += std::max(0.0f, w.shqs.at(mid).stock[r]);
-    }
-    return held;
+    return shq_serves_body(w, nation, ct->second.body) ? shq_nation_stock(w, nation, r) : 0.0f;
 }
 
 /// @p shq_nation non-null: a HULL RAISE - its military goods (a warship's ordnance) come off
-/// that nation's SHQs on the market's body at no price (the SHQ bought them); the rest off
+/// that nation's SHQ on the market's body at no price (the SHQ bought them); the rest off
 /// the shelf as before. Null: every good off the shelf (the off-world base's lots).
 lot_quote quote_lot(const world& w, const space_unit_params& p, entity_id market,
                     const std::array<float, resource_count>& lot, entity_id shq_nation = null_entity)
@@ -286,7 +279,7 @@ space_unit_op raise_at(world& w, const space_unit_params& p, entity_id nation, s
     std::array<float, resource_count> lot = st.goods;
     const float prop = st.tank; // the tank aboard; the climb is the pad's boost
     lot[static_cast<std::size_t>(rt::propellant)] += prop;
-    const lot_quote q = quote_lot(w, p, market, lot, nation); // BL-1868: ordnance off the SHQs
+    const lot_quote q = quote_lot(w, p, market, lot, nation); // BL-1868: ordnance off the SHQ
     if (!q.shelf_ok)
     {
         op.result = space_unit_result::rejected_shelf_short;

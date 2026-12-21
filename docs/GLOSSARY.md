@@ -332,7 +332,7 @@ Any tradeable good in the economy. Resources occupy one of three tiers: raw mate
 **Retired as a corporation's store (Ben, 2026-10-10; `docs/economy/MARKETS.md` § The shelf economy).** Corporations hold no stockpiles: every good is on a market's **shelf**, which the market owns. The word survives for a nation's stores in the history passes, and in play for one store only: a **Strategic Headquarters**' military stockpile (Ben, 2026-12-18; `docs/economy/MARKETS.md` § The one held stock). The `(corp, market)` pool it once named (Ben, 2026-09-15) is gone.
 
 **Strategic Headquarters (SHQ)**
-The building at each market centre that buys military supplies off that market's shelf onto the nation's military stockpile (Ben, 2026-12-18; `docs/economy/MARKETS.md` § The one held stock). The one stock a nation holds in play. Not the Era −1 sense, where a polity's **capital** is its strategic headquarters (`docs/generation/CIVILISATION.md`).
+A nation's one military stockpile, at its capital, and the buying of military supplies off the market shelf onto it (Ben, 2026-12-18, and one per nation 2026-12-19; `docs/economy/MARKETS.md` § The one held stock). The one stock a nation holds in play. Distinct from the Era −1 sense, where a polity's capital is its strategic headquarters (`docs/generation/CIVILISATION.md`).
 
 **Shelf**
 A market's own inventory of goods for sale. Production lands on it and is paid on landing; every buyer — processor, construction site, household, trade — buys from it (`docs/economy/MARKETS.md` § The shelf economy).

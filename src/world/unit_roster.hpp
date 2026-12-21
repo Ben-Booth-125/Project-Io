@@ -87,8 +87,8 @@ inline constexpr int campaign_roster_band_count = 5;
 /// at its two ends: ancient opens at the roster's lowest band (`classical`),
 /// industrial at its highest — which, since BL-1422, is the campaign-only
 /// `modern` band. Bands are cumulative (available_rows), so an ancient
-/// campaign still sees classical rows and nothing above; an industrial one
-/// sees every band, the Era -1 rows and the modern rows alike.
+/// campaign still sees classical rows and nothing above. An industrial one sees
+/// the modern rows alone (`campaign_unit_type`, Ben 2026-12-19).
 /// Defined in unit_roster.cpp, not inline here — the body needs era_band's
 /// full definition (recipe_registry.hpp), which cannot be #included from
 /// this header without the cycle noted above.
@@ -321,6 +321,13 @@ float corp_stockpile_total(const world& w, entity_id corp, resource_type res);
 /// Derive @p corp's campaign gate input: pools summed across its bodies,
 /// plus whether it holds a port anywhere.
 campaign_roster_gate_input campaign_gate_input(const world& w, entity_id corp);
+
+/// BL-1941 (Ben, 2026-12-19): is @p r a unit type of a campaign opening at @p band
+/// (`campaign_roster_band_for`)? At the modern band only the modern rows are: a pre-modern
+/// type belongs to the generated history, and no campaign surface lists, raises or refits to
+/// one. Below it the bands stay cumulative. A standing unit of an older type (an old save)
+/// keeps its row and may refit to a modern one.
+bool campaign_unit_type(const roster_row& r, roster_band band);
 
 /// available_rows' campaign-side sibling — gates on @p corp's stockpile/market
 /// access (via campaign_gate_input) instead of a region endowment. The

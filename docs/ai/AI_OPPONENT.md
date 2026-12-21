@@ -2481,8 +2481,9 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   replayable, legal verbs only, never a planner.
   **Narrowed in the settle (Ben, 2026-10-29; `../generation/NATION_GENERATION.md` § Pass 7, "The
   settle builds only from surplus").** In the pre-game settle a nation's scorer builds only from what
-  its treasury holds above the chest generation sized its state to, so the settle never spends that
-  chest and no nation takes on debt before the game starts.
+  its treasury holds above the chest it entered the settle with, so building never spends that
+  chest. Raising the staffing of a plant it already has is running, not building, and is paid from
+  the whole treasury.
 
   **Fronts move the player's assigned units — granted (Ben, 2026-10-26; `../military/MILITARY.md`
   § Fronts).** A new subject on the player's own nation: units **the player assigns** to a front are
@@ -2794,8 +2795,8 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   `../economy/MARKETS.md` § The one held stock).** A new subject: a held stock, where every grant
   before it spent at the posted price and held nothing. Raised in the SHQ design form and granted:
   *"rivals set their own SHQ intake, same verbs, never a planner."* A rival nation's scorer may set
-  the target and price cap of each military good at its own SHQs, through the verb the player's
+  the target and price cap of each military good at its own SHQ, through the verb the player's
   Goods tab uses, priced from its own units' draw and its own treasury. **Not admitted:** setting
-  the player's or another nation's intake; moving stock between SHQs, which no nation may do; a
+  the player's or another nation's intake; a
   stockpiling schedule planned ahead of a war. Pure, seeded, deterministic, replayable, legal verbs
   only, never a planner.

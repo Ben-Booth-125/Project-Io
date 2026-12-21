@@ -288,7 +288,10 @@ enum class corp_verb : uint8_t
     // Appended after close_market, same append-only rule. A nation sets its OWN SHQ's intake;
     // a rival's scorer issues it for its own SHQs under the 2026-12-18 grant (AI_OPPONENT.md § 11).
     // shq.hpp owns the checks (`shq_setting_legal`).
-    set_shq_intake,       ///< `corp` sets the intake of its own SHQ at market `subject` for military good `target`: target stock `quantity` and price cap `floor_price` (each finite, in [0, 1e7]; a cap of 0 buys nothing). rejected_invalid when the market has no live SHQ of `corp`'s, the good is not a military good, or a figure is out of range; nothing changes on a refusal.
+    set_shq_intake,       ///< `corp` sets the intake of its own SHQ at `subject`, its capital tile, for military good `target`: target stock `quantity` and price cap `floor_price` (each finite, in [0, 1e7]; a cap of 0 buys nothing). rejected_invalid when `corp` has no live SHQ there, the good is not a military good, or a figure is out of range; nothing changes on a refusal.
+    // --- Ben, 2026-12-19: two spending levers over the same stock. Appended, same append-only rule.
+    set_shq_limit,        ///< `corp` limits what its own SHQ at `subject`, its capital tile, buys of military good `target` in a month: `order` 1 sets `quantity` (finite, in [0, 1e7]; 0 buys none), `order` 0 clears the limit. rejected_invalid as set_shq_intake, or for another `order`; nothing changes on a refusal.
+    set_army_supply,      ///< `corp`, a seated nation, sets the units its SHQ's monthly purse is capped at: `order` in [0, 10000], or `k_shq_supply_no_cap` (UINT32_MAX) for no cap. rejected_invalid for another figure or an unseated nation; nothing changes on a refusal.
 };
 
 /// One past the highest verb — the wire parser's range gate (BL-396: run_serve
@@ -298,7 +301,7 @@ enum class corp_verb : uint8_t
 /// appending a verb means moving this with it — and only this, since existing
 /// values never renumber.
 inline constexpr uint8_t corp_verb_count =
-    static_cast<uint8_t>(corp_verb::set_shq_intake) + 1; // BL-1868
+    static_cast<uint8_t>(corp_verb::set_army_supply) + 1; // BL-1940
 
 /// `unqueue_research`'s "the last entry" sentinel for `corp_command::order`
 /// (the MCP boundary's -1). UINT32_MAX, never a node index.
