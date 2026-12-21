@@ -3249,7 +3249,9 @@ int main(int argc, char** argv)
         for (const auto& [name, cov] : { std::pair{ "plain (grass)", terrain_cover::grass },
                                          std::pair{ "bare (none)",   terrain_cover::none },
                                          std::pair{ "forest",        terrain_cover::forest },
-                                         std::pair{ "scrub",         terrain_cover::scrub } })
+                                         std::pair{ "scrub",         terrain_cover::scrub },
+                                         std::pair{ "dunes",         terrain_cover::dunes },
+                                         std::pair{ "marsh",         terrain_cover::marsh } })
         {
             int score = 0;
             const int t = homogeneous_aim(src, cov, &score);

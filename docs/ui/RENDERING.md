@@ -862,6 +862,12 @@ zoom, and neither does the shader (Ben, 2026-12-21, below).
   shader lays no tiling grain over land, and nothing on land moves. Water and cloud shadows
   keep their motion (§ Ambient animation). This overturns the close-zoom detail layer of
   2026-11-15 and its wind, blade flutter and creeping sand of 2026-11-16.
+  - **Each tile set paints its own close-up grain (Ben, 2026-12-21).** With no layer over
+    it, a set's paint carries the texture a near view reads: savanna its streaked dry blades,
+    tussocks and bare earth; scrub its low bushes, thickest in the gullies; crags grain and
+    tufts in the turf; marsh its reed clumps; barrens gravel, pebbles and dry shrubs on the
+    flats; dunes their wind ripples, a long lit face and a short shaded one. Each mark fades
+    as it nears one baked pixel, so a far rung reads an even tone and no mark shimmers.
   - **The bake marks its pixels for the shader.** Every pixel it paints as land (land weight
     at least half; the sea, a lake and a river's water are not land) carries the **lowest bit
     of its red channel**, filtered by the shader over the four texels round the point, so the

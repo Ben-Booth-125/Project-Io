@@ -421,6 +421,42 @@ inline rgb paint_fields(const group& g, float w)
     return lerp3(c, { 34, 43, 21 }, 0.9f * f.wood);
 }
 
+/// THE GROUND'S OWN GRAIN (Ben, 2026-12-21: no draw-time detail on land, so a set paints
+/// its close-up texture itself). Scattered dots on a grid of @p cell: in @p share of the
+/// cells one of radius @p r0..r1, lit on one side and shaded on the other, toward @p ink by
+/// @p amt. Each dot fades out as it nears one baked pixel @p w, so far rungs read an even tone.
+inline rgb dots(rgb c, const group& g, float w, float cell, float share, float r0, float r1, rgb tint, float amt,
+                std::uint32_t salt)
+{
+    const float fade = step3(1.6f, 0.8f, w / r1); // gone once a dot is under ~a pixel across
+    if (fade <= 0.0f)
+        return c;
+    const int ix = ifl(g.x / cell), iy = ifl(g.y / cell);
+    for (int j = iy - 1; j <= iy + 1; ++j)
+        for (int i = ix - 1; i <= ix + 1; ++i)
+        {
+            const std::uint32_t h = cell_hash(i, j, g.seed + salt);
+            if (unit(h) >= share)
+                continue;
+            const float r = r0 + (r1 - r0) * unit(mix32(h + 1u));
+            const float dx = g.x - (i + 0.15f + 0.7f * unit(mix32(h + 2u))) * cell;
+            const float dy = g.y - (j + 0.15f + 0.7f * unit(mix32(h + 3u))) * cell;
+            const float d = std::sqrt(dx * dx + dy * dy);
+            const float in = std::clamp((r - d) / std::max(w, 1e-4f) + 0.5f, 0.0f, 1.0f);
+            if (in <= 0.0f)
+                continue;
+            const float lit = std::clamp(-(dx + dy) / (1.4f * r), -1.0f, 1.0f); // lit to the upper left
+            c = lerp3(c, scale(tint, 1.0f + 0.22f * lit), amt * in * fade);
+        }
+    return c;
+}
+/// Fine grain: tone at blade scale, streaked along @p sx by @p sy, fading toward one pixel.
+inline float grain(const group& g, float w, float sx, float sy, std::uint32_t salt)
+{
+    const float f = step3(0.9f, 0.45f, w * std::max(sx, sy) / 2.0f);
+    return f * (noise(g.u() * sx, g.v() * sy, g.seed + salt) - 0.5f);
+}
+
 /// Savanna: streaked dry grass, with bare red earth.
 struct dry_look { float stretch, earth; rgb a, b, soil; };
 inline constexpr dry_look k_dry_look[k_looks] = {
@@ -430,17 +466,21 @@ inline constexpr dry_look k_dry_look[k_looks] = {
     { 2.6f, 0.60f, { 84, 82, 40 }, { 112, 100, 50 }, { 96, 60, 40 } },
 };
 
-inline rgb paint_savanna(const group& g, float)
+inline rgb paint_savanna(const group& g, float w)
 {
     const dry_look& L = k_dry_look[g.look];
     const float sw = fbm(g.u() * 1.1f, g.v() * 1.1f * L.stretch, g.seed + 91u, 4);
     rgb c = lerp3(L.a, L.b, step3(0.3f, 0.7f, sw));
-    c = scale(c, 0.86f + 0.28f * noise(g.u() * 12.0f, g.v() * 34.0f, g.seed + 93u));
+    c = scale(c, 0.92f + 0.16f * noise(g.u() * 12.0f, g.v() * 34.0f, g.seed + 93u));
     const float e = fbm(g.x * 1.1f, g.y * 1.1f, g.seed + 95u, 4);
     c = lerp3(c, scale(L.soil, 0.85f + 0.3f * noise(g.x * 16.0f, g.y * 16.0f, g.seed + 97u)), 0.7f * step3(L.earth, L.earth + 0.08f, e));
     // Game trails.
     const float q = std::fabs(fbm(g.x * 0.8f, g.y * 0.8f, g.seed + 99u, 3) - 0.5f);
-    return lerp3(c, scale(L.soil, 1.15f), 0.55f * step3(0.011f, 0.003f, q));
+    c = lerp3(c, scale(L.soil, 1.15f), 0.55f * step3(0.011f, 0.003f, q));
+    // Close up: dry blades streaked one way, tussocks, and bare earth between them.
+    c = scale(c, 1.0f + 0.26f * grain(g, w, 70.0f, 22.0f, 81u) + 0.12f * grain(g, w, 30.0f, 30.0f, 83u));
+    c = dots(c, g, w, 0.050f, 0.30f, 0.008f, 0.014f, scale(L.soil, 1.05f), 0.55f, 85u);
+    return dots(c, g, w, 0.060f, 0.55f, 0.011f, 0.020f, { 70, 66, 30 }, 0.75f, 87u);
 }
 
 /// Rocky. 0..1 how far inside a cluster of crags.
@@ -469,6 +509,8 @@ inline rgb paint_crags(const group& g, float w)
     const float tor = crags_at(g);
     rgb c = lerp3(L.turf_a, L.turf_b, fbm(g.x * 1.3f, g.y * 1.3f, g.seed + 43u, 3));
     c = scale(c, 0.90f + 0.22f * noise(g.x * 24.0f, g.y * 24.0f, g.seed + 45u));
+    c = scale(c, 1.0f + 0.22f * grain(g, w, 56.0f, 56.0f, 55u)); // close up, the turf's grain
+    c = dots(c, g, w, 0.045f, 0.40f, 0.007f, 0.013f, scale(L.turf_a, 0.62f), 0.7f, 57u);
     // Bare stone and gravel round the crags' feet, and loose stones out on the turf.
     const float bare = tor * step3(0.30f, 0.62f, noise(g.x * 5.0f, g.y * 5.0f, g.seed + 47u) * 0.6f + 0.5f * tor);
     const rgb rock = scale(lerp3(L.rock_a, L.rock_b, noise(g.x * 3.0f, g.y * 3.0f, g.seed + 49u)),
@@ -546,7 +588,11 @@ inline rgb paint_mesas(const group& g, float w)
         c = scale(c, 1.0f - 0.4f * std::clamp((r - d2) / w + 0.5f, 0.0f, 1.0f));
         c = lerp3(c, scale(L.band_a, 1.0f - 0.35f * (dx + dy) / r), std::clamp((r - d) / w + 0.5f, 0.0f, 1.0f));
     }
-    return c;
+    // Close up, on the flats and the tops: gravel grain, pebbles and a few dry shrubs.
+    const float flat = 1.0f - std::min(1.0f, 1.4f * m.face);
+    c = scale(c, 1.0f + 0.34f * flat * grain(g, w, 56.0f, 56.0f, 77u));
+    c = dots(c, g, w, 0.040f, 0.40f * flat, 0.006f, 0.011f, scale(L.band_a, 0.72f), 0.7f, 79u);
+    return dots(c, g, w, 0.070f, 0.40f * flat * (1.0f - m.top), 0.010f, 0.017f, { 74, 70, 40 }, 0.8f, 81u);
 }
 
 /// Scrub: how near a point is to a gully's bed, 0 in it.
@@ -559,14 +605,18 @@ inline float gully_at(const group& g)
     const float squeeze = g.look == 1 || g.look == 3 ? 1.9f : 1.35f;
     return 2.0f * std::fabs(fbm(g.u() * 0.62f, g.v() * squeeze, g.seed + 101u, 4) - 0.5f);
 }
-inline rgb paint_gullies(const group& g)
+inline rgb paint_gullies(const group& g, float w)
 {
     const pair_look& L = k_gully_look[g.look];
     const float q = gully_at(g);
     rgb c = lerp3(L.a, L.b, fbm(g.x * 2.2f, g.y * 2.2f, g.seed + 103u, 3));
     c = scale(c, 0.88f + 0.22f * noise(g.x * 26.0f, g.y * 26.0f, g.seed + 105u));
     c = lerp3(c, scale(L.d, 0.8f), 0.55f * step3(0.26f, 0.12f, q));
-    return lerp3(c, L.c, 0.85f * step3(0.055f, 0.02f, q));
+    c = lerp3(c, L.c, 0.85f * step3(0.055f, 0.02f, q));
+    // Close up: grain, and low bushes dark against the dry ground, thicker in the gullies.
+    c = scale(c, 1.0f + 0.22f * grain(g, w, 48.0f, 48.0f, 107u));
+    c = dots(c, g, w, 0.050f, q < 0.3f ? 0.75f : 0.40f, 0.010f, 0.019f, scale(L.d, 0.55f), 0.8f, 109u);
+    return dots(c, g, w, 0.032f, 0.25f, 0.005f, 0.009f, scale(L.c, 1.1f), 0.5f, 117u);
 }
 
 /// Forest: glades, and one tarn to a group. @c glade 1 open ground; @c lake 1 in the tarn.
@@ -612,7 +662,7 @@ inline constexpr marsh_look k_marsh_look[k_looks] = {
     { 0.52f, ink(0x9a8a4a), ink(0xb7a25c), { 26, 44, 48 } }, { 0.58f, ink(0x5a7036), ink(0x7c8a42), { 24, 38, 33 } },
     { 0.55f, ink(0x9a6038), ink(0xb47850), { 30, 44, 40 } }, { 0.50f, ink(0x74866a), ink(0x9aa684), { 22, 46, 52 } } };
 inline float marsh_at(const group& g) { return fbm(g.x * 1.15f, g.y * 1.15f, g.seed + 131u, 4); }
-inline rgb paint_pools(const group& g)
+inline rgb paint_pools(const group& g, float w)
 {
     const marsh_look& L = k_marsh_look[g.look];
     const float f = marsh_at(g);
@@ -635,7 +685,8 @@ inline rgb paint_pools(const group& g)
     rgb c = lerp3(L.a, L.b, noise(g.x * 4.0f, g.y * 4.0f, g.seed + 137u));
     c = lerp3(c, ink(0x47592c), step3(0.40f, 0.28f, f));
     c = lerp3(c, { 34, 36, 22 }, 0.7f * step3(L.line - 0.022f, L.line, f)); // wet mud at the water
-    return scale(c, 0.68f + 0.56f * reed);
+    c = scale(c, 0.68f + 0.56f * reed);
+    return dots(c, g, w, 0.045f, 0.45f, 0.008f, 0.015f, ink(0x3f5226), 0.7f, 139u); // reed clumps
 }
 
 /// Dunes: crescents, all facing the group's wind. The height of the dune at a point.
@@ -665,13 +716,25 @@ inline float dune_at(const group& g)
         }
     return top;
 }
-inline rgb paint_dunes(const group& g)
+inline rgb paint_dunes(const group& g, float w)
 {
     const dune_look& L = k_dune_look[g.look];
     const float h = dune_at(g);
     rgb c = lerp3(L.low, L.high, step3(0.0f, 0.5f * L.cell * L.tall, h));
     c = lerp3(c, scale(L.floor, 0.85f + 0.3f * noise(g.x * 16.0f, g.y * 16.0f, g.seed + 143u)), 0.7f * step3(0.02f, 0.0f, h));
-    return scale(c, 0.94f + 0.12f * fbm(g.x * 2.0f, g.y * 2.0f, g.seed + 145u, 2));
+    c = scale(c, 0.94f + 0.12f * fbm(g.x * 2.0f, g.y * 2.0f, g.seed + 145u, 2));
+    // Close up: wind ripples across the group's wind, wavering, and fading out near a pixel.
+    constexpr float wave = 0.040f;
+    const float fade = step3(0.6f, 0.3f, w / wave);
+    if (fade > 0.0f)
+    {
+        const float ph = g.u() / wave + 2.2f * noise(g.u() * 9.0f, g.v() * 4.0f, g.seed + 147u);
+        // A ripple's long windward face lit, its short lee face shaded.
+        const float fr = ph - ifl(ph);
+        const float face = fr < 0.75f ? fr / 0.75f : (1.0f - fr) / 0.25f;
+        c = scale(c, 1.0f + fade * 0.34f * (face - 0.55f) * (0.6f + 0.4f * step3(0.0f, 0.02f, h)));
+    }
+    return scale(c, 1.0f + 0.10f * grain(g, w, 70.0f, 70.0f, 149u));
 }
 
 /// Salt: 0 at the lake's middle, 1 far out.
@@ -968,11 +1031,11 @@ inline rgb paint(std::uint8_t k, const spot& s, float w)
         case k_savanna: return paint_savanna(g, w);
         case k_crags:   return paint_crags(g, w);
         case k_mesas:   return paint_mesas(g, w);
-        case k_gullies: return paint_gullies(g);
+        case k_gullies: return paint_gullies(g, w);
         case k_oldwood: return paint_oldwood(g, w);
         case k_jungle:  return paint_jungle(g, w);
-        case k_pools:   return paint_pools(g);
-        case k_dunes:   return paint_dunes(g);
+        case k_pools:   return paint_pools(g, w);
+        case k_dunes:   return paint_dunes(g, w);
         case k_salt:    return paint_salt(g, w);
         case k_cone:    return paint_cone(g);
         case k_ash:     return paint_ash(g);
