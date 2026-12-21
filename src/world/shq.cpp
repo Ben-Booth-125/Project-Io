@@ -7,6 +7,7 @@
 #include "economy_system.hpp"
 #include "lp_bill.hpp"
 #include "market_clearing.hpp"
+#include "offworld_base.hpp" // NR-1452: a base is the nation's capital on its world
 #include "nation_budget.hpp"
 #include "recipe_registry.hpp"
 #include "shq_params.hpp"
@@ -59,19 +60,10 @@ float strategic_reserve_share(const world& w, entity_id nation, float treasury)
     return (spendable * weight) / weight_total;
 }
 
-/// The markets on @p body whose centre stands on @p nation's ground, ascending id.
-std::vector<entity_id> held_centres_on(const world& w, entity_id nation, entity_id body)
+entity_id body_of(const world& w, entity_id tile)
 {
-    std::vector<entity_id> out;
-    for (const auto& [mid, m] : w.markets) // unordered: sorted below
-    {
-        const auto t = w.tiles.find(m.centre_tile);
-        const auto o = w.tile_to_nation.find(m.centre_tile);
-        if (t != w.tiles.end() && t->second.body == body && o != w.tile_to_nation.end() && o->second == nation)
-            out.push_back(mid);
-    }
-    std::sort(out.begin(), out.end());
-    return out;
+    const auto t = w.tiles.find(tile);
+    return t != w.tiles.end() ? t->second.body : null_entity;
 }
 
 } // namespace
@@ -101,9 +93,16 @@ entity_id shq_holder(const world& w, entity_id site)
     if (site == null_entity || n == w.tile_to_nation.end())
         return null_entity;
     const auto nit = w.nations.find(n->second);
-    if (nit == w.nations.end() || nit->second.ended || nit->second.capital_tile != site)
+    if (nit == w.nations.end() || nit->second.ended)
         return null_entity;
-    return n->second;
+    if (nit->second.capital_tile == site)
+        return n->second;
+    // ITS CAPITAL ON ANOTHER WORLD (Ben, 2026-12-21, NR-1452): its base there.
+    const entity_id body = body_of(w, site);
+    if (body != null_entity && body != body_of(w, nit->second.capital_tile)
+        && offworld_base_capital(w, n->second, body) == site)
+        return n->second;
+    return null_entity;
 }
 
 const shq_component* shq_of(const world& w, entity_id market, entity_id nation)
@@ -124,6 +123,23 @@ shq_component* shq_of(world& w, entity_id market, entity_id nation)
 float shq_nation_stock(const world& w, entity_id nation, std::size_t r)
 {
     const entity_id site = shq_good(r) ? shq_capital_site(w, nation) : null_entity;
+    return site != null_entity ? std::max(0.0f, w.shqs.at(site).stock[r]) : 0.0f;
+}
+
+entity_id shq_site_on(const world& w, entity_id nation, entity_id body)
+{
+    if (body == null_entity)
+        return null_entity;
+    const entity_id cap = shq_capital_site(w, nation);
+    if (cap != null_entity && body_of(w, cap) == body)
+        return cap;
+    const entity_id base = offworld_base_capital(w, nation, body);
+    return base != null_entity && shq_of(w, base, nation) != nullptr ? base : null_entity;
+}
+
+float shq_stock_at(const world& w, entity_id nation, entity_id tile, std::size_t r)
+{
+    const entity_id site = shq_good(r) ? shq_site_on(w, nation, body_of(w, tile)) : null_entity;
     return site != null_entity ? std::max(0.0f, w.shqs.at(site).stock[r]) : 0.0f;
 }
 
@@ -154,53 +170,42 @@ int sync_shqs(world& w)
         s.nation = nid;
         w.shqs.emplace(cap, s);
     }
+    // One more at each base that is its nation's capital on another world (NR-1452).
+    for (const auto& [cid, b] : w.offworld_bases) // ascending centre id
+    {
+        const entity_id tile = offworld_base_tile(w, cid);
+        const entity_id nid  = shq_holder(w, tile);
+        if (nid == null_entity || w.shqs.find(tile) != w.shqs.end())
+            continue;
+        shq_component s;
+        s.nation = nid;
+        w.shqs.emplace(tile, s);
+    }
     return destroyed;
 }
 
 bool shq_serves_body(const world& w, entity_id nation, entity_id body)
 {
-    const entity_id site = shq_capital_site(w, nation);
-    if (site == null_entity || body == null_entity)
-        return false;
-    if (w.tiles.at(site).body == body)
-        return true;
-    return !held_centres_on(w, nation, body).empty();
+    return shq_site_on(w, nation, body) != null_entity;
 }
 
 std::vector<shq_source> shq_sources(world& w, lp_route_cache* routes, entity_id nation, entity_id tile,
                                     std::size_t r, bool any_body)
 {
-    const entity_id site = shq_good(r) ? shq_capital_site(w, nation) : null_entity;
+    // A unit's supply comes off its own world's SHQ (NR-1452); a hire's or refit's kit (@p any_body)
+    // comes off the capital's, as the recruits who carry it come from the whole nation.
+    const entity_id site = !shq_good(r) ? null_entity
+                         : any_body     ? shq_capital_site(w, nation)
+                                        : shq_site_on(w, nation, body_of(w, tile));
     if (site == null_entity || !(w.shqs.at(site).stock[r] > 0.0f))
         return {};
-    const auto tt = w.tiles.find(tile);
-    const entity_id body = tt != w.tiles.end() ? tt->second.body : null_entity;
-    const bool home = w.tiles.at(site).body == body;
     if (routes == nullptr)
-    {
-        if (!home && !any_body && !shq_serves_body(w, nation, body))
-            return {};
         return {{site, 0.0f}};
-    }
-    if (home)
-    {
-        const lp_haul_quote q = lp_quote_unit_tile(w, *routes, nation, tile, site);
-        if (!q.reachable || !std::isfinite(q.per_weight))
-            return {};
-        return {{site, q.per_weight}};
-    }
-    // ON ANOTHER BODY the stock lands at a market centre the nation holds there, and the unit
-    // pays the haul from the nearest (NR-1452: the crossing itself is not billed).
-    float best = -1.0f;
-    for (const entity_id mid : held_centres_on(w, nation, body)) // ascending
-    {
-        const lp_haul_quote q = lp_quote_unit_market(w, *routes, nation, tile, mid);
-        if (q.reachable && std::isfinite(q.per_weight) && (best < 0.0f || q.per_weight < best))
-            best = q.per_weight;
-    }
-    if (best < 0.0f)
+    // The unit pays the haul from its own world's SHQ (Ben, 2026-12-21, NR-1452).
+    const lp_haul_quote q = lp_quote_unit_tile(w, *routes, nation, tile, site);
+    if (!q.reachable || !std::isfinite(q.per_weight))
         return {};
-    return {{site, best}};
+    return {{site, q.per_weight}};
 }
 
 float shq_take(world& w, lp_route_cache* routes, entity_id nation, entity_id tile, std::size_t r, float qty,
@@ -308,12 +313,13 @@ shq_intake_tick run_shq_intake(world& w, const recipe_registry& reg, economy_rep
         return out;
     const float res_mult = reg.price_band().reservation_mult;
 
-    std::vector<std::pair<entity_id, entity_id>> order; // (nation, its SHQ's site), nations ascending
-    for (const auto& [site, s] : w.shqs)
-        order.emplace_back(s.nation, site);
-    std::sort(order.begin(), order.end());
+    // Each nation's SHQs - its capital's and one on each other world it holds a base on (Ben,
+    // 2026-12-21, NR-1452) - ascending site, nations ascending.
+    std::map<entity_id, std::vector<entity_id>> by_nation;
+    for (const auto& [site, s] : w.shqs) // ascending site
+        by_nation[s.nation].push_back(site);
 
-    for (const auto& [n, site] : order)
+    for (const auto& [n, sites] : by_nation)
     {
         const auto nit = w.nations.find(n);
         if (nit == w.nations.end())
@@ -343,90 +349,112 @@ shq_intake_tick run_shq_intake(world& w, const recipe_registry& reg, economy_rep
         }
         const float line = shq_month_purse(w, reg, n, treasury, spectating);
         const bool  played = shq_player_run(w, n, spectating);
-        shq_component& s = w.shqs.at(site);
-        // An SHQ stood unset takes the defaults now - but a seat's, in play, waits for its
-        // player (Ben, 2026-12-19: no default; the alert and Auto answer it).
-        if (!s.settled && !played)
+        // Each SHQ readied for the month: an SHQ stood unset takes the defaults for the units on
+        // its own world - but a seat's, in play, waits for its player (Ben, 2026-12-19: no
+        // default; the alert and Auto answer it).
+        std::vector<std::pair<entity_id, entity_id>> live; // (site, the market it buys on)
+        for (const entity_id site : sites)
         {
-            shq_default_settings(w, reg, site, shq_monthly_army_draw(w, reg, n), s.target, s.cap);
-            s.settled = true;
+            shq_component& s = w.shqs.at(site);
+            if (!s.settled && !played)
+            {
+                shq_default_settings(w, reg, site, shq_site_draw(w, reg, site), s.target, s.cap);
+                s.settled = true;
+            }
+            s.drawn_last = s.drawn;
+            s.drawn.fill(0.0f);
+            s.intake.fill(0.0f);
+            const entity_id buy_at = shq_site_market(w, site); // the market its capital clears against
+            if (w.markets.find(buy_at) == w.markets.end())
+                continue;
+            live.emplace_back(site, buy_at);
+            ++out.shqs;
         }
-        s.drawn_last = s.drawn;
-        s.drawn.fill(0.0f);
-        s.intake.fill(0.0f);
-        const entity_id buy_at = shq_site_market(w, site); // the market its capital clears against
-        const auto mit = w.markets.find(buy_at);
-        if (mit == w.markets.end())
-            continue;
-        market_component& m = mit->second;
-        ++out.shqs;
         float spent = 0.0f;
-        // FOOD FIRST, THEN THE REST (2026-12-18): the line is one purse, and in enum
-        // order a fleet's fuel took all of it while the army starved beside a full shelf of rations.
+        // FOOD FIRST, THEN THE REST (2026-12-18): the line is one purse over every SHQ of the
+        // nation, good by good; in enum order a fleet's fuel took all of it while the army
+        // starved beside a full shelf of rations.
         for (const resource_type rt : k_shq_buy_order)
         {
             const std::size_t r = static_cast<std::size_t>(rt);
-            const float gap = s.target[r] - std::max(0.0f, s.stock[r]);
-            if (!(gap > 0.0f) || !(m.base_price[r] > 0.0f)) // unpriced == unbuyable
-                continue;
-            const float price = posted_price(m, r);
-            const float rate  = shq_intake_rate(price, s.cap[r]);
-            const bool rations = rt == resource_type::food_rations;
-            if (!(rate > 0.0f))
+            for (const auto& [site, buy_at] : live)
             {
-                if (rations) ++out.ration_bind[2];
-                continue;
-            }
-            // THE BID IS BACKED BY MONEY: the want, or what of it the line and the
-            // treasury can still pay for. A price must not rise on a buyer that cannot come.
-            // A RIVAL'S RATIONS ARE NOT THE LINE'S (Ben, 2026-12-20): the treasury buys them. A poor
-            // nation's line came to less than its army's few credits of food, and the men starved.
-            const bool  off_line = rations && !played;
-            const float left     = uncommitted - committed;
-            const float purse    = std::max(0.0f, off_line ? left : std::min(line - spent, left));
-            float want = gap * rate;
-            // The month's limit: one pass a month, so it bounds the pass. A player's setting.
-            if (s.limit[r] >= 0.0f && played)
-                want = std::min(want, s.limit[r]);
-            if (want <= 0.0f)
-                continue;
-            const float full_want = want;
-            if (price > 0.0f)
-                want = std::min(want, purse / price);
-            if (!(want > 1.0e-6f) || !std::isfinite(want))
-            {
-                if (rations)
+                shq_component& s = w.shqs.at(site);
+                market_component& m = w.markets.at(buy_at);
+                const float gap = s.target[r] - std::max(0.0f, s.stock[r]);
+                if (!(gap > 0.0f) || !(m.base_price[r] > 0.0f)) // unpriced == unbuyable
+                    continue;
+                const float price = posted_price(m, r);
+                const float rate  = shq_intake_rate(price, s.cap[r]);
+                const bool rations = rt == resource_type::food_rations;
+                if (!(rate > 0.0f))
                 {
-                    ++out.ration_bind[3];
-                    out.ration_bind[6] += !off_line && (line - spent) <= left ? 1 : 0;
+                    if (rations) ++out.ration_bind[2];
+                    continue;
                 }
-                continue;
+                // THE BID IS BACKED BY MONEY: the want, or what of it the line and the
+                // treasury can still pay for. A price must not rise on a buyer that cannot come.
+                // A RIVAL'S RATIONS ARE NOT THE LINE'S (Ben, 2026-12-20): the treasury buys them. A poor
+                // nation's line came to less than its army's few credits of food, and the men starved.
+                const bool  off_line = rations && !played;
+                const float left     = uncommitted - committed;
+                const float purse    = std::max(0.0f, off_line ? left : std::min(line - spent, left));
+                float want = gap * rate;
+                // The month's limit: one pass a month, so it bounds the pass. A player's setting.
+                if (s.limit[r] >= 0.0f && played)
+                    want = std::min(want, s.limit[r]);
+                if (want <= 0.0f)
+                    continue;
+                const float full_want = want;
+                if (price > 0.0f)
+                    want = std::min(want, purse / price);
+                if (!(want > 1.0e-6f) || !std::isfinite(want))
+                {
+                    if (rations)
+                    {
+                        ++out.ration_bind[3];
+                        out.ration_bind[6] += !off_line && (line - spent) <= left ? 1 : 0;
+                    }
+                    continue;
+                }
+                const bool admitted = shelf_admits(m, r, res_mult, /*off_buys=*/true);
+                (admitted ? report.wants : report.hauler_wants)[std::make_pair(n, buy_at)][r] += want;
+                if (!admitted)
+                {
+                    if (rations) ++out.ration_bind[4];
+                    continue;
+                }
+                const float drawn = std::min(want, std::max(0.0f, m.inventory[r]));
+                if (rations)
+                    ++out.ration_bind[drawn + 1.0e-6f < want ? 5 : want + 1.0e-6f < full_want ? 1 : 0];
+                if (!(drawn > 1.0e-6f))
+                    continue;
+                m.inventory[r] -= drawn;
+                report.purchases[std::make_pair(n, buy_at)][r] += drawn;
+                s.stock[r]  += drawn;
+                s.intake[r] += drawn;
+                committed   += drawn * price;
+                spent       += drawn * price;
+                out.units   += drawn;
             }
-            const bool admitted = shelf_admits(m, r, res_mult, /*off_buys=*/true);
-            (admitted ? report.wants : report.hauler_wants)[std::make_pair(n, buy_at)][r] += want;
-            if (!admitted)
-            {
-                if (rations) ++out.ration_bind[4];
-                continue;
-            }
-            const float drawn = std::min(want, std::max(0.0f, m.inventory[r]));
-            if (rations)
-                ++out.ration_bind[drawn + 1.0e-6f < want ? 5 : want + 1.0e-6f < full_want ? 1 : 0];
-            if (!(drawn > 1.0e-6f))
-                continue;
-            m.inventory[r] -= drawn;
-            report.purchases[std::make_pair(n, buy_at)][r] += drawn;
-            s.stock[r]  += drawn;
-            s.intake[r] += drawn;
-            committed   += drawn * price;
-            spent       += drawn * price;
-            out.units   += drawn;
         }
         if (spent > 0.0f)
             report.shq_spend[n] = spent;
         out.spent += spent;
     }
     return out;
+}
+
+std::array<float, resource_count> shq_site_draw(const world& w, const recipe_registry& reg, entity_id site)
+{
+    const auto it = w.shqs.find(site);
+    if (it == w.shqs.end())
+        return {};
+    const entity_id nation = it->second.nation;
+    // The capital's SHQ reads the whole force, as it did before other worlds had their own;
+    // a base's reads the forces on its world (NR-1452).
+    return site == shq_capital_site(w, nation) ? shq_monthly_army_draw(w, reg, nation)
+                                               : shq_monthly_army_draw(w, reg, nation, body_of(w, site));
 }
 
 std::array<float, resource_count> shq_unit_monthly_draw(const world& w, const recipe_registry& reg,
@@ -440,12 +468,14 @@ std::array<float, resource_count> shq_unit_monthly_draw(const world& w, const re
 }
 
 std::array<float, resource_count> shq_monthly_army_draw(const world& w, const recipe_registry& reg,
-                                                        entity_id nation)
+                                                        entity_id nation, entity_id body)
 {
     std::array<float, resource_count> out{};
+    // On @p body only, when named: each world's SHQ feeds the forces standing on it (NR-1452).
+    const auto here = [&](entity_id tile) { return body == null_entity || body_of(w, tile) == body; };
     std::vector<entity_id> ids;
     for (const auto& [uid, u] : w.units)
-        if (u.owner == nation && u.count > 0)
+        if (u.owner == nation && u.count > 0 && here(u.position))
             ids.push_back(uid);
     std::sort(ids.begin(), ids.end());
     for (const entity_id uid : ids)
@@ -457,11 +487,12 @@ std::array<float, resource_count> shq_monthly_army_draw(const world& w, const re
     // Wings and ships draw their monthly upkeep goods where they stand (air_combat.cpp,
     // sea_combat.cpp); ascending id (std::map).
     for (const auto& [wid, wg] : w.wings)
-        if (wg.owner == nation && wg.muster_days <= 0)
+        if (wg.owner == nation && wg.muster_days <= 0
+            && (body == null_entity || (w.buildings.count(wg.airbase) != 0 && here(w.buildings.at(wg.airbase).tile))))
             for (std::size_t r = 0; r < resource_count; ++r)
                 out[r] += reg.military().air.wing_upkeep_goods[r];
     for (const auto& [sid, s] : w.ships)
-        if (s.owner == nation && s.muster_days <= 0)
+        if (s.owner == nation && s.muster_days <= 0 && here(s.tile))
             for (std::size_t r = 0; r < resource_count; ++r)
                 out[r] += reg.military().sea.ship_upkeep_goods[r];
     for (std::size_t r = 0; r < resource_count; ++r)
@@ -495,25 +526,29 @@ void shq_clear_settings(world& w, entity_id nation)
 {
     sync_shqs(w);
     w.shq_supply_units.erase(nation);
-    const entity_id site = shq_capital_site(w, nation);
-    if (site == null_entity)
-        return;
-    shq_component& s = w.shqs.at(site);
-    s.target.fill(0.0f);
-    s.cap.fill(0.0f);
-    s.limit   = shq_no_limits();
-    s.settled = false;
+    for (auto& [site, s] : w.shqs) // every world's SHQ of the nation (NR-1452)
+    {
+        if (s.nation != nation || shq_of(w, site, nation) == nullptr)
+            continue;
+        s.target.fill(0.0f);
+        s.cap.fill(0.0f);
+        s.limit   = shq_no_limits();
+        s.settled = false;
+    }
 }
 
-std::vector<shq_auto_setting> shq_auto_settings(const world& w, const recipe_registry& reg, entity_id nation)
+std::vector<shq_auto_setting> shq_auto_settings(const world& w, const recipe_registry& reg, entity_id nation,
+                                                entity_id site)
 {
     std::vector<shq_auto_setting> out;
-    const entity_id site = shq_capital_site(w, nation);
+    if (site == null_entity)
+        site = shq_capital_site(w, nation);
     const auto mit = w.markets.find(shq_site_market(w, site));
-    if (site == null_entity || mit == w.markets.end())
+    if (site == null_entity || shq_of(w, site, nation) == nullptr || mit == w.markets.end())
         return out;
     const shq_params& p = reg.military().shq;
-    const std::array<float, resource_count> monthly = shq_monthly_army_draw(w, reg, nation);
+    // For the forces on that SHQ's own world (NR-1452).
+    const std::array<float, resource_count> monthly = shq_site_draw(w, reg, site);
     for (const resource_type rt : k_shq_goods)
     {
         const std::size_t r = static_cast<std::size_t>(rt);
@@ -535,10 +570,8 @@ std::vector<shq_auto_setting> shq_auto_settings(const world& w, const recipe_reg
 std::vector<resource_type> shq_unset_goods(const world& w, const recipe_registry& reg, entity_id nation)
 {
     std::vector<resource_type> out;
-    const entity_id site = shq_capital_site(w, nation);
-    if (site == null_entity)
+    if (shq_capital_site(w, nation) == null_entity)
         return out;
-    const shq_component& s = w.shqs.at(site);
     const std::array<float, resource_count> monthly = shq_monthly_army_draw(w, reg, nation);
     // Capped at no units, it buys nothing of any good.
     const auto sup = w.shq_supply_units.find(nation);
@@ -546,7 +579,14 @@ std::vector<resource_type> shq_unset_goods(const world& w, const recipe_registry
     for (const resource_type rt : k_shq_goods)
     {
         const std::size_t r = static_cast<std::size_t>(rt);
-        if (monthly[r] > 0.0f && (shut || !(s.target[r] > 0.0f && s.cap[r] > 0.0f && s.limit[r] != 0.0f)))
+        if (!(monthly[r] > 0.0f))
+            continue;
+        // Set at ANY of its SHQs satisfies it (Ben, 2026-12-19).
+        bool set = false;
+        for (const auto& [site, s] : w.shqs)
+            if (s.nation == nation && shq_of(w, site, nation) != nullptr)
+                set |= s.target[r] > 0.0f && s.cap[r] > 0.0f && s.limit[r] != 0.0f;
+        if (shut || !set)
             out.push_back(rt);
     }
     return out;
@@ -592,7 +632,7 @@ int seed_shq_opening(world& w, const recipe_registry& reg)
     int stocked = 0;
     for (auto& [site, s] : w.shqs) // ascending
     {
-        const std::array<float, resource_count> monthly = shq_monthly_army_draw(w, reg, s.nation);
+        const std::array<float, resource_count> monthly = shq_site_draw(w, reg, site);
         shq_default_settings(w, reg, site, monthly, s.target, s.cap);
         s.settled = true;
         // THE OPENING STOCK: months of consumables, and the kit reserve (it replaces the
@@ -615,7 +655,7 @@ int shq_handoff_floor(world& w, const recipe_registry& reg)
     int topped = 0;
     for (auto& [site, s] : w.shqs) // ascending
     {
-        const std::array<float, resource_count> monthly = shq_monthly_army_draw(w, reg, s.nation);
+        const std::array<float, resource_count> monthly = shq_site_draw(w, reg, site);
         bool any = false;
         auto floor_to = [&](resource_type rt, float want) {
             float& have = s.stock[static_cast<std::size_t>(rt)];

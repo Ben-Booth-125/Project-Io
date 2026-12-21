@@ -1167,7 +1167,7 @@ inline constexpr uint32_t k_world_save_version_pre_upgrade_sites = k_world_save_
 
 /// **125 (BL-1868 (MILITARY_STANDING_WANTS); MARKETS.md § The one held stock) - THE SHQ
 /// STOCKPILES.** Appended last, after v124's upgrade sites: a u32 count of `world::shqs` records,
-/// ascending site id, each (site - the nation's capital tile - nation, u8 settled 0/1, u8 good count, then per good ascending
+/// ascending site id, each (site - the nation's capital tile, or its base's on another world (NR-1452) - nation, u8 settled 0/1, u8 good count, then per good ascending
 /// (u8 resource, f32 stock, f32 target, f32 cap, f32 intake, f32 drawn, f32 drawn_last,
 /// f32 limit: -1 none)) - only the goods with any figure nonzero or a limit set; then (BL-1940) a u32
 /// count of `world::shq_supply_units`, ascending nation id, each (nation, u32 units). Untrusted: site ids strictly ascending, each a

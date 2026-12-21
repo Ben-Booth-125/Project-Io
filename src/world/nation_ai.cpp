@@ -2632,19 +2632,24 @@ std::vector<shq_setting_pick> choose_shq_settings(const world& w, const recipe_r
     const auto nit = w.nations.find(nation);
     if (nit == w.nations.end() || nit->second.ended)
         return out;
-    const entity_id site = shq_capital_site(w, nation);
-    if (site == null_entity)
+    if (shq_capital_site(w, nation) == null_entity)
         return out;
-    const std::array<float, resource_count> monthly = shq_monthly_army_draw(w, reg, nation);
-    // The treasury's factor on the caps: a year of the army's goods at base prices.
-    const float factor = shq_cap_factor(w, reg, nation, nit->second.treasury, monthly);
+    // The treasury's factor on the caps: a year of the whole army's goods at base prices.
+    const float factor = shq_cap_factor(w, reg, nation, nit->second.treasury, shq_monthly_army_draw(w, reg, nation));
     const auto moved = [](float was, float now) {
         if ((was > 0.0f) != (now > 0.0f))
             return true;
         return std::fabs(now - was) > 0.05f * std::max(was, now);
     };
-    const shq_component* s = &w.shqs.at(site);
+    // Every SHQ of its own (NR-1452: one on each world it holds a base on), ascending site, each
+    // set for the forces it feeds. The grant's subject is unchanged: its own SHQ's intake.
+    for (const auto& [at, rec] : w.shqs)
     {
+        if (rec.nation != nation || shq_of(w, at, nation) == nullptr)
+            continue;
+        const entity_id site = at;
+        const shq_component* s = &rec;
+        const std::array<float, resource_count> monthly = shq_site_draw(w, reg, site);
         std::array<float, resource_count> target{}, cap{};
         shq_default_settings(w, reg, site, monthly, target, cap);
         for (const resource_type rt : k_shq_goods)

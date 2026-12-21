@@ -907,12 +907,11 @@ lp_unit_quote quote_unit_uncached(world& w, lp_route_cache& cache, entity_id nat
         return out;
     // NR-1360: an enemy's depot cuts nothing on this nation's routes - its view of the cache.
     lp_route_cache& c = lp_owner_view(w, cache, nation);
-    // FROM THE CAPITAL (Ben, 2026-12-19; MARKETS.md § The one held stock): on the capital's own
-    // body every supply is hauled from the capital's tile, where the nation's one stockpile
-    // stands - no other centre is a source. Off that body, or with no capital held, the
-    // nation's own market centres below are.
-    if (const entity_id cap = shq_capital_site(w, nation);
-        cap != null_entity && w.tiles.at(cap).body == rt->second.body)
+    // FROM THE SHQ (Ben, 2026-12-19; MARKETS.md § The one held stock): every supply is hauled
+    // from the tile of the nation's stockpile on that world - its capital's, or on another
+    // world its base's (Ben, 2026-12-21, NR-1452) - and no other centre is a source. With none
+    // on that world, the nation's own market centres below are.
+    if (const entity_id cap = shq_site_on(w, nation, rt->second.body); cap != null_entity)
     {
         const float off = out.steps > 0
             ? static_cast<float>(out.steps) * k_offroad_leg_per_tile * tile_traversal_cost(ut->second)

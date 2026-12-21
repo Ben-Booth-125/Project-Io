@@ -268,7 +268,7 @@ stock).** This overturns the shelf purchase above: a unit's monthly supply comes
 stockpile, at its **capital** (Ben, 2026-12-19), bought in advance. The unit pays the haul from the
 capital wherever it stands, so an army abroad is fed from home and a far front wants a railroad. The
 **bought share** becomes the share the stockpile held: a unit whose SHQ holds none of a good draws
-none of it. An off-world body is served once the nation holds a market centre there; until then a unit standing there draws nothing. **A stock refills
+none of it. On another world a unit draws from its nation's stockpile at its capital there, its base, supplied by rocket (Ben, 2026-12-21); with no base there it draws nothing. **A stock refills
 at the lower of its road share and its bought share** (Ben, 2026-11-19): a road that reaches the
 unit and a shelf that feeds it are both needed. So an unbought ration starves as surely as a road
 that does not reach. An unpaid wage still only lowers readiness and morale, through the supply

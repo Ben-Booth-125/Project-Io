@@ -8945,7 +8945,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     if (world_stream_has_shq(version))
     {
         uint32_t n = 0;
-        if (!r_u32(in, n) || n > s.nations.size()) // one a nation, at its capital
+        if (!r_u32(in, n) || n > s.tiles.size()) // each at a tile: a capital, or a base on another world (NR-1452)
             return false;
         entity_id prev = null_entity;
         for (uint32_t k = 0; k < n; ++k)
@@ -8954,7 +8954,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             uint8_t goods = 0, settled = 0;
             if (!r_id(in, mid) || !r_id(in, nation) || !r_u8(in, settled) || settled > 1 || !r_u8(in, goods))
                 return false;
-            // A site is a tile, its nation's capital. Structure only: a peace verb can move or
+            // A site is a tile, its nation's capital or its base on another world. Structure only: a peace verb can move or
             // clear a capital between syncs, and a record whose holder has changed is screened
             // out by `shq_holder` and dropped by `sync_shqs` - never a reason to refuse the save.
             if ((k > 0 && mid <= prev) || s.tiles.find(mid) == s.tiles.end()

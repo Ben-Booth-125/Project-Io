@@ -117,7 +117,11 @@ owner holds; every other good stays on a shelf.
   worlds' capitals (goods go by rocket)."* A nation holding ground on another body keeps a second
   stockpile at its capital there, and a unit on that body draws from it, paying the haul from it.
   Its goods arrive by rocket like any other cargo, so off-world supply costs launches and can be
-  cut. A nation with no capital on that body cannot feed a unit there.
+  cut. A nation with no capital on that body cannot feed a unit there. Its capital there is its
+  base (`NATIONS.md` § Off-world bases). The base's stockpile buys off the base's own market, and
+  sizes its targets for the forces on that world. A hire's or refit's kit still comes off the home
+  capital's stock, as its recruits come from the whole nation. The purse is one: rations first at
+  every stockpile of the nation, then each other good.
 - **Food first.** An SHQ's month of buying is one purse, the nation's line. It goes on rations
   first, then refined fuel, ordnance and kit, so a fleet's fuel never leaves an army hungry beside a
   full shelf of rations. It buys through the settle as in play: the settle's surplus cap is on

@@ -1644,8 +1644,29 @@ void draw_goods(const world& w, const recipe_registry& reg, ui_state& s)
 {
     military_ledger_state& m = s.military;
     const entity_id nation = viewing_nation(w);
-    const entity_id site   = shq_capital_site(w, nation);
-    m.shq_count = site != null_entity ? 1 : 0;
+    // ONE SHQ PER WORLD (Ben, 2026-12-21, NR-1452): its capital's, and one at each base it holds
+    // on another world. With more than one, a row of presses picks which this tab shows.
+    std::vector<entity_id> sites;
+    for (const auto& [at, rec] : w.shqs) // ascending site
+        if (rec.nation == nation && shq_of(w, at, nation) != nullptr)
+            sites.push_back(at);
+    if (std::find(sites.begin(), sites.end(), m.shq_site) == sites.end())
+        m.shq_site = shq_capital_site(w, nation);
+    const entity_id site = m.shq_site;
+    m.shq_count = static_cast<int>(sites.size());
+    if (sites.size() > 1)
+    {
+        int view = static_cast<int>(std::find(sites.begin(), sites.end(), site) - sites.begin());
+        for (std::size_t i = 0; i < sites.size(); ++i)
+        {
+            const std::string name = market_city_name(w, shq_site_market(w, sites[i]));
+            if (i > 0)
+                ImGui::SameLine();
+            const std::string label = (name.empty() ? std::string("Base") : name) + "###shq_site_" + std::to_string(i);
+            ui::nav_button(label.c_str(), static_cast<int>(i), view); // no close target: a selector
+        }
+        m.shq_site = sites[static_cast<std::size_t>(std::clamp(view, 0, static_cast<int>(sites.size()) - 1))];
+    }
     {
         const std::string place = site != null_entity ? market_city_name(w, shq_site_market(w, site)) : std::string();
         chrome::label(place.empty() ? "Strategic Headquarters" : ("Strategic Headquarters, " + place).c_str());
@@ -1653,9 +1674,13 @@ void draw_goods(const world& w, const recipe_registry& reg, ui_state& s)
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip(site == null_entity
             ? "Your capital stands a Strategic Headquarters, holding your army's goods. You hold no capital."
-            : "Every unit draws its rations, ordnance, fuel and kit off this one stock, at your capital, "
-              "and pays the haul from it: roads and railroads cut it. It buys toward each target, faster "
-              "the further the price is under the cap. Losing your capital loses the stock.");
+            : site != shq_capital_site(w, nation)
+            ? "Your units on this world draw their rations, ordnance, fuel and kit off this stock, at your "
+              "base, and pay the haul from it. It buys off this world's market, so its goods come by "
+              "rocket or from works here. Losing the base loses the stock."
+            : "Every unit on your home world draws its rations, ordnance, fuel and kit off this stock, at "
+              "your capital, and pays the haul from it: roads and railroads cut it. It buys toward each "
+              "target, faster the further the price is under the cap. Losing your capital loses the stock.");
     const shq_component* q = shq_of(w, site, nation);
     const auto mit = w.markets.find(shq_site_market(w, site));
     if (q == nullptr || mit == w.markets.end())
@@ -1663,7 +1688,7 @@ void draw_goods(const world& w, const recipe_registry& reg, ui_state& s)
 
     // AUTO (Ben, 2026-12-19): the army's goods set at one press, through the same verbs the boxes send.
     {
-        const std::vector<shq_auto_setting> set = shq_auto_settings(w, reg, nation);
+        const std::vector<shq_auto_setting> set = shq_auto_settings(w, reg, nation, site);
         ImGui::BeginDisabled(set.empty());
         const bool pressed = ImGui::Button("Auto");
         ImGui::EndDisabled();

@@ -403,7 +403,8 @@ int main(int argc, char** argv)
                 const shq_component* s = shq_of(c, other, nation);
                 check(s != nullptr && !s->settled && shq_nation_stock(c, nation, ra) == 0.0f, "C3 a moved capital stands a new SHQ, empty and unset");
             }
-            // Another body is served only through a market centre the nation holds there (NR-1452).
+            // ONE SHQ PER WORLD (Ben, 2026-12-21, NR-1452): another world is served only by the
+            // nation's own SHQ at its base there - never the capital's stock, never a bare centre.
             entity_id away = null_entity;
             for (const auto& [tid, t] : k.tiles) if (t.body != body && t.body != null_entity) { away = tid; break; }
             check(away != null_entity, "B0 another body has ground");
@@ -418,9 +419,42 @@ int main(int argc, char** argv)
                 mc.body = ab;
                 mc.centre_tile = away;
                 k.markets[mid] = mc;
-                k.tile_to_nation[away] = nation;
-                check(shq_serves_body(k, nation, ab) && shq_take(k, nullptr, nation, away, ra, 1.0f, false) == 1.0f,
-                      "B2 one where it holds a centre is");
+                k.set_tile_nation(away, nation);
+                check(!shq_serves_body(k, nation, ab) && shq_take(k, nullptr, nation, away, ra, 1.0f, false) == 0.0f,
+                      "B2 a market centre there alone does not serve it: no stock crosses between worlds");
+                const entity_id cid = k.create_entity();
+                population_centre_component pc;
+                pc.population = 1;
+                k.population_centres.emplace(cid, pc);
+                k.population_centre_tile[cid] = away;
+                k.offworld_bases[cid] = offworld_base{};
+                sync_shqs(k);
+                const float home_before = shq_nation_stock(k, nation, ra);
+                check(k.shqs.count(away) == 1 && shq_holder(k, away) == nation && shq_site_on(k, nation, ab) == away
+                          && shq_site_on(k, nation, body) == site,
+                      "B3 a base on another world stands a second SHQ of the nation there");
+                check(shq_serves_body(k, nation, ab) && shq_take(k, nullptr, nation, away, ra, 1.0f, false) == 0.0f
+                          && shq_nation_stock(k, nation, ra) == home_before,
+                      "B4 a unit there draws on the base's SHQ only: empty, it gets nothing, and the capital's stock is untouched");
+                k.shqs.at(away).stock[ra] = 4.0f;
+                check(shq_take(k, nullptr, nation, away, ra, 6.0f, false) == 4.0f && k.shqs.at(away).stock[ra] == 0.0f
+                          && shq_nation_stock(k, nation, ra) == home_before,
+                      "B5 stocked, it gives what it holds, and only that");
+                check(shq_take(k, nullptr, nation, away, ra, 1.0f, true) == 1.0f && shq_nation_stock(k, nation, ra) == home_before - 1.0f,
+                      "B6 a hire's kit there comes off the capital's SHQ, as its recruits come from the whole nation");
+                {
+                    world y = k;
+                    y.shqs.at(away).stock[ra] = 9.0f;
+                    std::ostringstream os(std::ios::binary);
+                    write_world_snapshot(y, os);
+                    std::istringstream is(os.str(), std::ios::binary);
+                    world z;
+                    const bool loaded = read_world_snapshot(z, is);
+                    check(loaded && z.shqs.count(away) == 1 && z.shqs.at(away).stock[ra] == 9.0f && z.shqs.size() == y.shqs.size(),
+                          "B7 the save carries both SHQs of the nation");
+                }
+                k.offworld_bases.erase(cid);
+                check(sync_shqs(k) >= 0 && k.shqs.count(away) == 0, "B8 the base gone, its SHQ is gone");
             }
         }
     }

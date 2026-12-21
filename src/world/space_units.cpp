@@ -183,7 +183,7 @@ float shq_stock_on_body(const world& w, entity_id nation, entity_id market, std:
     const auto ct = w.tiles.find(mit->second.centre_tile);
     if (ct == w.tiles.end())
         return 0.0f;
-    return shq_serves_body(w, nation, ct->second.body) ? shq_nation_stock(w, nation, r) : 0.0f;
+    return shq_stock_at(w, nation, mit->second.centre_tile, r); // NR-1452: that world's own SHQ
 }
 
 /// @p shq_nation non-null: a HULL RAISE - its military goods (a warship's ordnance) come off

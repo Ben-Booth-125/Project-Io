@@ -1780,7 +1780,8 @@ inline constexpr std::array<float, resource_count> shq_no_limits()
 
 /// BL-1868 (MILITARY_STANDING_WANTS; MARKETS.md § The one held stock, Ben 2026-12-18) —
 /// A STRATEGIC HEADQUARTERS' MILITARY STOCKPILE: the one stock any owner holds. One per
-/// nation (Ben, 2026-12-19), at its capital (`world::shqs`, keyed by the capital's tile).
+/// nation (Ben, 2026-12-19), at its capital (`world::shqs`, keyed by the capital's tile), and one
+/// at its base on each other world (Ben, 2026-12-21, NR-1452).
 /// Its intake buys military goods off the shelf of the market the capital clears against, toward `target`, faster the further the posted price is under `cap`
 /// (`run_shq_intake`); every military draw comes off this stock (shq.hpp). When the
 /// capital is lost or moves the record is erased and its stock destroyed. SERIALISED (world_save v124), folded

@@ -5,8 +5,9 @@
 // ---------------------------------------------------------------------------
 // MARKETS.md § The one held stock (Ben, 2026-12-18) is the authority. Every nation has ONE
 // Strategic Headquarters (SHQ), at its CAPITAL (Ben, 2026-12-19: "let's just do 1 at the
-// capital instead"). It buys military goods off the shelf of the market its capital clears
-// against onto a government stockpile,
+// capital instead"), and one more at its capital on each other world - its base there (Ben,
+// 2026-12-21, NR-1452: "Separate SHQs on other worlds' capitals (goods go by rocket)"). Each
+// buys military goods off the shelf of the market its site clears against onto a government stockpile,
 // toward a per-good TARGET, only while the posted price is under the good's price CAP,
 // and faster the further under it: nothing at the cap, the whole gap at a price of
 // nothing. The intake is posted demand (a State-channel want), billed at the posted
@@ -68,8 +69,8 @@ inline constexpr float k_shq_limit_max  = 1.0e7f;
 inline constexpr uint32_t k_shq_supply_units_max = 10000;
 inline constexpr uint32_t k_shq_supply_no_cap    = 0xFFFFFFFFu;
 
-/// AN SHQ IS KEYED BY ITS SITE: its nation's capital TILE. The nation whose capital @p site is
-/// while it holds that tile; null otherwise.
+/// AN SHQ IS KEYED BY ITS SITE: its nation's capital TILE, or its base's on another world
+/// (`offworld_base_capital`). The nation whose capital @p site is while it holds that tile; null otherwise.
 entity_id shq_holder(const world& w, entity_id site);
 /// The market @p site buys on and is priced by: the one the capital clears against. Null when none.
 entity_id shq_site_market(const world& w, entity_id site);
@@ -81,8 +82,14 @@ entity_id shq_capital_site(const world& w, entity_id nation);
 const shq_component* shq_of(const world& w, entity_id site, entity_id nation);
 shq_component*       shq_of(world& w, entity_id site, entity_id nation);
 
-/// What @p nation's SHQ holds of good @p r (0 for a non-military good, or with no SHQ).
+/// What @p nation's capital SHQ holds of good @p r (0 for a non-military good, or with no SHQ).
 float shq_nation_stock(const world& w, entity_id nation, std::size_t r);
+
+/// ONE SHQ PER WORLD (Ben, 2026-12-21, NR-1452): @p nation's SHQ on @p body - its capital's on
+/// the capital's world, its base's (`offworld_base_capital`) on another - or null with none.
+entity_id shq_site_on(const world& w, entity_id nation, entity_id body);
+/// What @p nation's SHQ on @p tile's world holds of good @p r (0 with none there).
+float shq_stock_at(const world& w, entity_id nation, entity_id tile, std::size_t r);
 
 /// THE LIFECYCLE (MARKETS.md): one record per nation holding its capital. A record whose nation
 /// lost or moved its capital is erased, its stock destroyed; the new capital's opens empty and
@@ -90,14 +97,13 @@ float shq_nation_stock(const world& w, entity_id nation, std::size_t r);
 /// at the top of the economy step and after each military day.
 int sync_shqs(world& w);
 
-/// Can @p nation's SHQ serve @p body: its capital stands there, or it holds a market centre
-/// there for the goods to land at (NR-1452)?
+/// Can @p nation's SHQ serve @p body: it has an SHQ there (`shq_site_on`, NR-1452)?
 bool shq_serves_body(const world& w, entity_id nation, entity_id body);
 
-/// @p nation's SHQ when it holds any @p r and reaches @p tile, with the haul it bills per unit
-/// of haul weight (0 without a cache); empty otherwise. With @p routes the capital's body is
-/// routed from the capital, another body from the nearest market centre the nation holds there.
-/// Without, reach is `shq_serves_body`, or anywhere with @p any_body.
+/// @p nation's SHQ on @p tile's world when it holds any @p r, with the haul it bills per unit of
+/// haul weight from that SHQ (0 without a cache); empty otherwise. No stock crosses between
+/// worlds (NR-1452). With @p any_body - a hire's or refit's kit - the capital's SHQ instead,
+/// wherever @p tile is.
 struct shq_source
 {
     entity_id site       = null_entity;
@@ -165,7 +171,10 @@ std::array<float, resource_count> shq_unit_monthly_draw(const world& w, const re
 /// `carried_stock_goods`), ascending unit id. The basis of the default targets and of the
 /// rival's intake.
 std::array<float, resource_count> shq_monthly_army_draw(const world& w, const recipe_registry& reg,
-                                                        entity_id nation);
+                                                        entity_id nation, entity_id body = null_entity);
+/// What the SHQ at @p site feeds a month: the whole force for the capital's, the forces on its
+/// own world for a base's (NR-1452). Zero for no SHQ there.
+std::array<float, resource_count> shq_site_draw(const world& w, const recipe_registry& reg, entity_id site);
 
 /// The default intake at @p site: each good's target is `default_months` of the monthly draw plus
 /// the kit reserve, its cap `default_cap_mult` x the market's base price. A rival's, and every
@@ -188,7 +197,8 @@ struct shq_auto_setting
     float         cap    = 0.0f;
     float         limit  = 0.0f;
 };
-std::vector<shq_auto_setting> shq_auto_settings(const world& w, const recipe_registry& reg, entity_id nation);
+std::vector<shq_auto_setting> shq_auto_settings(const world& w, const recipe_registry& reg, entity_id nation,
+                                                entity_id site = null_entity);
 
 /// THE ALERT (Ben, 2026-12-19): the goods @p nation's army draws that its SHQ is not set to buy
 /// (no target, a cap of 0 or a limit of 0). Empty with no SHQ: nothing could be set.

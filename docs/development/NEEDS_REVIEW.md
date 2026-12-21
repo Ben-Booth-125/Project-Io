@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*271 entries — 108 open, 163 resolved.*
+*272 entries — 109 open, 163 resolved.*
 
 ---
 
@@ -1266,6 +1266,20 @@ Each month a rival nation re-reads its SHQs' defaults from its army's draw and s
 > **Recommendation:** A.
 
 *Files: `src/world/nation_ai.cpp`, `src/world/shq.cpp`*
+
+### NR-1455 — One SHQ per world: the calls taken while building it
+*decision · raised 2026-12-21 · from BL-1956 (SHQ_PER_WORLD) build, 2026-12-21*
+
+Built from the ruling on NR-1452. Calls taken: (1) a hire or refit takes its kit off the CAPITAL's SHQ wherever the unit stands, as its recruits come from the whole nation; only a unit's running supply comes off its own world's SHQ. (2) The capital's SHQ still sizes its defaults for the whole force; a base's SHQ for the units, wings and ships on its world. (3) A rival sets its base's SHQ under the existing grant to set its own SHQ's intake. (4) The settings alert clears when a good is set at any of the nation's SHQs. (5) The save layout is unchanged, so no version bump; the reader now allows one record per tile, not one per nation. (6) A base's SHQ buys off its base's market only; nothing orders rockets for it, so the player ships goods there with standing rocket orders, and a rival's off-world army eats only what its rocket trade happens to land. (7) The kit reserve is held only at the capital. (8) The 'Cap at N units' purse is one figure for the nation.
+
+**Why it matters.** Call 6 means a rival's off-world army can starve, as no rival plans military shipments. Call 1 lets a far army re-equip without a launch.
+
+- A) Keep all eight as built.
+- B) Change named calls (say which).
+
+> **Recommendation:** A. Call 6 is the one to watch once off-world war is played.
+
+*Files: `src/world/shq.cpp`, `src/world/nation_ai.cpp`, `src/ui/military_ledger.cpp`, `src/world/world_save.cpp`, `docs/economy/MARKETS.md`*
 
 ---
 
