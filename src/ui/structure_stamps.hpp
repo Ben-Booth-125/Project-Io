@@ -95,7 +95,7 @@ struct stamp_key
     stamp_subject subject = stamp_subject::none;
     std::uint8_t  type    = 0; ///< building_type (building / scaffold).
     std::uint8_t  family  = 0; ///< extraction_family or processing_family by type; 0 otherwise.
-    std::uint8_t  scale   = 0; ///< Settlement scale 1-5; 0 otherwise.
+    std::uint8_t  scale   = 0; ///< Settlement scale 1-5; a power station's fuel (power_look); 0 otherwise.
 
     std::uint32_t packed() const
     {
@@ -107,16 +107,16 @@ struct stamp_key
     bool operator==(const stamp_key& o) const { return packed() == o.packed(); }
 };
 
-/// What one tile stands, snapshotted at source-prepare time. Up to three stack
-/// structures in DOMINANCE order (index 0 = the stack holding the tile's
-/// lowest-id building) plus at most one settlement / ruin.
+/// What one tile stands, snapshotted at source-prepare time: the structure of its
+/// building with the most levels (a tie: the higher tier, then the lowest id), or
+/// its settlement alone, or a ruin with any building beside it (RENDERING.md § Installations).
 struct tile_installation
 {
-    static constexpr int k_max_stacks = 3;
+    static constexpr int k_max_stacks = 1; // a tile shows one building (Ben, 2026-12-20)
     stamp_key    stacks[k_max_stacks];
-    /// Each stack's lowest-id building - what a hover on its structure shows
+    /// The building shown - what a hover on its structure shows
     /// (TOOLTIP.md, Ben 2026-11-20). Not hashed: it moves only with the stacks.
-    entity_id    rep[k_max_stacks] = { null_entity, null_entity, null_entity };
+    entity_id    rep[k_max_stacks] = { null_entity };
     std::uint8_t n_stacks = 0;
     stamp_key    settlement; ///< subject none / settlement / ruin.
 };
@@ -180,7 +180,8 @@ void extract_installations(const world& w, entity_id body, const recipe_registry
 void stamp_installations(const bake_source& src, const geometry& g, const bake_params& p,
                          int px0, int py0, int pw, int ph, std::uint32_t* out,
                          const std::uint8_t* tag,
-                         void (*between)(void*) = nullptr, void* between_ctx = nullptr);
+                         void (*between)(void*) = nullptr, void* between_ctx = nullptr,
+                         const std::uint8_t* cover = nullptr, const std::uint8_t* wet = nullptr);
 
 /// The installation fields the pass reads for every tile whose structures can
 /// reach the window, folded into one value for region_hash — with the route
@@ -244,7 +245,7 @@ int installation_stack_spots(const bake_source& src, std::size_t raster_i,
 /// parts (pads, fields, yards) are not here: the bake keeps them.
 struct structure_solid
 {
-    enum kind_t : std::uint8_t { box, gable, saw, cyl, dome, heap, sphere, beam, ring };
+    enum kind_t : std::uint8_t { box, gable, saw, cyl, dome, heap, sphere, beam, ring, hip, tree };
     kind_t       kind = box;
     std::uint8_t cap  = 0;      ///< Cylinders: 0 flat, 1 dome, 2 cone, 3 open.
     float x = 0, y = 0;         ///< Footprint centre (canonical; the column as asked, unwrapped).
@@ -252,11 +253,20 @@ struct structure_solid
     float z0 = 0, h = 0, rh = 0;///< Base height, body height, roof rise (saw: teeth count).
     float x2 = 0, y2 = 0, z2 = 0, w = 0; ///< A beam's far end and thickness; a ring's thickness.
     float storey = 0;           ///< > 0: its walls carry windows, one row to this height.
+    float rot = 0;              ///< A box's, gable's or hip's turn about its centre.
+    float eave = 0;             ///< How far a pitched roof overhangs; a cylinder's cap, in its own radii.
+    float rim = 0;              ///< A flat roof's parapet; a beam's other thickness (0: square).
+    std::uint8_t sides = 0;     ///< A cylinder's or heap's sides; 0 the common count.
+    // A tree: hw its crown, cap its kind (town_forms.hpp tree_kind), h a seed 0..1.
     float roof[3] = {}, wall[3] = {};    ///< Linear 0..1 colours of the top and the sides.
 };
 
 /// Every standing part tile (@p c, unwrapped, @p r) carries, appended to @p out - built
 /// through the pass's own tile builder, so the geometry is exactly what the bake would paint.
 void installation_solids(const bake_source& src, int c, int r, std::vector<structure_solid>& out);
+
+/// How far the works on raster tile @p i dig the ground down at tile-relative (@p x, @p y):
+/// an open pit, or a town sunk in a crater. 0 for every other tile.
+float installation_dug(const bake_source& src, std::size_t i, float x, float y);
 
 } // namespace ui::ground

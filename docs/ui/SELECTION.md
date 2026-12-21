@@ -393,8 +393,8 @@ consequences (settled 2026-08-11; the drill and click model re-ruled Ben, 2026-1
   building, and the band draws the **host tile's** card with that building's stack expanded in
   the tile column. An unlabelled **‹** back control on the expanded card selects the tile again
   and returns to the grid.
-- **On the canvas: a cluster, no marker.** A built tile draws no glyph and no count badge; it
-  stands a cluster of up to three structures, one per stack, baked into the ground
+- **On the canvas: one structure, no marker.** A built tile draws no glyph and no count badge; it
+  stands one structure, its leading building's, or its town alone
   (RENDERING.md § Installations). The count is read on the stack's button in the tile card.
 
 ### The tile construction ledger

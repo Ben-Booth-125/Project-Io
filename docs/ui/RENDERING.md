@@ -375,12 +375,17 @@ structures or ground (Ben, 2026-10-26): ownership on the plain canvas is the nat
 band (`PLANETARY.md` § The national border band), and under a lens the player footprint
 outline (`LENSES.md` § Rung applicability).
 
-**A stacked tile stands a cluster** (Ben, 2026-10-08). One structure per **stack** —
-`(type, target)`, `placement_rules::stack_members` — placed by a fixed in-tile layout,
-the dominant (lowest-id) stack largest and in front, **up to three**; a fourth stack and
-beyond adds nothing to the ground. Two buildings of one stack are one structure: the art
-says *what stands here*; the Selection element's tile card says *how many*, on the stack's button
-(SELECTION.md § The tile element's layout).
+**A tile shows one building** (Ben, 2026-12-20: *"change the building textures from 3 to just 1"*,
+*"the 1 shown is the building with the most levels"*). Of everything on the tile, the structure
+drawn is that of the stack with the most levels. A level is a building's worth of capacity
+(PRODUCTION.md § Building levels), so two buildings count as two; a tie goes to the higher tier,
+then to the lowest id. A finished building stands before
+a site: scaffolding shows only where nothing is finished. The art says *what leads here*; the
+Selection element's tile card lists the rest (SELECTION.md § The tile element's layout).
+
+**A settled tile always looks like its town** (Ben, 2026-12-20: *"cities always look the same"*).
+Buildings on a population centre's tile are not drawn; the tile card lists them. A ruin is not a
+town, and a building beside one is drawn.
 
 **Settlements are structures too.** A population centre bakes as a settlement whose
 footprint and height step with its scale, and a razed centre as a ruin. A small centre may
@@ -404,9 +409,36 @@ any camera, and roofs turn from pitched to flat as the place stops being rural:
 | 4 | Metropolis | ~0.80 | dense mid-rise to near the hex edge, two works quarters' stacks | 3–6 | a cluster of towers, ~14 storeys |
 | 5 | Megacity | ~0.92, to the edge | every lot built, mid-rise throughout | 4–8 | a skyline of towers, ~24 storeys, over a wide core |
 
-The field may overhang its hex a little at the top band, as any structure may. The constants are
-`k_town` in `src/ui/structure_stamps.cpp`; the capture check is
+The field may overhang its hex a little at the top band, as any structure may. The capture check is
 `scripts/verify/settlement_bands.lua`, one frame per band.
+
+**A village or a town belongs to its ground; a city is modern** (Ben, 2026-12-20, ruled from mocks of
+every ground; `tools/art/town_mocks/` draws them). The ground alone decides the look: no culture,
+and no owner. From scale 3 up a centre is **fully modern** on any ground, so the table above gives
+its size and the rows below its form. Where a row has several looks, the tile's own seed picks one.
+
+| Ground | Villages and towns |
+|---|---|
+| Farmland, scrub | Village: a market cross of red roofs, or a thatched green with a pond. Town: a county town, with a grid of blocks, works and silos |
+| Rocky, volcanic, ash | A walled hill town round its keep |
+| Savanna | A mud-brick town with towers and walled yards |
+| Marsh | Mounds joined by causeways, with windmills and boats |
+| Snow, ice | Snowbound timber houses among firs |
+| Forest, rainforest | A clearing with gardens, houses under the canopy, or one mill street |
+| Desert, dunes, salt | A sandstone old town, a walled town with palm gardens, or (the fewest) a camp |
+| Airless ground | Buried domes, streets under glass, or a town in a crater, at every size: nobody lives in the open there |
+| **Cities, any ground** | A tower heart with houses at its edge, green fingers between arms, or dense to the edge |
+
+- **The ground runs in under the town.** A town's tile keeps the ground of the country round it, and
+  the town clears only what it stands on: its gardens, trees and yards are that country's own.
+- **A town stands on its roads.** Houses line the roads that really cross the tile; a town adds
+  lanes of its own, and a road of its own only toward a side no real road takes.
+- **It covers its tile as the mocks do**: streets, gardens and orchards out to about the hex's side.
+
+**Buildings sit in their ground the same way** (Ben, 2026-12-20). A mine is an open pit, dug into the
+land. A farm is a family farmstead, a grain estate, or watered circles on dry ground. Factories are a
+brick works, sheds and yards, or a smelter, by what they make. A power station is cooling towers, a
+field of panels or a ridge of turbines, by what it burns. Every other type keeps its own silhouette.
 
 **The art is static** (Ben, 2026-10-08). No smoke, light, flag or animation distinguishes
 a running building from an idle, starved or mothballed one; running state is read in the

@@ -1053,6 +1053,26 @@ bake_source prepare_source(const world& w, entity_id body, bool reveal_all,
                             sizeof(float) * k_vparam_count);
         }
     }
+    // A town's tile keeps the ground of the country round it (RENDERING.md § Installations):
+    // the set most of its land neighbours have, the lowest on a tie. Read from a copy, so the
+    // order tiles are walked in cannot matter.
+    const std::vector<std::uint8_t> country = s.set;
+    for (std::size_t i = 0; i < country.size(); ++i)
+    {
+        if (s.cover[i] != static_cast<std::uint8_t>(terrain_cover::urban) || country[i] != sets::k_none
+            || s.cls[i] != static_cast<std::uint8_t>(bake_source::tile_class::land))
+            continue;
+        int votes[256] = {};
+        for (int side = 0; side < 6; ++side)
+            if (const int j = nb_index(s, static_cast<int>(i), side); j >= 0)
+                ++votes[country[static_cast<std::size_t>(j)]];
+        int best = sets::k_fields;
+        for (int k = 1; k < 256; ++k)
+            if (votes[k] > votes[best] || (votes[k] == votes[best] && k < best && votes[k] > 0))
+                best = k;
+        // A volcano or a salt lake is one landform, and its town stands on its skirts.
+        s.set[i] = static_cast<std::uint8_t>(best == sets::k_cone ? sets::k_ash : best == sets::k_salt ? sets::k_mesas : best);
+    }
     derive_features(s, raw_in, raw_out);
     derive_forms(s);
     derive_border_sets(s); // BL-1251
@@ -4359,7 +4379,7 @@ void bake_region_at(const bake_source& src, const geometry& g, const bake_params
         const pass_timer pt{ bp_install };
         if (p.installations)
             stamp_installations(src, g, p, px0 - A, py0 - A, apw, aph, abuf.data(), atag.data(),
-                                &route_call::run, &rc);
+                                &route_call::run, &rc, acov.data(), awet.empty() ? nullptr : awet.data());
         else
             route_call::run(&rc);
     }

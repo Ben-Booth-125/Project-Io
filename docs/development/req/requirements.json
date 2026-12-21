@@ -10206,6 +10206,38 @@
      "evidence": "Old -> new (2026-12-20/21): history_patterns over 96 fresh seeds late culture 83 -> 91, rise and fall 88 -> 90, world war 96/96, civil war 94 -> 91, revolution 36 -> 34; history_sim_harness the same two failures (R3a2, R3a3) both sides; exploration_sim_harness R3b/R3d.1 re-pinned with their cause, then 0 failures; world_determinism determinism passes, R3.6 fails on seed ABCDEF01 (late culture missed on that one world; left failing, not weakened); opening_parity fails identically both sides (the timber camp cost curve row, pre-existing). market_viability G1 at handoff 81.1 -> 77.8% on the 16 curated seeds (target 80.6) and 84.6 -> 82.7% on 32 fresh; pooled 83.4 -> 80.8%, permutation p 0.084; tick 50 unchanged (82.3 -> 82.2, 84.2 -> 84.7); idle reasons rise a little in every class. ACCEPTED by Ben 2026-12-21: the curated reading stands near 78% with this as its reason; the target is unchanged. Digests and seed library not re-blessed: Ben’s call."
     }
    ]
+  },
+  {
+   "brief": "towns-in-their-ground",
+   "title": "BL-1952: towns and buildings blended into the ground they stand on",
+   "difficulty": 4,
+   "importance": "B",
+   "evaluated_difficulty": 4,
+   "status": "in_progress",
+   "written": "2026-12-20",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A settled tile draws its town alone, in the look ruled for its ground and size (RENDERING.md § Installations): towns by ground, cities fully modern, airless domes; houses keep to roads and dry land, never sea or river; a town tile keeps its country’s tile set.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Captures of towns on farmland, rocky, savanna, marsh, forest, desert and mountain ground and of cities, read against the mocks (tools/art/town_mocks); snow and airless only through a temporary switch, since removed. Verify scripts ground_light, coast_detail, sea_lanes, settlement_bands, ground_rebake, ground_bake, built_tile_render, stacked_tile_ring: 0 failures. drag_select and lens_structure_pivot stop at staging (no units / no roster row in the new world), not at a town."
+    },
+    {
+     "id": "R2",
+     "text": "Any other tile draws one building: the stack with the most levels (each finished building one level until building levels exist), ties to the higher tier, then the lowest id; mines dug in, farms, factories and power stations in their ruled looks.",
+     "kind": "headless",
+     "status": "complete",
+     "evidence": "ground_bake_check: P18 rewritten to the tile-set rule (a set’s ground is not moved by the variant pass), P37 1,624 crossings; P32 (road piece ends) fails as before. --bench-ground on a busy machine: no clear slowdown."
+    },
+    {
+     "id": "R3",
+     "text": "A live hover and click on a tile showing one structure reaches the right building.",
+     "kind": "visual",
+     "status": "active",
+     "evidence": "Owed: no live click yet."
+    }
+   ]
   }
  ]
 }

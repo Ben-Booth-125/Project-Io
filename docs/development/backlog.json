@@ -2569,8 +2569,8 @@
    "design": "Ben, 2026-12-20: RENDERING.md § Tile sets, the whole-field bullet. Check: ground_bake_check P37."
   },
   {
-   "status": "proposed",
-   "glyph": "○",
+   "status": "complete",
+   "glyph": "✓",
    "version_goal": null,
    "written": "2026-12-20",
    "parked": false,
@@ -2589,10 +2589,10 @@
     "src/ui/structure_stamps.cpp",
     "src/ui/tile_sets.hpp",
     "src/core/ground_slice_3d.cpp",
-    "tools/art/tile_mocks/mocks.mjs"
+    "tools/art/town_mocks/towns.js"
    ],
    "title": "Towns and buildings blended into the ground they stand on",
-   "design": "Ben, 2026-12-20: \"the natural next step is to blend cities and buildings into the tiles\". PROPOSED, not ruled: shared parts in place of one drawing per town size and ground - edges (what the ground does as it meets the houses), materials (walls and roofs by ground and climate), a few landmarks per ground. Farmland, rocky, savanna, marsh and ice hold 92% of the home world's towns and are mocked first for his rulings; then mines, farms and works. A city stays on its one tile (Ben, 2026-11-19) unless he rules otherwise. After BL-1950 (biome regions), which changes the ground towns stand on."
+   "design": "Ben, 2026-12-20, on the mocks (tools/art/town_mocks): RENDERING.md § Installations - one building shown a tile, a settled tile its town alone, the table of looks by ground, and buildings that sit in their ground. A city stays on its one tile (Ben, 2026-11-19)."
   }
  ]
 }

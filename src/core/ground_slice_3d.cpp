@@ -830,6 +830,13 @@ float height_at(float px, float py, bool bumps = true, float* shore = nullptr)
     else
         h = sloped_at(px, py, c0, r0, true, wide);
     const std::uint32_t t0 = co.tile;
+    if (g.forms_src && r0 >= 0 && r0 < g.gh && g.forms_src->inst.of_tile.size() == g.tiles.size())
+        if (const std::size_t at = tile_index(c0, r0); g.forms_src->inst.of_tile[at] >= 0) // a pit, or a town sunk in a crater
+        {
+            float cx, cy;
+            centre_of(c0, r0, cx, cy);
+            h -= ui::ground::installation_dug(*g.forms_src, at, px - cx, py - cy) * std::min(1.0f, hs * 0.25f);
+        }
     if (bumps && g.det_n > 0 && is_land(t0)) // land only
     {
         const int fam = std::clamp(static_cast<int>((t0 >> 8) & 0xFFu), 0, 3);
@@ -1552,8 +1559,50 @@ struct solid_builder
         tri(a, d, r0);
         tri(b, c, r1);
     }
+    /// A pitched roof over a box, its eaves out by @p eave; hipped, its ends slope too.
+    void pitched(float cx, float cz, float hw, float hd, float y0, float y1, float rise, float eave, bool hipped,
+                 const float* roof, const float* wallc)
+    {
+        box(cx, cz, hw, hd, y0, y1, wallc, wallc);
+        const float drop = rise * eave / std::max(hd, 1e-4f), A = hw + eave, D = hd + eave, yl = y1 - drop, yr = y1 + rise;
+        const float k = hipped ? std::max(0.0f, hw - hd) : A;
+        const float a[3] = { cx - A, yl, cz - D }, b[3] = { cx + A, yl, cz - D }, c[3] = { cx + A, yl, cz + D }, d[3] = { cx - A, yl, cz + D };
+        const float r0[3] = { cx - k, yr, cz }, r1[3] = { cx + k, yr, cz };
+        set(roof);
+        quad(a, b, r1, r0);
+        quad(d, c, r1, r0);
+        if (hipped)
+        { tri(a, d, r0); tri(b, c, r1); return; }
+        set(wallc);
+        const float e0[3] = { cx - hw, y1, cz - hd }, e1[3] = { cx - hw, y1, cz + hd }, et[3] = { cx - hw, yr, cz };
+        const float f0[3] = { cx + hw, y1, cz - hd }, f1[3] = { cx + hw, y1, cz + hd }, ft[3] = { cx + hw, yr, cz };
+        tri(e0, e1, et);
+        tri(f0, f1, ft);
+    }
+    /// A parapet round a flat roof at @p y1.
+    void parapet(float cx, float cz, float hw, float hd, float y1, float rim, const float* wallc)
+    {
+        const float q = std::min(hw, hd) * 0.16f, y = y1 + rim;
+        const float sx[4] = { -1, 1, 1, -1 }, sz[4] = { -1, -1, 1, 1 };
+        storey = 0.0f;
+        for (int i = 0; i < 4; ++i)
+        {
+            const int j = (i + 1) % 4;
+            const float o0[3] = { cx + sx[i] * hw, y1, cz + sz[i] * hd }, o1[3] = { cx + sx[j] * hw, y1, cz + sz[j] * hd };
+            const float t0[3] = { o0[0], y, o0[2] }, t1[3] = { o1[0], y, o1[2] };
+            const float n0[3] = { cx + sx[i] * (hw - q), y, cz + sz[i] * (hd - q) }, n1[3] = { cx + sx[j] * (hw - q), y, cz + sz[j] * (hd - q) };
+            const float m0[3] = { n0[0], y1, n0[2] }, m1[3] = { n1[0], y1, n1[2] };
+            set(wallc);
+            wall(o0, o1, t1, t0, cx, cz);
+            const std::size_t first = out.size();
+            wall(m0, m1, n1, n0, cx, cz);
+            for (std::size_t v = first; v < out.size(); ++v) // its inner face looks in
+            { out[v].nx = -out[v].nx; out[v].nz = -out[v].nz; }
+            quad(t0, t1, n1, n0);
+        }
+    }
     void frustum(float cx, float cz, float rb, float rt, float y0, float y1, int cap, float rise,
-                 const float* roof, const float* wallc, int n = 12)
+                 const float* roof, const float* wallc, int n = 12, float eave = 1.0f)
     {
         set(wallc);
         for (int i = 0; i < n; ++i)
@@ -1568,6 +1617,7 @@ struct solid_builder
         if (cap == 3) // open
             return;
         set(roof);
+        rt *= eave; // the cap's own rim
         const float apex = cap == 0 ? y1 : y1 + std::max(rise, cap == 1 ? rt * 0.6f : rt * 0.8f);
         for (int i = 0; i < n; ++i)
         {
@@ -1611,7 +1661,7 @@ struct solid_builder
             }
         }
     }
-    void beam(const float* a, const float* b, float w, const float* c)
+    void beam(const float* a, const float* b, float w, const float* c, float wz = 0.0f)
     {
         // A square prism along a-b, w across.
         float d[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] };
@@ -1625,16 +1675,22 @@ struct solid_builder
         const float sl = std::sqrt(s1[0] * s1[0] + s1[1] * s1[1] + s1[2] * s1[2]);
         for (float& v : s1) v /= sl;
         const float s2[3] = { d[1] * s1[2] - d[2] * s1[1], d[2] * s1[0] - d[0] * s1[2], d[0] * s1[1] - d[1] * s1[0] };
-        const float hw = std::max(0.004f, w * 0.5f);
+        const float hw = std::max(0.003f, w * 0.5f), hz = wz > 0.0f ? wz * 0.5f : hw;
         float ca[4][3], cb[4][3];
         const float sg[4][2] = { { 1, 1 }, { -1, 1 }, { -1, -1 }, { 1, -1 } };
         for (int k = 0; k < 4; ++k)
             for (int i = 0; i < 3; ++i)
             {
-                ca[k][i] = a[i] + (s1[i] * sg[k][0] + s2[i] * sg[k][1]) * hw;
-                cb[k][i] = b[i] + (s1[i] * sg[k][0] + s2[i] * sg[k][1]) * hw;
+                ca[k][i] = a[i] + s1[i] * sg[k][0] * hw + s2[i] * sg[k][1] * hz;
+                cb[k][i] = b[i] + s1[i] * sg[k][0] * hw + s2[i] * sg[k][1] * hz;
             }
         set(c);
+        if (wz > 0.0f) // a panel: a face each way, not four walls about a middle
+        {
+            for (int k = 0; k < 4; ++k)
+                quad(ca[k], ca[(k + 1) % 4], cb[(k + 1) % 4], cb[k]);
+            return;
+        }
         const float mx = (a[0] + b[0]) * 0.5f, mz = (a[2] + b[2]) * 0.5f;
         for (int k = 0; k < 4; ++k)
             wall(ca[k], ca[(k + 1) % 4], cb[(k + 1) % 4], cb[k], mx, mz);
@@ -1670,8 +1726,15 @@ void build_buildings(const ui::ground::bake_source& src, float x0, float y0, flo
     });
     solid_builder b{ out };
     const float hs = std::max(0.05f, g.s.buildings);
+    // A wide chunk is seen only from far out: what would not cover a pixel there is left off.
+    const float least = x1 - x0 > 16.0f ? 0.022f : x1 - x0 > 8.0f ? 0.010f : 0.0f;
     for (const ui::ground::structure_solid& q : solids)
     {
+        if (q.kind == ui::ground::structure_solid::tree) // the tree pass stands these
+            continue;
+        if (least > 0.0f && (q.kind == ui::ground::structure_solid::beam ? 0.5f * q.w : std::max(q.hw, 0.15f * q.h)) < least)
+            continue;
+        const std::size_t first = out.size();
         // Ground: the lowest under the footprint, so nothing floats on a slope.
         const float rx = std::max(q.hw, 0.02f), rz = std::max(q.kind == ui::ground::structure_solid::cyl ? q.hw : q.hd, 0.02f);
         float base = height_at(q.x, q.y);
@@ -1685,22 +1748,28 @@ void build_buildings(const ui::ground::bake_source& src, float x0, float y0, flo
         switch (q.kind)
         {
         case K::box:
-            b.box(q.x, q.y, q.hw, q.hd, base - 0.02f, y1b, q.roof, q.wall);
+            b.box(q.x, q.y, q.hw, q.hd, q.z0 > 0.0f ? y0b : base - 0.02f, y1b, q.roof, q.wall);
+            if (q.rim > 0.0f && least <= 0.0f)
+                b.parapet(q.x, q.y, q.hw, q.hd, y1b, q.rim * hs, q.wall);
             break;
         case K::gable:
-            b.gable(q.x, q.y, q.hw, q.hd, base - 0.02f, y1b, q.rh * hs, q.roof, q.wall);
+        case K::hip:
+            b.pitched(q.x, q.y, q.hw, q.hd, q.z0 > 0.0f ? y0b : base - 0.02f, y1b, q.rh * hs, q.eave, q.kind == K::hip, q.roof, q.wall);
+            break;
+        case K::tree:
             break;
         case K::saw:
             b.gable(q.x, q.y, q.hw, q.hd, base - 0.02f, y1b, q.h * 0.25f * hs, q.roof, q.wall);
             break;
         case K::cyl:
-            b.frustum(q.x, q.y, q.hw, q.hd, y0b - (q.z0 > 0 ? 0.0f : 0.02f), y1b, q.cap, q.rh * hs, q.roof, q.wall);
+            b.frustum(q.x, q.y, q.hw, q.hd, y0b - (q.z0 > 0 ? 0.0f : 0.02f), y1b, q.cap, q.rh * hs, q.roof, q.wall,
+                      q.sides ? q.sides : 12, q.eave > 0.0f ? q.eave : 1.0f);
             break;
         case K::dome:
             b.frustum(q.x, q.y, q.hw, q.hw * 0.98f, base - 0.02f, base + 0.01f, 1, q.h * hs, q.roof, q.roof);
             break;
         case K::heap:
-            b.frustum(q.x, q.y, q.hw, 0.001f, base - 0.02f, base + q.h * hs, 0, 0.0f, q.roof, q.roof, 10);
+            b.frustum(q.x, q.y, q.hw, 0.001f, base - 0.02f, base + q.h * hs, 0, 0.0f, q.roof, q.roof, q.sides ? q.sides : 10);
             break;
         case K::sphere:
             b.sphere(q.x, base + (q.z0 + q.hw) * hs, q.y, q.hw, q.roof);
@@ -1709,7 +1778,7 @@ void build_buildings(const ui::ground::bake_source& src, float x0, float y0, flo
         {
             const float a[3] = { q.x, y0b, q.y };
             const float c[3] = { q.x2, base + q.z2 * hs, q.y2 };
-            b.beam(a, c, q.w, q.wall);
+            b.beam(a, c, q.w, q.wall, q.rim);
             break;
         }
         case K::ring:
@@ -1724,6 +1793,17 @@ void build_buildings(const ui::ground::bake_source& src, float x0, float y0, flo
             }
             break;
         }
+        }
+        if (q.rot != 0.0f) // turned about its centre, normals and all
+        {
+            const float c = std::cos(q.rot), s = std::sin(q.rot);
+            for (std::size_t k = first; k < out.size(); ++k)
+            {
+                vertex& v = out[k];
+                const float dx = v.x - q.x, dz = v.z - q.y, nx = v.nx, nz = v.nz;
+                v.x = q.x + dx * c - dz * s; v.z = q.y + dx * s + dz * c;
+                v.nx = nx * c - nz * s; v.nz = nx * s + nz * c;
+            }
         }
     }
 }
@@ -1797,27 +1877,14 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
         default: return 0.0f;
         }
     };
-    struct town { int c, r; float green; const std::vector<K>* lots; float shift; int n_works; ui::ground::stack_spot works[3]; };
+    struct town { int c, r; const std::vector<K>* lots; float shift; };
     std::vector<town> towns; // the settled tiles this chunk's places fell on
     const auto town_of = [&](int c, int r) -> const town& {
         for (const town& t : towns)
             if (t.c == c && t.r == r)
                 return t;
-        town t{ c, r, 0.0f, nullptr, 0.0f, 0, {} };
-        t.n_works = ui::ground::installation_stack_spots(src, index(c, r), t.works);
+        town t{ c, r, nullptr, 0.0f };
         t.lots = &solids_of(src, c, r, t.shift);
-        // A town grows what its country grows.
-        float cx, cy;
-        centre_of(c, r, cx, cy);
-        for (int k = 0; k < 6; ++k)
-        {
-            int nc, nr;
-            nearest_cell(cx + k_s3 * std::cos(k * 1.0471976f), cy + k_s3 * std::sin(k * 1.0471976f), nc, nr);
-            if (!is_land(nc, nr))
-                continue;
-            const std::uint8_t cv = src.cover[index(nc, nr)];
-            t.green += (cv == 3u ? 1.5f : cv == 1u ? 1.0f : cv == 2u || cv == 4u ? 0.7f : 0.0f) / 6.0f;
-        }
         towns.push_back(t);
         return towns.back();
     };
@@ -1834,7 +1901,7 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
             return;
         const std::size_t at = index(c, r);
         const std::int32_t li = at < src.inst.of_tile.size() ? src.inst.of_tile[at] : -1;
-        if (li >= 0 && src.inst.list[static_cast<std::size_t>(li)].settlement.subject == ui::ground::stamp_subject::settlement)
+        if (li >= 0)
             town_of(c, r);
     });
     std::vector<std::array<std::vector<tree>, 3>> rows(static_cast<std::size_t>(std::max(0, j1 - j0 + 1)));
@@ -1864,31 +1931,27 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
             centre_of(c, r, cx, cy);
             const float vx = px - cx, vy = py - cy;
             float p = 0.0f;
-            bool in_town = false, own_set = false, scrub = src.cover[at] == 2u;
+            bool own_set = false, scrub = src.cover[at] == 2u;
             ui::ground::sets::growth gr;
             const std::int32_t li = at < src.inst.of_tile.size() ? src.inst.of_tile[at] : -1;
             const float clear_r = li >= 0 ? ui::ground::installation_clear_radius(src, at) : 0.0f;
-            const bool settled = li >= 0 && src.inst.list[static_cast<std::size_t>(li)].settlement.subject
-                                                == ui::ground::stamp_subject::settlement;
-            if (settled)
+            if (li >= 0) // a town or a work plants its own ground (town_forms.hpp)
             {
-                const town& t = town_of(c, r);
-                in_town = true;
-                p = (vx * vx + vy * vy < clear_r * clear_r ? 0.24f : 0.13f) * t.green;
-                if (chance >= p * g.s.trees)
+                if (vx * vx + vy * vy < clear_r * clear_r)
                     continue;
-                for (int w = 0; w < t.n_works; ++w) // the works' own yards and fields
-                    if (std::hypot(vx - t.works[w].x, vy - t.works[w].y) < 2.3 * t.works[w].r)
-                        p = 0.0f;
+                bool hit = false;
+                const town& t = town_of(c, r);
                 for (const K& q : *t.lots)
                 {
                     const float ex = std::max(q.hw, 0.01f) + 0.026f;
                     const float ey = std::max(q.kind == K::cyl ? q.hw : q.hd, 0.01f) + 0.026f;
-                    if (std::fabs(px - q.x - t.shift) < ex && std::fabs(py - q.y) < ey)
-                    { p = 0.0f; break; }
+                    const float e = q.rot != 0.0f ? std::max(ex, ey) : 0.0f;
+                    if (std::fabs(px - q.x - t.shift) < std::max(ex, e) && std::fabs(py - q.y) < std::max(ey, e))
+                    { hit = true; break; }
                 }
+                if (hit)
+                    continue;
             }
-            else if (vx * vx + vy * vy >= clear_r * clear_r)
             {
                 // The nearest side, and the neighbour's share past it.
                 const float k = std::round(std::atan2(vy, vx) / 1.0471976f);
@@ -1964,16 +2027,16 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
             const float tc[3] = { (col & 0xFFu) / 255.0f, ((col >> 8) & 0xFFu) / 255.0f, ((col >> 16) & 0xFFu) / 255.0f };
             const float jit = at < src.jitter.size() ? src.jitter[at] : 0.0f;
             const float stand = g.roll_n > 0 ? sample_wrap(g.roll, g.roll_n, px / 7.0f, py / 7.0f + 0.3f) - 0.5f : 0.0f;
-            const bool conifer = own_set ? u0 < gr.conifer : !scrub && !in_town && u0 < std::clamp(0.52f + 0.25f * jit + 1.9f * stand, 0.08f, 0.94f);
+            const bool conifer = own_set ? u0 < gr.conifer : !scrub && u0 < std::clamp(0.52f + 0.25f * jit + 1.9f * stand, 0.08f, 0.94f);
             tree t{};
             t.x = px; t.z = py;
             t.y = height_at(px, py) - 0.012f;
-            t.h = own_set ? (gr.h + gr.dh * u2) * (conifer && gr.conifer < 1.0f ? 1.25f : 1.0f) : scrub ? 0.035f + 0.030f * u2 : in_town ? 0.050f + 0.028f * u2
+            t.h = own_set ? (gr.h + gr.dh * u2) * (conifer && gr.conifer < 1.0f ? 1.25f : 1.0f) : scrub ? 0.035f + 0.030f * u2
                 : conifer ? 0.110f + 0.080f * u2 * u2 : 0.080f + 0.060f * u2;
             t.wide = static_cast<std::uint8_t>(255.0f * (conifer ? 0.32f + 0.10f * u1 : own_set ? std::min(1.0f, gr.wide + gr.dwide * u1) : scrub ? 0.60f : 0.46f + 0.16f * u1));
             const float tone = (conifer ? 0.72f : 0.84f) + 0.42f * u1;
             const float warm = conifer ? -0.02f : 0.05f * (u2 - 0.35f); // some crowns turn, pines stand blue
-            const float own = in_town ? 0.10f : 0.32f;
+            const float own = 0.32f;
             const float rgb[3] = { (tc[0] * own + k_canopy[0] * (1.0f - own) + warm) * tone,
                                    (tc[1] * own + k_canopy[1] * (1.0f - own)) * tone,
                                    (tc[2] * own + k_canopy[2] * (1.0f - own) - 0.5f * warm) * tone };
@@ -1990,13 +2053,41 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
                 t.b = static_cast<std::uint8_t>(std::min(255.0f, leaf.b));
             }
             t.rank = static_cast<std::uint8_t>(rank * 255.0f);
-            t.town = in_town ? 255 : 0;
+            t.town = 0;
             kinds[conifer ? 0 : 1].push_back(t);
         }
     });
     for (const std::array<std::vector<tree>, 3>& row : rows)
         for (int k = 0; k < 3; ++k)
             kinds[k].insert(kinds[k].end(), row[static_cast<std::size_t>(k)].begin(), row[static_cast<std::size_t>(k)].end());
+    // The towns' own gardens, orchards and street trees.
+    for (const town& t : towns)
+        for (const K& q : *t.lots)
+        {
+            const float px = q.x + t.shift, py = q.y;
+            if (q.kind != K::tree || px < x0 || px >= x1 || py < y0 || py >= y1)
+                continue;
+            // Leaf dark and light, height and half-width in crowns, by kind: round, fir, snowy
+            // fir, palm, acacia, olive, fruit.
+            struct leaf { float a[3], b[3], tall, wide; };
+            static constexpr leaf k_leaf[7] = {
+                { { 43, 60, 28 }, { 78, 94, 46 }, 2.1f, 0.48f }, { { 24, 38, 28 }, { 50, 74, 54 }, 3.2f, 0.32f }, { { 70, 88, 86 }, { 190, 202, 208 }, 3.2f, 0.33f },
+                { { 56, 78, 38 }, { 112, 134, 62 }, 3.4f, 0.30f }, { { 58, 66, 32 }, { 112, 116, 56 }, 1.5f, 0.85f }, { { 62, 72, 46 }, { 118, 124, 84 }, 1.8f, 0.55f },
+                { { 60, 78, 36 }, { 122, 136, 62 }, 1.8f, 0.52f } };
+            const leaf& L = k_leaf[std::min<int>(q.cap, 6)];
+            const float u = q.h, u2 = std::fmod(u * 7.31f, 1.0f), tone = 0.86f + 0.28f * std::fmod(u * 13.7f, 1.0f);
+            tree n{};
+            n.x = px; n.z = py; n.y = height_at(px, py) - 0.008f;
+            n.h = q.hw * L.tall * (0.85f + 0.3f * u);
+            n.wide = static_cast<std::uint8_t>(255.0f * L.wide);
+            n.r = static_cast<std::uint8_t>(std::min(255.0f, (L.a[0] + (L.b[0] - L.a[0]) * u2) * tone));
+            n.g = static_cast<std::uint8_t>(std::min(255.0f, (L.a[1] + (L.b[1] - L.a[1]) * u2) * tone));
+            n.b = static_cast<std::uint8_t>(std::min(255.0f, (L.a[2] + (L.b[2] - L.a[2]) * u2) * tone));
+            n.rank = static_cast<std::uint8_t>(u * 255.0f);
+            n.town = 255;
+            if (u <= rank_max)
+                kinds[q.cap == 1 || q.cap == 2 ? 0 : 1].push_back(n);
+        }
     // Lowest rank first, so a wide zoom draws only the head of each list.
     for (int k = 0; k < 3; ++k)
     {

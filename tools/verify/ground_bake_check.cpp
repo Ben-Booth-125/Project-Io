@@ -3689,8 +3689,12 @@ int main(int argc, char** argv)
             check(a1 == a2, sj.phase, what);
             std::snprintf(what, sizeof what, "%s @48: variants wrap byte-identical one period east", sj.name);
             check(a1 == a3, sj.phase, what);
-            std::snprintf(what, sizeof what, "%s @48: the variant pass moves the bake", sj.name);
-            check(a1 != a4, sj.phase, what);
+            // A tile set has its group's character, not a variant's (RENDERING.md § Tile sets):
+            // open farmland is the set's alone. A wood's stand and a mountain's form still vary.
+            const bool varies = std::strcmp(sj.name, "plain") != 0;
+            std::snprintf(what, sizeof what, varies ? "%s @48: the variant pass moves the bake"
+                                                    : "%s @48: a set's ground is its group's, and no variant moves it", sj.name);
+            check((a1 != a4) == varies, sj.phase, what);
             vwin(sj.tile, g96t, p, 160, 0, a1);
             vwin(sj.tile, g96t, p, 160, g96t.W, a3);
             std::snprintf(what, sizeof what, "%s @96 oblique 45: variants wrap byte-identical", sj.name);

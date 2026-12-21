@@ -1,5 +1,14 @@
 # REFINED — active worklist
 
+## BL-1952 (towns in their ground) — opened 2026-12-20
+
+Ben, 2026-12-20, ruled on the mocks: one building shown a tile, a settled tile its town alone, looks by ground. Requirements: towns-in-their-ground.
+
+- [x] Town, city, airless and works looks ported from the mocks; roads, rivers and shore respected.
+- [x] One structure a tile, chosen by the most levels; the town tile keeps its country’s set.
+- [x] Captures, verify scripts and ground_bake_check; docs and the question log.
+- [ ] Ben’s live hover and click on a one-structure tile.
+
 ## BL-1950 (biome regions) — opened 2026-12-20
 
 Ben, 2026-12-20: neighbours choose their biome together and climate edges wander. Requirements: biome-regions.

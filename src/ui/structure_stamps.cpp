@@ -1,4 +1,6 @@
 #include "structure_stamps.hpp"
+#include "town_forms.hpp"
+#include "world/hex_neighbors.hpp"
 
 #include "ground_bake.hpp"
 #include "terrain_palette.hpp"
@@ -109,6 +111,9 @@ struct raster
 {
     std::uint32_t*      out = nullptr;
     const std::uint8_t* tag = nullptr;
+    const std::uint8_t* cover = nullptr; ///< Per pixel, 100 on a water tile; null: not asked.
+    const std::uint8_t* wet = nullptr;   ///< Per pixel, how far it is water, rivers and pools too; null: not asked.
+    int keep = 0;                 ///< 1: leave the sea alone; 2: every water.
     int pw = 0, ph = 0;
     int px0 = 0, py0 = 0;
     int W = 1;                    ///< Whole-image width: grain wraps on it.
@@ -148,6 +153,8 @@ inline void put(raster& R, int x, int y, rgb c, float a, bool grain)
 {
     const std::size_t idx = static_cast<std::size_t>(y) * R.pw + x;
     if (!R.tag[idx] || a <= 0.0f)
+        return;
+    if (R.keep && ((R.cover && R.cover[idx] == 100) || (R.keep == 2 && R.wet && R.wet[idx] >= 128u)))
         return;
     if (grain)
     {
@@ -301,6 +308,33 @@ void cover_ellipse(raster& R, float cx, float cy, float rx, float ry, float dil,
         }
 }
 
+/// An uneven patch: an ellipse whose rim wanders by @p rough of its radius, in lobes
+/// placed by @p phase, soft over @p feather px inside it.
+void cover_blob(raster& R, pt c, float rx, float ry, float feather, float rough, float phase, const sink& out)
+{
+    if (rx <= 0.05f || ry <= 0.05f)
+        return;
+    const float over = 1.0f + 1.35f * rough, f = std::max(1.0f, feather), rm = std::min(rx, ry);
+    const int x0 = std::max(0, static_cast<int>(std::floor(c.x - rx * over - f)));
+    const int x1 = std::min(R.pw - 1, static_cast<int>(std::ceil(c.x + rx * over + f)));
+    const int y0 = std::max(0, static_cast<int>(std::floor(c.y - ry * over - f)));
+    const int y1 = std::min(R.ph - 1, static_cast<int>(std::ceil(c.y + ry * over + f)));
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x)
+        {
+            const float dx = (x + 0.5f - c.x) / rx, dy = (y + 0.5f - c.y) / ry, e = std::sqrt(dx * dx + dy * dy);
+            float rim = 1.0f;
+            if (rough > 0.0f && std::fabs(e - 1.0f) * rm < 1.35f * rough * rm + f)
+            {
+                const float t = std::atan2(dy, dx);
+                rim += rough * (std::sin(t * 3 + phase) + 0.7f * std::sin(t * 5 + phase * 2) + 0.4f * std::sin(t * 9 + phase * 3)) / 1.6f;
+            }
+            const float cov = std::clamp((rim - e) * rm / f + 0.5f, 0.0f, 1.0f) * std::min(1.0f, rm * 1.6f);
+            if (cov > 0.0f)
+                out(x, y, cov);
+        }
+}
+
 /// Capsule (thick segment) of half-width @p hw px.
 void cover_capsule(raster& R, pt a, pt b, float hw, float dil, const sink& out_)
 {
@@ -374,7 +408,11 @@ enum class pk : std::uint8_t
     ring,     ///< Vertical wheel in the x-z plane (head-frame sheave).
     gell,     ///< Ground ellipse (pad, pit terrace, basin): no height, no shadow.
     grect,    ///< Ground rectangle (field strip, yard, trench): no height, no shadow.
+    gline,    ///< Ground paint: a thick line, w across.
+    gquad,    ///< Ground paint: a turned rectangle.
+    gblob,    ///< Ground paint: an uneven patch.
 };
+inline bool is_paint(pk k) { return k >= pk::gell; }
 
 enum class top : std::uint8_t { flat, dome, cone, open };
 
@@ -388,12 +426,14 @@ struct part
     rgb    roof{}, wall{};
     double x2 = 0, y2 = 0; ///< Beam far end.
     float  z2 = 0;
+    float  rot = 0;        ///< Ground paint: a rectangle's turn.
     float  w  = 0;         ///< Beam / ring thickness, canonical.
     float  alpha = 1.0f;
     float  feather = 0.0f; ///< Ground shapes: soft-edge width, canonical.
     top    cap = top::flat;
     bool   cast = true;    ///< Casts a shadow.
     bool   inked = true;   ///< Takes the silhouette contact line.
+    bool   wet = false;    ///< A plan's paint that covers standing water (a marsh's pools); else water stays.
     /// BL-1258: a flat-roofed box's storey height (canonical); > 0 draws a
     /// dark window band per storey on its south and east walls where a storey
     /// is tall enough in nominal pixels to carry one.
@@ -551,7 +591,7 @@ void draw_part(raster& R, const view& v, double lift, const part& p, mode m)
             cover_ellipse(R, c.x, c.y, p.hw * px_per, p.hw * px_per * 0.4f, 0.0f, 1.0f, sk);
             return;
         }
-        if (p.k == pk::gell || p.k == pk::grect)
+        if (is_paint(p.k))
             return;
         pt pts[128];
         int n = silhouette(p, pts, 120, v, lift, true);
@@ -620,6 +660,25 @@ void draw_part(raster& R, const view& v, double lift, const part& p, mode m)
             sink s2 = sk; s2.c = p.roof; s2.sh = flat(1.0f);
             cover_ellipse(R, c.x, c.y, p.hw * px_per, p.hd * px_per, 0.0f,
                           std::max(1.0f, p.feather * px_per), s2);
+            return;
+        }
+        case pk::gline:
+        {
+            sink s2 = sk; s2.c = p.roof; s2.sh = flat(1.0f);
+            cover_capsule(R, P(p.x, p.y, 0.0), P(p.x2, p.y2, 0.0), p.w * px_per * 0.5f, 0.0f, s2);
+            return;
+        }
+        case pk::gquad:
+        {
+            const double c = std::cos(p.rot), s = std::sin(p.rot);
+            const auto at = [&](double u, double w) { return P(p.x + u * c - w * s, p.y + u * s + w * c, 0.0); };
+            quad(at(-p.hw, -p.hd), at(p.hw, -p.hd), at(p.hw, p.hd), at(-p.hw, p.hd), p.roof, flat(1.0f));
+            return;
+        }
+        case pk::gblob:
+        {
+            sink s2 = sk; s2.c = p.roof; s2.sh = flat(1.0f);
+            cover_blob(R, P(p.x, p.y, 0.0), p.hw * px_per, p.hd * px_per, std::max(1.0f, p.feather * px_per), p.rh, p.z0, s2);
             return;
         }
         case pk::grect:
@@ -1666,6 +1725,16 @@ extraction_family family_of_target(resource_type t)
     }
 }
 
+/// What a power station runs on, as its look tells it apart.
+enum class power_look : std::uint8_t { other, burner, sun, wind };
+power_look power_of(const std::string& recipe_name)
+{
+    if (recipe_name == "coal_power_plant" || recipe_name == "oil_power_plant") return power_look::burner;
+    if (recipe_name == "solar_array" || recipe_name == "solar_array_storage") return power_look::sun;
+    if (recipe_name == "wind_turbine") return power_look::wind;
+    return power_look::other;
+}
+
 processing_family family_of_group(const std::string& g)
 {
     // ONE BUILDING PER PRODUCT (Ben, 2026-11-11): `g` names a product building now,
@@ -1709,27 +1778,15 @@ processing_family family_of_group(const std::string& g)
     return processing_family::general;
 }
 
-/// Fixed in-tile layout: slot centres (canonical, from the tile centre) and
-/// sizes, dominant first and front-most.
+/// Where the one building shown stands: its centre (canonical, from the tile centre)
+/// and size.
 struct slot { double x, y; float size; };
-constexpr slot k_slots[3][3] = {
-    { {  0.00,  0.08, 0.84f }, { 0, 0, 0 },                { 0, 0, 0 } },
-    { {  0.20,  0.26, 0.68f }, { -0.42, -0.30, 0.52f },    { 0, 0, 0 } },
-    { {  0.02,  0.36, 0.62f }, { -0.47, -0.28, 0.48f },    { 0.47, -0.32, 0.48f } },
-};
+constexpr slot k_slot{ 0.00, 0.08, 0.84f };
 
-/// On a tile that also stands a settlement or ruin, the works take smaller
-/// slots toward the tile's south and east edge so the town keeps its heart.
-constexpr slot k_slots_settled[3][3] = {
-    { {  0.42,  0.36, 0.50f }, { 0, 0, 0 },                { 0, 0, 0 } },
-    { {  0.44,  0.38, 0.46f }, { -0.46,  0.40, 0.40f },    { 0, 0, 0 } },
-    { {  0.44,  0.40, 0.42f }, { -0.46,  0.42, 0.38f },    { 0.02, -0.52, 0.36f } },
-};
+/// Beside a ruin the works step to the tile's south-east.
+constexpr slot k_slot_settled{ 0.42, 0.36, 0.50f };
 
-const slot& slot_for(int n, int j, bool settled)
-{
-    return settled ? k_slots_settled[n - 1][j] : k_slots[n - 1][j];
-}
+const slot& slot_for(bool settled) { return settled ? k_slot_settled : k_slot; }
 
 /// Vertical screen factor for a geometry (flat: k_flat_vertical; oblique:
 /// stepping up to k_tilt_vertical at 45 degrees, then pre-stretched 1/cos).
@@ -1854,7 +1911,7 @@ void extract_installations(const world& w, entity_id body, const recipe_registry
         while (e < recs.size() && recs[e].tile == recs[a].tile)
             ++e;
         struct stk { building_type type; resource_type target; const std::string* product;
-                     const building_component* rep; bool all_building; entity_id rep_id; };
+                     const building_component* rep; bool all_building; entity_id rep_id; int sum, tier; };
         std::vector<stk> stacks;
         for (std::size_t k = a; k < e; ++k)
         {
@@ -1867,19 +1924,28 @@ void extract_installations(const world& w, entity_id body, const recipe_registry
             const recipe* prc = (bc.type == building_type::processing_facility && reg)
                                     ? reg->get_recipe(bc.recipe) : nullptr;
             const std::string* product = prc ? &prc->name : nullptr;
+            // A building's levels: one, and none while it is a site. (PRODUCTION.md § Building
+            // levels: a level is a building's worth, so a stack counts as its members' sum.)
+            const int level = bc.ticks_remaining > 0 ? 0 : 1;
             bool found = false;
             for (stk& st : stacks)
                 if (st.type == bc.type && (!ext || st.target == bc.target_resource)
                     && (st.product == product || (st.product && product && *st.product == *product)))
                 {
                     st.all_building = st.all_building && bc.ticks_remaining > 0;
+                    if (level > 0 && st.sum == 0) // the first finished one stands for a site
+                    { st.rep = &bc; st.rep_id = recs[k].id; }
+                    st.sum += level;
                     found = true;
                     break;
                 }
             if (!found)
                 stacks.push_back({ bc.type, bc.target_resource, product, &bc, bc.ticks_remaining > 0,
-                                   recs[k].id });
+                                   recs[k].id, level, prc ? reg->building_tier(bc.recipe) : 1 });
         }
+        // The building with the most levels is the one shown.
+        std::stable_sort(stacks.begin(), stacks.end(), [](const stk& x, const stk& y) {
+            return x.sum != y.sum ? x.sum > y.sum : x.tier > y.tier; });
         tile_installation& ti = s.inst.list[slot_of(recs[a].tile)];
         ti.n_stacks = static_cast<std::uint8_t>(
             std::min<std::size_t>(stacks.size(), tile_installation::k_max_stacks));
@@ -1898,9 +1964,11 @@ void extract_installations(const world& w, entity_id body, const recipe_registry
                 const recipe* rc = reg ? reg->get_recipe(st.rep->recipe) : nullptr;
                 key.family = static_cast<std::uint8_t>(
                     rc ? family_of_group(rc->group) : processing_family::general);
+                if (rc && static_cast<processing_family>(key.family) == processing_family::power_generation)
+                    key.scale = static_cast<std::uint8_t>(power_of(rc->name));
             }
             ti.stacks[j] = key;
-            ti.rep[j]    = st.rep_id; // ascending ids: the stack's lowest member
+            ti.rep[j]    = st.rep_id;
         }
         a = e;
     }
@@ -1925,6 +1993,8 @@ void extract_installations(const world& w, entity_id body, const recipe_registry
         const population_centre_component& pc = w.population_centres.at(pid);
         ti.settlement.subject = pc.razed ? stamp_subject::ruin : stamp_subject::settlement;
         ti.settlement.scale   = static_cast<std::uint8_t>(std::clamp(pc.scale, 1, 5));
+        if (!pc.razed) // a settled tile always looks like its town (Ben, 2026-12-20)
+            ti.n_stacks = 0;
     }
 }
 
@@ -1933,6 +2003,109 @@ void extract_installations(const world& w, entity_id body, const recipe_registry
 // =============================================================================
 
 namespace {
+
+/// The ruled look of a building (RENDERING.md § Installations); none: its own silhouette.
+towns::work work_of(const stamp_key& k)
+{
+    using towns::work;
+    if (k.subject != stamp_subject::building)
+        return work::none;
+    const auto bt = static_cast<building_type>(k.type);
+    if (bt == building_type::extraction_site)
+    {
+        const auto f = static_cast<extraction_family>(k.family);
+        return f == extraction_family::mine ? work::pit : f == extraction_family::farm ? work::farm : work::none;
+    }
+    if (bt != building_type::processing_facility)
+        return work::none;
+    switch (static_cast<processing_family>(k.family))
+    {
+    case processing_family::metal_foundry: return work::smelter;
+    case processing_family::construction_materials: case processing_family::artisan_goods: return work::brick_works;
+    case processing_family::general: case processing_family::food_processing: case processing_family::welfare_goods: return work::sheds;
+    case processing_family::power_generation:
+        switch (static_cast<power_look>(k.scale))
+        {
+        case power_look::burner: return work::cooling;
+        case power_look::sun:    return work::panels;
+        case power_look::wind:   return work::turbines;
+        default:                 return work::none;
+        }
+    default: return work::none;
+    }
+}
+
+/// The 3D ground's plan of raster tile @p i, tile-relative; false where the tile stands
+/// nothing with a look by ground. A pure function of the source, so the ground pass, the
+/// mesh, the trees and the height field each lay the same town.
+bool tile_plan(const bake_source& src, std::size_t i, towns::plan& out)
+{
+    const std::int32_t li = i < src.inst.of_tile.size() ? src.inst.of_tile[i] : -1;
+    if (li < 0 || src.set.size() != src.cls.size())
+        return false;
+    const tile_installation& ti = src.inst.list[static_cast<std::size_t>(li)];
+    const int cw = static_cast<int>(i % static_cast<std::size_t>(src.gw)), r = static_cast<int>(i / static_cast<std::size_t>(src.gw));
+    const std::uint32_t seed = static_cast<std::uint32_t>(h01(cw, r, 0x70B4u) * 16777216.0f) * 2654435761u + 7u;
+    towns::country land;
+    land.set = src.set[i];
+    if (static_cast<terrain_landform>(src.landform[i]) == terrain_landform::mountain && !towns::airless(land.set))
+        land.set = sets::k_crags; // a town on a mountain is a hill town, whatever grows below it
+    const std::uint8_t rivers = (i < src.river_in.size() ? src.river_in[i] : 0) | (i < src.river_out.size() ? src.river_out[i] : 0);
+    towns::path mouths;
+    for (int side = 0; side < 6; ++side)
+    {
+        const hex_neighbors::coord nb = hex_neighbors::neighbour(cw, r, side);
+        if (nb.gy >= 0 && nb.gy < src.gh)
+            if (const std::size_t j = static_cast<std::size_t>(nb.gy) * src.gw + ((nb.gx % src.gw) + src.gw) % src.gw;
+                src.cls[j] == static_cast<std::uint8_t>(bake_source::tile_class::water))
+                land.sea |= static_cast<std::uint8_t>(1u << side);
+        if (rivers >> side & 1)
+            mouths.push_back({ 0.866f * std::cos(towns::kit::heading(side)), 0.866f * std::sin(towns::kit::heading(side)) });
+    }
+    // A river bends from side to side about the middle; one that ends here ends there.
+    for (std::size_t a = 0; a < mouths.size(); ++a)
+    {
+        const towns::vec m = mouths[a], n = mouths.size() > 1 ? mouths[(a + 1) % mouths.size()] : towns::vec{};
+        towns::path q;
+        for (int k = 0; k <= 8; ++k)
+        {
+            const float t = k / 8.0f;
+            q.push_back({ (1 - t) * (1 - t) * m.x + t * t * n.x, (1 - t) * (1 - t) * m.y + t * t * n.y });
+        }
+        land.rivers.push_back(std::move(q));
+        if (mouths.size() == 2)
+            break;
+    }
+    if (ti.settlement.subject == stamp_subject::settlement)
+    {
+        if (i < src.route_first.size() && src.route_first[i] >= 0)
+            for (int k = 0; k < src.route_count[i]; ++k)
+            {
+                const route_piece& q = src.route_pieces[static_cast<std::size_t>(src.route_first[i]) + k];
+                if (q.tier & 0x80u)
+                    continue;
+                towns::path way;
+                for (int n = 0; n < route_piece::k_pts; ++n)
+                    way.push_back({ q.x[n], q.y[n] });
+                land.roads.push_back(std::move(way));
+            }
+        towns::settle(out, land, ti.settlement.scale, seed);
+        return true;
+    }
+    if (ti.n_stacks == 0)
+        return false;
+    const towns::work w = work_of(ti.stacks[0]);
+    if (w == towns::work::none)
+        return false;
+    const road_plan plan = tile_road_plan(src, i);
+    if (ti.settlement.subject == stamp_subject::ruin)
+        towns::raise(out, land, w, seed, 0.42f, 0.36f, 0.45f);
+    else if (plan.roaded)
+        towns::raise(out, land, w, seed, static_cast<float>(plan.kx), static_cast<float>(plan.ky), static_cast<float>(plan.scale));
+    else
+        towns::raise(out, land, w, seed, 0.0f, 0.0f, 1.0f);
+    return true;
+}
 
 /// Every instance and part tile (@p c unwrapped, @p r) stands — its pad, its
 /// settlement or ruin, its stack structures — appended for the painter's sort.
@@ -1967,6 +2140,35 @@ void build_tile(const bake_source& src, const geometry& g, const bake_params& p,
         inst.push_back(in);
     };
     const auto end_instance = [&]() { inst.back().count = parts.size() - inst.back().first; };
+
+    // The 3D ground lays a town, and a work with a look by ground, by its plan: here its paint
+    // alone (installation_solids hands over what stands).
+    bool planned = false;
+    if (!p.standing)
+    {
+        towns::plan tp;
+        planned = tile_plan(src, i, tp);
+        if (planned)
+        {
+            begin_instance(hy - 8.0, hx, 0);
+            for (const towns::paint& q : tp.ground)
+            {
+                part t;
+                t.k = q.kind == towns::paint::blob ? pk::gblob : q.kind == towns::paint::line ? pk::gline : pk::gquad;
+                t.x = hx + q.x; t.y = hy + q.y; t.x2 = hx + q.x2; t.y2 = hy + q.y2;
+                t.hw = q.hw; t.hd = q.hd; t.w = 2.0f * q.hw; t.rot = q.rot; t.z0 = q.phase; t.rh = q.rough;
+                t.feather = q.feather; t.alpha = q.alpha; t.roof = { q.c.r, q.c.g, q.c.b };
+                if (t.roof.g > t.roof.r) // greens sit among the country's, which are darker than a roof's
+                    t.roof = t.roof * 0.74f;
+                t.cast = t.inked = false;
+                t.wet = src.set[i] == sets::k_pools;
+                parts.push_back(t);
+            }
+            end_instance();
+            if (ti.settlement.subject != stamp_subject::ruin)
+                return;
+        }
+    }
 
     // The pad: cleared ground under the works, so a tile with something
     // on it reads as WORKED at distance (footprint contrast).
@@ -2004,7 +2206,7 @@ void build_tile(const bake_source& src, const geometry& g, const bake_params& p,
     const int ns = ti.n_stacks;
     for (int j = 0; j < ns; ++j)
     {
-        const slot& sl = slot_for(ns, j, settled);
+        const slot& sl = slot_for(settled);
         avoid[3 * n_avoid]     = sl.x;
         avoid[3 * n_avoid + 1] = sl.y;
         avoid[3 * n_avoid + 2] = sl.size * 0.80;
@@ -2030,7 +2232,7 @@ void build_tile(const bake_source& src, const geometry& g, const bake_params& p,
                 end_instance();
                 continue;
             }
-            const bool ground = bp.k == pk::gell || bp.k == pk::grect;
+            const bool ground = is_paint(bp.k);
             // Ground parts lie in the order the form lays them, streets under lots.
             begin_instance(ground ? hy - 8.0 : bp.y + bp.hd, ground ? hx : bp.x, 10 + static_cast<int>(q));
             parts.push_back(bp);
@@ -2045,17 +2247,17 @@ void build_tile(const bake_source& src, const geometry& g, const bake_params& p,
         for (std::size_t q = 0; q < bits.size(); ++q)
         {
             const part& bp = bits[q];
-            const bool ground = bp.k == pk::gell || bp.k == pk::grect;
+            const bool ground = is_paint(bp.k);
             begin_instance(ground ? hy - 8.0 : bp.y + bp.hd, bp.x, 10 + static_cast<int>(q));
             parts.push_back(bp);
             end_instance();
         }
     }
 
-    for (int j = 0; j < ns; ++j)
+    for (int j = 0; j < ns && !planned; ++j)
     {
         const stamp_key& key = ti.stacks[j];
-        const slot& sl = slot_for(ns, j, settled);
+        const slot& sl = slot_for(settled);
         const std::uint32_t seed = static_cast<std::uint32_t>(
             h01(cw, r, 0xB1D0u + static_cast<std::uint32_t>(j)) * 16777216.0f);
         const double ax = hx + ckx + sl.x * csc, ay = hy + cky + sl.y * csc;
@@ -2100,12 +2302,12 @@ void build_tile(const bake_source& src, const geometry& g, const bake_params& p,
         // Ground parts first (as one ground instance), standing parts after.
         begin_instance(hy - 7.0 + 0.01 * j, ax, 2 + j);
         for (const part& q : fp)
-            if (q.k == pk::gell || q.k == pk::grect)
+            if (is_paint(q.k))
                 parts.push_back(q);
         end_instance();
         begin_instance(ay + ssz * 0.55, ax, 5 + j);
         for (const part& q : fp)
-            if (q.k != pk::gell && q.k != pk::grect)
+            if (!is_paint(q.k))
                 parts.push_back(q);
         end_instance();
     }
@@ -2117,7 +2319,7 @@ void build_tile(const bake_source& src, const geometry& g, const bake_params& p,
 void stamp_installations(const bake_source& src, const geometry& g, const bake_params& p,
                          int px0, int py0, int pw, int ph, std::uint32_t* out,
                          const std::uint8_t* tag,
-                         void (*between)(void*), void* between_ctx)
+                         void (*between)(void*), void* between_ctx, const std::uint8_t* cover, const std::uint8_t* wet)
 {
     const auto run_between = [&]() { if (between) between(between_ctx); };
     if (src.inst.list.empty() || src.inst.of_tile.size() != src.cls.size())
@@ -2128,6 +2330,7 @@ void stamp_installations(const bake_source& src, const geometry& g, const bake_p
 
     raster R;
     R.out = out; R.tag = tag; R.pw = pw; R.ph = ph; R.px0 = px0; R.py0 = py0;
+    R.cover = cover; R.wet = wet;
     R.W = std::max(1, g.W);
 
     view v;
@@ -2167,14 +2370,18 @@ void stamp_installations(const bake_source& src, const geometry& g, const bake_p
     // 1. Ground parts (pads, fields, pits) — every instance that is ground.
     const auto is_ground = [&](const instance& in) {
         for (std::size_t q = in.first; q < in.first + in.count; ++q)
-            if (parts[q].k != pk::gell && parts[q].k != pk::grect)
+            if (!is_paint(parts[q].k))
                 return false;
         return in.count > 0;
     };
     for (const instance& in : inst)
         if (is_ground(in))
             for (std::size_t q = in.first; q < in.first + in.count; ++q)
+            {
+                R.keep = parts[q].k < pk::gline ? 0 : parts[q].wet ? 1 : 2;
                 draw_part(R, v, in.lift, parts[q], mode::colour);
+            }
+    R.keep = 0;
 
     // 1b. Roads and sea lanes (BL-1253): over the ground, under the rest.
     run_between();
@@ -2410,7 +2617,7 @@ float installation_clear_radius(const bake_source& src, std::size_t i)
     const tile_installation& ti = src.inst.list[static_cast<std::size_t>(li)];
     float r = 0.0f;
     if (ti.n_stacks > 0)
-        r = 0.72f + 0.04f * (ti.n_stacks - 1);
+        r = 0.72f;
     if (ti.settlement.subject == stamp_subject::settlement) // BL-1258: the town's field and paving
         r = std::max(r, k_town[std::clamp<int>(ti.settlement.scale, 1, 5)].R * 1.12f + 0.04f);
     if (ti.settlement.subject == stamp_subject::ruin)
@@ -2423,9 +2630,22 @@ void installation_solids(const bake_source& src, int c, int r, std::vector<struc
     if (src.inst.list.empty() || src.inst.of_tile.size() != src.cls.size() || src.gw <= 0
         || r < 0 || r >= src.gh)
         return;
+    towns::plan tp;
+    if (const std::size_t i = static_cast<std::size_t>(r) * src.gw + ((c % src.gw) + src.gw) % src.gw; tile_plan(src, i, tp))
+    {
+        const float hx = static_cast<float>(kSqrt3 * (c + ((r & 1) ? 0.5 : 0.0))), hy = 1.5f * r;
+        for (structure_solid& q : tp.solids)
+        {
+            q.x += hx; q.y += hy; q.x2 += hx; q.y2 += hy;
+            out.push_back(q);
+        }
+        if (src.inst.list[static_cast<std::size_t>(src.inst.of_tile[i])].settlement.subject != stamp_subject::ruin)
+            return;
+    }
     geometry g;
     g.gw = src.gw; g.gh = src.gh; g.s = k_master_ppr; g.ss = 1.0; g.tilt_sy = 1.0; g.lift = 0.0;
     bake_params p;
+    p.standing = false;
     std::vector<part>     parts;
     std::vector<instance> inst;
     build_tile(src, g, p, c, r, /*fine=*/true, parts, inst);
@@ -2436,7 +2656,7 @@ void installation_solids(const bake_source& src, int c, int r, std::vector<struc
     };
     for (const part& q : parts)
     {
-        if (q.k == pk::gell || q.k == pk::grect)
+        if (is_paint(q.k))
             continue;
         structure_solid s;
         switch (q.k)
@@ -2461,6 +2681,34 @@ void installation_solids(const bake_source& src, int c, int r, std::vector<struc
         lin(q.wall, s.wall);
         out.push_back(s);
     }
+}
+
+float installation_dug(const bake_source& src, std::size_t i, float x, float y)
+{
+    // The height field asks at every vertex, from every core: what may be dug is told by the
+    // key, and the last plan is kept by each thread.
+    const std::int32_t li = i < src.inst.of_tile.size() ? src.inst.of_tile[i] : -1;
+    if (li < 0)
+        return 0.0f;
+    const tile_installation& ti = src.inst.list[static_cast<std::size_t>(li)];
+    const bool mine = ti.n_stacks > 0 && work_of(ti.stacks[0]) == towns::work::pit;
+    const bool town = ti.settlement.subject == stamp_subject::settlement && src.set.size() == src.cls.size() && towns::airless(src.set[i]);
+    if (!mine && !town)
+        return 0.0f;
+    thread_local const bake_source* of = nullptr;
+    thread_local std::size_t        at = 0;
+    thread_local std::uint64_t      key = 0;
+    thread_local std::vector<towns::pit> pits;
+    const std::uint64_t now = (static_cast<std::uint64_t>(ti.settlement.packed()) << 32 | ti.stacks[0].packed())
+                            ^ (static_cast<std::uint64_t>(i < src.route_links.size() ? src.route_links[i] : 0) << 20);
+    if (of != &src || at != i || key != now)
+    {
+        towns::plan tp;
+        tile_plan(src, i, tp);
+        pits = std::move(tp.pits);
+        of = &src; at = i; key = now;
+    }
+    return towns::dug(pits, x, y);
 }
 
 const char* stamp_name(const stamp_key& k)
@@ -2495,7 +2743,7 @@ int installation_stack_spots(const bake_source& src, std::size_t i,
     const double csc = plan.roaded ? plan.scale : 1.0;
     for (int j = 0; j < ns; ++j)
     {
-        const slot& sl = slot_for(ns, j, settled);
+        const slot& sl = slot_for(settled);
         out[j].x        = ckx + sl.x * csc;
         out[j].y        = cky + sl.y * csc;
         out[j].r        = 0.5 * sl.size * csc;
