@@ -1,0 +1,130 @@
+// BL-1957 (layered tile assets): farmland's ground with each road layout painted in, and a few
+// buildings on roaded farmland. A road may leave by any of a hex's six sides: 64 layouts, which
+// turning and mirroring fold to the 13 drawn here. Side k faces heading -k*60 degrees, as the game's.
+import { towns as T } from '../town_mocks/towns.js';
+import { mixc } from '../town_mocks/kit.js';
+const TAU = Math.PI * 2, AP = Math.sqrt(3) / 2;
+const dir = k => [Math.cos(-k * TAU / 6), Math.sin(-k * TAU / 6)];
+const rot6 = (m, r) => ((m << r) | (m >> (6 - r))) & 63, flip = m => { let o = 0; for (let k = 0; k < 6; k++) if (m >> k & 1) o |= 1 << ((6 - k) % 6); return o; };
+const canon = m => { let b = 64; for (let r = 0; r < 6; r++) b = Math.min(b, rot6(m, r), rot6(flip(m), r)); return b; };
+export const LAYOUTS = [...new Set(Array.from({ length: 64 }, (_, m) => canon(m)))].sort((a, b) => popc(a) - popc(b) || a - b);
+function popc(m) { let n = 0; for (; m; m &= m - 1) n++; return n; }
+export const sidesOf = m => [0, 1, 2, 3, 4, 5].filter(k => m >> k & 1);
+export const variants = m => new Set(Array.from({ length: 12 }, (_, i) => rot6(i < 6 ? m : flip(m), i % 6))).size;
+
+// The ruled Road: setts between dry-stone walls, grass verges.
+const inHex = (x, y) => Math.abs(x) < 1.9 && y > -1.9 && y < 1.7;
+const setts = (K, pts, j, walls = true) => {
+  // The fields stop at the road: a grass verge cleared of them, a hedge along its far side.
+  const q = K.line(pts, .09, 0x6f7a3e, .55, { clear: 2.3, blur: .02, take: 1 }); K.line(q, .2, 0x5f6b36, .35, { straight: 1, blur: .03 });
+  for (const sd of [-1, 1]) for (const [x, y] of K.off(q, .1 * sd).filter((_, i) => i % 3 === 0)) if (inHex(x, y) && (!j || Math.hypot(x - j[0], y - j[1]) > .16) && K.free(x, y, .006)) K.tree(x, y, K.rr(.016, .022), 'hedge'); K.line(q, .052, 0x8e8578, 1, { straight: 1 }); K.line(q, .046, 0x6f6a62, .5, { straight: 1, dash: [.004, .006] });
+  if (walls) for (const sd of [-1, 1]) { const s = K.off(q, .05 * sd).filter(([x, y]) => inHex(x, y) && (!j || Math.hypot(x - j[0], y - j[1]) > .13)); for (let i = 0; i < s.length - 2; i += 2) if (Math.hypot(s[i + 2][0] - s[i][0], s[i + 2][1] - s[i][1]) < .08) K.wall([s[i], s[i + 2]], .016, .007, { roof: 0x9a958a, wall: 0x7f7a70 }); }
+  return q;
+};
+const farm = (K, x, y, rot = 0) => { if (!K.free(x, y, .17)) return; K.rect(x, y, .14, .10, rot, 0x8f8466, .85, { clear: 1 }); K.gable(x, y - .02, .07, .04, .05, .045, { rot, roof: 0x8a4a36, wall: 0xd6ccb4 }); K.gable(x + .07, y + .05, .05, .03, .04, .035, { rot: rot + Math.PI / 2, roof: 0x6b6762, wall: 0x8c3f30 }); K.take(x, y, .16); };
+const copse = (K, x, y, n, r) => K.scatter(n, x, y, r, .03, (a, b) => K.tree(a, b, K.rr(.025, .04), 'round'));
+// White pegs at the hex's corners, so the asset's extent reads on the page. A mock aid, never in the game.
+const outline = K => { for (let i = 0; i < 6; i++) { const a = TAU / 12 + i * TAU / 6; K.beam([Math.cos(a), Math.sin(a), 0], [Math.cos(a), Math.sin(a), .09], .008, 0xf4f0e4); } };
+
+// The roads of one layout, meeting at j (the middle unless a building moves them aside).
+// keep: a building's ground { b: centre, r: reach } the arms bend round, where three or more meet.
+export function lay(K, m, j = [0, 0], walls = true, keep = null) {
+  const S = sidesOf(m), E = S.map(k => dir(k).map(v => v * AP)), F = S.map(k => dir(k).map(v => v * AP * 1.9));
+  if (S.length === 1) { const e = E[0]; setts(K, [F[0], e, [e[0] * .55, e[1] * .55], [e[0] * .25 + j[0], e[1] * .25 + j[1]]], null, walls); return [e[0] * .2, e[1] * .2]; }
+  if (S.length === 2) { const c = [(E[0][0] + E[1][0]) * .28 + j[0], (E[0][1] + E[1][1]) * .28 + j[1]]; setts(K, [F[0], E[0], [(E[0][0] + c[0]) / 2, (E[0][1] + c[1]) / 2], c, [(E[1][0] + c[0]) / 2, (E[1][1] + c[1]) / 2], E[1], F[1]], null, walls); return c; }
+  const push = p => { if (!keep) return p; const dx = p[0] - keep.b[0], dy = p[1] - keep.b[1], d = Math.hypot(dx, dy), r = keep.r + .12; return d >= r ? p : d < 1e-6 ? p : [keep.b[0] + dx / d * r, keep.b[1] + dy / d * r]; };
+  S.forEach((k, i) => { const w = push([E[i][0] * .5 + j[0] * .5, E[i][1] * .5 + j[1] * .5]); setts(K, [F[i], E[i], w, push([(w[0] + j[0]) / 2, (w[1] + j[1]) / 2]), j], j, walls); });
+  if (S.length) K.blob(j[0], j[1], .07, 0x8e8578, 1, { rough: .1, edge: .01 });
+  return j;
+}
+// The farmland round a layout: farmsteads and copses where the roads leave room.
+const country = (K, m) => { const S = sidesOf(m); for (let k = 0; k < 6; k++) { if (S.includes(k)) continue; const a = -(k + .5) * TAU / 6; if ((k * 7 + m) % 3 === 0) farm(K, Math.cos(a) * .52, Math.sin(a) * .52, a); else copse(K, Math.cos(a) * .55, Math.sin(a) * .55, 7, .16); } };
+
+// A building's mock drawn at scale s about (ox, oy), turned by a: the kit with its coordinates moved.
+function sub(K, ox, oy, s, a = 0) {
+  const ca = Math.cos(a), sa = Math.sin(a);
+  const P = (x, y) => [ox + (x * ca - y * sa) * s, oy + (x * sa + y * ca) * s], Q = q => q.map(([x, y]) => P(x, y));
+  const iv = (x, y) => { const u = (x - ox) / s, v = (y - oy) / s; return [u * ca + v * sa, -u * sa + v * ca]; };
+  const I = q => { const o = q.map(([x, y]) => iv(x, y)); o.w = (q.w ?? 0) / s; return o; };
+  const O = o => { if (!o || typeof o !== 'object') return o; const r = { ...o }; for (const k of ['edge', 'soft', 'blur', 'dig', 'wz']) if (typeof r[k] === 'number') r[k] *= s; return r; };
+  const OR = o => ({ ...(O(o) ?? {}), rot: (o?.rot ?? 0) + a });
+  const F = f => (x, y, h, ...r) => f(...iv(x, y), typeof h === 'number' ? h - a : h, ...r), L = v => v * s;
+  // The building's own approach roads cross the tile: the layout's roads stand in for them.
+  const far = q => q.some(([x, y]) => Math.hypot(x, y) > 1.3), skip = q => { const o = q.map(p => [...p]); o.w = 0; return o; };
+  // Its yards are the ground worn, not a slab: the field's grass shows through.
+  const worn = (big, c, al) => big ? [mixc(c, 0x6f7442, .35), (al ?? .9) * .6] : [c, al];
+  return { ...K,
+    road: (q, w, c, o) => far(q) ? skip(q) : I(K.road(Q(q), L(w), c, O(o))), line: (q, w, c, al, o) => far(q) && w > .03 ? skip(q) : I(K.line(Q(q), L(w), c, al, O(o))),
+    sink: (q, d, so) => K.sink(Q(q), L(d), so), water: (q, w) => K.water(Q(q), L(w)),
+    blob: (x, y, r, c, al, o) => K.blob(...P(x, y), L(r), ...worn(r > .4, c, al), O(o)), rect: (x, y, hw, hd, r, c, al, o) => K.rect(...P(x, y), L(hw), L(hd), r + a, ...worn(hw > .3 && hd > .2, c, al), O(o)),
+    rows: (x, y, hw, hd, r, c1, c2, n) => K.rows(...P(x, y), L(hw), L(hd), r + a, c1, c2, n), pond: (x, y, r, o) => K.pond(...P(x, y), L(r), O(o)),
+    dig: (x, y, r, d, n, o) => K.dig(...P(x, y), L(r), L(d), n, O(o)), take: (x, y, r) => K.take(...P(x, y), L(r)), free: (x, y, r) => K.free(...P(x, y), L(r)),
+    box: (x, y, hw, hd, h, o) => K.box(...P(x, y), L(hw), L(hd), L(h), OR(o)), gable: (x, y, hw, hd, h, rh, o) => K.gable(...P(x, y), L(hw), L(hd), L(h), L(rh), OR(o)),
+    hip: (x, y, hw, hd, h, rh, o) => K.hip(...P(x, y), L(hw), L(hd), L(h), L(rh), OR(o)), cyl: (x, y, r, h, o) => K.cyl(...P(x, y), L(r), L(h), O(o)),
+    dome: (x, y, r, h, o) => K.dome(...P(x, y), L(r), L(h), O(o)), tree: (x, y, r, k) => K.tree(...P(x, y), L(r), k),
+    beam: (p, q, w, c, o) => K.beam([...P(p[0], p[1]), L(p[2] ?? 0)], [...P(q[0], q[1]), L(q[2] ?? 0)], L(w), c, O(o)),
+    along: (q, g, off, sz, f) => K.along(Q(q), L(g), L(off), L(sz), F(f)), scatter: (n, x, y, r, sz, f, o) => K.scatter(n, ...P(x, y), L(r), L(sz), F(f), o && o.ok ? { ...o, ok: F(o.ok) } : o),
+    wall: (q, h, w, o) => K.wall(Q(q), L(h), L(w), O(o)), grid: (cx, cy, R, Pp, st, r, f, o) => K.grid(...P(cx, cy), L(R), L(Pp), L(st), r + a, F(f), o),
+  };
+}
+
+// The fitting (Ben, 2026-12-21: a drawing per building per road layout). The building takes the
+// widest gap between the roads; the junction moves the other way; the building turns so its front
+// (its mock's +y) faces the junction, and shrinks as the gap narrows. No road: the middle, full size.
+export function fit(m) {
+  const S = sidesOf(m), ang = k => -k * TAU / 6;
+  if (!S.length) return { j: [0, 0], b: [0, 0], s: .62, a: 0, gap: TAU };
+  if (S.length === 1) { const t = ang(S[0]), u = [Math.cos(t), Math.sin(t)]; return { j: [0, 0], b: [-.12 * u[0], -.12 * u[1]], s: .58, a: t - Math.PI / 2, gap: TAU }; }
+  // The arms by heading, and the widest gap between neighbours (the first, where gaps tie).
+  const H = S.map(ang).map(t => (t % TAU + TAU) % TAU).sort((x, y) => x - y);
+  let g = -1, th = 0; H.forEach((t, i) => { const n = i + 1 < H.length ? H[i + 1] : H[0] + TAU, d = n - t; if (d > g + 1e-6) { g = d; th = t + d / 2; } });
+  const t = Math.max(0, Math.min(1, (g - TAU / 6) / (TAU / 3))), u = [Math.cos(th), Math.sin(th)];
+  const bd = .46 - .28 * t, jd = .14 + .26 * t, s = .36 + .17 * t; // (Ben, 2026-12-21: a little smaller, so the roads have room)
+  return { j: [-jd * u[0], -jd * u[1]], b: [bd * u[0], bd * u[1]], s, a: th + Math.PI + Math.PI / 2 - Math.PI, gap: g };
+}
+
+const base = { ground: 'grass_a', k: 0, off: [.3, .1], lev: .30, bare: 0x82804e, dist: 2.5, look: [0, .2, .05] };
+export const layouts = {};
+LAYOUTS.forEach((m, i) => { layouts['lay_' + String(i).padStart(2, '0') + '_' + sidesOf(m).join('')] = { ...base, seed: 11 + i, build(K) { lay(K, m); country(K, m); outline(K); } }; });
+// Buildings on roaded farmland: the roads move aside to a junction j, the building stands in the room left, at scale s.
+const onRoads = (key, m, j, bx, by, sc) => ({ ...base, seed: 5, build(K) { lay(K, m, j); T[key].build(sub(K, bx, by, sc)); country(K, m); outline(K); } });
+// A building fitted to a layout by the rule above.
+// The building's ground is kept from the farmland's farmsteads and copses (the mocks span about 0.64).
+export const fitted = (key, m, seed = 5) => ({ ...base, seed, build(K) { const F = fit(m), r = .64 * F.s; lay(K, m, F.j, true, { b: F.b, r }); T[key].build(sub(K, F.b[0], F.b[1], F.s, F.a)); K.take(F.b[0], F.b[1], r); country(K, m); outline(K); } });
+layouts.bld_depot_straight = onRoads('x_depot', 0b001001, [0, .42], 0, -.16, .62);
+layouts.bld_school_bend = onRoads('x_school', 0b000011, [.34, -.18], -.16, .14, .62);
+layouts.bld_chemical_t = onRoads('x_chemical', 0b010101, [.2, -.05], -.16, .24, .55);
+layouts.bld_farmstead_end = onRoads('bfarm_a', 0b000001, [0, 0], -.12, .06, .7);
+
+// The building's own plot inside the tile (Ben, 2026-12-21: "nested inside the tile ... the boundary
+// looks like the same terrain, and we have some space reserved for the building"). The tile's edge
+// stays the set's fields; the plot is set apart, its drive running to the junction. Of three trial
+// styles Ben took the walled hex, then the hedge for farmland, each set to bound its plots with an
+// edge of its own (EDGE_OF); the other styles stay here as the record of the trial.
+const turn = (F, x, y) => [F.b[0] + (x * Math.cos(F.a) - y * Math.sin(F.a)), F.b[1] + (x * Math.sin(F.a) + y * Math.cos(F.a))];
+const roundRect = (F, hw, hd, r) => { const o = []; for (const [cx, cy, t0] of [[hw - r, hd - r, 0], [-hw + r, hd - r, 1], [-hw + r, -hd + r, 2], [hw - r, -hd + r, 3]]) for (let i = 0; i <= 6; i++) { const t = (t0 + i / 6) * Math.PI / 2; o.push(turn(F, cx + Math.cos(t) * r, cy + Math.sin(t) * r)); } return o; };
+const edgeDots = (pts, gap, skip) => { const o = []; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); for (let d = 0; d < L; d += gap) { const x = p[0] + (q[0] - p[0]) * d / L, y = p[1] + (q[1] - p[1]) * d / L; if (!skip(x, y)) o.push([x, y]); } } return o; };
+const STYLES = {
+  // A hedged lot: the building's ground squared off and hedged round, a gap at its gate.
+  hedge(K, F, gate) { const hw = .74 * F.s, hd = .66 * F.s, P = roundRect(F, hw, hd, .1 * F.s); K.poly(P, 0x6f7a3e, .5);
+    return () => edgeDots(P, .024, (x, y) => Math.hypot(x - gate[0], y - gate[1]) < .07).forEach(([x, y]) => K.tree(x, y, K.rr(.016, .021), 'hedge')); },
+  // A meadow: the fields give way to rough grass round the building, softly, with a few trees.
+  meadow(K, F) { K.blob(F.b[0], F.b[1], .92 * F.s, 0x76804a, .45, { rough: .12, soft: .16, edge: .12 }); K.blob(F.b[0], F.b[1], .74 * F.s, 0x6f7a3e, .5, { rough: .08, soft: .05, edge: .05 });
+    return () => { for (let i = 0; i < 9; i++) { const t = i / 9 * TAU + .3, r = .86 * F.s * K.rr(.95, 1.08), x = F.b[0] + Math.cos(t) * r, y = F.b[1] + Math.sin(t) * r; if (K.free(x, y, .02)) K.tree(x, y, K.rr(.03, .042), 'round'); } }; },
+  // A walled hex: the plot echoes the tile's own shape, a low stone wall round it, a gateway.
+  hex(K, F, gate) { const R = .82 * F.s, P = Array.from({ length: 6 }, (_, i) => { const t = TAU / 12 + i * TAU / 6; return [F.b[0] + Math.cos(t) * R, F.b[1] + Math.sin(t) * R]; }); K.poly(P, 0x6f7a3e, .5);
+    return () => { const d = edgeDots(P, .03, (x, y) => Math.hypot(x - gate[0], y - gate[1]) < .07); for (let i = 0; i + 1 < d.length; i++) if (Math.hypot(d[i + 1][0] - d[i][0], d[i + 1][1] - d[i][1]) < .045) K.wall([d[i], d[i + 1]], .014, .006, { roof: 0x9a958a, wall: 0x7f7a70 }); }; },
+};
+const plotted = (style, key, m, seed = 5) => ({ ...base, seed, build(K) {
+  const F = fit(m), r = .64 * F.s, S = sidesOf(m);
+  lay(K, m, F.j, true, { b: F.b, r: F.s + .04 }); // the arms keep clear of the plot's corners
+  const front = turn(F, 0, (style === 'hex' ? .82 : .66) * F.s), edge = STYLES[style](K, F, front);
+  // The drive: from the junction (or the road's end) to the plot's gate.
+  if (S.length) { const q = K.line([F.j, [(F.j[0] + front[0]) / 2, (F.j[1] + front[1]) / 2], front, turn(F, 0, .45 * F.s)], .04, 0x8e8578, 1, { clear: 1.4 }); }
+  T[key].build(sub(K, F.b[0], F.b[1], F.s, F.a)); edge(); K.take(F.b[0], F.b[1], .9 * F.s); country(K, m); outline(K); } });
+// Each tile set's plot edge, by its ground. Farmland's is ruled; the rest are drawn and ruled in turn.
+export const EDGE_OF = { grass_a: 'hedge' };
+// Every building fitted to every layout on farmland, in its hedged lot: fit_<key>_<layout index>.
+for (const key of Object.keys(T).filter(k => /^(x_|bfarm_|fac_|pow_|mine_)/.test(k))) LAYOUTS.forEach((m, i) => { layouts['fit_' + key + '_' + String(i).padStart(2, '0')] = plotted(EDGE_OF[base.ground], key, m, 5 + i); });
+// The trial (plot_<style>_...), kept for comparison.
+for (const st of Object.keys(STYLES)) { [0, 2, 4, 7].forEach(i => { layouts['plot_' + st + '_depot_' + String(i).padStart(2, '0')] = plotted(st, 'x_depot', LAYOUTS[i]); }); layouts['plot_' + st + '_chemical_07'] = plotted(st, 'x_chemical', LAYOUTS[7]); }

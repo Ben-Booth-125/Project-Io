@@ -473,12 +473,33 @@ bake composes them:
 
 - **Ground, by tile set and road layout.** Each tile set has its ground painted with each layout of
   roads already in it: a road meeting any of the six sides, so 64 layouts, which turning and
-  mirroring fold to 14 drawings. The road belongs to the ground it runs through, with its verges,
+  mirroring fold to 13 drawings, the roadless one among them. The road belongs to the ground it runs through, with its verges,
   wear and edges painted in, rather than drawn over a finished tile. A tier changes the road's
   width and furniture, not the layout.
-- **A building, by type and tile set.** Each building type and family has one asset per tile set,
-  painted onto that set's own ground and shaped to sit on its tile's roads: a works on a roaded
-  tile is the same building, stepped aside as § Installations rules, not a second drawing.
+- **A building with its roads, by type, road layout and tile set** (Ben, 2026-12-21: "We need
+  combination textures for roads and buildings too"). A building's tile is drawn whole, its roads
+  and the building together on the set's own ground, one drawing for each of the 13 road layouts.
+  The roads move aside to a junction and the building takes the room they leave: along the road
+  where it runs straight through, in the widest angle at a junction, at the end of a dead end.
+  Its own approach road is the layout's; its yard is the set's ground worn. A building tile
+  replaces the ground-and-roads drawing rather than being laid over it. **The fit is one rule for
+  every building**: the building takes the widest gap between the roads, turned so its front faces
+  the junction; the junction moves the other way; the narrower the gap, the smaller the building
+  and the farther out it stands, from 0.53 of its full size where a road runs straight through to
+  0.36 at a six-way crossing, small enough that a verge runs between every road and the plot (Ben,
+  2026-12-21: "a little smaller so the roads have enough space"). Where many roads meet, the arms beside the building bend round its
+  ground, and the country's farmsteads and copses keep off it. A tile with no road has the building
+  in the middle at 0.62; a dead end runs into its yard, the building at 0.58.
+- **A building stands in its own plot, nested inside the tile** (Ben, 2026-12-21: "nested inside the
+  tile ... the boundary looks like the same terrain, and we have some space reserved for the
+  building"; then "I prefer the hedge for this set, and similar decal for other terrain types"). The
+  tile's edge stays the set's own ground, running on unbroken into its neighbours. Inside it, the
+  building's plot is a lot squared off round the building, turned with it and sized with it (0.74 by
+  0.66 of its fitted size, half-extents, corners rounded), with a gateway at its front. The set's
+  ground is cleared from the plot, which is the building's yard; a drive runs from the gateway to
+  the junction; nothing of the country stands inside it. **The plot's boundary is the set's own
+  edge**: on farmland a hedge. Every other tile set bounds its plots with an edge of its own
+  material in the same way, each set's to be drawn and ruled.
 - **What stands on it.** Trees, banks, bridges and the building's solids stay geometry in the 3D
   ground, placed on the assets, so the camera's tilt and light still read.
 

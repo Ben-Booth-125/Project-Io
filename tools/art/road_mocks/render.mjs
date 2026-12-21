@@ -13,6 +13,8 @@ const srv = http.createServer((q, r) => { const b = []; q.on('data', d => b.push
   if (q.url === '/') { r.setHeader('content-type', 'text/html'); r.end('<!doctype html><script type=module src=/scene.js></script>'); }
   else if (/^\/(kit|scene)\.js$/.test(q.url)) { r.setHeader('content-type', 'text/javascript'); r.end(fs.readFileSync(path.join(here, '../town_mocks', q.url.slice(1)))); }
   else if (q.url === '/towns.js') { r.setHeader('content-type', 'text/javascript'); r.end("export { roads as towns } from '/roads.js';"); }
+  else if (q.url === '/layouts.js') { r.setHeader('content-type', 'text/javascript'); r.end(fs.readFileSync(path.join(here, 'layouts.js'))); }
+  else if (/^\/town_mocks\/(kit|towns)\.js$/.test(q.url)) { r.setHeader('content-type', 'text/javascript'); r.end(fs.readFileSync(path.join(here, '..', q.url.slice(1)))); }
   else if (q.url === '/roads.js') { r.setHeader('content-type', 'text/javascript'); r.end(fs.readFileSync(path.join(here, 'roads.js'))); }
   else if (q.url === '/jobs') r.end(JSON.stringify(jobs)); else if (q.url === '/log') { console.log(d.toString()); r.end(); }
   else if (q.url.startsWith('/img/')) { fs.writeFileSync(path.join(out, path.basename(q.url) + '.jpg'), d); n++; r.end(); }

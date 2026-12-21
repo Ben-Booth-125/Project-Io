@@ -1,6 +1,7 @@
 // The road and rail mocks: each names a ruled ground (a tile mock) and paints its routes over the
 // town kit. 1 unit = a hex's radius; the camera looks at the middle tile.
 import { tint } from './kit.js';
+import { layouts } from './layouts.js';
 const TAU = Math.PI * 2;
 // Every mock frames one tile close up.
 const CLOSE = 3.0;
@@ -126,3 +127,5 @@ export const roads = {
     const dn = K.smooth([at(n), [1.9, .75], [2.6, .9], [4.4, 1.1]], 14); K.line(dn, .09, 0x84844c, .4, { straight: 1, clear: 1, blur: .01 }); track(K, dn);
     K.line([[-4.4, .9], [-1.5, .8], [-.4, .55], [.5, .9], [1.2, 1.4], [1.4, 2.9]], .045, 0xa7a18f, 1, { clear: 1.6 }); country(K); } },
 };
+// BL-1957: farmland's road layouts and buildings on roaded farmland (layouts.js).
+Object.assign(roads, layouts);

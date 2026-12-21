@@ -54,6 +54,8 @@ export function makeKit(seed) {
       if (o.clear) clear(f, .02); p.fillStyle = css(col, a); f(p);
       if (o.line) { p.save(); p.translate(x, y); p.rotate(rot); p.strokeStyle = css(o.line, .9); p.lineWidth = o.lw ?? .012; p.strokeRect(-hw, -hd, 2 * hw, 2 * hd); p.restore(); }
     },
+    // A filled polygon of paint, the fields cleared under it unless o.clear is 0.
+    poly(pts, col, a = .9, o = {}) { if (o.clear !== 0) clear(g => { path(g, pts, 1); g.fill(); }, o.soft ?? .03); p.filter = `blur(${(o.edge ?? .02) * SC}px)`; p.fillStyle = css(col, a); path(p, pts, 1); p.fill(); p.filter = 'none'; },
     rows(x, y, hw, hd, rot, a, b, n) { K.rect(x, y, hw, hd, rot, a, 1, { clear: 1 }); p.save(); p.translate(x, y); p.rotate(rot); p.fillStyle = css(b, .8); for (let i = 0; i < n; i++) p.fillRect(-hw, -hd + (i + .25) / n * 2 * hd, 2 * hw, hd / n); p.restore(); },
     water(pts, w) { m.fillStyle = m.strokeStyle = '#0f0'; path(m, pts, !w); if (w) { m.lineWidth = w; m.stroke(); } else m.fill(); },
     pond(x, y, r, o = {}) { const q = { sy: .8, ...o }; K.blob(x, y, r * 1.15, 0x6a6a44, .5, q); K.water(uneven(x, y, r, q)); taken.push([x, y, r]); },
