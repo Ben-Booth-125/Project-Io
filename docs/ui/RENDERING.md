@@ -466,6 +466,32 @@ fades into the ground rather than stopping on a line, and worn ground runs out f
 in turn. The country's own trees stand
 between its buildings, kept off what it stands and paves, rather than giving way to a cleared disc.
 
+**Close up, a tile is drawn from authored assets, in layers** (Ben, 2026-12-21: "a tile / building
+asset for each, it would look much nicer. This also needs to go with roads as well, which makes a
+lot of variants - I still think it's needed"). Three layers make a tile's close-up ground, and the
+bake composes them:
+
+- **Ground, by tile set and road layout.** Each tile set has its ground painted with each layout of
+  roads already in it: a road meeting any of the six sides, so 64 layouts, which turning and
+  mirroring fold to 14 drawings. The road belongs to the ground it runs through, with its verges,
+  wear and edges painted in, rather than drawn over a finished tile. A tier changes the road's
+  width and furniture, not the layout.
+- **A building, by type and tile set.** Each building type and family has one asset per tile set,
+  painted onto that set's own ground and shaped to sit on its tile's roads: a works on a roaded
+  tile is the same building, stepped aside as § Installations rules, not a second drawing.
+- **What stands on it.** Trees, banks, bridges and the building's solids stay geometry in the 3D
+  ground, placed on the assets, so the camera's tilt and light still read.
+
+The assets are **images rendered offline** by the mock painter (`tools/art/town_mocks`,
+`tools/art/road_mocks`) from its presets and shipped with the game, so the game draws exactly
+what Ben ruled on in the mocks. A tile's asset is still placed by its seed: each drawing has
+variants, turned and chosen per tile, so neighbours of one set do not repeat.
+
+**The grid rule holds over the assets.** The authored-brush mechanism replaced an atlas because
+pre-made tiles drew the grid. An asset is painted to its hex's edge band in the set's own ground,
+and the bake still blends that band into each neighbour as § Tiles hold their own ground rules, so
+no edge of an asset shows.
+
 **The art is static** (Ben, 2026-10-08). No smoke, light, flag or animation distinguishes
 a running building from an idle, starved or mothballed one; running state is read in the
 Selection element alone. Two reasons: a state cue on the ground is a glyph by another

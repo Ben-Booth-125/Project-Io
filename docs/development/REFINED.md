@@ -1,5 +1,14 @@
 # REFINED — active worklist
 
+## BL-1957 (layered tile assets) — filed 2026-12-21, not started
+
+Ben, 2026-12-21: close-up tiles from authored assets in layers — ground with each road layout per tile set, a building asset per type and set — rendered offline by the mock painter and shipped. Design: RENDERING.md § Installations.
+
+- [ ] Mock one tile set (farmland) with its 14 road drawings and a few buildings for a ruling.
+- [ ] Asset format, resolution and budget; the bake composes the layers.
+- [ ] Every set and building; edge bands blend; captures and ground_bake_check.
+- [ ] Ben's live look.
+
 ## BL-1955 (remaining building looks) — opened 2026-12-21
 
 Ben, 2026-12-21, took all 29 mocks (tools/art/town_mocks, keys x_*) and ruled that buildings take about 70% of the space and blend into the ground. Requirements: remaining-building-looks.

@@ -2673,6 +2673,35 @@
    ],
    "title": "Every remaining building type in its ruled look, blended into its ground",
    "design": "RENDERING.md § Installations, 'Every other type has its look too' and 'A works blends into its ground': the 29 mocks taken as drawn; a works spans about 70% of its hex, its yards fade, worn ground runs out from them, and the country's trees stand between its buildings."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "version_goal": null,
+   "written": "2026-12-21",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (2026-12-21), from Ben's tile asset ruling",
+   "requires": [
+    "BL-1953",
+    "BL-1955"
+   ],
+   "category": "UI",
+   "priority": "C",
+   "difficulty": 5,
+   "id": "BL-1957",
+   "short_name": "LAYERED_TILE_ASSETS",
+   "authority_doc": "docs/ui/RENDERING.md",
+   "files": [
+    "tools/art/town_mocks",
+    "tools/art/road_mocks",
+    "assets/",
+    "src/ui/structure_stamps.cpp",
+    "src/ui/route_paint.cpp",
+    "src/core/ground_slice_3d.cpp"
+   ],
+   "title": "Close-up tiles from authored assets: ground with roads, and buildings, by tile set",
+   "design": "RENDERING.md § Installations, 'Close up, a tile is drawn from authored assets, in layers': per tile set, its ground painted with each road layout (64, folded to 14 by turning and mirroring); per building type and tile set, one asset on that ground; trees and solids stay 3D geometry on top. Images rendered offline by the mock painter and shipped in assets/; seeded variants per tile; the hex edge band still blends into neighbours so no grid shows. Open questions for the build: asset resolution and file budget, how a road tier changes a ground drawing, and whether the 20 x 14 ground set is mocked for a ruling first (farmland suggested). Note: this branch's BL-1955 (remaining building looks) collides with main's BL-1955 and is renumbered at merge."
   }
  ]
 }
