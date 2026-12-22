@@ -1020,24 +1020,38 @@ struct world_digest_pin
 // (v114 the seat views, v115 the rival-held seats, v116 the held seats' research queues, each an
 // empty section outside a drop). Before NR-1412 the BL-1880 lane wrote the snapshot in the v113
 // shape and got 16/16 PASS against the 2026-12-12 pins. The 2026-12-12 values are one commit back.
+// RE-PINNED 2026-12-22 (Ben, 2026-12-22: "Re-bless the goldens"), main at 2a412b282:
+// player_seed_sweep --digest-check over the sixteen library seeds, same toolchain; every row seats
+// one player. The 2026-12-14 pins were stale before this re-pin: all 16 rows failed on every digest
+// already at d9a7e0003. The shape probe over five trees names three movers:
+//  1. Main since d9a7e0003 (the SHQ military stockpile, feed-before-hire, one SHQ per world, BL-1932
+//     raw charters dig their raw): buildings about x2 (extraction +98%, processing +94%), rival units
+//     x3, treasury p50 320 -> 1000, cities 124 -> 234, no rival ends negative.
+//  2. Biome regions (3ad122e69, neighbours choose their biome together): the history reshapes -
+//     empire conquests -39%, exploration conquests -63%, battles -30% to -45%, first contact by sea
+//     x2.4, highways -24%, cities -30%, centre population -20%.
+//  3. The terrain throughput bonus (BL-1958, TILES.md § Terrain as a throughput quantity): small -
+//     player balance -3%, the building mix within a few percent; D_settle and D_seat move on all 16,
+//     D_search on one.
+// The 2026-12-14 values are one commit back.
 const std::vector<world_digest_pin> k_shipped_digest_pins = {
     //  seed  D_search               D_land                 D_settle               D_seat
-    {  0u, 0x2D180548195ACA3Cull, 0x842867FED499FFA7ull, 0x5C66975C560ABC3Cull, 0x79BF08105F9F7C4Full },
-    { 46u, 0x547B7E5AADE5DE75ull, 0x41BCC8FDCA20969Dull, 0x1B93F7AE815D4BC1ull, 0xE5A85D0BEDEB2C53ull },
-    {  7u, 0x6671FE5A8D34E632ull, 0x820570E1856C7941ull, 0x13F466D5DE74CB14ull, 0x19600045A5742EE9ull },
-    {  3u, 0x342972418A0A064Aull, 0x6CC3B088765AFDCCull, 0x948DBC52BAA7D4D8ull, 0xDAC823C3D06C85B1ull },
-    { 29u, 0x6062379C0144C1EAull, 0x5E826B3DDE67D689ull, 0x2C2748C4A162A881ull, 0x8A265B01A66E5B92ull },
-    { 92u, 0xD1922F2A340D9061ull, 0x7C7F51F2D32F400Full, 0x0E0797E85390EBA1ull, 0xF214AB717617B5F5ull },
-    {  2u, 0x3677852943BD5507ull, 0x9CB8C2E998534567ull, 0x81C599F08610FEDAull, 0xC07BE4AD8E162807ull },
-    { 54u, 0x684A0EF157A704E8ull, 0x007104B69747DEDCull, 0xD702D1994F2054D0ull, 0x0777041C35ABAA26ull },
-    { 17u, 0x8C55DB0B810ED673ull, 0x6E4B5BAB3AFBC587ull, 0x5C9751799BE9FCAFull, 0xFC5516D1D4779EAAull },
-    { 27u, 0xD5EE4F137EBE4C61ull, 0x15E00D899AE335B3ull, 0xE440631FE766D340ull, 0x321EC2F1FA350063ull },
-    { 31u, 0x4CF83B07C8B00F16ull, 0x2606A03F6B9E346Aull, 0xEE83611B200DD4EAull, 0xB589E58B08DC6A06ull },
-    { 22u, 0x7E5F15CEED30E2E0ull, 0x91F180FF75CC7D3Dull, 0x155482D2F8549E13ull, 0x0E5454ADFED563ACull },
-    { 13u, 0xB21488DEC8B2161Bull, 0x751C3B8ADE971BDEull, 0xFCCF6E69CF30C7DFull, 0xE7685EAFF586FB5Eull },
-    { 64u, 0xAF80F68B69A147FAull, 0xB838854E28CD7B81ull, 0xC4E94F2C9E2CDAB7ull, 0xA24276CD99A98CDBull },
-    { 63u, 0x247DA49F8BA7A2C2ull, 0xEA05EA7D091C34AEull, 0xE808EDEB533D039Cull, 0x11C01D3369DD26C3ull },
-    { 60u, 0x802EC7BBAEF447A8ull, 0xB029C82B1A37C308ull, 0xE7233F18868EF6A7ull, 0xCAD0F1E56FF502D9ull },
+    {  0u, 0xBF049B7F9DE6BD66ull, 0x9FD51FE3092BDB79ull, 0xE9022E8CA814C862ull, 0x86F73342D5964ABAull },
+    { 46u, 0xF8B086CCBE52C1AAull, 0x2A5AE0A0D3E36A73ull, 0xBD76463267E34F49ull, 0x49ABABB07CC1221Full },
+    {  7u, 0x7BA5CE7F57AB1BF1ull, 0x865737F7D38A50B6ull, 0xD8D28ABFF7826B2Bull, 0xB0A37B10426D3EDDull },
+    {  3u, 0xB5756FAE9AC016EBull, 0x616AF309191A7896ull, 0xEB0E4108FA91031Cull, 0x51687BB235E124D6ull },
+    { 29u, 0x042ED758AEB45D4Dull, 0x0397C5866AE9DA5Full, 0xDCF273EEBC3212E9ull, 0x973AE8340415919Full },
+    { 92u, 0xCE73E0062F6354D4ull, 0x56EFB3B2A5ACFE2Dull, 0xAE06EA12E359D235ull, 0x77E91E351969E544ull },
+    {  2u, 0xD8F385833472E6EFull, 0x14FDC7B9E59A88DEull, 0xAB1D6CB31CA3EA0Bull, 0x0BB3EB10D5593836ull },
+    { 54u, 0xF03164417D76EF58ull, 0xB1EF087F486A5DADull, 0x10F8A65E8A6D712Bull, 0x8FAF5EEC8025A415ull },
+    { 17u, 0x0FB3EADD9E8EF77Aull, 0x0504BD3DD3D02372ull, 0xFCDBBC1A984F671Full, 0x2F3E24D53A56F16Aull },
+    { 27u, 0x3587D00C424354BFull, 0xCBED8556DDD2B53Full, 0x86735A955EA6F588ull, 0x4C4EFD6FAAFCBCD9ull },
+    { 31u, 0x18CEF81FC65F4F03ull, 0xF1124725ADF1F342ull, 0x839781133B98F2AEull, 0xE50C0AEA0ECAD0F9ull },
+    { 22u, 0x8128F2373F70FEA6ull, 0x45DDEC7552FD23DEull, 0xEA19AE156AFC30C1ull, 0xC71578081DC0FDCDull },
+    { 13u, 0x80CA5BB89EBB1E47ull, 0x83CA47F98314CFEAull, 0x7869CCD5F89F10EDull, 0x7F221444B8190C99ull },
+    { 64u, 0xFFA3C39D55D0F598ull, 0xDBCFAD2FF103ECC5ull, 0x4CD43D54D2395B27ull, 0x37B1D34E48BF93A1ull },
+    { 63u, 0x022080F724E64D21ull, 0xC53080AEE109A22Aull, 0xBEBDF085C3B4591Bull, 0x96E13E3CC87D0D40ull },
+    { 60u, 0xD6D47F6E333FCFDAull, 0x80851EF8E0BD6363ull, 0x1988717FF9756D29ull, 0xC4EF24D2DF3FC136ull },
 };
 
 const std::vector<world_digest_pin>& digest_pins()
