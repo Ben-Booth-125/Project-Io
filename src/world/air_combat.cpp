@@ -914,8 +914,9 @@ wing_upkeep_tick run_wing_upkeep(world& w, const recipe_registry& reg, economy_r
         if (bit->second.decommissioned || bit->second.ticks_remaining > 0)
             continue;
         // Supply is drawn where the wing stands — at its airbase.
-        const int share = draw_goods_at_tile(w, reg, report, wg.owner, bit->second.tile,
-                                             ap.wing_upkeep_goods);
+        // BL-1868: a wing's fuel off its nation's SHQs, never the shelf.
+        const int share = draw_military_at_tile(w, reg, report, wg.owner, bit->second.tile,
+                                                ap.wing_upkeep_goods);
         if (share < 1000)
             ++out.unmet;
         // BL-1550: an unpaid crew weakens by the same rule as an unsupplied one.

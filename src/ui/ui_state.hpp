@@ -496,6 +496,16 @@ struct military_ledger_state
     std::vector<drawn_base>  bases;
     std::vector<drawn_raise> raises; ///< One per roster row, drawn order.
     int       queue_rows = 0;        ///< Muster orders drawn.
+    /// BL-1868 (military.md § Goods): what the Goods tab drew (x < 0 = absent).
+    /// The target and cap last sent for a good, drawn for a moment in place of the world's: in a
+    /// networked game an edit lands a step later, and the second box must not send the old first.
+    struct sent_intake { float target = 0.0f, cap = 0.0f; double at = -1.0e9; };
+    std::map<int, sent_intake> sent;
+    float     auto_x = -1.0f, auto_y = -1.0f; ///< The Auto press (Ben, 2026-12-19).
+    float     tab_goods_x  = -1.0f, tab_goods_y = -1.0f;
+    int       shq_count    = 0;      ///< The viewing nation's SHQs: its capital's and one per base world (NR-1452).
+    entity_id shq_site     = null_entity; ///< The SHQ the Goods tab shows; its capital's when unset or gone.
+    int       goods_rows   = 0;      ///< Good rows drawn in its table.
     /// Design tab: each land class row's press (opens the designer), drawn order.
     struct drawn_class { int cls = 0; float x = -1.0f, y = -1.0f; };
     std::vector<drawn_class> class_rows;

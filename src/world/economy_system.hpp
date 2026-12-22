@@ -18,6 +18,7 @@
 #include "corp_command.hpp"    // firm_exit_record (BL-743)
 #include "rocket_trade.hpp"    // BL-1922: rocket_params, the pads' rocket store
 #include "logistic_points.hpp" // BL-1309: lp_tick
+#include "shq.hpp"             // BL-1868: shq_intake_tick, the SHQ stockpile
 #include "logistics.hpp"     // the network: traversal cost, reach, the anchor set
 #include "logistic_points.hpp" // BL-1352: lp_tick, lp_supply_claim — the one LP system
 #include "recruits.hpp"        // BL-1463: recruitment_tick, recruit_refill
@@ -737,6 +738,11 @@ struct economy_report
     /// rockets' purse counts as spent (rocket_flights.cpp). Same tick only: neither saved nor read later.
     std::map<entity_id, float> pad_spend;
     bool                       rocket_topups_booked = false;
+    /// BL-1868 (MARKETS.md § The one held stock): what each nation's SHQ intake drew this
+    /// tick, at posted prices - its `strategic_reserve` spend (`run_shq_intake`). Same tick only.
+    std::map<entity_id, float> shq_spend;
+    /// BL-1868: the intake pass's account (a reading).
+    shq_intake_tick            shq_intake;
 };
 
 /// Run one economy step over every corporation's buildings: extraction credits
@@ -983,6 +989,13 @@ int draw_goods_at_tile(world& w, const recipe_registry& reg, economy_report& rep
                        entity_id owner, entity_id tile,
                        const std::array<float, resource_count>& need);
 
+/// BL-1868 (MARKETS.md § The one held stock): the same draw for a MILITARY need - a wing's
+/// upkeep at its airbase, a ship's at its port and its refit - each military good off the
+/// owner's SHQ (shq_sources), every other good off the shelf as above.
+int draw_military_at_tile(world& w, const recipe_registry& reg, economy_report& report,
+                          entity_id owner, entity_id tile,
+                          const std::array<float, resource_count>& need);
+
 /// BL-1449: a unit's supply step toward its target (run_unit_upkeep's own rule),
 /// exported so a wing's supply moves by the very same step.
 int step_unit_supply_toward(int factor, int target_permille, const unit_upkeep_params& up);
@@ -1167,6 +1180,18 @@ float unit_supply_need(const unit_component& u, const unit_upkeep_params& up);
 /// BL-1843: the HAUL WEIGHT of a unit's supplies - `unit_supply_need`'s goods, each at
 /// its `lp_haul_weight` (lp_bill.hpp). The bill's base, recruits aside.
 float unit_supply_weight(const unit_component& u, const unit_upkeep_params& up);
+
+/// BL-1868 (MARKETS.md § The one held stock; LOGISTICS.md § A unit pays its haul from the
+/// nearest road): THE HAUL BILL of a unit's supplies @p goods to @p tile. Each good's quantity
+/// x its haul weight x the haul from where it comes: a military good from the nearest of
+/// @p nation's SHQ holding it (`shq_sources` on @p routes; none holding it and reaching the
+/// unit: nothing comes, nothing is billed), any other good at @p base_per_weight (the unit
+/// quote's own market). Resource order: a fixed sum.
+float unit_supplies_haul_bill(world& w, lp_route_cache& routes, entity_id nation, entity_id tile,
+                              const std::array<float, resource_count>& goods, float base_per_weight);
+
+/// BL-1868: a unit's supply goods (`unit_supply_need`'s, per good); all zero with no men.
+std::array<float, resource_count> unit_supply_goods(const unit_component& u, const unit_upkeep_params& up);
 
 /// BL-1445 / BL-1843: every unit's supplies this tick, in ASCENDING UNIT ID - the quantity
 /// (`unit_supply_need`) and its haul weight (`unit_supply_weight`), from the tile it stands

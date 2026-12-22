@@ -716,8 +716,8 @@ namespace corpgen {
 /// @param tid   Tile to place on (must be a valid, unoccupied land tile).
 /// @param btype Building type to author.
 /// @param occupied_tiles Occupancy set; `tid` is inserted.
-/// @param target An explicit extraction target (BL-1197: a water-gap firm's Well
-///               or ice site authors `water`; a Well tile has no deposit for the
+/// @param target An explicit extraction target (BL-1197: a raw-gap firm's sites
+///               author the good it was chartered for; a Well tile has no deposit for the
 ///               richest-deposit rule to find); null means the richest.
 /// @return      Entity id of the created building.
 entity_id author_building(world& w,
@@ -784,8 +784,9 @@ dig_site dig_site_of(const world& w, entity_id tid, const tile_component& tc,
 /// THE DIG LADDER for @p dig, in the order its tiers are tried (BL-1197 /
 /// BL-1208): water a Well site before an ice deposit (the water is wanted where
 /// people live); agricultural produce a produce deposit before a coastal Wharf
-/// site (the Farm is the good's own ground, the sea its fallback). Only the
-/// goods `gap_firm_digs` names have a ladder.
+/// site (the Farm is the good's own ground, the sea its fallback). Every other
+/// good has the one tier, its deposit: `is_well_site` answers for water alone, so
+/// the well tier finds no ground and draws nothing.
 std::array<dig_site, 2> dig_ladder(resource_type dig)
 {
     if (dig == resource_type::agricultural_produce)
@@ -858,8 +859,9 @@ namespace {
 /// that tier for @p dig (`dig_site_of`) — a Well or Wharf site, drawn by habitability,
 /// or a deposit of the good, ranked as above — and extracts @p dig; a window
 /// with no such tile places nothing and draws nothing, so the caller can try the
-/// next tier as it would the next rung. Each later extraction slot digs @p dig
-/// where its tile can, and otherwise takes the tile's richest deposit as ever.
+/// next tier as it would the next rung. EVERY extraction slot of a digging firm
+/// digs @p dig (Ben, 2026-12-18): a later slot that finds no more ground for it
+/// ends the firm's holdings there, never on another good.
 ///
 /// @param w              World to write the new entities into.
 /// @param home_nation    The nation_component of the home nation.
@@ -1035,8 +1037,12 @@ std::vector<entity_id> place_starting_assets(world& w,
                 continue;
             const tile_component& tc = it->second;
             resource_type tgt;
-            if (digging && dig_site_of(w, tid, tc, *dig) != dig_site::none)
+            if (digging)
+            {
+                if (dig_site_of(w, tid, tc, *dig) == dig_site::none)
+                    continue; // every slot digs the firm's own good, or none
                 tgt = *dig;
+            }
             else
             {
                 bool any = false;
@@ -1092,14 +1098,14 @@ std::vector<entity_id> place_starting_assets(world& w,
         {
             const entity_id tid = rg.tid;
             const tile_component& tc = w.tiles.at(tid);
-            // BL-1197: a digging firm's extraction slot digs its good where the
-            // tile can (a Well or Wharf site or a deposit of it — the slot walk
+            // BL-1197: a digging firm's extraction slot digs its good and no
+            // other (a Well or Wharf site or a deposit of it — the slot walk
             // has the world, so the fresh-water and coastal gates are tested
-            // here), else the richest.
-            if (digging && btype == building_type::extraction_site
-                && dig_site_of(w, tid, tc, *dig) != dig_site::none)
+            // here).
+            if (digging && btype == building_type::extraction_site)
             {
-                if (!occupied_tiles.has_room(tc, tid, btype, *dig))
+                if (dig_site_of(w, tid, tc, *dig) == dig_site::none
+                    || !occupied_tiles.has_room(tc, tid, btype, *dig))
                     continue;
                 placed.push_back(author_building(w, tid, btype, occupied_tiles, dig));
                 placed_this_slot = true;
@@ -1122,22 +1128,30 @@ std::vector<entity_id> place_starting_assets(world& w,
     return placed;
 }
 
-/// The good a background extraction firm chartered for @p gap digs at its own
-/// ground (BL-1197, gap firm digs the gap): water and agricultural produce, the
-/// two goods with a depositless tier — water from a Well where people live
-/// (BL-1198), produce from a Farm deposit or else a coastal Fishing Wharf
-/// (BL-1199 / BL-1208). Every other gap keeps the richest-deposit rule. Returns
-/// false when the firm digs no named good.
+/// Whether a charter for @p gap is a PROCESSING firm: the gap selection's recipe
+/// (@p recipe_i) makes the good, and the good is not one the ground yields. A RAW GAP IS ALWAYS AN EXTRACTION CHARTER (Ben, 2026-12-18; BL-1932,
+/// walk lays farms): the Hydroponics Bay makes produce too, and reading its
+/// recipe as the answer asked for a factory whose inputs were out of reach
+/// where a Farm would have stood.
+bool gap_goes_processing(const recipe_registry& reg, std::size_t gap, int recipe_i)
+{
+    return recipe_i >= 0
+        && !placement_rules::is_extractable(static_cast<resource_type>(gap))
+        && reg.recipe_at(building_type::processing_facility, recipe_i).outputs[gap] > 0.0f;
+}
+
+/// The good a background extraction firm chartered for @p gap digs: the good it
+/// was chartered for (Ben, 2026-12-18, NR-1451; water and produce since BL-1197 /
+/// BL-1208), on that good's own ground (`dig_ladder`). A site mines its target
+/// alone, so a firm on the richest deposit of another good leaves its gap as
+/// wide as it found it. Returns false for a processing firm, and for a good no
+/// ground yields (the legacy selection may hand one over without a recipe for
+/// it): that miss is not the ground's, and must not mask the good.
 bool gap_firm_digs(std::size_t gap, bool go_processing, resource_type& dig_out)
 {
-    if (go_processing)
+    if (go_processing || !placement_rules::is_extractable(static_cast<resource_type>(gap)))
         return false;
-    if (gap == static_cast<std::size_t>(resource_type::water))
-        dig_out = resource_type::water;
-    else if (gap == static_cast<std::size_t>(resource_type::agricultural_produce))
-        dig_out = resource_type::agricultural_produce;
-    else
-        return false;
+    dig_out = static_cast<resource_type>(gap);
     return true;
 }
 
@@ -4165,7 +4179,7 @@ std::vector<entity_id> generate_background_firms(
     // A FLAT 2, AND IT STAYS FLAT (BL-1146 review, 2026-09-27): the cap that
     // scales with the province's centre (NR-960, `province_firm_cap`) is a
     // BUDGET-WORLD ruling (INDUSTRIALISATION.md § 1). This pass runs on every
-    // world without a budget, whose bytes are BL-1031's pinned contract.
+    // world without a budget (BL-1031).
     constexpr int   per_province_firm_cap   = 2;    // provisional - measure, then pin
     constexpr int   max_iterations_per_body = 3 * max_firms_per_body; // slack for placement misses
 
@@ -4302,8 +4316,7 @@ std::vector<entity_id> generate_background_firms(
                 recipe_i = best_recipe_for_gaps(reg, selectable, demand);
             }
 
-            const bool go_processing = (recipe_i >= 0)
-                && (reg.recipe_at(building_type::processing_facility, recipe_i).outputs[gap_r] > 0.0f);
+            const bool go_processing = gap_goes_processing(reg, gap_r, recipe_i);
             const industrial_focus focus = go_processing ? industrial_focus::processing
                                                           : industrial_focus::extraction;
 
@@ -4314,9 +4327,10 @@ std::vector<entity_id> generate_background_firms(
             if (nit == w.nations.end())
                 continue;
 
-            // BL-1197 (gap firm digs the gap): a water-gap firm digs water at a
-            // Well site, else an ice deposit; a produce-gap firm (BL-1208) a
-            // produce deposit, else a Wharf site — and never anything else. A
+            // BL-1197 (gap firm digs the gap): a raw-gap firm digs the good it was
+            // chartered for (NR-1451) — water at a Well site, else an ice deposit;
+            // produce at its deposit, else a Wharf site; any other raw at its
+            // deposit — and never anything else. A
             // nation with no such ground left places nothing for it: the miss is
             // the GOOD's, so it counts toward that good's mask — once it has
             // missed as many times as the body has nations (the cursor takes
@@ -5197,9 +5211,9 @@ float measure_production_ratio(const world& w, const recipe_registry& reg,
 // BL-1032 — charter_web_from_budget
 // ---------------------------------------------------------------------------
 // The budget path. NEW CODE beside `generate_corporations` and
-// `generate_background_firms`, never a refactor of either: both bodies are
-// untouched, because their bytes are the contract a world with no budget keeps
-// (BL-1031's pins) and a shared refactor is exactly how those bytes would move —
+// `generate_background_firms`, never a refactor of either: their bytes are the
+// contract a world with no budget keeps (BL-1031), moved only on a ruling (the dig
+// rule, NR-1451), and a shared refactor is exactly how those bytes would move —
 // a refused firm there consumes entity ids and advances the nation cursor, and a
 // helper that "tidied" that would change every legacy world. So the pieces this
 // path needs are COPIED where they are inline in a legacy body (the gap
@@ -5617,12 +5631,10 @@ charter_unspent_reason charter_place_failure_reason(world& w, const nation_compo
 /// returns before its first draw), so rung 2 draws as if it had been first.
 ///
 /// THE PLACEMENT SEES THE GOOD ONLY FOR A DIGGING FIRM (@p dig, BL-1197: a
-/// water- or produce-gap firm, `gap_firm_digs`); otherwise only @p focus: an extraction
-/// anchor takes the richest extractable deposit on its tile, whatever good the
-/// firm was chartered for, and a processing anchor any workable land. So whether
-/// a charter can land is a property of (centre, focus) and the ground as it
-/// stands, and a centre whose windows hold no free deposit tile OF ANY KIND can
-/// place no extraction firm at all. A digging firm's landing is a property of
+/// raw-gap firm, `gap_firm_digs`); otherwise only @p focus: a specialist's
+/// extraction anchor takes the richest extractable deposit on its tile, and a
+/// processing anchor any workable land, so whether it can land is a property of
+/// (centre, focus) and the ground as it stands. A digging firm's landing is a property of
 /// (centre, good) instead: it stands only on its dig ladder's ground (a Well or
 /// Wharf site, or a deposit of its good — `dig_ladder`).
 ///
@@ -5666,7 +5678,7 @@ std::vector<entity_id> charter_place(world& w, const nation_component& nc,
     bool grid_cut = false;   // BL-1232 review: the grid filter took a rung's ground
     // BL-1197 (gap firm digs the gap): with @p dig THE DIG LADDER runs
     // outermost (`dig_ladder`: water a Well site then an ice deposit, produce a
-    // produce deposit then a Wharf site) — its first tier in either window, else
+    // produce deposit then a Wharf site, any other raw its deposit) — its first tier in either window, else
     // its second in either — so "where its windows hold one" reads both windows
     // before the next tier. There is no fallback to another deposit: a centre
     // with no ground for the good places nothing for it. Each tier with no
@@ -7115,8 +7127,9 @@ std::vector<entity_id> charter_web_from_budget(world& w,
         // of it, and the reason each skip named. Never set under a legacy rule,
         // whose first failed placement ends the centre.
         //
-        // A PLACEMENT FAILS BY FOCUS, NOT BY GOOD (`charter_place` never sees the
-        // good), and the ground only fills as the centre's firms land, so once a
+        // A PROCESSING PLACEMENT FAILS BY FOCUS, NOT BY GOOD (`charter_place` never
+        // sees the good; a raw's firm digs, and its miss is the good's —
+        // `dig_missed` below), and the ground only fills as the centre's firms land, so once a
         // focus has failed here every later good of that focus fails too.
         // `focus_failed` remembers it [extraction, processing], and a later good
         // of a failed focus is skipped without re-running the placement. Its
@@ -7262,12 +7275,10 @@ std::vector<entity_id> charter_web_from_budget(world& w,
             // A GOOD THAT CANNOT BE PLACED IS SKIPPED, NOT FATAL (Ben, 2026-09-19,
             // NR-903; INDUSTRIALISATION.md § 1): when this centre's windows hold no
             // ground for its firm, the good is passed over for THE REST OF THIS
-            // CENTRE and the turn moves on to the next, in this same firm. The
-            // ground a firm needs is set by its FOCUS, not its good: an extraction
-            // anchor takes whatever deposit its tile holds richest, so a window
-            // with no free deposit tile OF ANY KIND — a dense city window often
-            // has none — places no extraction good at all, and a window with no
-            // free land places no works. A centre with no room for a works still
+            // CENTRE and the turn moves on to the next, in this same firm. A
+            // raw's firm needs ground for that raw (NR-1451), so a window with
+            // none of it passes over that good alone; a works needs only free
+            // land, so a window with none places no works at all. A centre with no room for a works still
             // charters the mines it has ground for. Skipping for the rest of the
             // centre is not a
             // shortcut: a failed placement moves nothing and draws nothing, and
@@ -7434,8 +7445,7 @@ std::vector<entity_id> charter_web_from_budget(world& w,
                     recipe_i = best_recipe_for_gaps(reg, selectable, demand);
                 }
 
-                go_processing = (recipe_i >= 0)
-                    && (reg.recipe_at(building_type::processing_facility, recipe_i).outputs[gap_r] > 0.0f);
+                go_processing = gap_goes_processing(reg, gap_r, recipe_i);
                 focus = go_processing ? industrial_focus::processing : industrial_focus::extraction;
                 const std::size_t fi = go_processing ? 1 : 0;
                 const std::map<uint32_t, int>* by_province =
@@ -7443,11 +7453,11 @@ std::vector<entity_id> charter_web_from_budget(world& w,
 
                 // --- placement: the centre's two windows and nothing wider --------
                 charter_unspent_reason why = charter_unspent_reason::window_exhausted;
-                // BL-1197 (gap firm digs the gap): a water-gap firm digs water at
-                // a Well site, else an ice deposit; a produce-gap firm (BL-1208)
-                // a produce deposit, else a Wharf site; and nothing else. Its
-                // ground is not the focus's (a Well or Wharf needs no deposit, and
-                // a Farm only a produce one), so an extraction
+                // BL-1197 (gap firm digs the gap): a raw-gap firm digs the good it
+                // was chartered for (NR-1451) — water at a Well site, else an ice
+                // deposit; produce (BL-1208) at its deposit, else a Wharf site; any
+                // other raw at its deposit; and nothing else. Its
+                // ground is the good's, not the focus's, so an extraction
                 // focus that failed here does not stand for it, and its own miss
                 // does not mark the focus failed.
                 resource_type dig_r = resource_type::water;

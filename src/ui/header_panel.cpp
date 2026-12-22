@@ -64,7 +64,7 @@ header_recruits_record& recruits_record()
 struct recruit_readout
 {
     int held   = 0; ///< recruits in the nation's pool
-    int cap    = 0; ///< 15 x the quarter's nominal output (forty-five months)
+    int cap    = 0; ///< the most it takes in: its share of the people less the men serving
     int output = 0; ///< recruits its running sources make a quarter
     int rate   = 0; ///< the authored rate per source (bases = output / rate)
 };
@@ -144,8 +144,9 @@ const char* const k_recruit_theatre_names[3] = {"Land", "Air", "Sea"};
 std::string recruit_numbers(const recruit_readout& r, int fit)
 {
     char buf[48];
-    if (fit == 0)      std::snprintf(buf, sizeof buf, "%d / %d", r.held, r.cap);
-    else if (fit == 1) std::snprintf(buf, sizeof buf, "%d", r.held);
+    // Compact (Ben, 2026-12-21): a cap is a share of the people, so it runs to six figures.
+    if (fit == 0)      std::snprintf(buf, sizeof buf, "%s / %s", fmt::abbreviate(r.held).c_str(), fmt::abbreviate(r.cap).c_str());
+    else if (fit == 1) std::snprintf(buf, sizeof buf, "%s", fmt::abbreviate(r.held).c_str());
     else               buf[0] = '\0';
     return buf;
 }
@@ -174,15 +175,15 @@ void recruit_glyph(ImDrawList* dl, int theatre, ImVec2 c, ImU32 col)
     }
 }
 
-void recruit_tooltip(int theatre, const recruit_readout& r)
+void recruit_tooltip(int theatre, const recruit_readout& r, float share_pct, int64_t serving)
 {
     static const char* const k_what[3] = {
         "The men every land unit is raised with and refills from. Each running military base "
-        "takes them from its province's people, every month.",
+        "takes them from every town you hold, by its size, every month.",
         "The crews every wing is raised with and refills from. Each running airbase takes them "
-        "from its province's people, every month.",
-        "The crews ships will be raised with. Each port takes them from its province's people, "
-        "every month.",
+        "from every town you hold, by its size, every month.",
+        "The crews ships will be raised with. Each port takes them from every town you "
+        "hold, by its size, every month.",
     };
     static const char* const k_source[3][2] = {
         {"running military base", "running military bases"},
@@ -196,15 +197,15 @@ void recruit_tooltip(int theatre, const recruit_readout& r)
     ImGui::TextUnformatted(k_what[theatre]);
     const int sources = r.rate > 0 ? r.output / r.rate : 0;
     if (r.rate > 0)
-        ImGui::TextDisabled("%d %s x %d = %d every 3 months; the pool holds at most %d, forty-five months of it.",
-                            sources, k_source[theatre][sources == 1 ? 0 : 1], r.rate, r.output, r.cap);
+        ImGui::TextDisabled("%d %s x %d = %d every 3 months.",
+                            sources, k_source[theatre][sources == 1 ? 0 : 1], r.rate, r.output);
     else
-        ImGui::TextDisabled("%d every 3 months; the pool holds at most %d, forty-five months of it.", r.output,
-                            r.cap);
-    ImGui::TextDisabled("A full pool takes none: its sources make no recruits that month.");
-    if (r.cap > 0 && r.held >= r.cap)
-        ImGui::TextDisabled("Full now: nothing is made until a hire spends from it.");
-    else if (r.cap == 0 && r.held == 0)
+        ImGui::TextDisabled("%d every 3 months.", r.output);
+    ImGui::TextDisabled("%g%% of your people can serve here: %lld do now, and the pool can hold %d.",
+                        static_cast<double>(share_pct), static_cast<long long>(serving), r.cap);
+    if (r.held >= r.cap && r.output > 0)
+        ImGui::TextDisabled("Full now: none are made until your people grow or men are lost.");
+    else if (r.output == 0)
         ImGui::TextDisabled("No %s: nothing fills it.", theatre == 0 ? "running military base"
                                                         : theatre == 1 ? "running airbase" : "port");
     ImGui::PopTextWrapPos();
@@ -212,7 +213,8 @@ void recruit_tooltip(int theatre, const recruit_readout& r)
 }
 
 /// Draw the three readouts right-aligned to @p right, the row centred on @p cy.
-void draw_recruit_readouts(const recruit_readout (&r)[3], int fit, float right, float cy)
+void draw_recruit_readouts(const world& w, const recipe_registry& reg, entity_id nation,
+                           const recruit_readout (&r)[3], int fit, float right, float cy)
 {
     header_recruits_record& rec = recruits_record();
     rec.frame = ImGui::GetFrameCount();
@@ -250,7 +252,12 @@ void draw_recruit_readouts(const recruit_readout (&r)[3], int fit, float right, 
         if (share > 0.0f)
             dl->AddRectFilled({x, by}, {x + bw * share, by + k_recruit_bar_h}, palette::unit_hp, 1.0f);
         if (hot)
-            recruit_tooltip(t, r[t]);
+        {
+            const recruit_params& rp = reg.military().recruits;
+            const int permille = t == 0 ? rp.land_share_permille : t == 1 ? rp.air_share_permille : rp.sea_share_permille;
+            recruit_tooltip(t, r[t], static_cast<float>(permille) * 0.1f,
+                            recruits_serving(w, reg, nation, static_cast<recruit_theatre>(t)));
+        }
 
         rec.theatre[t] = {r[t].held, r[t].cap, r[t].output, x + bw * 0.5f, top + h * 0.5f, share, hot};
         x += bw + k_recruit_gap;
@@ -585,7 +592,7 @@ void draw_header_panel(const world& w,
         const ImVec2 wp    = ImGui::GetWindowPos();
         const float  right = wp.x + ImGui::GetWindowContentRegionMax().x;
         const float  cy    = wp.y + header_panel_height * 0.5f;
-        draw_recruit_readouts(pools, recruit_fit, right, cy);
+        draw_recruit_readouts(w, reg, nation, pools, recruit_fit, right, cy);
     }
 
     ImGui::End();

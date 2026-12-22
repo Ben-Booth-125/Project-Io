@@ -156,6 +156,9 @@ attention, and **each alert clicks through** to the surface that answers it. It 
 (`../CONCEPT.md` § Player identity). The alerts:
 
 - **Research not set**
+- **Army supplies not set** (Ben, 2026-12-19) — a good the player's army draws that the Strategic
+  Headquarters is not set to buy (`../economy/MARKETS.md` § The one held stock). One such good
+  raises it; it leaves once every one is set. Opens the Military ledger on Goods.
 - **Idle buildings**
 - **Wars**
 - **Low runway**

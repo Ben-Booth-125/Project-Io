@@ -55,12 +55,15 @@ posted demand).
 
 ### The one held stock: a Strategic Headquarters' military stockpile (Ben, 2026-12-18)
 
-**A Strategic Headquarters (SHQ) stands at each market centre, and buys military supplies off
-that market's shelf onto a government stockpile.** Ben: *"include a SHQ (strategic headquarters)
-at each market centre, where we actually do buy military supplies off the market shelves and onto
-a government stockpile."* It is the one stock any owner holds; every other good stays on a shelf.
+**Every nation has one Strategic Headquarters (SHQ), at its capital, and it buys military supplies
+off the market shelf onto a government stockpile.** Ben, 2026-12-18: *"include a SHQ (strategic
+headquarters) ... where we actually do buy military supplies off the market shelves and onto a
+government stockpile."* Ben, 2026-12-19: *"Rather than having multiple (1 for each market), let's
+just do 1 at the capital instead. We can solve supply costs by building railroads instead of
+splitting the stockpile."* This overturns an SHQ at each market centre. It is the one stock any
+owner holds; every other good stays on a shelf.
 
-- **It buys like any buyer.** An SHQ's intake is a draw on its own market's shelf at the posted
+- **It buys like any buyer.** An SHQ's intake is a draw on the shelf of the market its capital clears against, at the posted
   price (§ Settled: every draw BUYS), so it is posted demand and moves the price like any want.
   It is a want in the **State** channel (§ The eight channels).
 - **What it holds is the nation's, not the market's.** Goods on the stockpile are off the shelf:
@@ -71,37 +74,90 @@ a government stockpile."* It is the one stock any owner holds; every other good 
 
 **The SHQ, settled (Ben, 2026-12-18, design form):**
 
-- **Automatic and free.** Every market centre has one, a nation's own wherever the centre is its
-  own, with no build, no staff and no upkeep. A new market centre has one from the day it is
-  founded; a closed one loses it.
+- **Automatic and free.** Every nation holding its capital has one, with no build, no staff and no
+  upkeep.
 - **What it holds.** The kit goods (small arms, armoured vehicles, artillery pieces, guided weapons,
   drones, airframes, ship hulls and any later kit good), ordnance, food rations and refined fuel.
   Nothing else is a military supply.
-- **The player sets its intake, per SHQ:** for each good, a **target** stock and a **price cap**.
+- **The player sets its intake:** for each good, a **target** stock and a **price cap**.
   It buys toward the target only while the posted price is under the cap, and **faster the further
   under it the price is**: nothing at the cap, its whole gap to the target at a price of nothing.
+  A good may also carry a **monthly limit** (Ben, 2026-12-19): the most of it the SHQ buys in a
+  month, whatever the gap. None is set until the player sets one, and a limit of 0 buys none.
+  It binds while the player holds the seat: a nation run as a rival buys without it.
+- **The player may cap the purse in units supplied (Ben, 2026-12-19).** One figure over every good:
+  the SHQ spends no more in a month than a month of supply for N units costs, the mean monthly draw
+  of the nation's own forces at the posted prices. Until the player types a figure there is no cap
+  but the treasury.
+- **The player's SHQ opens with no settings (Ben, 2026-12-19).** Ben: *"we shouldn't set a default for
+  the SHQs."* It holds its opening stock and buys nothing until its player sets it. The **Army
+  supplies not set** alert stands (`../ui/LAYOUT.md` § Alerts) until every good the army draws has a
+  target, a cap over 0 and no limit of 0, and the purse is not capped at no units.
+- **Every stock opens topped up (Ben, 2026-12-21).** Ben: *"we should start the game with slightly
+  higher stockpiles."* The settle eats the stock laid at generation, so at its end every nation's
+  stock is raised to **3 months** of its army's rations, ordnance and refined fuel, and to the kit
+  reserve (12 small arms, 8 armoured vehicles, 6 artillery pieces). A stock already above it is
+  untouched.
+- **Auto sets the army's goods at one press (Ben, 2026-12-19).** For each good the army draws: hold
+  **6 months** of it, buy at most **2 months'** worth a month, and pay at most **twice** its base
+  price, or **three times** for rations, which an army cannot go without where food is scarce. It sets once, for the army as it stands; a good the army does not draw keeps the player's
+  setting. Tunables `auto_*` in `economy.military.shq`.
 - **It is the only source.** Every military draw comes off an SHQ's stockpile, and **no unit buys
   off a shelf** (`../military/MILITARY.md` § Carried supplies): a unit's monthly supply (food,
   ammunition, equipment, fuel), a wounded unit's refit, a new unit's hire, and the campaign gate on
   which units a nation may field.
-- **No transfer, but a unit reaches (Ben, 2026-12-18).** Stock never moves from one SHQ to another.
-  A unit takes each good from **the nearest of its own nation's SHQs holding that good**, wherever
-  it stands, so an army abroad is fed from home. Ben: *"Each army should take supplies from the
-  nearest SHQ with that good."* Nearest is by the haul the unit pays, from the SHQ's market centre
-  over its nation's network to the unit (`LOGISTICS.md` § A unit pays its haul from the nearest
-  road). Each good is chosen apart: rations may come from one SHQ and fuel from another.
-- **Capture destroys it.** When the centre passes to another nation, the stockpile is destroyed.
-  The new holder's SHQ there opens empty.
+- **A dropped player's settings stand.** While a rival holds a disconnected player's nation
+  (`../multiplayer/MULTIPLAYER_PRINCIPLES.md`) nothing retunes its SHQ, so the player returns to it as
+  left.
+- **Every unit is fed from the capital.** A unit draws from its own nation's SHQ wherever it stands,
+  so an army abroad is fed from home, and pays the haul from the capital over its nation's network
+  (`LOGISTICS.md` § A unit pays its haul from the nearest road). A far front is made cheap by roads
+  and railroads, not by a second stock.
+- **Another world has its own SHQ (Ben, 2026-12-21, NR-1452).** Ben: *"Separate SHQs on other
+  worlds' capitals (goods go by rocket)."* A nation holding ground on another body keeps a second
+  stockpile at its capital there, and a unit on that body draws from it, paying the haul from it.
+  Its goods arrive by rocket like any other cargo, so off-world supply costs launches and can be
+  cut. A nation with no capital on that body cannot feed a unit there. Its capital there is its
+  base (`NATIONS.md` § Off-world bases). The base's stockpile buys off the base's own market, and
+  sizes its targets for the forces on that world. A hire's or refit's kit still comes off the home
+  capital's stock, as its recruits come from the whole nation. The purse is one: rations first at
+  every stockpile of the nation, then each other good.
+- **Food first.** An SHQ's month of buying is one purse, the nation's line. It goes on rations
+  first, then refined fuel, ordnance and kit, so a fleet's fuel never leaves an army hungry beside a
+  full shelf of rations. It buys through the settle as in play: the settle's surplus cap is on
+  building, not on running.
+- **Losing the capital destroys it.** When the capital falls or moves, the stockpile is destroyed. The
+  nation's new capital stands an SHQ that opens empty and unset.
 - **No holding cost.** Stock held does not wear, spoil or charge upkeep.
 - **Paid from the `strategic_reserve` budget line** (`../politics/NATIONS.md` § 3), the line for
-  goods bought to hold.
+  goods bought to hold. A rival's purse is that line's weighted share; a player's is the cap above.
+- **A rival's rations are bought from its treasury, past the line (Ben, 2026-12-20).** An army's food
+  is a few credits a month, and a poor nation's share of the line came to less, so its men starved
+  beside money that could have fed them. What rations cost still counts against the month's line, so
+  fuel, ordnance and kit get only what food leaves of it.
 - **Private.** Another nation sees neither the stockpile nor the intake settings, as a rival's
   production is private.
 - **Rivals run their own** (`../ai/AI_OPPONENT.md` § 11, granted 2026-12-18): a rival nation sets
-  its own SHQs' intake through the same verb.
+  its own SHQ's intake through the same verb.
 
-The name echoes generation's capital-as-strategic-headquarters
-(`../generation/CIVILISATION.md`), but the campaign's SHQ is per market centre, not per capital.
+**The defaults and the opening (BL-1868 (MILITARY_STANDING_WANTS); tunables in `economy.military.shq`).**
+
+The defaults are a rival's, and every nation's through the settle; a player's SHQ opens unset.
+
+- **Default target:** six months of the nation's army's camp draw of each good (rations, ordnance,
+  fuel and kit wear, at the drain a unit in camp pays), plus the kit reserve: 12 small arms, 8
+  armoured vehicles and 6 artillery pieces.
+- **Default cap:** three times the market's base price, so an SHQ buys in an ordinary market and
+  slows as the price climbs toward three times its norm.
+- **The opening:** each nation's SHQ opens with three months of its army's rations, ordnance and fuel,
+  and the kit reserve. Nothing military opens on a shelf.
+- **The purse:** an SHQ's buying in a month spends no more than the nation's `strategic_reserve`
+  share that month (a player's: its cap in units supplied, when set) and what its treasury holds
+  after the clear's other bills. A rival's rations read the treasury alone (above).
+- **A unit the SHQ does not reach draws nothing.** Its monthly supply is quoted over its nation's
+  network from the capital; with no route it goes unfed, as a unit past its roads does.
+
+The name echoes generation's capital-as-strategic-headquarters (`../generation/CIVILISATION.md`).
 
 ---
 

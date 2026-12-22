@@ -220,6 +220,7 @@ void finish_tail(app_start_world& out, std::vector<stage_snap>* snaps)
     world& w = out.w;
     const recipe_registry& reg = out.reg;
     const opening_kit_config* const kit = out.cfg.opening_kit.active_config();
+    const opening_kit_config* const minor_kit = out.cfg.opening_kit.minor_config();
     const auto snap = [&](const char* n) {
         if (snaps) snaps->push_back({n, station_tiles(w)});
     };
@@ -228,7 +229,11 @@ void finish_tail(app_start_world& out, std::vector<stage_snap>* snaps)
     (void)place_colonial_ports(w);
     snap("colonial_ports");
     if (kit != nullptr)
+    {
         out.land.kit = lay_major_opening_kits(w, reg, *kit);
+        if (minor_kit != nullptr)
+            out.land.minor_kit = lay_major_opening_kits(w, reg, *minor_kit, /*minors=*/true);
+    }
     snap("opening_kit");
     lay_site_roads_every_body(w);
     out.land.lp = seed_logistics_sources(w);
@@ -244,15 +249,21 @@ void finish_tail(app_start_world& out, std::vector<stage_snap>* snaps)
             if (nc.is_major)
                 nc.treasury = kit->treasury;
         w.handoff_chest = kit->handoff_treasury;
+        if (minor_kit != nullptr)
+            apply_minor_kit_treasury(w, *minor_kit);
         release_kit_foundings(w, out.land.state);
     }
     if (kit != nullptr && kit->has_army())
         (void)seed_major_opening_armies(w, kit->army_capital, kit->army_border, kit->army_men,
                                         kit->land_recruits);
+    if (minor_kit != nullptr && minor_kit->has_army())
+        (void)seed_major_opening_armies(w, minor_kit->army_capital, minor_kit->army_border, minor_kit->army_men,
+                                        minor_kit->land_recruits, /*minors=*/true);
     (void)seed_capital_military_bases(w);
     out.land.reserve = reserve_state_first_tick(w, reg, out.land.state);
     // BL-1843: the stacked hubs retired with the pool (finish_campaign_world).
-    out.land.cut = size_opening_state_to_chest(w, reg, /*skip_majors=*/kit != nullptr);
+    if (minor_kit == nullptr || minor_kit->treasury_ceiling)
+        out.land.cut = size_opening_state_to_chest(w, reg, /*skip_majors=*/kit != nullptr);
     snap("state_cut");
     print_rail_prune(prune_rail_stubs(w)); // BL-1731: finish_campaign_world's, verbatim
     snap("rail_prune");
@@ -260,7 +271,7 @@ void finish_tail(app_start_world& out, std::vector<stage_snap>* snaps)
     lay_site_roads_every_body(w);
     if (kit != nullptr && kit->has_fleet())
         (void)seed_major_opening_fleets(w, kit->fleet, kit->fleet_per_port, kit->sea_recruits);
-    seed_arms_reserve(w);
+    seed_arms_reserve(w, reg);
     snap("finish");
 }
 

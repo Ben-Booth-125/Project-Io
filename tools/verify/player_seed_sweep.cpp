@@ -2822,8 +2822,8 @@ void measure_stockpile_row(const world& w, const stockpile_budget& sb,
     }
 
     // THE CHARTERED GOOD AGAINST THE EXTRACTED ONE (BL-1039 round 2): the spend
-    // tallies a firm to the good it CHARTERED, but place_starting_assets anchors
-    // extraction on the tile's richest deposit, which may be another good. Read
+    // tallies a firm to the good it CHARTERED; a raw-gap firm digs that good alone
+    // (NR-1451), and a works' own feed site digs its tile's richest. Read
     // before any breadth claim is taken off firms_by_good.
     {
         std::map<std::pair<std::uint16_t, std::uint16_t>, int> pairs;
@@ -4072,8 +4072,8 @@ void print_stockpile_row_extras(const cost_row& r, const cost_baseline& legacy,
                 r.spec_cap_n, r.spec_cap_min, r.spec_cap_median, r.spec_cap_max, r.spec_cap_mean,
                 r.spec_cap_zero);
     std::printf(pad, "");
-    std::printf("chartered good vs EXTRACTED good (BL-1039 r2: extraction anchors on the tile's "
-                "richest deposit): %d extraction buildings, %d as chartered, %d differ%s%s\n",
+    std::printf("chartered good vs EXTRACTED good (BL-1039 r2: a works' feed site digs its "
+                "tile's richest): %d extraction buildings, %d as chartered, %d differ%s%s\n",
                 r.extraction_buildings, r.extraction_match, r.extraction_differ,
                 r.extraction_mismatches.empty() ? "" : " — ",
                 r.extraction_mismatches.c_str());

@@ -1197,7 +1197,7 @@ year of a major's net and stopped reinvestment compounding.
 
 **One bill for every build.** A live build, a founding and every site the settle places pay the same
 authored bill: the building's own credits plus its materials at the tile market's price. There is no
-price curve on top of it, so the kit, the minors' walks and the opening position read the prices the
+price curve on top of it, so the majors' and minors' kits and the opening position read the prices the
 player builds at.
 
 **The cost lives partly in materials.** Materials are bought off the shelf at the tile market's

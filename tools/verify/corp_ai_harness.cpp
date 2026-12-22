@@ -951,11 +951,11 @@ int main()
         std::size_t levy = table.size(), iron_foot = table.size();
         for (std::size_t i = 0; i < table.size(); ++i)
         {
-            if (std::strcmp(table[i].name, "Levy Spear") == 0) levy = i;
-            if (std::strcmp(table[i].name, "Iron Foot") == 0)  iron_foot = i;
+            if (std::strcmp(table[i].name, "Rifle Infantry") == 0) levy = i;
+            if (std::strcmp(table[i].name, "Motor Rifles") == 0)  iron_foot = i;
         }
         check(levy < table.size() && iron_foot < table.size(),
-              "BL-352 R4: the probe rows (ungated Levy Spear, ore-gated Iron Foot) exist");
+              "BL-352 R4: the probe rows (ungated Rifle Infantry, ore- and energy-gated Motor Rifles) exist");
 
         auto hire = [&](scene& s, std::size_t row) {
             corp_command cmd{};
@@ -1002,6 +1002,7 @@ int main()
             }
             shelve(s.w, k_home, resource_type::steel, 3.0f);
             shelve(s.w, k_hidden, resource_type::steel, 4.0f);
+            shelve(s.w, k_home, resource_type::coal, 100.0f); // the energy axis, met
             const auto r = hire(s, iron_foot);
             check(r == corp_command_result::applied && s.w.musters.size() == 1 && s.w.units.empty(),
                   "BL-352 R4: goods on the corp's shelves make the gated row hireable through the seam");
@@ -1031,6 +1032,7 @@ int main()
             scene s = make_scene(1000.0f);
             add_muster_base(s);
             shelve(s.w, s.market, resource_type::steel, 3.0f);
+            shelve(s.w, s.market, resource_type::coal, 100.0f); // the energy axis, met
             const auto r = hire(s, iron_foot);
             check(r == corp_command_result::rejected_funds && s.w.units.empty() &&
                   s.w.markets.at(s.market).inventory[ri(resource_type::steel)] == 3.0f,
@@ -1069,8 +1071,8 @@ int main()
     // in exactly that resource. If the two lists ever drift, some candidate
     // fails one half of that sentence.
     {
-        const recipe_registry reg  = make_registry();
-        const roster_band     band = campaign_roster_band_for(reg.era());
+        recipe_registry reg  = make_registry();
+        roster_band     band = campaign_roster_band_for(reg.era());
 
         auto add_bldg = [&](scene& s, building_type bt) {
             const entity_id b = s.w.create_entity();
@@ -1119,6 +1121,10 @@ int main()
         for (std::size_t ax = 0; ax < hire_axis_count; ++ax)
         {
             const hire_axis axis = static_cast<hire_axis>(ax);
+            // BL-1941: no modern type is gated on food, so the farm axis is probed on the
+            // ancient era's roster, the one campaign band that gates on it.
+            reg.set_era(axis == hire_axis::farm ? era_band::ancient : era_band::industrial);
+            band = campaign_roster_band_for(reg.era());
 
             // Pick a row this campaign band actually offers that gates on
             // THIS axis, using a fully-endowed corp to enumerate.

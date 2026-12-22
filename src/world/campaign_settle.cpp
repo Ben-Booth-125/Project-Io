@@ -8,7 +8,9 @@
 #include "world/market_clearing.hpp"   // clear_markets
 #include "world/nation_generation.hpp" // BL-1452: repost_garrisons_on_cover, at the handoff
 #include "world/fronts.hpp" // BL-1504: open_capital_defence, at the handoff
+#include "world/nation_ai.hpp"         // run_nation_shq_ai: the SHQs set again after the garrison cut
 #include "world/nation_step.hpp"       // run_nation_step
+#include "world/shq.hpp"               // shq_handoff_floor (Ben, 2026-12-21)
 #include "world/unit_roster.hpp"       // BL-1452: resolve_unit_upkeep - the settle cap keeps the wage back
 #include "world/nation_tech.hpp"       // clear_research_at_handover (BL-1273)
 #include "world/recipe_registry.hpp"   // logistics_cost, firm_exit
@@ -148,9 +150,13 @@ settle_tick_result run_settle_tick(world& w, const recipe_registry& live_reg, in
     // app's `run_settle`, a harness's own loop), each generated garrison still standing
     // on its post is re-chosen on covered ground. Inside the lap, so a digest after it
     // sees the posted world. A no-op on a world with no generation record (a load).
+    bool reset_shqs = false;
     if (econ_step == k_campaign_settle_ticks - 1 && !w.gen_garrisons.empty())
     {
-        print_garrison_income(size_garrisons_to_income(w, reg)); // BL-1617: its returns are filed
+        reset_shqs = true;
+        if (!w.minor_army_fixed)
+            print_garrison_income(size_garrisons_to_income(w, reg)); // BL-1617: its returns are filed
+        w.minor_army_fixed = false;
         print_garrison_repost(repost_garrisons_on_cover(w, &reg.military()));
         // BL-1501: THE SHARE THE FIRST QUARTER LIVES ON. The daily pass reads
         // `lp_share_permille` (`stocks_after_day`) for the ninety days before the first live
@@ -206,6 +212,32 @@ settle_tick_result run_settle_tick(world& w, const recipe_registry& live_reg, in
             nc.refund_opening    = 0.0f;
         }
         w.handoff_chest = -1.0f;
+    }
+    // A MINOR'S KIT GRANT (Ben, 2026-12-20): the same figure as a major's, set or held to as a
+    // ceiling, with the settle's unbooked last-tick money going as a major's does.
+    if (econ_step == k_campaign_settle_ticks - 1 && w.handoff_chest_minor >= 0.0f)
+    {
+        for (auto& [nid, nc] : w.nations) // keyed writes: order-free
+        {
+            if (nc.is_major || (w.handoff_minor_ceiling && nc.treasury <= w.handoff_chest_minor))
+                continue;
+            nc.treasury          = w.handoff_chest_minor;
+            nc.research_unbooked = 0.0;
+            nc.upkeep_unbooked   = 0.0;
+            nc.space_unbooked    = 0.0;
+            nc.refund_unbooked   = 0.0f;
+            nc.refund_opening    = 0.0f;
+        }
+        w.handoff_chest_minor   = -1.0f;
+        w.handoff_minor_ceiling = false;
+    }
+    // NR-1446: the nation step above set every SHQ for the army before the cut and the treasury
+    // before the grants. Set them again for the ones that stand, or the first month buys under a
+    // cap priced for men and money now gone.
+    if (reset_shqs)
+    {
+        std::printf("[handoff floor] %d nation(s) topped up\n", shq_handoff_floor(w, reg));
+        run_nation_shq_ai(w, reg);
     }
     // The settle ends here: from the handoff every nation spends its whole treasury again.
     if (econ_step == k_campaign_settle_ticks - 1)

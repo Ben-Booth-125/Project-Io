@@ -108,6 +108,8 @@ void world_gen_config::load_from_lua(lua_state& lua)
     if (sol::optional<sol::table> ok = (*wg)["opening_kit"])
     {
         opening_kit.active = ok->get<sol::optional<std::string>>("active").value_or(std::string{});
+        opening_kit.active_minor =
+            ok->get<sol::optional<std::string>>("active_minor").value_or(std::string{});
         if (sol::optional<sol::table> cfgs = (*ok)["configs"])
         {
             const auto resource_of = [](const std::string& kit, const std::string& n) {
@@ -154,7 +156,7 @@ void world_gen_config::load_from_lua(lua_state& lua)
                     }
                 };
                 const std::string where = "world_gen.opening_kit.configs." + kit;
-                keys_in(t, { "treasury", "handoff_treasury", "logistics", "extraction", "processing", "civic", "army", "fleet" }, where);
+                keys_in(t, { "treasury", "handoff_treasury", "treasury_ceiling", "logistics", "extraction", "processing", "civic", "army", "fleet" }, where);
                 opening_kit_config c;
                 c.name = kit;
                 {
@@ -174,6 +176,7 @@ void world_gen_config::load_from_lua(lua_state& lua)
                         c.handoff_treasury = ht.as<float>();
                     }
                 }
+                c.treasury_ceiling = t.get<sol::optional<bool>>("treasury_ceiling").value_or(false);
                 if (sol::optional<sol::table> ex = t["extraction"]) list_only(*ex, where + ".extraction");
                 if (sol::optional<sol::table> pr = t["processing"]) list_only(*pr, where + ".processing");
                 if (sol::optional<sol::table> cv = t["civic"])      list_only(*cv, where + ".civic");
@@ -344,5 +347,9 @@ void world_gen_config::load_from_lua(lua_state& lua)
             && opening_kit.configs.count(opening_kit.active) == 0)
             throw std::runtime_error("world_gen.opening_kit.active names no configuration: '"
                                      + opening_kit.active + "'");
+        if (!opening_kit.active_minor.empty() && opening_kit.active_minor != "none"
+            && opening_kit.configs.count(opening_kit.active_minor) == 0)
+            throw std::runtime_error("world_gen.opening_kit.active_minor names no configuration: '"
+                                     + opening_kit.active_minor + "'");
     }
 }

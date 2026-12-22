@@ -2623,6 +2623,82 @@ int run_nation_pad_ai(world& w, const recipe_registry& reg, std::vector<pad_sett
 }
 
 // ---------------------------------------------------------------------------
+// BL-1868 — a rival sets its own SHQ's intake. Contract in nation_ai.hpp.
+// ---------------------------------------------------------------------------
+
+std::vector<shq_setting_pick> choose_shq_settings(const world& w, const recipe_registry& reg, entity_id nation)
+{
+    std::vector<shq_setting_pick> out;
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end() || nit->second.ended)
+        return out;
+    if (shq_capital_site(w, nation) == null_entity)
+        return out;
+    // The treasury's factor on the caps: a year of the whole army's goods at base prices.
+    const float factor = shq_cap_factor(w, reg, nation, nit->second.treasury, shq_monthly_army_draw(w, reg, nation));
+    const auto moved = [](float was, float now) {
+        if ((was > 0.0f) != (now > 0.0f))
+            return true;
+        return std::fabs(now - was) > 0.05f * std::max(was, now);
+    };
+    // Every SHQ of its own (NR-1452: one on each world it holds a base on), ascending site, each
+    // set for the forces it feeds. The grant's subject is unchanged: its own SHQ's intake.
+    for (const auto& [at, rec] : w.shqs)
+    {
+        if (rec.nation != nation || shq_of(w, at, nation) == nullptr)
+            continue;
+        const entity_id site = at;
+        const shq_component* s = &rec;
+        const std::array<float, resource_count> monthly = shq_site_draw(w, reg, site);
+        std::array<float, resource_count> target{}, cap{};
+        shq_default_settings(w, reg, site, monthly, target, cap);
+        for (const resource_type rt : k_shq_goods)
+        {
+            const std::size_t r = static_cast<std::size_t>(rt);
+            const float t = std::min(target[r], k_shq_target_max);
+            const float c = std::min(cap[r] * factor, k_shq_cap_max);
+            if (!moved(s->target[r], t) && !moved(s->cap[r], c))
+                continue;
+            shq_setting_pick k;
+            k.nation = nation;
+            k.market = site;
+            k.good   = rt;
+            k.target = t;
+            k.cap    = c;
+            out.push_back(k);
+        }
+    }
+    return out;
+}
+
+int run_nation_shq_ai(world& w, const recipe_registry& reg, std::vector<shq_setting_pick>* out, bool spectating)
+{
+    if (w.nations.empty() || w.shqs.empty())
+        return 0;
+    int changed = 0;
+    for (const entity_id n : sorted_nation_ids(w))
+    {
+        if (shq_player_run(w, n, spectating)) // any seat, a dropped human's too: its settings stand
+            continue;
+        for (shq_setting_pick& k : choose_shq_settings(w, reg, n))
+        {
+            corp_command c;
+            c.corp        = n;
+            c.verb        = corp_verb::set_shq_intake;
+            c.subject     = k.market;
+            c.target      = k.good;
+            c.quantity    = k.target;
+            c.floor_price = k.cap;
+            k.result = apply_corp_command(w, reg, c);
+            changed += k.result == corp_command_result::applied ? 1 : 0;
+            if (out)
+                out->push_back(k);
+        }
+    }
+    return changed;
+}
+
+// ---------------------------------------------------------------------------
 // BL-1929 — food and water for a rival's own bases. Contract in nation_ai.hpp.
 // ---------------------------------------------------------------------------
 

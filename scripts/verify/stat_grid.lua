@@ -372,8 +372,9 @@ local function hire_at(tile)
     verify.grant_stock("iron_ore", 50)
     verify.grant_stock("agricultural_produce", 50)
     verify.grant_stock("coal", 50)
+    verify.grant_stock("small_arms", 50) -- BL-1868: a hire's kit is drawn off the SHQs
     local last = "none"
-    for row = 0, 15 do
+    for row = 0, 25 do
         last = verify.corp_command{ verb = VERB_HIRE_UNIT, tile = tile, unit_type = row }
         if last == "applied" then break end
     end

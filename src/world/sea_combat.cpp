@@ -1705,7 +1705,8 @@ ship_upkeep_tick run_ship_upkeep(world& w, const recipe_registry& reg, economy_r
         if (s.muster_days > 0 && !s.refitting)
             continue;
         const entity_id port_tile = w.buildings.at(s.home_port).tile;
-        const int share = draw_goods_at_tile(w, reg, report, s.owner, port_tile, sp.ship_upkeep_goods);
+        // BL-1868: a ship's fuel off its nation's SHQs, never the shelf.
+        const int share = draw_military_at_tile(w, reg, report, s.owner, port_tile, sp.ship_upkeep_goods);
         if (share < 1000)
             ++out.unmet;
         // BL-1550: an unpaid crew weakens by the same rule as an unsupplied one.
@@ -1724,7 +1725,7 @@ ship_upkeep_tick run_ship_upkeep(world& w, const recipe_registry& reg, economy_r
                                     : 0.0f;
             for (float& q : goods)
                 q *= scale;
-            const int met = draw_goods_at_tile(w, reg, report, s.owner, port_tile, goods);
+            const int met = draw_military_at_tile(w, reg, report, s.owner, port_tile, goods); // BL-1868
             s.hp_ppm = static_cast<int32_t>(s.hp_ppm + gain * met / 1000);
         }
     }

@@ -1,4 +1,5 @@
 #include "spawn_seat.hpp"
+#include "shq.hpp"
 
 #include "components.hpp"
 #include "market_clearing.hpp" // market_for_tile — the score's own catchment partition
@@ -288,6 +289,7 @@ bool repoint_player(world& w, entity_id nation)
     // construction — its unfinished settle builds cancelled and refunded. Before
     // the force moves, so an unfinished muster base is refunded, not disarmed.
     seat_clean_slate(w, nation);
+    shq_clear_settings(w, nation); // Ben, 2026-12-19: no default SHQ settings for a player
     // BL-1154 (Ben, 2026-10-01, NR-963 A): THE SEAT OPENS UNARMED, WHICHEVER
     // NATION IT IS. Rivals were armed at chartering and the generation-time
     // pick was not; when the seat moves, the new seat's opening force goes and
@@ -313,6 +315,7 @@ bool add_seat(world& w, entity_id nation)
         seed_seat_survey_view(w, nation);
     }
     seat_clean_slate(w, nation);
+    shq_clear_settings(w, nation); // Ben, 2026-12-19: no default SHQ settings for a player
     move_seat_force(w, null_entity, nation);
     seat_release_dial_idled(w, nation);
     return true;

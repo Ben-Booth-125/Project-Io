@@ -7,6 +7,7 @@
 #include "corp_ai.hpp"          // BL-1617: nation_force_income, k_force_max_share
 #include "nation_step.hpp"      // BL-1617: nation_wage_bill
 #include "recipe_registry.hpp"  // military_capability_params
+#include "shq.hpp"              // NR-1446: shq_feeds - a minor's garrisons are sized to what its SHQ feeds
 #include "logistics.hpp"        // BL-571: body_tile_grid, for the same
 #include "nation_ai.hpp"        // BL-571: nation_grudge, the highest-grudge pick
 #include "province.hpp"         // BL-571: province_holder_for, province lookup
@@ -2336,17 +2337,18 @@ void seed_nation_garrisons(world& w, const nation_garrison_params& params)
 
 major_army_report seed_major_opening_armies(world& w, const std::vector<std::uint8_t>& capital,
                                             const std::vector<std::uint8_t>& border, int men,
-                                            int land_recruits)
+                                            int land_recruits, bool minors)
 {
     major_army_report rep;
+    rep.minors = minors;
     if (w.provinces.provinces.empty() || (capital.empty() && border.empty()))
         return rep;
     const std::map<uint32_t, province_anchor> anchors = province_anchors(w);
     const nation_ai_params grudge_params{}; // seed_nation_garrisons' own reading
 
-    std::vector<entity_id> majors;
+    std::vector<entity_id> majors; // or, for their own kit's army, the minors
     for (const auto& [nid, nc] : w.nations)
-        if (nc.is_major)
+        if (nc.is_major != minors)
             majors.push_back(nid);
     std::sort(majors.begin(), majors.end());
 
@@ -2507,16 +2509,20 @@ major_army_report seed_major_opening_armies(world& w, const std::vector<std::uin
             }
         }
         rep.border_posts += static_cast<int>(std::min(posts.size(), border.size()));
-        nc.land_recruits = land_recruits;
+        if (!minors || land_recruits > 0) // a minor's kit naming none keeps the pool it has
+            nc.land_recruits = land_recruits;
     }
+    if (minors)
+        w.minor_army_fixed = true; // the handoff's income trim does not cut a fixed army
     return rep;
 }
 
 void print_major_armies(const major_army_report& r)
 {
-    std::printf("[opening_kit] army: %d major(s), %d unit(s) raised in place of %d (%d base(s) taken up); %d border "
-                "post(s) manned; %d major(s) with no border post; %d unit(s) with no roster row\n",
-                r.majors, r.units, r.units_removed, r.bases_taken, r.border_posts, r.all_at_capital, r.no_row);
+    const char* const rank = r.minors ? "minor" : "major";
+    std::printf("[opening_kit] army: %d %s(s), %d unit(s) raised in place of %d (%d base(s) taken up); %d border "
+                "post(s) manned; %d %s(s) with no border post; %d unit(s) with no roster row\n",
+                r.majors, rank, r.units, r.units_removed, r.bases_taken, r.border_posts, r.all_at_capital, rank, r.no_row);
     std::printf("[opening_kit] army posts against the posts the seeding served: %d measured, %d on one, "
                 "mean %.1f steps from the nearest, max %d\n",
                 r.posts_measured, r.posts_on_a_served_tile,
@@ -2602,6 +2608,32 @@ garrison_income_report size_garrisons_to_income(world& w, const recipe_registry&
         const float pay      = std::max(0.0f, nation_force_income(w.nations.at(nation)) * k_force_max_share - others);
         int men_left = per_head > 0.0f ? static_cast<int>(pay / per_head) : men;
 
+        // NR-1446 (Ben, 2026-12-18): AND TO WHAT ITS TREASURY CAN FEED. The garrisons' monthly
+        // draw scales with their men; what its other units eat comes first. Counted up from one
+        // man to the first army its SHQ cannot buy for, so whatever count the posts below
+        // round down to is one that passed (`shq_feeds` is not monotone, so no bisection).
+        std::array<float, resource_count> all = shq_monthly_army_draw(w, reg, nation), ours{};
+        for (const world::generated_garrison& g : list)
+            if (const auto u = w.units.find(g.unit); u != w.units.end())
+            {
+                const std::array<float, resource_count> d = shq_unit_monthly_draw(w, reg, u->second);
+                for (std::size_t r = 0; r < resource_count; ++r)
+                    ours[r] += d[r];
+            }
+        const auto feeds = [&](int count) {
+            const float share = static_cast<float>(count) / static_cast<float>(men);
+            std::array<float, resource_count> draw{};
+            for (std::size_t r = 0; r < resource_count; ++r)
+                draw[r] = std::max(0.0f, all[r] - ours[r]) + ours[r] * share;
+            return shq_feeds(w, reg, nation, w.nations.at(nation).treasury, draw);
+        };
+        int fed = 0;
+        while (fed < men && feeds(fed + 1))
+            ++fed;
+        const int token = p.token_needs_food ? std::min(p.min_count, fed) : p.min_count; // the capital's floor
+        rep.fed_limited += fed < std::max(men_left, p.min_count) ? 1 : 0;
+        men_left = std::min(men_left, fed);
+
         bool first = true;
         int  posts_left = static_cast<int>(list.size());
         for (const world::generated_garrison& g : list)
@@ -2617,9 +2649,11 @@ garrison_income_report size_garrisons_to_income(world& w, const recipe_registry&
             // unit's count is its class's elements; converted back only where it is cut.
             const int ref = static_cast<int>(unit_reference_men_milli(u) / 1000);
             rep.men_before += ref;
-            int keep = first ? std::max(men_left, p.min_count) : men_left / posts_left;
+            int keep = first ? std::max(men_left, token) : men_left / posts_left;
             keep = std::min(keep, ref);
-            if (!first && keep < p.min_count)
+            // A post it cannot keep at the minimum stands down - the capital's too, when its SHQ
+            // cannot feed the token. A capital garrison seeded under the minimum keeps what it has.
+            if (keep < (first ? std::min(p.min_count, ref) : p.min_count))
             {
                 if (u.front == null_entity && u.order.dest == null_entity && !unit_in_battle(w, g.unit))
                 {
@@ -2628,6 +2662,7 @@ garrison_income_report size_garrisons_to_income(world& w, const recipe_registry&
                     removed.insert(g.unit);
                     ++rep.dropped;
                     --posts_left;
+                    first = false;
                     continue;
                 }
                 keep = ref; // the front or the fight holds it
@@ -2642,6 +2677,10 @@ garrison_income_report size_garrisons_to_income(world& w, const recipe_registry&
             --posts_left;
             first = false;
         }
+        bool any = false;
+        for (const world::generated_garrison& g : list)
+            any = any || w.units.find(g.unit) != w.units.end();
+        rep.no_army += any ? 0 : 1;
     }
     w.gen_garrisons.erase(std::remove_if(w.gen_garrisons.begin(), w.gen_garrisons.end(),
                                          [&](const world::generated_garrison& g) { return removed.count(g.unit) != 0; }),
@@ -2651,8 +2690,9 @@ garrison_income_report size_garrisons_to_income(world& w, const recipe_registry&
 
 void print_garrison_income(const garrison_income_report& r)
 {
-    std::printf("[garrisons to income] %d minor(s): %d trimmed, %d border garrison(s) stood down; men %d -> %d\n",
-                r.nations, r.trimmed, r.dropped, r.men_before, r.men_after);
+    std::printf("[garrisons to income] %d minor(s): %d trimmed, %d garrison(s) stood down; men %d -> %d; "
+                "%d held lower by what their SHQs can feed, %d with no garrison left\n",
+                r.nations, r.trimmed, r.dropped, r.men_before, r.men_after, r.fed_limited, r.no_army);
     std::fflush(stdout);
 }
 

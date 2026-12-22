@@ -8,6 +8,8 @@
 #include "logistic_points.hpp" // lp_tick::supply_share
 #include "lp_bill.hpp"         // BL-1843: lp_quote_unit, the haul weights - a refill plans its haul
 #include "recipe_registry.hpp"
+#include "sea_combat.hpp"      // ship_crew - the men a nation's ships hold
+#include "space_assets.hpp"    // space_home_body_of - the towns a nation recruits from
 #include "unit_designs.hpp"    // BL-1423: kit_goods, unit_land_class - a refill's equipment
 #include "unit_roster.hpp"     // hire_batch_manpower
 #include "world.hpp"
@@ -72,6 +74,122 @@ int take_heads(population_centre_component& p, int64_t n)
     return static_cast<int>(lost);
 }
 
+int share_permille(const recipe_registry& reg, recruit_theatre t)
+{
+    const recruit_params& rp = reg.military().recruits;
+    return std::clamp(t == recruit_theatre::land ? rp.land_share_permille
+                      : t == recruit_theatre::air  ? rp.air_share_permille
+                                                   : rp.sea_share_permille, 0, k_recruit_share_max_permille);
+}
+
+/// What a nation's manpower limit is read off: the towns it recruits from, and its men
+/// serving by theatre (land, air, sea).
+struct manpower
+{
+    std::vector<entity_id> centres; ///< ascending id
+    int64_t people = 0;
+    std::array<int64_t, 3> serving{};
+};
+
+/// Every nation's, or @p only's alone. One walk of the centres, units, musters, wings and
+/// ships; the sums are integers, so no store's order reaches them.
+std::map<entity_id, manpower> read_manpower(const world& w, const recipe_registry& reg, entity_id only = null_entity)
+{
+    std::map<entity_id, manpower> out;
+    const auto of = [&](entity_id n) -> manpower* {
+        if (n == null_entity || (only != null_entity && n != only) || w.nations.find(n) == w.nations.end())
+            return nullptr;
+        return &out[n];
+    };
+    std::map<entity_id, entity_id> home; // nation -> home body
+    for (const auto& [cid, tile] : w.population_centre_tile)
+    {
+        const auto cit = w.population_centres.find(cid);
+        const auto nit = w.tile_to_nation.find(tile);
+        const auto tit = w.tiles.find(tile);
+        if (cit == w.population_centres.end() || nit == w.tile_to_nation.end() || tit == w.tiles.end()
+            || (only != null_entity && nit->second != only))
+            continue;
+        const int64_t heads = centre_heads_available(cit->second);
+        manpower* m = heads > 0 ? of(nit->second) : nullptr;
+        if (m == nullptr)
+            continue;
+        auto hit = home.find(nit->second);
+        if (hit == home.end())
+            hit = home.emplace(nit->second, space_home_body_of(w, nit->second)).first;
+        if (hit->second != null_entity && tit->second.body != hit->second)
+            continue; // an off-world town's people are not the home bases' to take
+        m->centres.push_back(cid);
+        m->people += heads;
+    }
+    for (auto& [nid, m] : out)
+        std::sort(m.centres.begin(), m.centres.end());
+    for (const auto& [uid, u] : w.units)
+        if (manpower* m = of(u.owner))
+            m->serving[0] += unit_personnel(u);
+    for (const muster_order& o : w.musters)
+        if (manpower* m = of(o.owner))
+            m->serving[0] += hire_unit_recruits(o.unit_type);
+    for (const auto& [wid, wg] : w.wings)
+        if (manpower* m = of(wg.owner))
+        {
+            const int64_t crew    = wing_crew(reg, wg.type);
+            const int64_t missing = std::clamp<int64_t>(int64_t{k_wing_hp_full} - wg.hp_ppm, 0, k_wing_hp_full);
+            m->serving[1] += crew - (missing * crew + k_wing_hp_full - 1) / k_wing_hp_full; // as a refill reads it
+        }
+    for (const auto& [sid, s] : w.ships)
+        if (manpower* m = of(s.owner))
+            m->serving[2] += ship_crew(reg, s.type);
+    return out;
+}
+
+/// The most theatre @p t's pool takes in, off @p m.
+int pool_limit(const recipe_registry& reg, const nation_component& n, const manpower& m, recruit_theatre t)
+{
+    const int64_t total = m.people + m.serving[0] + m.serving[1] + m.serving[2] + std::max(0, n.land_recruits)
+                        + std::max(0, n.air_recruits) + std::max(0, n.sea_recruits);
+    const int64_t limit = total / 1000 * share_permille(reg, t) + total % 1000 * share_permille(reg, t) / 1000;
+    return static_cast<int>(std::clamp<int64_t>(limit - m.serving[static_cast<std::size_t>(t)], 0, k_recruit_pool_max));
+}
+
+/// Take @p want heads (at most the towns' people) from @p m's centres, each in proportion to
+/// the heads it has left: whole heads, the odd ones to the largest remainders, ties to the
+/// lowest id. Returns the thousands lost. Drawn 2^20 heads at a time, so want x heads (a
+/// centre's under 2^41) stays inside int64 whatever a save holds.
+int draw_from_towns(world& w, manpower& m, int64_t want)
+{
+    if (constexpr int64_t part = int64_t{1} << 20; want > part)
+    {
+        int lost = 0;
+        for (int64_t left = want; left > 0; left -= part)
+            lost += draw_from_towns(w, m, std::min(left, part));
+        return lost;
+    }
+    struct share { entity_id id; int64_t take; int64_t rest; };
+    std::vector<share> shares;
+    shares.reserve(m.centres.size());
+    int64_t given = 0;
+    for (const entity_id cid : m.centres)
+    {
+        const int64_t heads = centre_heads_available(w.population_centres.at(cid));
+        const int64_t q = want * heads / m.people;
+        shares.push_back({cid, q, want * heads % m.people});
+        given += q;
+    }
+    std::vector<std::size_t> order(shares.size());
+    for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(),
+                     [&](std::size_t a, std::size_t b) { return shares[a].rest > shares[b].rest; });
+    for (std::size_t i = 0; i < order.size() && given < want; ++i, ++given)
+        ++shares[order[i]].take; // rest > 0 here, so the town has the head to give
+    int lost = 0;
+    for (const share& s : shares)
+        if (s.take > 0)
+            lost += take_heads(w.population_centres.at(s.id), s.take);
+    m.people -= want;
+    return lost;
+}
+
 } // namespace
 
 int hire_unit_recruits(uint16_t row)
@@ -109,12 +227,29 @@ int recruit_quarter_output(const world& w, const recipe_registry& reg, entity_id
     return static_cast<int>(std::min<int64_t>(out, k_recruit_pool_max));
 }
 
+int64_t nation_people_heads(const world& w, entity_id nation)
+{
+    const recipe_registry none{}; // the people are read off the towns alone
+    const auto all = read_manpower(w, none, nation);
+    const auto it  = all.find(nation);
+    return it == all.end() ? 0 : it->second.people;
+}
+
+int64_t recruits_serving(const world& w, const recipe_registry& reg, entity_id nation, recruit_theatre t)
+{
+    const auto all = read_manpower(w, reg, nation);
+    const auto it  = all.find(nation);
+    return it == all.end() ? 0 : it->second.serving[static_cast<std::size_t>(t)];
+}
+
 int recruit_cap(const world& w, const recipe_registry& reg, entity_id nation, recruit_theatre t)
 {
-    // Clamped to the pool ceiling the save reader admits (k_recruit_pool_max).
-    return static_cast<int>(std::min<int64_t>(
-        static_cast<int64_t>(k_recruit_cap_quarters) * recruit_quarter_output(w, reg, nation, t),
-        k_recruit_pool_max));
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end())
+        return 0;
+    const auto all = read_manpower(w, reg, nation);
+    const auto it  = all.find(nation);
+    return pool_limit(reg, nit->second, it == all.end() ? manpower{} : it->second, t);
 }
 
 int64_t centre_heads_available(const population_centre_component& p)
@@ -143,31 +278,7 @@ recruitment_tick run_recruitment(world& w, const recipe_registry& reg)
         nids.push_back(nid);
     std::sort(nids.begin(), nids.end());
 
-    // province -> its population centres, ascending centre id. Built lazily, only for a
-    // province some base stands in; `population_centre_tile` walked in ascending id.
-    std::vector<entity_id> centre_ids;
-    bool centres_sorted = false;
-    std::map<uint32_t, std::vector<entity_id>> by_province;
-    const auto centres_in = [&](uint32_t prov) -> std::vector<entity_id>& {
-        if (!centres_sorted)
-        {
-            centre_ids.reserve(w.population_centre_tile.size());
-            for (const auto& [cid, tile] : w.population_centre_tile)
-                centre_ids.push_back(cid);
-            std::sort(centre_ids.begin(), centre_ids.end());
-            centres_sorted = true;
-        }
-        const auto it = by_province.find(prov);
-        if (it != by_province.end())
-            return it->second;
-        std::vector<entity_id>& v = by_province[prov];
-        if (prov != 0)
-            for (const entity_id cid : centre_ids)
-                if (w.population_centres.count(cid) != 0
-                    && w.provinces.province_of(w.population_centre_tile.at(cid)) == prov)
-                    v.push_back(cid);
-        return v;
-    };
+    std::map<entity_id, manpower> power = read_manpower(w, reg);
 
     for (const entity_id nid : nids)
     {
@@ -184,50 +295,22 @@ recruitment_tick run_recruitment(world& w, const recipe_registry& reg)
             any_base = true;
             // BL-1642 (the tick is a month): the rate is authored a QUARTER and each
             // month grants its share (quarter_count_this_tick: 50 -> 16, 17, 17), so a
-            // quarter makes exactly the ruling's count; the cap stays fifteen quarters.
+            // quarter makes exactly the ruling's count.
             const int quarter_rate = rate_of(reg, t);
             const int rate = quarter_count_this_tick(quarter_rate, w.current_econ_tick);
-            const int64_t cap = std::min<int64_t>(static_cast<int64_t>(k_recruit_cap_quarters)
-                                                      * static_cast<int64_t>(bases.size()) * quarter_rate,
-                                                  k_recruit_pool_max);
             int32_t* pool = pool_of(nc, t);
-            int made = 0, shortfall = 0;
-            for (const entity_id bid : bases)
+            // AT THE LIMIT IT TAKES NO MORE: what its bases make, as far as there is room.
+            const int64_t room = std::max<int64_t>(0, int64_t{pool_limit(reg, nc, power[nid], t)} - *pool);
+            const int64_t want = std::min<int64_t>(static_cast<int64_t>(bases.size()) * rate, room);
+            manpower&     m    = power.at(nid);
+            const int64_t take = std::min(want, m.people);
+            if (take > 0)
             {
-                // A FULL POOL TAKES NO MORE: the base makes what room is left, at most its rate.
-                const int64_t room = std::max<int64_t>(0, cap - *pool);
-                int want = static_cast<int>(std::min<int64_t>(rate, room));
-                if (want <= 0)
-                    continue;
-                const uint32_t prov = w.provinces.province_of(w.buildings.at(bid).tile);
-                std::vector<entity_id>& cs = centres_in(prov);
-                int got = 0;
-                while (got < want)
-                {
-                    // The centre with the most heads left, ties to the lowest id (cs is
-                    // ascending, and only a strictly larger count displaces the pick).
-                    entity_id pick = null_entity;
-                    int64_t   best = 0;
-                    for (const entity_id cid : cs)
-                    {
-                        const int64_t h = centre_heads_available(w.population_centres.at(cid));
-                        if (h > best)
-                        {
-                            best = h;
-                            pick = cid;
-                        }
-                    }
-                    if (pick == null_entity)
-                        break; // the province can give no more
-                    const int64_t take = std::min<int64_t>(best, want - got);
-                    out.centres_lost_thousand += take_heads(w.population_centres.at(pick), take);
-                    out.heads_taken += take;
-                    got += static_cast<int>(take);
-                }
-                shortfall += want - got;
-                made += got;
-                *pool += got;
+                out.centres_lost_thousand += draw_from_towns(w, m, take);
+                out.heads_taken += take;
+                *pool += static_cast<int32_t>(take);
             }
+            const int made = static_cast<int>(take), shortfall = static_cast<int>(want - take);
             (t == recruit_theatre::land ? row.land_made
              : t == recruit_theatre::air ? row.air_made : row.sea_made)   = made;
             (t == recruit_theatre::land ? row.land_short
@@ -295,9 +378,12 @@ int men_equipped(const std::array<float, resource_count>& avail,
     return static_cast<int>(std::max<int64_t>(0, n));
 }
 
-/// The highest posted price @p nation could pay for @p r on its shelves.
+/// The highest posted price @p nation could pay for @p r on its shelves. BL-1868: a military
+/// good costs nothing to draw - it comes off the nation's SHQ stockpile, bought already.
 float shelf_price_bound(const world& w, entity_id nation, std::size_t r)
 {
+    if (shq_good(r))
+        return 0.0f;
     float px = 0.0f;
     for (const entity_id mid : corp_markets(w, nation))
         if (const auto mit = w.markets.find(mid); mit != w.markets.end())
@@ -313,6 +399,21 @@ float shelf_price_bound(const world& w, entity_id nation, std::size_t r)
 struct shelf_book
 {
     std::map<entity_id, std::array<float, resource_count>> left;
+    /// BL-1868: each nation's SHQ stock of the military goods, read on first use and
+    /// reserved as its units plan (a military good is never a shelf's).
+    std::map<entity_id, std::array<float, resource_count>> shq_left;
+
+    std::array<float, resource_count>& shq_of_nation(const world& w, entity_id nation)
+    {
+        auto it = shq_left.find(nation);
+        if (it != shq_left.end())
+            return it->second;
+        std::array<float, resource_count> s{};
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (shq_good(r))
+                s[r] = shq_nation_stock(w, nation, r);
+        return shq_left.emplace(nation, s).first->second;
+    }
 
     std::array<float, resource_count>& of(const world& w, entity_id mid)
     {
@@ -327,24 +428,36 @@ struct shelf_book
         return left.emplace(mid, s).first->second;
     }
 
-    /// What @p nation's markets hold of each good, unreserved.
-    std::array<float, resource_count> avail(const world& w, const std::vector<entity_id>& mids)
+    /// What @p nation's markets hold of each good, unreserved; a military good its SHQ.
+    std::array<float, resource_count> avail(const world& w, entity_id nation, const std::vector<entity_id>& mids)
     {
         std::array<float, resource_count> a{};
         for (const entity_id mid : mids)
         {
             const std::array<float, resource_count>& s = of(w, mid);
             for (std::size_t r = 0; r < resource_count; ++r)
-                a[r] += s[r];
+                if (!shq_good(r))
+                    a[r] += s[r];
         }
+        const std::array<float, resource_count>& q = shq_of_nation(w, nation);
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (shq_good(r))
+                a[r] = q[r];
         return a;
     }
 
     /// Reserve @p qty of each good, filling markets in @p mids order (the buy's order).
-    void take(const world& w, const std::vector<entity_id>& mids, const std::array<float, resource_count>& qty)
+    void take(const world& w, entity_id nation, const std::vector<entity_id>& mids,
+              const std::array<float, resource_count>& qty)
     {
         for (std::size_t r = 0; r < resource_count; ++r)
         {
+            if (shq_good(r))
+            {
+                float& q = shq_of_nation(w, nation)[r];
+                q = std::max(0.0f, q - qty[r]);
+                continue;
+            }
             float want = qty[r];
             for (const entity_id mid : mids)
             {
@@ -460,7 +573,8 @@ std::vector<recruit_refill> plan_recruit_refills(world& w, const recipe_registry
         const bool hauled = uq.quote.reachable && std::isfinite(uq.quote.per_weight);
         float& rm = room.at(u.owner);
         if (hauled)
-            rm = std::max(0.0f, rm - unit_supply_weight(u, up) * uq.quote.per_weight);
+            rm = std::max(0.0f, rm - unit_supplies_haul_bill(w, rc, u.owner, u.position, unit_supply_goods(u, up),
+                                                             uq.quote.per_weight)); // BL-1868: the bill's own
         const int lacks = unit_establishment(u) - u.count;
         if (lacks <= 0)
             continue;
@@ -474,7 +588,7 @@ std::vector<recruit_refill> plan_recruit_refills(world& w, const recipe_registry
             continue;
         const std::array<float, resource_count> per = refill_goods_per_man(w, u);
         const std::vector<entity_id> mids = corp_markets(w, u.owner);
-        planned = std::min(planned, men_equipped(shelves.avail(w, mids), per));
+        planned = std::min(planned, men_equipped(shelves.avail(w, u.owner, mids), per));
         // And the purse room: each man's kit at the highest posted price AND his haul at
         // the unit's quote, after the units before it (BL-1843).
         // A unit past its roads is planned on its kit alone: the bill grants it nothing
@@ -490,7 +604,7 @@ std::vector<recruit_refill> plan_recruit_refills(world& w, const recipe_registry
         std::array<float, resource_count> qty{};
         for (std::size_t r = 0; r < resource_count; ++r)
             qty[r] = per[r] * static_cast<float>(planned);
-        shelves.take(w, mids, qty);
+        shelves.take(w, u.owner, mids, qty);
         plan.push_back({uid, u.owner, planned});
     }
     return plan;
@@ -542,9 +656,13 @@ int apply_recruit_refills(world& w, const std::vector<recruit_refill>& plan, con
             {
                 const market_component& mc = w.markets.at(mid);
                 for (std::size_t g = 0; g < resource_count; ++g)
-                    if (per[g] > 0.0f && mc.base_price[g] > 0.0f && shelf_admits(mc, g, 0.0f, true))
+                    if (per[g] > 0.0f && !shq_good(g) && mc.base_price[g] > 0.0f && shelf_admits(mc, g, 0.0f, true))
                         avail[g] += std::max(0.0f, mc.inventory[g]);
             }
+            // BL-1868: a military good is the nation's SHQ stock, never a shelf's.
+            for (std::size_t g = 0; g < resource_count; ++g)
+                if (per[g] > 0.0f && shq_good(g))
+                    avail[g] = shq_nation_stock(w, r.nation, g);
             for (std::size_t g = 0; g < resource_count; ++g)
                 if (per[g] > 0.0f)
                     per_cost += per[g] * shelf_price_bound(w, r.nation, g);
@@ -561,7 +679,11 @@ int apply_recruit_refills(world& w, const std::vector<recruit_refill>& plan, con
         std::array<float, resource_count> bought{};
         for (std::size_t g = 0; g < resource_count; ++g)
             if (per[g] > 0.0f)
-                bought[g] = buy_from_corp_shelves(w, r.nation, g, per[g] * static_cast<float>(n), 0.0f);
+                // BL-1868 (MILITARY.md § Land — equipment, refit and manpower): a man's kit
+                // comes off his nation's SHQ; anything else off the shelves.
+                bought[g] = shq_good(g)
+                    ? shq_take(w, nullptr, r.nation, u.position, g, per[g] * static_cast<float>(n), /*any_body=*/true)
+                    : buy_from_corp_shelves(w, r.nation, g, per[g] * static_cast<float>(n), 0.0f);
         // The men equipped are those the goods ACTUALLY bought cover (to float noise on
         // one man's share); never more than were granted.
         n = std::min(n, men_equipped(bought, per));
@@ -647,9 +769,13 @@ int apply_wing_refills(world& w, const recipe_registry& reg, const std::vector<w
             {
                 const market_component& mc = w.markets.at(mid);
                 for (std::size_t g = 0; g < resource_count; ++g)
-                    if (per[g] > 0.0f && mc.base_price[g] > 0.0f && shelf_admits(mc, g, 0.0f, true))
+                    if (per[g] > 0.0f && !shq_good(g) && mc.base_price[g] > 0.0f && shelf_admits(mc, g, 0.0f, true))
                         avail[g] += std::max(0.0f, mc.inventory[g]);
             }
+            // BL-1868: a military good is the nation's SHQ stock, never a shelf's.
+            for (std::size_t g = 0; g < resource_count; ++g)
+                if (per[g] > 0.0f && shq_good(g))
+                    avail[g] = shq_nation_stock(w, r.nation, g);
             for (std::size_t g = 0; g < resource_count; ++g)
                 if (per[g] > 0.0f)
                     per_cost += per[g] * shelf_price_bound(w, r.nation, g);
@@ -663,7 +789,9 @@ int apply_wing_refills(world& w, const recipe_registry& reg, const std::vector<w
             std::array<float, resource_count> bought{};
             for (std::size_t g = 0; g < resource_count; ++g)
                 if (per[g] > 0.0f)
-                    bought[g] = buy_from_corp_shelves(w, r.nation, g, per[g] * static_cast<float>(n), 0.0f);
+                    bought[g] = shq_good(g) // BL-1868: a wing's military goods off its SHQ
+                        ? shq_take(w, nullptr, r.nation, r.tile, g, per[g] * static_cast<float>(n), /*any_body=*/true)
+                        : buy_from_corp_shelves(w, r.nation, g, per[g] * static_cast<float>(n), 0.0f);
             n = std::min(n, men_equipped(bought, per));
             if (n <= 0)
                 continue;

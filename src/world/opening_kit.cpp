@@ -784,20 +784,21 @@ void set_record(opening_kit_slot_record& rec, rec_outcome o, std::string as, std
 } // namespace
 
 opening_kit_report lay_major_opening_kits(world& w, const recipe_registry& reg,
-                                          const opening_kit_config& kit)
+                                          const opening_kit_config& kit, bool minors)
 {
     opening_kit_report rep;
-    rep.kit = kit.name;
+    rep.kit    = kit.name;
+    rep.minors = minors;
     // Every recipe name resolves BEFORE anything is taken up (cold review): an unknown
     // name throws here, with the world as it was handed in.
     for (const opening_kit_slot& s : kit.slots)
         for (const std::string& n : s.recipes)
             (void)browse_index_of(reg, n, kit.name);
 
-    // The majors, ascending id, each with homeworld ground and a capital on it.
+    // The majors (or, for their own kit, the minors), ascending id, each with homeworld ground and a capital on it.
     std::vector<entity_id> majors;
     for (const auto& [nid, nc] : w.nations)
-        if (nc.is_major && w.tiles.count(nc.capital_tile) != 0)
+        if (nc.is_major != minors && w.tiles.count(nc.capital_tile) != 0)
             majors.push_back(nid);
     std::sort(majors.begin(), majors.end());
     rep.majors = static_cast<int>(majors.size());
@@ -1193,16 +1194,17 @@ opening_kit_report lay_major_opening_kits(world& w, const recipe_registry& reg,
 
 void print_opening_kit(const opening_kit_report& r)
 {
-    std::printf("[opening_kit] kit '%s': %d major(s), %d building(s) taken up (%d charter(s) "
+    const char* const rank = r.minors ? "minor" : "major";
+    std::printf("[opening_kit] kit '%s': %d %s(s), %d building(s) taken up (%d charter(s) "
                 "emptied); slots %d placed, %d substituted, %d unbuilt\n",
-                r.kit.c_str(), r.majors, r.taken_up, r.charters_emptied, r.placed, r.substituted,
+                r.kit.c_str(), r.majors, rank, r.taken_up, r.charters_emptied, r.placed, r.substituted,
                 r.unbuilt);
     for (const opening_kit_major& m : r.per_major)
     {
-        std::printf("[opening_kit]   major %llu: took up %d; placed %d, substituted %d, unbuilt %d; "
+        std::printf("[opening_kit]   %s %llu: took up %d; placed %d, substituted %d, unbuilt %d; "
                     "%d processor(s) standing; as-named refusals: no site %d, not wanted %d, "
                     "no feed %d, short of spare %d",
-                    static_cast<unsigned long long>(m.nation), m.taken_up, m.placed, m.substituted,
+                    rank, static_cast<unsigned long long>(m.nation), m.taken_up, m.placed, m.substituted,
                     m.unbuilt, m.proc_built, m.refused_no_site, m.refused_not_wanted,
                     m.refused_no_feed, m.refused_not_sized);
         std::printf("; mill Marketplace: laid %d, market held %d, slot unbuilt %d, no site %d",
@@ -1457,6 +1459,15 @@ void release_kit_foundings(world& w, state_handover_report& handover)
         release(f.nation, f.building, f.paid);
     for (state_port_founding& p : handover.ports)
         release(p.nation, p.building, p.paid);
+}
+
+void apply_minor_kit_treasury(world& w, const opening_kit_config& kit)
+{
+    for (auto& [nid, nc] : w.nations) // keyed writes: order-free
+        if (!nc.is_major)
+            nc.treasury = kit.treasury_ceiling ? std::min(nc.treasury, kit.treasury) : kit.treasury;
+    w.handoff_chest_minor   = kit.handoff_treasury;
+    w.handoff_minor_ceiling = kit.treasury_ceiling;
 }
 
 int count_uncovered_buildings(world& w, entity_id nation, bool include_idled)

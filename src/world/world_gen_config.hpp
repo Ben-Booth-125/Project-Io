@@ -131,6 +131,9 @@ struct opening_kit_config
     /// Every major's treasury AT THE HANDOFF, set after the settle as the kit's grant
     /// (NATION_GENERATION.md § Pass 7). Negative (the default): the settle's close stands.
     float                         handoff_treasury = -1.0f;
+    /// A minor's kit only: the two figures above are a CEILING on what the nation holds
+    /// rather than the figure it is set to.
+    bool                          treasury_ceiling = false;
     std::vector<opening_kit_slot> slots;           ///< extraction, then processing, then civic
     /// The logistics slots (Ben, 2026-11-03: "the count is a cap"), beside the
     /// capital's source: the nodes a major keeps after the Logistic Point seeding.
@@ -161,6 +164,10 @@ struct opening_kit_table
     /// The configuration in play; empty means NO KIT (the walk's old opening).
     std::string                               active;
     std::map<std::string, opening_kit_config> configs;
+    /// A MINOR'S OPENING KIT (Ben, 2026-12-20; CORPORATION_GENERATION.md § A minor's opening
+    /// kit): the smaller configuration every minor is laid. Empty or "none": a minor keeps
+    /// the walk. Read only where a major kit is active.
+    std::string                               active_minor;
 
     /// The active configuration, or null for no kit ("" / "none" / absent).
     const opening_kit_config* active_config() const
@@ -168,6 +175,14 @@ struct opening_kit_table
         if (active.empty() || active == "none")
             return nullptr;
         const auto it = configs.find(active);
+        return it != configs.end() ? &it->second : nullptr;
+    }
+    /// The minors' configuration, or null when they keep the walk.
+    const opening_kit_config* minor_config() const
+    {
+        if (active_config() == nullptr || active_minor.empty() || active_minor == "none")
+            return nullptr;
+        const auto it = configs.find(active_minor);
         return it != configs.end() ? &it->second : nullptr;
     }
 };

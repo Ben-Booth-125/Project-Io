@@ -1,7 +1,7 @@
 // recruits_harness.cpp — BL-1463 (recruits; MILITARY.md § Recruits, Ben 2026-10-30).
 //
-// Bases make recruits from their province's people; each nation holds one land and one
-// air pool, capped at fifteen quarters of output; a hire spends its men or its crew and
+// Bases make recruits from the nation's people; each nation holds one land and one
+// air pool, held with the men serving to a share of the people; a hire spends its men or its crew and
 // is refused before money moves when the pool cannot fill it; a land unit below its
 // establishment refills from its pool at a Logistic Point cost, paid at its road within
 // 8 tiles; bases carry no upkeep. Measured against the AUTHORED numbers
@@ -9,11 +9,10 @@
 //
 //   R1  output per base: a military base makes 50 land recruits a quarter and an airbase
 //       20 air; a base under construction, idled or state-idled makes none;
-//   R2  the province-centre draw: the centre with the most heads first, ties to the
-//       lowest id, only the base's own province; a province that cannot give makes
-//       fewer; a thousand heads takes one off the centre's population;
-//   R3  the cap: 15 quarters of output; a full pool takes no more and its bases take no
-//       heads; a pool above its cap is never cut;
+//   R2  the draw on every town of the nation, in proportion to its heads, none of
+//       another nation's; a thousand heads takes one off the centre's population;
+//   R3  the limit: a share of the people, the men serving counted; at it the bases take
+//       no heads, more bases never raise it, and a nation over it is never cut;
 //   R4  the hire: a unit spends 50 land recruits and a wing its crew; a hire the pool
 //       cannot fill is refused rejected_no_recruits, by the seam and its check, and
 //       mutates nothing; the shortfall's words;
@@ -29,8 +28,8 @@
 //   R10 wings refill from the air pool (Ben, 2026-10-31): HP maps to crew, whole
 //       recruits, conservation, the 8-tile draw, ascending wing id, determinism;
 //   R11 a dropped muster refunds its men, uncapped; credits are not refunded;
-//   R12 ports make sea recruits (Ben, 2026-11-02): 20 a port a quarter from its
-//       province's centres, one sea pool per nation capped at 15 quarters, any owner;
+//   R12 ports make sea recruits (Ben, 2026-11-02): 20 a port a quarter from the
+//       nation's towns, one sea pool per nation under the sea share, any owner;
 //       nothing spends it; the v73 save section, a v72 stream read empty; determinism.
 //
 // Build: bash tools/verify/build_lua_harness.sh recruits_harness. Run from the repo root.
@@ -296,7 +295,10 @@ int main()
     flua.load("scripts/economy.lua");
     flua.state().safe_script("economy.military.recruits.land_per_base = 50; "
                              "economy.military.recruits.air_per_base = 20; "
-                             "economy.military.recruits.sea_per_port = 20");
+                             "economy.military.recruits.sea_per_port = 20; "
+                             // every theatre 2%, so a small fixture town still crews a wing and a port
+                             "economy.military.recruits.air_share_permille = 20; "
+                             "economy.military.recruits.sea_share_permille = 20");
     recipe_registry reg;
     reg.load_from_lua(flua);
     std::printf("  authored: land_per_base %d, air_per_base %d, lp_per_recruit %.2f\n",
@@ -305,7 +307,10 @@ int main()
         const recruit_params def{};
         check(rp.land_per_base == def.land_per_base && rp.air_per_base == def.air_per_base
                   && rp.sea_per_port == def.sea_per_port
-                  && rp.lp_per_recruit == def.lp_per_recruit,
+                  && rp.lp_per_recruit == def.lp_per_recruit
+                  && rp.land_share_permille == def.land_share_permille
+                  && rp.air_share_permille == def.air_share_permille
+                  && rp.sea_share_permille == def.sea_share_permille,
               "R0 the authored recruits equal the C++ defaults (a harness registry recruits what the game does)");
         const air_params defa = default_air_params();
         bool crew_eq = true;
@@ -350,9 +355,10 @@ int main()
         check(recruit_quarter_output(f.w, reg, f.nation, recruit_theatre::land) == 50
                   && recruit_quarter_output(f.w, reg, f.nation, recruit_theatre::air) == 20,
               "R1a one military base makes 50 land recruits a quarter, one airbase 20 air");
-        check(recruit_cap(f.w, reg, f.nation, recruit_theatre::land) == 750
-                  && recruit_cap(f.w, reg, f.nation, recruit_theatre::air) == 300,
-              "R1b the caps are 15 quarters of output: 750 land, 300 air");
+        check(nation_people_heads(f.w, f.nation) == 8000
+                  && recruit_cap(f.w, reg, f.nation, recruit_theatre::land) == 160
+                  && recruit_cap(f.w, reg, f.nation, recruit_theatre::air) == 160,
+              "R1b each cap is 2% of the nation's 8,000 people: 160");
         const recruitment_tick t = recruit_quarter(f.w, reg);
         std::printf("      pools land %d air %d; heads taken %lld; big carry %d, small carry %d\n",
                     nat(f).land_recruits, nat(f).air_recruits, static_cast<long long>(t.heads_taken),
@@ -384,7 +390,7 @@ int main()
         // R1h (BL-1642): a quarter's 50 / 20 is granted month by month, 16 + 17 + 17 and
         // 6 + 7 + 7 - exactly the ruling's count, with no rounding drift over a year.
         fixture h; build(h);
-        add_centre(h, 4, 5);
+        add_centre(h, 4, 50);
         add_building(h, 5, building_type::military_base);
         add_building(h, 6, building_type::airbase);
         int land_m[12] = {}, air_m[12] = {};
@@ -405,50 +411,65 @@ int main()
     }
 
     // -----------------------------------------------------------------------
-    std::printf("\nR2 - the province-centre draw\n");
+    std::printf("\nR2 - the draw on every town\n");
     {
         fixture f; build(f);
-        const entity_id small = add_centre(f, 3, 3);
-        const entity_id big   = add_centre(f, 4, 5);
-        const entity_id other = add_centre(f, 25, 100); // province B
+        const entity_id small = add_centre(f, 3, 30);
+        const entity_id big   = add_centre(f, 4, 50);
+        const entity_id other = add_centre(f, 25, 100); // another province
         add_building(f, 5, building_type::military_base);
-        (void)recruit_quarter(f.w, reg);
-        check(centre(f, big).recruit_heads_taken == 50 && centre(f, small).recruit_heads_taken == 0
-                  && centre(f, other).recruit_heads_taken == 0,
-              "R2a the base takes from the centre with the most heads, in its own province only");
+        f.w.current_econ_tick = 0; // the month that grants 16
+        (void)run_recruitment(f.w, reg);
+        check(centre(f, small).recruit_heads_taken == 3 && centre(f, big).recruit_heads_taken == 4
+                  && centre(f, other).recruit_heads_taken == 9,
+              "R2a 16 recruits off towns of 30, 50 and 100 thousand: 3, 4 and 9, whatever province the base is in");
 
         fixture t; build(t);
         const entity_id lo = add_centre(t, 3, 4);
         const entity_id hi = add_centre(t, 4, 4);
         add_building(t, 5, building_type::military_base);
-        // Monthly rows (BL-1642): the month at tick 0 grants 16 of the quarter's 50.
         t.w.current_econ_tick = 0;
         (void)run_recruitment(t.w, reg);
-        check(lo < hi && centre(t, lo).recruit_heads_taken == 16 && centre(t, hi).recruit_heads_taken == 0,
-              "R2b a tie goes to the lower centre id");
+        check(lo < hi && centre(t, lo).recruit_heads_taken == 8 && centre(t, hi).recruit_heads_taken == 8,
+              "R2b two equal towns give alike");
         t.w.current_econ_tick = 1;
         (void)run_recruitment(t.w, reg);
-        check(centre(t, lo).recruit_heads_taken == 16 && centre(t, hi).recruit_heads_taken == 17,
-              "R2c ...and next month the other now has the most heads, so it gives");
+        check(centre(t, lo).recruit_heads_taken == 17 && centre(t, hi).recruit_heads_taken == 16,
+              "R2c an odd head goes to the lower centre id on a tie");
 
+        // THE CASE THE RULE IS FOR (NR-1454): a base on a small town for thirty years.
         fixture s; build(s);
-        const entity_id last = add_centre(s, 3, 1, /*carry=*/970); // 30 heads left
+        const entity_id last = add_centre(s, 3, 10);
         add_building(s, 5, building_type::military_base);
-        const recruitment_tick ts = recruit_quarter(s.w, reg);
-        std::printf("      30 heads: pool %d, short %d, population %d carry %d\n", nat(s).land_recruits,
-                    ts.nations.empty() ? -1 : ts.nations[0].land_short, centre(s, last).population,
-                    centre(s, last).recruit_heads_taken);
-        check(nat(s).land_recruits == 30 && !ts.nations.empty() && ts.nations[0].land_short == 20
-                  && centre(s, last).population == 0 && centre(s, last).recruit_heads_taken == 0,
-              "R2d a province with 30 heads left makes 30, 20 short, and is emptied");
-        (void)recruit_quarter(s.w, reg);
-        check(nat(s).land_recruits == 30, "R2e an emptied province makes none");
+        for (int q = 0; q < 120; ++q) (void)recruit_quarter(s.w, reg);
+        std::printf("      a town of 10,000 after thirty years of a base: pool %d, people %lld\n", nat(s).land_recruits,
+                    static_cast<long long>(centre_heads_available(centre(s, last))));
+        check(nat(s).land_recruits == 200 && centre_heads_available(centre(s, last)) == 9800,
+              "R2d a base never empties a small town: it stops at 2%, 200 men of 10,000");
+
+        // Share 1000 is the whole people, the only way to take the last head.
+        recipe_registry whole = reg;
+        military_capability_params wp = whole.military();
+        wp.recruits.land_share_permille = 1000;
+        whole.set_military(wp);
+        fixture l; build(l);
+        const entity_id lc = add_centre(l, 3, 1, /*carry=*/970); // 30 heads left
+        add_building(l, 5, building_type::military_base);
+        (void)recruit_quarter(l.w, whole);
+        (void)recruit_quarter(l.w, whole);
+        check(nat(l).land_recruits == 30 && centre(l, lc).population == 0 && centre(l, lc).recruit_heads_taken == 0,
+              "R2e it never takes a head that is not there: 30 left gives 30, and then none");
 
         fixture e; build(e);
         add_building(e, 5, building_type::military_base);
-        add_centre(e, 25, 50); // only in B
+        add_centre(e, 25, 50); // only in the other province
         (void)recruit_quarter(e.w, reg);
-        check(nat(e).land_recruits == 0, "R2f a base in a province with no centre makes none (B's people stay B's)");
+        check(nat(e).land_recruits == 50, "R2f a base in a province with no town draws on the nation's towns elsewhere");
+        const entity_id foreign = e.w.create_entity();
+        nation_component fc{}; fc.name = "Others"; e.w.nations[foreign] = fc;
+        e.w.set_tile_nation(tile(e, 25), foreign);
+        (void)recruit_quarter(e.w, reg);
+        check(nat(e).land_recruits == 50, "R2i a town another nation holds gives it none");
 
         fixture k; build(k);
         const entity_id kc = add_centre(k, 3, 5, /*carry=*/990);
@@ -467,31 +488,56 @@ int main()
     }
 
     // -----------------------------------------------------------------------
-    std::printf("\nR3 - the cap\n");
+    std::printf("\nR3 - the limit is a share of the people\n");
     {
         fixture f; build(f);
         const entity_id c = add_centre(f, 3, 50);
         add_building(f, 5, building_type::military_base);
-        nat(f).land_recruits = 740;
-        (void)recruit_quarter(f.w, reg);
-        check(nat(f).land_recruits == 750 && centre(f, c).recruit_heads_taken == 10,
-              "R3a 10 below the cap: the base makes 10 and takes 10 heads");
-        const recruitment_tick t = recruit_quarter(f.w, reg);
-        check(nat(f).land_recruits == 750 && centre(f, c).recruit_heads_taken == 10 && t.heads_taken == 0,
-              "R3b a full pool takes no more: no recruit, no head");
-        nat(f).land_recruits = 900;
-        (void)recruit_quarter(f.w, reg);
-        check(nat(f).land_recruits == 900, "R3c a pool above its cap (its bases gone) is never cut");
-        int quarters = 0;
-        fixture z; build(z);
-        add_centre(z, 3, 50);
-        add_building(z, 5, building_type::military_base);
-        while (nat(z).land_recruits < recruit_cap(z.w, reg, z.nation, recruit_theatre::land) && quarters < 100)
+        const auto cap = [&] { return recruit_cap(f.w, reg, f.nation, recruit_theatre::land); };
+        check(cap() == 1000, "R3a 2% of 50,000 is 1,000");
+        add_building(f, 6, building_type::military_base);
+        add_building(f, 7, building_type::military_base);
+        check(cap() == 1000, "R3b two more bases fill it faster and do not raise it");
+        int quarters = 0, moved = 0;
+        while (nat(f).land_recruits < cap() && quarters < 100)
         {
-            (void)recruit_quarter(z.w, reg);
+            (void)recruit_quarter(f.w, reg);
+            moved += cap() != 1000;
             ++quarters;
         }
-        check(quarters == k_recruit_cap_quarters, "R3d an empty pool fills in exactly 15 quarters (" + std::to_string(quarters) + ")");
+        check(quarters == 7 && moved == 0 && nat(f).land_recruits == 1000 && centre_heads_available(centre(f, c)) == 49000,
+              "R3c three bases fill it in 7 quarters, and drawing men out of the towns never moves it");
+        const recruitment_tick t = recruit_quarter(f.w, reg);
+        check(nat(f).land_recruits == 1000 && t.heads_taken == 0, "R3d at the limit no recruit is made and no head taken");
+
+        // Men serving count: spend the pool on a unit and nothing new is drawn.
+        const entity_id u = add_unit(f, 1, 50, 50);
+        const int men = static_cast<int>(unit_personnel(f.w.units.at(u)));
+        nat(f).land_recruits -= men;
+        check(men > 0 && recruits_serving(f.w, reg, f.nation, recruit_theatre::land) == men && cap() == 1000 - men,
+              "R3e a unit raised from the pool still fills the limit: the pool may hold what it leaves");
+        const recruitment_tick tu = recruit_quarter(f.w, reg);
+        check(tu.heads_taken == 0, "R3f ...so hiring does not draw more men out of the towns");
+        muster_order m; m.owner = f.nation;
+        f.w.musters.push_back(m);
+        check(recruits_serving(f.w, reg, f.nation, recruit_theatre::land) == men + hire_unit_recruits(0),
+              "R3g a unit still mustering counts as serving");
+        f.w.musters.clear();
+        f.w.units.erase(u); // lost
+        const int room = cap() - nat(f).land_recruits;
+        (void)recruit_quarter(f.w, reg); (void)recruit_quarter(f.w, reg);
+        check(room == men - men * 20 / 1000 - (men * 20 % 1000 ? 1 : 0) && nat(f).land_recruits == cap(),
+              "R3h men lost make room, less their own share of a smaller people, and the bases fill it");
+        nat(f).land_recruits = 5000;
+        (void)recruit_quarter(f.w, reg);
+        check(nat(f).land_recruits == 5000, "R3i a nation over the limit is never cut");
+        // Each theatre has its own share.
+        fixture z; build(z);
+        add_centre(z, 3, 50);
+        add_building(z, 5, building_type::airbase);
+        nat(z).land_recruits = 1000;
+        (void)recruit_quarter(z.w, reg);
+        check(nat(z).air_recruits == 20, "R3j a full land pool leaves an airbase its crews");
     }
 
     // -----------------------------------------------------------------------
@@ -1102,28 +1148,28 @@ int main()
             check(ok && r.military().recruits.land_per_base == k_recruit_rate_max,
                   "R9g the ceiling itself (1000) loads");
         }
-        check(static_cast<int64_t>(k_recruit_cap_quarters) * k_recruit_rate_max * 71583 > k_recruit_pool_max
-                  && static_cast<int64_t>(k_recruit_cap_quarters) * k_recruit_rate_max * 71582 <= k_recruit_pool_max,
-              "R9h at the ceiling rate a theatre's cap reaches the 2^30 pool ceiling only past 71,582 bases");
+        check(rejects("economy.military.recruits.land_share_permille = 1001"), "R9h a share over the whole people");
+        check(rejects("economy.military.recruits.air_share_permille = -1"), "R9h2 a negative share");
+        check(rejects("economy.military.recruits.sea_share_permille = 2.5"), "R9h3 a fractional share");
         {
-            // And past it the cap is clamped, never wrapped: 72,000 running bases of one nation.
-            fixture f; build(f);
-            nation_component& n = nat(f);
-            for (int i = 0; i < 72000; ++i)
-            {
-                const entity_id id = f.w.create_entity();
-                building_component b{};
-                b.tile = tile(f, 5); b.type = building_type::military_base;
-                f.w.buildings[id] = b;
-                n.state_assets.push_back(id);
-            }
-            recipe_registry big = reg;
-            military_capability_params mp = big.military();
+            // The limit is clamped to the save's pool ceiling, never wrapped, and a draw off
+            // towns of the largest size a save holds stays exact.
+            recipe_registry all = reg;
+            military_capability_params mp = all.military();
+            mp.recruits.land_share_permille = k_recruit_share_max_permille;
             mp.recruits.land_per_base = k_recruit_rate_max;
-            big.set_military(mp);
-            const int cap = recruit_cap(f.w, big, f.nation, recruit_theatre::land);
-            check(cap == k_recruit_pool_max, "R9i 72,000 bases at the ceiling rate: the cap is clamped to 2^30 ("
-                                                 + std::to_string(cap) + ")");
+            all.set_military(mp);
+            fixture f; build(f);
+            add_centre(f, 3, std::numeric_limits<int32_t>::max());
+            add_centre(f, 4, std::numeric_limits<int32_t>::max());
+            check(recruit_cap(f.w, all, f.nation, recruit_theatre::land) == k_recruit_pool_max,
+                  "R9i the whole of a four-trillion people: the limit is clamped to 2^30");
+            for (int i = 0; i < 6000; ++i) add_building(f, 5, building_type::military_base);
+            const int64_t before = nation_people_heads(f.w, f.nation);
+            const recruitment_tick t = recruit_quarter(f.w, all);
+            check(t.heads_taken == 6000000 && nat(f).land_recruits == 6000000
+                      && before - nation_people_heads(f.w, f.nation) == 6000000,
+                  "R9j six million drawn in a quarter off them, to the man");
         }
     }
 
@@ -1138,9 +1184,9 @@ int main()
         const entity_id small = add_centre(f, 3, 3);
         add_building(f, 5, building_type::port);
         check(recruit_quarter_output(f.w, reg, f.nation, recruit_theatre::sea) == 20
-                  && recruit_cap(f.w, reg, f.nation, recruit_theatre::sea) == 300
+                  && recruit_cap(f.w, reg, f.nation, recruit_theatre::sea) == 160
                   && recruit_quarter_output(f.w, reg, f.nation, recruit_theatre::land) == 0,
-              "R12b one port makes 20 sea recruits a quarter, capped at 300 (15 quarters); it is no base");
+              "R12b one port makes 20 sea recruits a quarter, held to the sea share of the people; it is no base");
         const recruitment_tick t = recruit_quarter(f.w, reg);
         std::printf("      sea %d land %d air %d; heads %lld; big carry %d small carry %d\n",
                     nat(f).sea_recruits, nat(f).land_recruits, nat(f).air_recruits,
@@ -1154,8 +1200,8 @@ int main()
               "R12d the tick's row reports the sea theatre's 20, none short");
         add_building(f, 8, building_type::port);
         check(recruit_quarter_output(f.w, reg, f.nation, recruit_theatre::sea) == 40
-                  && recruit_cap(f.w, reg, f.nation, recruit_theatre::sea) == 600,
-              "R12e two ports make 40 into the ONE sea pool, cap 600");
+                  && recruit_cap(f.w, reg, f.nation, recruit_theatre::sea) == 160,
+              "R12e two ports make 40 into the ONE sea pool, the limit unmoved");
 
         fixture g; build(g);
         add_centre(g, 4, 5);
@@ -1169,49 +1215,42 @@ int main()
                   && recruit_quarter_output(g.w, reg, g.nation, recruit_theatre::sea) == 0,
               "R12f a port under construction, idled, or idled by the state's funding makes none");
 
-        // The province draw, exactly a base's.
-        check(centre(f, big).recruit_heads_taken == 20 && centre(f, small).recruit_heads_taken == 0,
-              "R12g the port takes from its province's centre with the most heads");
+        // The towns' draw, exactly a base's.
+        check(centre(f, big).recruit_heads_taken + centre(f, small).recruit_heads_taken == 20
+                  && centre(f, big).recruit_heads_taken > centre(f, small).recruit_heads_taken
+                  && centre(f, small).recruit_heads_taken > 0,
+              "R12g the port draws on every town, the larger the more");
         fixture p; build(p);
         const entity_id pa = add_centre(p, 3, 5);
-        const entity_id pb = add_centre(p, 25, 100); // province B
+        const entity_id pb = add_centre(p, 25, 100); // the other province
         add_building(p, 5, building_type::port);
         add_building(p, 6, building_type::military_base);
         (void)recruit_quarter(p.w, reg);
-        check(centre(p, pa).recruit_heads_taken == 70 && centre(p, pb).recruit_heads_taken == 0
+        check(centre(p, pa).recruit_heads_taken + centre(p, pb).recruit_heads_taken == 70
+                  && centre(p, pb).recruit_heads_taken > 60
                   && nat(p).land_recruits == 50 && nat(p).sea_recruits == 20,
-              "R12h a port and a base in one province draw 50 + 20 = 70 heads from it, none from B");
-        fixture e; build(e);
-        add_centre(e, 3, 1, /*carry=*/990); // 10 heads left
-        add_building(e, 5, building_type::port);
-        const recruitment_tick te = recruit_quarter(e.w, reg);
-        check(nat(e).sea_recruits == 10 && !te.nations.empty() && te.nations[0].sea_short == 10,
-              "R12i a province with 10 heads left makes 10, 10 short");
-        fixture o; build(o);
-        add_centre(o, 25, 50); // only in B
-        add_building(o, 5, building_type::port);
-        (void)recruit_quarter(o.w, reg);
-        check(nat(o).sea_recruits == 0, "R12j a port in a province with no centre makes none");
+              "R12h a port and a base draw 50 + 20 = 70 heads off one people");
 
         // Any owner nation: a second nation's port fills its own pool.
         fixture n2; build(n2);
-        add_centre(n2, 3, 5); add_centre(n2, 25, 5);
+        add_centre(n2, 3, 50); add_centre(n2, 25, 50);
         add_building(n2, 5, building_type::port);
         const entity_id other = n2.w.create_entity();
         nation_component oc{}; oc.name = "Others"; oc.treasury = 1000.0f;
         n2.w.nations[other] = oc;
+        n2.w.set_tile_nation(tile(n2, 25), other);
         const entity_id op = n2.w.create_entity();
         building_component ob{}; ob.tile = tile(n2, 25); ob.type = building_type::port;
         n2.w.buildings[op] = ob;
         n2.w.nations.at(other).state_assets.push_back(op);
         (void)recruit_quarter(n2.w, reg);
         check(nat(n2).sea_recruits == 20 && n2.w.nations.at(other).sea_recruits == 20
-                  && recruit_cap(n2.w, reg, other, recruit_theatre::sea) == 300,
-              "R12k a port of any owner nation fills that nation's own sea pool");
+                  && recruit_cap(n2.w, reg, other, recruit_theatre::sea) == 1000,
+              "R12k a port of any owner nation fills that nation's own sea pool, off its own towns");
 
         // The cap.
         fixture c; build(c);
-        const entity_id cc = add_centre(c, 3, 50);
+        const entity_id cc = add_centre(c, 3, 15);
         add_building(c, 5, building_type::port);
         int quarters = 0;
         while (nat(c).sea_recruits < recruit_cap(c.w, reg, c.nation, recruit_theatre::sea) && quarters < 100)
@@ -1221,8 +1260,8 @@ int main()
         }
         const int carry_full = centre(c, cc).recruit_heads_taken;
         const recruitment_tick tc = recruit_quarter(c.w, reg);
-        check(quarters == k_recruit_cap_quarters && nat(c).sea_recruits == 300,
-              "R12l an empty sea pool fills to 300 in exactly 15 quarters (" + std::to_string(quarters) + ")");
+        check(quarters == 15 && nat(c).sea_recruits == 300,
+              "R12l an empty sea pool fills to 2% of 15,000 people, 300, in 15 quarters (" + std::to_string(quarters) + ")");
         check(nat(c).sea_recruits == 300 && tc.heads_taken == 0 && centre(c, cc).recruit_heads_taken == carry_full,
               "R12m a full sea pool takes no more: no recruit, no head");
         nat(c).sea_recruits = 1000;
@@ -1258,7 +1297,7 @@ int main()
 
         // The real step: ports fill the pool to its cap and it stops there.
         fixture r; build(r);
-        add_centre(r, 3, 50);
+        add_centre(r, 3, 10);
         add_building(r, 5, building_type::port);
         int first = -1;
         for (int q = 0; q < 48; ++q)
@@ -1268,8 +1307,9 @@ int main()
             if (q == k_econ_ticks_per_quarter - 1) first = nat(r).sea_recruits;
         }
         std::printf("      economy steps: after 3 sea %d, after 48 sea %d\n", first, nat(r).sea_recruits);
-        check(first == 20 && nat(r).sea_recruits == 300,
-              "R12q three economy steps make the port's quarter of 20, and 48 months stop at the 300 cap");
+        check(first == 20 && nat(r).sea_recruits < 320
+                  && nat(r).sea_recruits >= recruit_cap(r.w, reg, r.nation, recruit_theatre::sea),
+              "R12q three economy steps make the port's quarter of 20, and 48 months stop at the share, short of 320");
 
         // The save (v73).
         fixture v; build(v);

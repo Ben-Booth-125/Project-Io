@@ -76,6 +76,7 @@ struct opening_kit_major
 struct opening_kit_report
 {
     std::string kit;              ///< the active configuration's name
+    bool        minors   = false; ///< the minors' kit: `majors` and `per_major` count minors
     int         majors   = 0;
     int         taken_up = 0;     ///< buildings removed from majors' ground, all majors
     int         charters_emptied = 0; ///< charter records left with no building (their opening stock lifted)
@@ -95,8 +96,14 @@ struct opening_kit_report
 /// Take up and lay every major's opening kit (see the header block). Throws
 /// std::runtime_error when a processing slot names a recipe the registry does
 /// not know.
+/// @param minors Lay the kit on every MINOR instead (CORPORATION_GENERATION.md § A minor's
+///        opening kit): the same take-up, ladder and rules, run after the majors' kits.
 opening_kit_report lay_major_opening_kits(world& w, const recipe_registry& reg,
-                                          const opening_kit_config& kit);
+                                          const opening_kit_config& kit, bool minors = false);
+
+/// Every minor's treasury set to @p kit's figure (or held to it as a ceiling), and the figure
+/// the settle's last step grants it recorded. Beside the majors' flat treasury.
+void apply_minor_kit_treasury(world& w, const opening_kit_config& kit);
 
 /// Print the `[opening_kit]` summary line and one line per major.
 void print_opening_kit(const opening_kit_report& r);

@@ -180,6 +180,7 @@
 #include "scripting/lua_state.hpp"
 #include "harness_params.hpp"
 #include "export_refusal.hpp"
+#include "world/recruits.hpp"
 #include "world/corp_ai.hpp"
 #include "world/corporation_generation.hpp" // PG: body_power_grid_gap
 #include "world/logistics.hpp"
@@ -1227,6 +1228,8 @@ void run_seed(std::uint32_t seed, int ticks, seed_reading& r)
         }
     };
     track_life(-1);
+    std::set<entity_id> opening_ids; // G1b's why: laid at generation, or raised in the settle
+    for (const auto& [bid, b] : w.buildings) { (void)b; opening_ids.insert(bid); }
     settle_starve_map settle_starve_rows;
     lg_probe slg; // L over the settle (G1b's window): the play row's reader, every settle tick
     slg.reg = &reg;
@@ -1387,7 +1390,25 @@ void run_seed(std::uint32_t seed, int ticks, seed_reading& r)
         std::map<std::string, int> cls_n;
         std::string rows;
         std::set<entity_id> state_owned;
-        for (const auto& [nid, nc] : w.nations) { (void)nid; for (const entity_id a : nc.state_assets) state_owned.insert(a); }
+        std::map<entity_id, entity_id> owner_of;
+        for (const auto& [nid, nc] : w.nations) for (const entity_id a : nc.state_assets) { state_owned.insert(a); owner_of[a] = nid; }
+        // Each grid's generators, with the state the handoff finds them in: a plant starved of
+        // power is explained by its grid, not by itself.
+        std::map<std::uint32_t, std::string> gens_on;
+        for (const auto& [gid, gb] : w.buildings)
+        {
+            if (gb.type != building_type::processing_facility) continue;
+            const recipe* grc = reg.get_recipe(gb.recipe);
+            if (grc == nullptr || !(grc->outputs[static_cast<std::size_t>(resource_type::power)] > 0.0f)) continue;
+            const building_report* grow = row_of(last_settle, gid);
+            const proc_state gs = classify(gb, grow, reg);
+            const auto gl = last_row.find(gid);
+            gens_on[tile_feed_power_grid(w, gb.tile)] += " " + grc->name + "#" + std::to_string(static_cast<unsigned long long>(gid)) + "(staff "
+                + std::to_string(static_cast<int>(gb.workforce_target)) + "%):" + k_state_name[gs]
+                + (gs == ps_decom && gl != last_row.end() ? std::string("(was ") + k_state_name[gl->second] + ")" : std::string())
+                + (grow != nullptr && grow->has_limiting ? "<-" + std::string(resource_names::name_of(grow->limiting_input)) : std::string())
+                + (opening_ids.count(gid) ? "" : "*") + (gb.ticks_remaining > 0 ? " (building)" : "");
+        }
         for (const auto& [bid, st] : settle_starve_rows)
         {
             const auto bi = w.buildings.find(bid);
@@ -1409,6 +1430,12 @@ void run_seed(std::uint32_t seed, int ticks, seed_reading& r)
                           st.producers_idle, st.made_here, st.need, st.hh_fill, st.hh_bid,
                           st.state_idle ? " UNFUNDED" : "");
             rows += buf;
+            const entity_id own = owner_of.count(bid) ? owner_of.at(bid) : null_entity;
+            const std::uint32_t grid = tile_power_grid(w, bi->second.tile);
+            rows += " | nation " + std::to_string(static_cast<unsigned long long>(own))
+                  + (own != null_entity && w.nations.at(own).is_major ? " major" : " minor")
+                  + (opening_ids.count(bid) ? " opening" : " settle") + " grid " + std::to_string(grid) + " gens:"
+                  + (gens_on.count(grid) ? gens_on.at(grid) : std::string(" none"));
         }
         r.g1b_why = " G1b why (settle read):";
         for (const auto& [c, n] : cls_n) r.g1b_why += " " + c + " " + std::to_string(n);
@@ -1601,6 +1628,19 @@ void run_seed(std::uint32_t seed, int ticks, seed_reading& r)
                 long long pop_k = 0, land = 0, air = 0;
                 for (const auto& [cid, pc] : w.population_centres) pop_k += pc.population;
                 for (const auto& [nid, nc] : w.nations) { land += nc.land_recruits; air += nc.air_recruits; }
+                int live = 0, emptied = 0, full = 0; // MILITARY.md § Recruits: no base empties a nation
+                long long men = 0, maj_men = 0, majors = 0;
+                for (const auto& [nid, nc] : w.nations)
+                {
+                    if (nc.ended) continue;
+                    const int64_t n = recruits_serving(w, reg, nid, recruit_theatre::land);
+                    ++live; men += n;
+                    if (nc.is_major) { ++majors; maj_men += n; }
+                    emptied += nation_people_heads(w, nid) <= 0;
+                    full += nc.land_recruits >= recruit_cap(w, reg, nid, recruit_theatre::land);
+                }
+                std::printf("    manpower seed %u: %d nations live, %d with no people left, %d at their land limit; "
+                            "%lld men serving, %lld of them %lld majors'\n", seed, live, emptied, full, men, maj_men, majors);
                 std::printf("    recruits seed %u: %lld heads taken over %d play quarters (%.1f a quarter), "
                             "%lld refilled; pools land %lld air %lld; world population %lld thousand\n",
                             seed, rec_heads, ticks, ticks > 0 ? static_cast<double>(rec_heads) / ticks : 0.0,

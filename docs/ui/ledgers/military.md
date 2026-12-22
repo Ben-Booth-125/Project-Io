@@ -27,13 +27,14 @@ where the player finds it again.
 
 ## 2. Sub-levels — views & default
 
-Three views behind a `nav_button` strip, inside `foldout_begin("Military")`.
+Four views behind a `nav_button` strip, inside `foldout_begin("Military")`.
 
 | View | Answers (one question) | Content |
 |---|---|---|
 | **Recruit** *(default)* | "What can I raise, where, and what will it cost?" | A **base picker** — the nation's completed military bases, each with its province and the units standing there. Below it, the **roster**: one row per unit type the nation may field (`available_rows`), each one line: its name, its hire price in credits, and a **Raise** press that hires at the chosen base. The row's numbers are its **card**, the name's hover (§ A row's card). What the hire takes is the Raise press's hover (§ What a Raise takes). A type the nation cannot field yet is listed dimmed, its Raise disabled, and **why** (the missing good, or the technology it waits on) is the Raise press's tooltip, so the roster shows the ladder, not only the rungs in reach. |
 | **Design** | "What is each kind of unit raised with?" | **Designs, one per land class to start** (Ben, 2026-10-27): each class's **kit slots** with the researched choice in each — infantry's rifles or anti-tank launchers, artillery's guns with drones or anti-armour alongside — what the kit costs per unit, and what the design gives (its soft, hard and hardness). A slot offers only researched kit; a class with nothing researched for a slot fields its base kit. Saving a design makes it the one Recruit raises; units in the field refit to it as kit arrives (BL-1423). Kit opens by military research. |
 | **Groups** | "What are my army groups, and how strong is each?" | One row per army group of the player's (`../../military/MILITARY.md` § Army groups), in ordinal order (§ Groups). |
+| **Goods** | "What does my army hold, where, and is it buying enough?" | The player's Strategic Headquarters at its capital (`../../economy/MARKETS.md` § The one held stock): the Auto press and the month's cap, then one row per good (§ Goods). |
 
 **Why Recruit is the default.** It is the act the ledger exists for; Design is set once and
 revisited when a technology lands.
@@ -50,6 +51,28 @@ pinned-items list as any pin is (`../LAYOUT.md` § Pinned items).
 
 With no group, the tab shows its heading alone; how to form one is the heading's tooltip ("Select
 two or more of your units and press Form group.").
+
+### Goods (BL-1868 (MILITARY_STANDING_WANTS))
+
+**The Goods tab shows the player's one Strategic Headquarters, at its capital.** The table has one row
+per military good: the good's item glyph (its name on hover),
+**stock**, **target**, **cap**, **max** (the month's limit), the market's **price**, and last month's **in/out** as one cell:
+what it bought and what units, refits and hires drew off it. Seven narrow columns fit the shell column.
+
+- **Auto** heads the tab (Ben, 2026-12-19): one press sets target, cap and max for every good the army
+  draws, through the verbs the boxes send. What it sets is its tooltip; with no army it is off.
+- **Cap at N units** sits beside it: the most the month's buying may cost, in units supplied, with the
+  credits it comes to. Blank is no cap. An edit issues `set_army_supply`.
+- **The player's table opens blank of settings**, and the *Army supplies not set* alert opens this tab.
+- **Max is blank for no limit**; a figure is the most it buys of the good in a month. An edit
+  issues `set_shq_limit`.
+- **Target and cap are the row's inputs.** An edit issues `set_shq_intake` for that good; a
+  refusal changes nothing.
+- **A stock under last month's draws reads in the loss colour**, and a price at or over the cap
+  does too, its hover saying it buys none.
+- **Only the player's own SHQ is shown.** A rival's stockpile and settings are private and no
+  read reaches them.
+- How it works (the haul from the capital, the intake's rate, losing the capital) is the heading's tooltip.
 
 ### Explanation is a tooltip (Ben, 2026-10-30)
 
@@ -76,8 +99,8 @@ explains, never wrapped text in the column.
 ### What a Raise takes (Ben, 2026-11-07)
 
 **Hovering a Raise press shows what the hire takes against what the nation holds.** It answers
-"can I raise this, and what is short?" A small table: credits, then each good the hire buys off the
-shelves (its row's goods and its live design's kit), each with the amount needed and the amount
+"can I raise this, and what is short?" A small table: credits, then each good the hire takes (its row's goods and its live design's kit; a military good off the
+nation's SHQ, any other off the shelves), each with the amount needed and the amount
 held, a short one in the loss colour. Above it, when there is one, the reason the press is off or
 why its last press was refused. Every theatre's rows carry it, because every hire buys goods.
 
@@ -317,7 +340,7 @@ and is the one grid the unit card and the designer share, so the two cannot disa
   stored stats' bars use the counter's colours for HP and readiness, the card's blue for morale,
   and one colour per stock (`palette::unit_food`, `unit_ammo`, `unit_equipment`, `unit_fuel`).
 - **The bought share and the empty tank (BL-1679, fuel on the stat grid).** Each stock's hover
-  names its **bought share** — the share of its goods the shelf sold last month, a group's mean
+  names its **bought share** — the share of its goods its SHQ supplied last month, a group's mean
   (`../../military/MILITARY.md` § Carried supplies); a cell is too narrow for a second figure. A
   fuel cell at none says the tank is empty and the unit cannot march until fuel arrives, and a
   march refused for it says so on the status line.
@@ -354,6 +377,7 @@ recruit flow, as the placement lens is of the build flow, not an `overlay_mode`.
 | A row's numbers | `unit_land_stats` / `land_class_stats` (`src/world/unit_roster.hpp`) |
 | Hire price | `hire_base_cost + hire_cost_per_power x power_mod` (`scripts/economy.lua` § military), plus the shelf draw per gated axis |
 | Raise | the existing `hire_unit` verb — the ledger is a door onto it, never a second hire path |
+| Goods | the viewing nation's own `world::shqs` (`shq_markets_of`, `shq_of`; `src/world/shq.hpp`) and the market's posted price; an edit is the `set_shq_intake` or `set_shq_limit` verb; the purse is `shq_supply_units` / `shq_supply_cost`, set by `set_army_supply` |
 | Groups | `world::army_groups` and each unit's `army_group` (`src/world/army_groups.hpp`); members derived, ascending id |
 | Design rows | the player nation's live design per class — `design_of` / `design_stats`, the kit catalogue and its lock (`src/world/unit_designs.hpp`); a pick's refusal is `unit_design_check` |
 

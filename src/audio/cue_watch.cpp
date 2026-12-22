@@ -50,6 +50,7 @@ const char* alert_cue(ui::alert_kind k)
     // Silent (Ben, 2026-11-25: "remove the 'Runway Nmo' sound ... it's not useful").
     case ui::alert_kind::low_runway:           return nullptr;
     case ui::alert_kind::research_not_set:     return "alert_low";
+    case ui::alert_kind::supplies_not_set:     return "alert_low";
     default:                                   return "alert_mid";
     }
 }

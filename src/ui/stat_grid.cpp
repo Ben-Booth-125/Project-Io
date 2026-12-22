@@ -563,8 +563,8 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
     // one that carries none. A rival's tank is seen to exist (its class is), not its level.
     if (any_fuel)
         supply.cells.push_back(pick(k_fuel, fuel, stocks));
-    // The road share and the bought share - what the shelf sold of the stock's goods last
-    // month - go in each stock's tooltip: a cell is too narrow for a second figure. A stock
+    // The road share and the bought share - what the nation's SHQ supplied of the stock's
+    // goods last month (BL-1868; MARKETS.md § The one held stock) - go in each stock's tooltip: a cell is too narrow for a second figure. A stock
     // refills at the lower of the two, so the tooltip names the half that binds (BL-1865).
     const auto pct = [](long long sum, int n) {
         return static_cast<int>(std::lround(static_cast<double>(sum) / n / 10.0));
@@ -574,7 +574,7 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
             return;
         const char* mean = n > 1 ? " (mean)" : "";
         char buf[160];
-        std::snprintf(buf, sizeof buf, "Road share: %d%%%s. Bought last month: %d%% of its goods%s.",
+        std::snprintf(buf, sizeof buf, "Road share: %d%%%s. Drawn off your SHQ last month: %d%% of its goods%s.",
                       pct(road, n), mean, pct(sum, n), mean);
         std::string text = buf;
         const int* b = binds[stock];
@@ -583,13 +583,13 @@ stat_bands unit_group_stat_bands(const world& w, const recipe_registry& reg,
         {
             if (b[3] > 0)      text += " Both are full: the stock refills at full cover.";
             else if (b[0] > 0) text += " The road share binds: the stock refills at it.";
-            else if (b[1] > 0) text += " The bought share binds: the stock refills at it.";
+            else if (b[1] > 0) text += " The SHQ's share binds: the stock refills at it.";
             else               text += " Both bind alike: the stock refills at that share.";
         }
         else if (kinds > 1)
         {
             std::snprintf(buf, sizeof buf,
-                          " It refills at the lower: the road share binds for %d, the bought share for %d.",
+                          " It refills at the lower: the road share binds for %d, the SHQ's share for %d.",
                           b[0], b[1]);
             text += buf;
         }

@@ -6,6 +6,7 @@
 #include <sol/sol.hpp>
 
 #include <algorithm> // std::find_if -- the march-days key check (BL-1445)
+#include <tuple>     // BL-1868: the SHQ keys
 #include <cmath>     // std::isfinite -- the nation_ai loader's own rejection (Sprint N3 T1)
 #include <limits>
 #include <utility>
@@ -1061,6 +1062,44 @@ void recipe_registry::load_from_lua(lua_state& lua)
             }
         }
 
+        // BL-1868 (MARKETS.md § The one held stock): the SHQ's default intake. Untrusted
+        // authored data: every key must name a field and every value be a finite number
+        // in its range - an unknown key or a bad value throws, naming it.
+        if (sol::optional<sol::table> sq = (*military)["shq"])
+        {
+            const std::string ctx = "military.shq";
+            const std::vector<std::tuple<const char*, float*, double>> keys = {
+                { "default_months",                &mp.shq.default_months, 120.0 },
+                { "default_cap_mult",              &mp.shq.default_cap_mult, 100.0 },
+                { "auto_months",                   &mp.shq.auto_months, 1200.0 },
+                { "auto_buy_months",               &mp.shq.auto_buy_months, 1200.0 },
+                { "auto_cap_mult",                 &mp.shq.auto_cap_mult, 100.0 },
+                { "auto_cap_mult_rations",         &mp.shq.auto_cap_mult_rations, 100.0 },
+                { "kit_reserve_small_arms",        &mp.shq.kit_reserve_small_arms, 1.0e6 },
+                { "kit_reserve_armoured_vehicles", &mp.shq.kit_reserve_armoured_vehicles, 1.0e6 },
+                { "kit_reserve_artillery_pieces",  &mp.shq.kit_reserve_artillery_pieces, 1.0e6 },
+                { "opening_months",                &mp.shq.opening_months, 120.0 },
+                { "handoff_months",                &mp.shq.handoff_months, 120.0 },
+            };
+            for (const auto& kv : *sq)
+            {
+                if (kv.first.get_type() != sol::type::string)
+                    throw std::runtime_error(ctx + " has a non-string key");
+                const std::string key = kv.first.as<std::string>();
+                const auto it = std::find_if(keys.begin(), keys.end(),
+                                             [&](const auto& k) { return key == std::get<0>(k); });
+                if (it == keys.end())
+                    throw std::runtime_error("Unknown key '" + key + "' in " + ctx);
+                if (kv.second.get_type() != sol::type::number)
+                    throw std::runtime_error(ctx + "." + key + " must be a number");
+                const double v = kv.second.as<double>();
+                if (!std::isfinite(v) || v < 0.0 || v > std::get<2>(*it))
+                    throw std::runtime_error(ctx + "." + key + " = " + std::to_string(v)
+                                             + " is out of range");
+                *std::get<1>(*it) = static_cast<float>(v);
+            }
+        }
+
         // BL-1455 (terrain and the classes; MILITARY.md § Terrain and the classes): a row
         // per (land class, terrain), checked as the march days are - every key must name
         // a class, a terrain or an effect; every number must be finite and in its domain;
@@ -1399,7 +1438,7 @@ void recipe_registry::load_from_lua(lua_state& lua)
         }
 
         // BL-1463 (MILITARY.md § Recruits): economy.military.recruits. Absent = the C++
-        // defaults (which equal the shipped Lua). Every key must be one of the four;
+        // defaults (which equal the shipped Lua). Every key must be one of the seven;
         // a count must be an integer in [0, k_recruit_rate_max = 1000], the LP cost finite in [0, 1000].
         // A bad value THROWS, never clamps (the authoring boundary's untrusted-input rule).
         {
@@ -1425,6 +1464,14 @@ void recipe_registry::load_from_lua(lua_state& lua)
                                                      + " is not an integer in [0, " + std::to_string(k_recruit_rate_max) + "]");
                         (key == "land_per_base" ? rp.land_per_base
                          : key == "air_per_base" ? rp.air_per_base : rp.sea_per_port) = static_cast<int>(v);
+                    }
+                    else if (key == "land_share_permille" || key == "air_share_permille" || key == "sea_share_permille")
+                    {
+                        if (!std::isfinite(v) || v < 0.0 || v > static_cast<double>(k_recruit_share_max_permille) || v != std::floor(v))
+                            throw std::runtime_error(ctx + "." + key + " = " + std::to_string(v)
+                                                     + " is not an integer in [0, " + std::to_string(k_recruit_share_max_permille) + "]");
+                        (key == "land_share_permille" ? rp.land_share_permille
+                         : key == "air_share_permille" ? rp.air_share_permille : rp.sea_share_permille) = static_cast<int>(v);
                     }
                     else if (key == "lp_per_recruit")
                     {

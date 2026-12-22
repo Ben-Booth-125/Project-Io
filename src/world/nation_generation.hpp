@@ -505,6 +505,11 @@ struct nation_garrison_params
     /// Ceiling so a large treasury cannot field an unbounded garrison.
     int max_count = 200;
 
+    /// The handoff trim (NR-1446, Ben 2026-12-18: an opening army is sized to what it can be
+    /// fed): true, a minor whose SHQs cannot feed even `min_count` men opens with no army;
+    /// false, it keeps the unfed token at its capital (the 2026-11-09 floor; NR-1448).
+    bool token_needs_food = true;
+
     // BL-1422: the garrison's roster row is not a parameter. Every garrison
     // is modern infantry, looked up by its land class through
     // `campaign_opening_unit_row()` (unit_roster.hpp) — the same row
@@ -534,6 +539,7 @@ void seed_nation_garrisons(world& w, const nation_garrison_params& params = {});
 /// What `seed_major_opening_armies` did.
 struct major_army_report
 {
+    bool minors = false; ///< the minors' army: `majors` counts minors
     int majors         = 0; ///< majors given the army
     int units          = 0; ///< units raised, all majors
     int units_removed  = 0; ///< the garrisons and opening units they replace
@@ -565,7 +571,7 @@ struct major_army_report
 /// adopts the capital's first unit as it adopts a garrison).
 major_army_report seed_major_opening_armies(world& w, const std::vector<std::uint8_t>& capital,
                                             const std::vector<std::uint8_t>& border, int men,
-                                            int land_recruits);
+                                            int land_recruits, bool minors = false);
 
 /// Print the `[opening_kit] army` line.
 void print_major_armies(const major_army_report& r);
@@ -631,7 +637,9 @@ struct garrison_income_report
 {
     int nations = 0;      ///< Minors with generated garrisons.
     int trimmed = 0;      ///< Garrisons that stand smaller.
-    int dropped = 0;      ///< Border garrisons income could not keep at the minimum.
+    int dropped = 0;      ///< Garrisons that could not be kept at the minimum, and stood down.
+    int fed_limited = 0;  ///< Minors whose SHQs could feed fewer men than income pays (NR-1446).
+    int no_army = 0;      ///< Minors left with no garrison at all.
     int men_before = 0;
     int men_after  = 0;
 };
@@ -639,9 +647,11 @@ struct garrison_income_report
 /// BL-1617 (Ben, 2026-11-09; MILITARY.md § Nation garrisons): A MINOR'S GARRISONS ARE
 /// SIZED TO ITS INCOME, at the handoff, once the settle's returns are filed. Income
 /// (`nation_force_income`) times the force ceiling pays the men; the capital garrison is
-/// served first and never falls below @p p.min_count, so a minor with no income keeps one
-/// token garrison; the rest is split evenly over the border posts, and a post that cannot
-/// keep `min_count` men is removed. Only ever shrinks. Majors are fixed by their kit. Runs
+/// served first and income alone never takes it below @p p.min_count; the rest is split evenly over the border posts, and a post that cannot
+/// keep `min_count` men is removed. NR-1446 (Ben, 2026-12-18): it is sized to what its
+/// treasury can FEED as well - the most men whose rations its SHQs can keep buying
+/// (`shq_feeds`), and a garrison that cannot be fed at `min_count` stands down, the capital's
+/// token included. Only ever shrinks. Majors are fixed by their kit. Runs
 /// before `repost_garrisons_on_cover`, and edits `world::gen_garrisons` in step.
 garrison_income_report size_garrisons_to_income(world& w, const recipe_registry& reg,
                                                 const nation_garrison_params& p = {});

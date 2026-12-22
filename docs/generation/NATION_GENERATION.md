@@ -630,10 +630,17 @@ return opens on the figure. The kit table's `treasury` only carries a major thro
 `handoff_treasury` is the figure.
 
 Majors differ by ground, people and neighbours, not by their chests. **The opening cut does not run on a
-major**: a kit is never shrunk to its chest, and a major's solvency is read by measurement
-(the `opening-parity` skill), with no floor or bailout behind it. Everything below holds for every minor, and for every nation's chest *through* the
-history: the spans still bank, tribute and fight with the chests as below. Only a major's figure at
-the handoff is replaced.
+nation with a kit**: a kit is never shrunk to its chest, and a nation's solvency is read by measurement
+(the `opening-parity` skill), with no floor or bailout behind it.
+
+**Every minor starts play on the same 1,000 credits (Ben, 2026-12-20).** It is set as a major's is: the
+minor's kit (`CORPORATION_GENERATION.md` § A minor's opening kit) carries it through the settle, and the
+figure is set at the handoff. It is the figure exactly, not a ceiling: held to 1,000 as a maximum, a
+quarter of minors opened on nothing. So no chest the history banked is an opening chest.
+
+**The history's chests rule the history.** The spans bank, tribute and fight with them as below. Where the
+text below speaks of what a nation *opens* on — the 1,000–2,000 median, the cut to the chest, "never a
+mint or a granted reserve" — it governs the chest the history hands over, which the kits' figures replace.
 
 **Every nation opens with real credits, and none opens in debt (Ben, 2026-10-11).** The player is a
 nation and sees its starting credits, so a median nation opening on a fraction of a credit is a
@@ -694,7 +701,9 @@ it carried before that ruling, so a chest that cannot carry its bases still open
 A major opens with the fixed fleet of its kit (`../military/MILITARY.md` § Sea), which this sizing does
 not cut, as it does not cut the rest of a major's kit; a minor opens with no ship.
 **The settle builds only from surplus (Ben, 2026-10-29):** a nation's scorer in the settle may build
-only from income above its running bill, so it never spends the chest the cut sized. No nation, the player's or a
+only from income above its running bill, so it never spends the chest it entered the settle with. The bound is
+on building: restaffing a plant that already stands is a running cost, checked against the whole treasury
+less the wage falling due, or a power plant switched off in a glut could never be switched back on. No nation, the player's or a
 rival's, takes on debt before the game starts. How much
 more, and through which earnings, is settled by measurement (BL-1298) against these rulings
 (Ben, 2026-10-11):
@@ -771,7 +780,8 @@ summing 13,683, on the 2026-10-11 census), 22 of the 38 on under one,
   opening cash.
 
 Garrison sizing (`seed_nation_garrisons`, MILITARY.md § Nation garrisons) reads a minor's result and
-differentiates on it (a major's army is fixed by its kit, Ben, 2026-11-02): the reference seed's poorest realms — the median among them — hold the
+differentiates on it (a nation's army is fixed by its kit, Ben, 2026-11-02 and 2026-12-20, so this sizing stands only where
+no kit does): the reference seed's poorest realms — the median among them — hold the
 20-head floor, its richest the 200-head ceiling. The spread is log-heavy because the chests at the
 close are — a consequence of the spans' own endowment and trade income, not a distribution
 authored here.

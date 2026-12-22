@@ -156,7 +156,7 @@ end
 
 -- 3b. BL-1472 (HEADER.md § Contents, Recruits): the HEADER reads each theatre's pool -
 --     held, the cap, the quarter's output - and it reads what the world holds: the
---     nation's pool, its running bases x the authored rate, fifteen quarters of it.
+--     nation's pool, its running bases x the authored rate, and the room under its share of the people.
 --     Sea reads the nation's running ports x the authored rate (MILITARY.md § Recruits).
 local function check_pool(theatre)
     local h = verify.header_recruits()
@@ -167,7 +167,7 @@ local function check_pool(theatre)
     if wp then
         want_held = wp.held
         want_out  = wp.bases * wp.rate
-        want_cap  = wp.cap_quarters * want_out
+        want_cap  = wp.cap
     end
     print(string.format("military_ledger: header %s readout %d / %d +%d a quarter (fit %d); world held %d, cap %d",
                         theatre, p.held, p.cap, p.output, h.fit, want_held, want_cap))

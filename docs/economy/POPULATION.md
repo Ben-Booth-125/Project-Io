@@ -680,9 +680,10 @@ labour at habitability ≥ 0.6, ramping linearly to 0.5× at 0. Effective workfo
 outbid itself and its neighbours, so labour scarcity is priced instead of silently averaged. The
 player never hand-assigns headcount; they express intent and the pool resolves it.
 
-**Soldiers come from the province's people, not the labour pool (Ben, 2026-10-30).** A base makes
-recruits by taking heads from the population centres of its province (`../military/MILITARY.md`
-§ Recruits), so a mobilised province is an emptier one and its labour shrinks with it. Building counts
+**Soldiers come from the nation's people, not the labour pool (Ben, 2026-10-30, 2026-12-20).** A
+base makes recruits by taking heads from every town the nation holds, in proportion to its people,
+up to a share of the whole (`../military/MILITARY.md` § Recruits), so a mobilised nation's labour
+shrinks a little everywhere. Building counts
 lean on available land (§ Land use, the province ceiling), not on the pool alone.
 
 ### Wages

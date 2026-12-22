@@ -290,7 +290,32 @@ world_gen = {
     -- preference; with none feasible it bends to another recipe making the good.
     opening_kit = {
         active = "rich_core",
+        -- A MINOR'S OPENING KIT (Ben, 2026-12-20): every minor is laid this smaller kit in
+        -- place of the walk, after the majors' kits. "none": minors keep the walk.
+        active_minor = "small",
         configs = {
+            small = {
+                -- The same opening figure as a major's. `treasury_ceiling = true` holds a
+                -- minor's own chest to it instead of setting it.
+                treasury = 1000.0, handoff_treasury = 1000.0, treasury_ceiling = false,
+                extraction = {
+                    "agricultural_produce", "agricultural_produce", "agricultural_produce",
+                    "agricultural_produce", "water", "coal", "petroleum", "copper_ore",
+                    "copper_ore", "copper_ore", "flex",
+                },
+                processing = {
+                    { good = "power",          recipes = { "coal_power_plant", "oil_power_plant" } },
+                    { good = "food_rations",   recipes = { "food_rations" } },
+                    { good = "refined_copper", recipes = { "refined_copper" } },
+                },
+                civic = { "planetary_marketplace", "schooling" },
+                -- The same standing army as a major's (Ben, 2026-12-20), so no minor opens as easy ground.
+                army = {
+                    capital = { "infantry", "infantry", "infantry", "infantry" },
+                    border  = {},
+                    men = 50,
+                },
+            },
             standard = {
                 treasury = 2666.666667,
                 -- The logistics slots beside the capital's source: a cap (Ben, 2026-11-03).

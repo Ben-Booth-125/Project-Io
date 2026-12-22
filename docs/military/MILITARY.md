@@ -264,14 +264,11 @@ armour but not run it. The purchase is one bid on the market the unit's tile cle
 one goods path (§ Upkeep): the whole want is posted, and what the shelf holds is sold and billed to
 the nation. Each stock's **bought share** is the share of its goods the shelf sold.
 **A unit draws from its SHQ, never the shelf (Ben, 2026-12-18; `../economy/MARKETS.md` § The one held
-stock).** This overturns the shelf purchase above: a unit's monthly supply comes off the
-stockpile of the Strategic Headquarters of the market its tile clears against, which bought it in
-advance. **Each good comes from the nearest of the nation's own SHQs holding it (Ben, 2026-12-18)**,
-by the haul the unit pays, wherever the unit stands; an army abroad is fed from home. The **bought
-share** becomes the share those stockpiles held. A unit whose nation holds the good at no SHQ
-draws none of it. Every tile of
-the home body belongs to a market (MARKETS.md § Market centres and seeding), so a unit there always has a shelf; an
-off-world body has none until its first building completes, and a unit standing there buys nothing. **A stock refills
+stock).** This overturns the shelf purchase above: a unit's monthly supply comes off its nation's one
+stockpile, at its **capital** (Ben, 2026-12-19), bought in advance. The unit pays the haul from the
+capital wherever it stands, so an army abroad is fed from home and a far front wants a railroad. The
+**bought share** becomes the share the stockpile held: a unit whose SHQ holds none of a good draws
+none of it. On another world a unit draws from its nation's stockpile at its capital there, its base, supplied by rocket (Ben, 2026-12-21); with no base there it draws nothing. **A stock refills
 at the lower of its road share and its bought share** (Ben, 2026-11-19): a road that reaches the
 unit and a shelf that feeds it are both needed. So an unbought ration starves as surely as a road
 that does not reach. An unpaid wage still only lowers readiness and morale, through the supply
@@ -413,10 +410,12 @@ tab (`../ui/ledgers/military.md`).
   it stood when the hire was paid, and the unit keeps that design: changing the live design leaves
   units in the field on their old kit until they **refit to it** (§ The muster interface, "Refit
   to a newer type"). The unit fights on the kit it recorded.
-- **Obsolete unit types.** A nation marks a roster row obsolete, and Recruit hides it (a "show
-  obsolete" switch brings it back); units already raised are untouched. **Every row below the
-  modern band starts obsolete** for every nation, so Recruit opens on the modern types. A rival
-  nation's scorer never raises an obsolete row.
+- **The campaign's unit types are the modern ones (Ben, 2026-12-19).** A type below the modern band
+  belongs to the generated history (`../generation/MILITARY_HISTORY.md`): no campaign surface lists
+  it, and no nation raises one or refits to one. This replaces starting those rows obsolete.
+- **Obsolete unit types.** A nation marks a unit type obsolete, and Recruit hides it (a "show
+  obsolete" switch brings it back); units already raised are untouched. Every type starts live. A
+  rival nation's scorer never raises an obsolete row.
 
 | Class | Hardness | Soft | Hard | Role |
 |---|---|---|---|---|
@@ -466,14 +465,23 @@ conscript or professional choice (BL-1424 (soldiers from labour) is superseded).
 scales how fast every base makes land recruits (Ben, 2026-12-18; `../politics/NATIONS.md` § Laws,
 stances and Mandate); it opens no second source.
 
-- **Recruits come from the province's people.** Each recruit a base makes is one head taken from the
-  population centres in the base's province, the largest centre first (ties to the lowest id). A
-  province whose centres cannot give makes fewer; a mobilised province is an emptier one.
+- **Recruits come from the whole nation (Ben, 2026-12-20).** The recruits a nation's bases make are
+  heads taken from every population centre on its own ground on its home body, each giving in
+  proportion to its people. Where a base stands does not decide who serves, so no base empties the
+  town beside it.
 - **One pool per theatre per nation.** Every land recruit goes to the nation's one land pool and every
   air recruit to its one air pool, wherever the base stands.
-- **The cap is fifteen quarters of output.** A pool holds at most 15 x the quarterly recruits its
-  theatre's bases make together. A full pool takes no more; its bases make none that month. The
-  tick is a month: each month makes its share of the quarter's number, so three make it exactly.
+- **The limit is a share of the people (Ben, 2026-12-20).** Each theatre may hold an authored share
+  of the nation's total population (`economy.military.recruits`): **2%** for land, **0.1%** each for
+  air and sea. The men serving and the recruits waiting count against it together, and the total
+  counts them too, so drawing a man never moves it. At the limit the bases make none. More bases
+  fill it faster and never raise it; only more people do. Air and sea keep their own share, so a
+  large army leaves crews to be found.
+- **The limit stops intake only.** A nation over it, as a small one opens on its fixed army, is never
+  cut; it recruits again once losses or growth make room. Men lost are gone from the people, so a
+  long war shrinks the nation that fights it and its limit with it.
+- **The tick is a month.** Each month makes its share of a base's quarterly number, so three make it
+  exactly.
 - **A hire spends its men.** Raising a unit spends recruits equal to its men from the land pool; a
   wing spends its crew from the air pool. A hire the pool cannot fill is refused before money moves,
   in the shelf's words ("Needs 400 recruits; the pool holds 120").
@@ -503,8 +511,8 @@ stances and Mandate); it opens no second source.
   sizing), and that sizing prices each base at the upkeep it carried before bases went free. So a
   poor nation opens with fewer bases, as it did; once play begins a base costs nothing to keep.
 - **Ports make sea recruits (Ben, 2026-11-02).** A completed `port` makes **sea recruits** at a fixed
-  number per quarter (`economy.military.recruits`), taken from its province's centres as a base's are,
-  into the nation's one **sea pool**, capped at fifteen quarters of its ports' output. Nothing spends
+  number per quarter (`economy.military.recruits`), taken from the nation's towns as a base's are,
+  into the nation's one **sea pool**, under the sea share of its people. Nothing spends
   the sea pool but a ship's hire (§ Sea).
 - **Seen in the header (Ben, 2026-11-02).** The header's top right shows each theatre's pool - land,
   air and sea - as an icon, recruits held against the cap, and a bar of the pool's fill beneath
@@ -1303,9 +1311,8 @@ size (20 to 200 reference men) counts that size in its class's elements. The peo
 
 - A hire spends its establishment × its recruits per element: 1000 recruits for a rifle unit, 200
   for a tank unit.
-- A military base makes 1000 land recruits a quarter, taken from its province's centres
-  (§ Recruits) — one rifle unit's men, as it made one unit's men before. The pool cap stays fifteen
-  quarters.
+- A military base makes 1000 land recruits a quarter, taken from the nation's towns
+  (§ Recruits) — one rifle unit's men, as it made one unit's men before.
 - A refill draws an element's recruits for each element lost. Its Logistic Point price is read
   against reference men, so refilling a whole unit costs what it did.
 
@@ -1433,7 +1440,7 @@ in what it *does* is `docs/economy/LOGISTICS.md`'s question, not this document's
 
 **The nation musters (Ben, 2026-10-10; `../CONCEPT.md` § Development through ages).** The player is a
 major nation, and a nation **raises its own units and buys their equipment off the market's shelf**
-— through its SHQs: a hire draws its kit off the stockpile of the base's market's SHQ, which bought
+— through its SHQ: a hire draws its kit off the stockpile at the capital, which bought
 it off the shelf (Ben, 2026-12-18; `../economy/MARKETS.md` § The one held stock) —
 made by its own works or another nation's (Ben, 2026-10-23). So the hirer at a base is the nation. The
 nation buys the equipment **as a real buyer on the order book** (Ben, 2026-10-10, NR-1028), so a nation's war
@@ -1589,7 +1596,7 @@ separately and *resolves into* combat's types.
 **Two gate paths, one table.** `available_rows(const region&, band)` is the Era −1 path, gated on
 authored region endowment. `available_rows(const world&, actor, band)` is the campaign path, gated
 on the stock standing on the shelves of the markets the nation's buildings sit in — the `stockpile`
-subject's reading. **The gate reads the nation's SHQ stockpiles (Ben, 2026-12-18;
+subject's reading. **The gate reads the nation's SHQ stockpile (Ben, 2026-12-18;
 `../economy/MARKETS.md` § The one held stock)**, its one held goods, not the shelves.
 
 The campaign gate is **binary by design** — each axis is 1000 or 0, the table's own max threshold.
@@ -2115,15 +2122,33 @@ are, never raised at a base. So the player's major opens on the same force as ev
 seat neither takes a major's units nor arms the nation it leaves. A seat move takes a force only
 from a nation holding one raised at a base, and only then arms the nation it leaves.
 
-**A minor's garrisons are seeded on its treasury and sized to its income (Ben, 2026-11-09).**
+**A minor's opening army is the same (Ben, 2026-12-20).** Ben: *"Let's give the minors a starting army of
+4000 as well, so the opening strategy isn't immediate war on minors."* Every minor opens with the four
+Rifle Infantry above at its capital, through its own kit (`../generation/CORPORATION_GENERATION.md` § A
+minor's opening kit). Nothing cuts it to income or to food at the handoff, so a poor minor may shrink in
+play if it cannot feed its men. Its land pool stays what generation gave it, not the 4000.
+
+**Where a minor has no kit army, its garrisons are seeded on its treasury and sized to its income (Ben,
+2026-11-09).**
 Generation has no income to read, so BL-543's (value anchor) unit-equipment-costs-twice-annual-salary
 anchor prices each garrison's count off the nation's own `nation_component::treasury`, as a ceiling.
 At the handoff, once the settle's returns are filed, the garrisons are cut to what income pays: the
 nation's operating surplus (§ Force sizing) at the force ceiling share pays the men. The capital
-garrison is served first and never falls below the **20-man token**, so a minor with no income keeps
-one token garrison at its capital. The rest is split evenly across the border posts, and a post that
+garrison is served first and income alone never takes it below the **20-man token**, so a minor with
+no income, but food for twenty men (below), keeps one token garrison at its capital. The rest is split evenly across the border posts, and a post that
 cannot keep 20 men stands down. This only ever shrinks a garrison; a minor grows past it by hiring
 under § Force sizing. The opening chest is asked to carry only the token's pay.
+
+**And to what it can feed (Ben, 2026-12-18).** The same cut holds a minor's garrisons to the most
+men its Strategic Headquarters can buy a month's rations for, at the handoff's prices and on the
+handoff's treasury. The purse is that treasury (Ben, 2026-12-20), and the rate
+and cap are those its SHQs buy at (`../economy/MARKETS.md` § The one held stock). Nothing is bought
+on debt. What its other units eat comes first.
+**A minor that can feed not even the 20-man token opens with no army**, and arms by hiring when it
+can pay. The test reads what food costs, never whether the shelf has any: a market short of rations
+can still starve an army its nation could have paid to feed. A kit's opening army is fixed and is
+never cut by it.
+
 A garrison holds its seeded tile until it is
 assigned to a front (§ Fronts). A rival assigns its border garrisons and keeps its capital's home.
 

@@ -948,9 +948,8 @@ economy = {
         -- BL-1463 (MILITARY.md § Recruits, Ben 2026-10-30): soldiers are RECRUITS, and
         -- bases make them. Each quarter a completed, running military base makes
         -- `land_per_base` land recruits and an airbase `air_per_base` air recruits, each
-        -- one head taken from the population centres of the base's province, largest
-        -- first. They go to the nation's one land pool and one air pool, each capped at
-        -- 15 quarters of its theatre's output. A hire spends its men (a land unit's
+        -- one head taken from every town in the nation, in proportion to its people
+        -- (Ben, 2026-12-20). They go to the nation's one land pool and one air pool. A hire spends its men (a land unit's
         -- establishment x recruits per element: 1000 for a rifle unit, 200 for a tank unit,
         -- BL-1748) or its crew (air.classes.*.crew); a unit below its
         -- full men refills from the land pool, each recruit costing `lp_per_recruit`
@@ -964,15 +963,23 @@ economy = {
         --   lp_per_recruit 1: one point admits one unit of cargo (LOGISTICS.md); a
         --                     recruit is priced as one unit of it.
         --   sea_per_port  20: Ben, 2026-11-02 - a completed, running port makes sea
-        --                     recruits into the nation's one sea pool (cap 15 quarters).
+        --                     recruits into the nation's one sea pool.
         --                     20 matches an airbase; a ship's hire spends the pool.
         -- Per QUARTER (BL-1642: the tick is a month). Each month grants its share of
         -- the quarter's rate (quarter_count_this_tick: 20 -> 6, 7, 7), so a quarter makes
-        -- exactly 1000 / 20 / 20 and the cap stays fifteen quarters.
+        -- exactly 1000 / 20 / 20.
+        -- THE LIMIT IS A SHARE OF THE PEOPLE (Ben, 2026-12-20), per thousand: a theatre's
+        -- men serving and recruits waiting together hold at most this much of the nation's
+        -- total, and at it the bases make none. Land 20 is 2%: 100,000 men of five million,
+        -- and a minor's 4,000-man opening army from 200,000 people. Air and sea hold their
+        -- own, so a large army leaves crews to be found.
         recruits = {
             land_per_base  = 1000,
             air_per_base   = 20,
             sea_per_port   = 20,
+            land_share_permille = 20,
+            air_share_permille  = 1,
+            sea_share_permille  = 1,
             lp_per_recruit = 1.0,
         },
 
@@ -1249,6 +1256,33 @@ economy = {
             food_fill_rations_per_head      = 0.00208333,
             ammo_fill_ordnance_per_head     = 0.0035,
             fuel_fill_refined_fuel_per_head = 0.1,
+        },
+
+        -- BL-1868 (MARKETS.md § The one held stock, Ben 2026-12-18): a Strategic
+        -- Headquarters at every market centre buys military goods onto a stockpile, toward a
+        -- target per good and only under a price cap, faster the further under it. These are
+        -- the DEFAULTS each nation opens with (the player then sets its own; a rival re-reads
+        -- its own on its scorer's cadence, AI_OPPONENT.md § 11). In band, chosen by the build:
+        --   default_months    a good's target over a nation's SHQs, in months of its units'
+        --                     camp draw (ordnance: one full ammunition stock instead)
+        --   default_cap_mult  the price cap, x base price; at base the intake buys 2/3 of the gap
+        --   kit_reserve_*     the opening arms reserve, at the capital's SHQ (was on its shelf)
+        --   opening_months    consumables laid on the SHQs at generation (NR-1440), so no
+        --                     army opens hungry before the first intake
+        --   handoff_months    the settle eats that stock, so at its end each nation's is topped
+        --                     up to these months of consumables and the kit reserve, never cut
+        shq = {
+            default_months                = 6,
+            default_cap_mult              = 3.0,
+            kit_reserve_small_arms        = 12,
+            kit_reserve_armoured_vehicles = 8,
+            kit_reserve_artillery_pieces  = 6,
+            opening_months                = 3,
+            handoff_months                = 3,  -- the stock topped up to at the handoff (Ben, 2026-12-21)
+            auto_months                   = 6,  -- the Goods tab's Auto button (Ben, 2026-12-19)
+            auto_buy_months               = 2,
+            auto_cap_mult                 = 2.0,
+            auto_cap_mult_rations         = 3.0, -- rations alone
         },
 
         -- BL-1455 (Ben, 2026-10-29; MILITARY.md § Terrain and the classes): GROUND

@@ -2,9 +2,10 @@
 // BL-1437 — obsolete unit types. No SDL/Lua.
 // ---------------------------------------------------------------------------
 // MILITARY.md § Land — the classes (Ben, 2026-10-27): a nation marks a roster row
-// obsolete and Recruit hides it; every row below the modern band starts obsolete;
-// a rival nation's scorer never raises an obsolete row.
+// obsolete and Recruit hides it; a rival nation's scorer never raises an obsolete row.
+// A modern campaign has the modern rows alone (Ben, 2026-12-19, BL-1941).
 //
+//   O0  NO PRE-MODERN TYPE is offered to a nation, nor may one be marked live.
 //   O1  THE DEFAULTS: every pre-modern row reads obsolete, every modern row live.
 //   O2  THE VERB flips one row for the seat's nation, and back; the flips stay sorted.
 //   O3  THE VERB VALIDATES: an unknown row, an order other than 0/1, a no-op and a
@@ -85,18 +86,34 @@ int main()
     uint16_t rifle = 0;
     for (std::size_t i = 0; i < table.size(); ++i)
         if (table[i].band == roster_band::modern) { rifle = static_cast<uint16_t>(i); break; }
+    const uint16_t motor = static_cast<uint16_t>(rifle + 1);
+
+    std::printf("\nO0 — a modern campaign has modern unit types alone (Ben, 2026-12-19)\n");
+    {
+        bool ok = true;
+        for (const roster_row& r : table)
+            ok = ok && campaign_unit_type(r, roster_band::modern) == (r.band == roster_band::modern);
+        check(ok, "O0a every pre-modern row is outside a modern campaign");
+        bool offered = false;
+        for (const roster_row* r : available_rows(w, seat, campaign_roster_band_for(reg.era())))
+            offered = offered || r->band != roster_band::modern;
+        check(!offered, "O0b none is offered to a nation");
+        const uint64_t h = w.state_hash(1);
+        check(mark(w, reg, seat, levy, 0) == corp_command_result::rejected_invalid && w.state_hash(1) == h,
+              "O0c marking one live is refused, nothing changes");
+    }
 
     std::printf("\nO2 — the verb flips, and back\n");
     {
-        check(mark(w, reg, seat, levy, 0) == corp_command_result::applied && !roster_row_obsolete(w, seat, levy),
-              "O2a the seat marks a pre-modern row live");
+        check(mark(w, reg, seat, motor, 1) == corp_command_result::applied && roster_row_obsolete(w, seat, motor),
+              "O2a the seat marks a modern row obsolete");
         check(mark(w, reg, seat, rifle, 1) == corp_command_result::applied && roster_row_obsolete(w, seat, rifle),
-              "O2b and a modern row obsolete");
+              "O2b and a second");
         const auto& f = w.nations.at(seat).roster_obsolete_flips;
         check(f.size() == 2 && f[0] < f[1], "O2c the nation holds two flips, ascending");
-        check(roster_row_obsolete(w, rival, levy) && !roster_row_obsolete(w, rival, rifle),
+        check(!roster_row_obsolete(w, rival, motor) && !roster_row_obsolete(w, rival, rifle),
               "O2d another nation still reads the defaults");
-        check(mark(w, reg, seat, levy, 1) == corp_command_result::applied && roster_row_obsolete(w, seat, levy)
+        check(mark(w, reg, seat, motor, 0) == corp_command_result::applied && !roster_row_obsolete(w, seat, motor)
                   && w.nations.at(seat).roster_obsolete_flips.size() == 1,
               "O2e marking it back drops the flip");
     }
@@ -110,7 +127,7 @@ int main()
               "O3b an order other than 0 or 1 is refused");
         check(mark(w, reg, seat, rifle, 1) == corp_command_result::rejected_state && w.state_hash(1) == h,
               "O3c a no-op is refused");
-        check(mark(w, reg, rival, levy, 0) == corp_command_result::rejected_not_owner && w.state_hash(1) == h,
+        check(mark(w, reg, rival, motor, 1) == corp_command_result::rejected_not_owner && w.state_hash(1) == h,
               "O3d a nation that is not the seat is refused");
     }
 
@@ -126,7 +143,7 @@ int main()
         world clean;
         clean.nations[clean.create_entity()] = nation_component{};
         world clean2 = clean;
-        mark(clean2, reg, clean2.nations.begin()->first, levy, 0); // not the seat: refused
+        mark(clean2, reg, clean2.nations.begin()->first, motor, 1); // not the seat: refused
         check(clean.state_hash(0) == clean2.state_hash(0),
               "O4b a world nobody flipped hashes alike");
         world touched = w;

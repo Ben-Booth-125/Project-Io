@@ -488,6 +488,14 @@ struct world
     /// folded into `state_hash`: generation output no tick moves (the partition's
     /// footing, below).
     market_carve_pricing                                   carve_pricing;
+    /// BL-1868 (MARKETS.md § The one held stock): each nation's Strategic
+    /// Headquarters, by its capital's tile (`shq_component`; shq.hpp owns every read and write).
+    /// SERIALISED (v124), folded into `state_hash`. A nation not holding its capital has none.
+    std::map<entity_id, shq_component>                     shqs;
+    /// SUPPLY FOR N UNITS (Ben, 2026-12-19; MARKETS.md § The one held stock): what a seated
+    /// nation set as the army its SHQ's monthly purse is capped at, by nation id. Absent:
+    /// no cap. SERIALISED (v124, with `shqs`), folded into `state_hash`.
+    std::map<entity_id, uint32_t>                          shq_supply_units;
     /// BL-1255 (LOGISTICS.md § 4c, railways): RAIL TRACK, a network of its own —
     /// NOT a road rung. Track tile id -> its owner: a major NATION (state
     /// industry) or a CORPORATION (a background firm's, in a minor); null while
@@ -778,6 +786,14 @@ struct world
     /// becomes this figure whatever the settle left it. Negative: no flat figure.
     /// TRANSIENT, as `settle_chest`: not serialised, not hashed, -1 once consumed.
     float handoff_chest = -1.0f;
+    /// The same for every MINOR laid a kit (`apply_minor_kit_treasury`); a ceiling when the
+    /// kit says so. TRANSIENT, as `handoff_chest`.
+    float handoff_chest_minor = -1.0f;
+    bool  handoff_minor_ceiling = false;
+    /// Every minor opens on its kit's fixed army (Ben, 2026-12-20; MILITARY.md § Nation
+    /// garrisons), so the handoff does not size its garrisons to its income. TRANSIENT,
+    /// cleared at the handoff.
+    bool  minor_army_fixed = false;
     /// This settle step's PENDING garrison wage per nation (the credit half of every
     /// unit's upkeep, resolve_unit_upkeep), taken at the step's start: the scorer acts
     /// before the step's bills are paid, so the cap keeps it back as well as the chest.

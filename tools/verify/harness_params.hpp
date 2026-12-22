@@ -237,6 +237,7 @@ struct shipped_landscape
     lp_seed_report          lp;   ///< BL-1309
     opening_state_cut_report cut; ///< BL-1452: the poor nations' opening state, sized to the chest
     opening_kit_report      kit;  ///< BL-1473: the major opening kit and its logistics cap
+    opening_kit_report      minor_kit; ///< the minors' kit, when one is active
 };
 
 /// The search params app.cpp passes, keyed from the world seed exactly as it
@@ -294,6 +295,8 @@ inline shipped_landscape apply_shipped_landscape(
         charter.opening_kit != nullptr ? charter.opening_kit
         : charter.no_opening_kit       ? nullptr
                                        : shipped_world_gen_config().opening_kit.active_config();
+    const opening_kit_config* const minor_kit =
+        kit != nullptr ? shipped_world_gen_config().opening_kit.minor_config() : nullptr;
 
     // load_economy's pass. Idempotent, so a caller that already ran it pays one
     // map walk and nothing else.
@@ -403,6 +406,11 @@ inline shipped_landscape apply_shipped_landscape(
         {
             out.kit = lay_major_opening_kits(w, reg, *kit);
             print_opening_kit(out.kit);
+            if (minor_kit != nullptr) // after the majors, so theirs are laid on the ground they had
+            {
+                out.minor_kit = lay_major_opening_kits(w, reg, *minor_kit, /*minors=*/true);
+                print_opening_kit(out.minor_kit);
+            }
         }
         lay_site_roads_every_body(w);
         out.lp = seed_logistics_sources(w, &reg);
@@ -447,6 +455,8 @@ inline shipped_landscape apply_shipped_landscape(
                 if (nc.is_major)
                     nc.treasury = kit->treasury;
             w.handoff_chest = kit->handoff_treasury; // finish_campaign_world's, verbatim
+            if (minor_kit != nullptr)
+                apply_minor_kit_treasury(w, *minor_kit);
             release_kit_foundings(w, out.state); // finish_campaign_world's, verbatim
         }
         // BL-1439: finish_campaign_world's capital military bases, verbatim, right
@@ -455,12 +465,17 @@ inline shipped_landscape apply_shipped_landscape(
         if (kit != nullptr && kit->has_army())
             print_major_armies(seed_major_opening_armies(w, kit->army_capital, kit->army_border,
                                                          kit->army_men, kit->land_recruits));
+        if (minor_kit != nullptr && minor_kit->has_army())
+            print_major_armies(seed_major_opening_armies(w, minor_kit->army_capital, minor_kit->army_border,
+                                                         minor_kit->army_men, minor_kit->land_recruits,
+                                                         /*minors=*/true));
         print_capital_bases(seed_capital_military_bases(w));
         // BL-1382 economy follow-up: finish_campaign_world's state reserve and
         // the seeding's reading at the gate, verbatim, right after it.
         out.reserve = reserve_state_first_tick(w, reg, out.state);
         print_state_reserve(out.reserve);
-        out.cut = size_opening_state_to_chest(w, reg, /*skip_majors=*/kit != nullptr); // BL-1452 / BL-1473: finish_campaign_world's, verbatim
+        if (minor_kit == nullptr || minor_kit->treasury_ceiling)
+            out.cut = size_opening_state_to_chest(w, reg, /*skip_majors=*/kit != nullptr); // BL-1452 / BL-1473: finish_campaign_world's, verbatim
         print_opening_state_cut(out.cut);
         print_rail_prune(prune_rail_stubs(w)); // BL-1731: finish_campaign_world's, verbatim
         const std::vector<entity_id> lp_no_route_after_cut = lp_no_route_consumers(w); // BL-1636: verbatim
@@ -476,7 +491,7 @@ inline shipped_landscape apply_shipped_landscape(
         if (kit != nullptr && kit->has_fleet())
             print_opening_fleets(seed_major_opening_fleets(w, kit->fleet, kit->fleet_per_port, kit->sea_recruits));
         // BL-1551: finish_campaign_world's arms reserve, verbatim, right after it.
-        seed_arms_reserve(w);
+        seed_arms_reserve(w, reg);
     }
 
     return out;

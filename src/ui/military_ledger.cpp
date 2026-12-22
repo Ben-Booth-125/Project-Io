@@ -33,12 +33,15 @@
 #include "world/recruits.hpp"     // BL-1463: the recruit pools a Raise spends
 #include "world/unit_designs.hpp" // design_stats — a class row shows its live design
 #include "world/unit_roster.hpp"
+#include "world/shq.hpp"          // BL-1868: the Goods tab's stockpiles
+#include "market_ledger.hpp"      // BL-1868: market_city_name, an SHQ's place
 
 #include <imgui.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <vector>
@@ -201,7 +204,7 @@ std::string missing_gate(const roster_row& r, const campaign_roster_gate_input& 
             s += (i + 1 == lacks.size()) ? " and " : ", ";
         s += lacks[i];
     }
-    return s + " on the shelf.";
+    return s + " on a shelf or at an SHQ."; // BL-1868: rations and fuel are held at an SHQ
 }
 
 /// The gate axes an AIR row lacks, in the shelf's words (the land rows' binary gate).
@@ -325,7 +328,7 @@ void draw_recruit(const world& w, const recipe_registry& reg, ui_state& s)
     const roster_band band = campaign_roster_band_for(reg.era());
     std::vector<std::uint16_t> order;
     for (std::size_t i = 0; i < table.size(); ++i)
-        if (static_cast<int>(table[i].band) <= static_cast<int>(band))
+        if (campaign_unit_type(table[i], band)) // BL-1941: no pre-modern type
             order.push_back(static_cast<std::uint16_t>(i));
     int land_rows = 0;
     for (const std::uint16_t idx : order)
@@ -421,18 +424,18 @@ void draw_recruit(const world& w, const recipe_registry& reg, ui_state& s)
     const campaign_roster_gate_input gate_in = campaign_gate_input(w, actor);
     const military_capability_params& mil = reg.military();
 
-    // Newest band first: the rows a nation raises now lead, and the older rungs
-    // follow below them, so the list still shows the whole ladder (military.md § 2).
+    // Newest band first (one band only in a modern campaign, BL-1941).
     std::stable_sort(order.begin(), order.end(), [&](std::uint16_t a, std::uint16_t b) {
         return static_cast<int>(table[a].band) > static_cast<int>(table[b].band);
     });
 
     // BL-1437: obsolete unit types are hidden unless the player asks to see them
-    // (MILITARY.md § Land — the classes; by default every row below the modern band).
+    // (MILITARY.md § Land — the classes). With none marked there is nothing to show.
     int hidden = 0;
     for (const std::uint16_t idx : order)
         if (roster_row_obsolete(w, actor, idx))
             ++hidden;
+    if (hidden > 0)
     {
         char label[64];
         std::snprintf(label, sizeof label, "Show obsolete (%d)", hidden);
@@ -1442,8 +1445,8 @@ void draw_design(const world& w, const recipe_registry& reg, ui_state& s)
         }
 
         // BL-1437: UNIT TYPES — which the nation still raises. A ticked type is
-        // obsolete and hidden from Recruit; the defaults mark every type below the
-        // modern band. The press queues `set_unit_obsolete`, which app executes.
+        // obsolete and hidden from Recruit; every type listed starts live (BL-1941).
+        // The press queues `set_unit_obsolete`, which app executes.
         ImGui::Separator();
         static const char* const k_obsolete_why =
             "Tick a type to mark it obsolete: Recruit hides it and it is no longer raised.";
@@ -1455,7 +1458,7 @@ void draw_design(const world& w, const recipe_registry& reg, ui_state& s)
         const roster_band band = campaign_roster_band_for(reg.era());
         std::vector<std::uint16_t> order;
         for (std::size_t i = 0; i < table.size(); ++i)
-            if (static_cast<int>(table[i].band) <= static_cast<int>(band))
+            if (campaign_unit_type(table[i], band)) // BL-1941: no pre-modern type
                 order.push_back(static_cast<std::uint16_t>(i));
         std::stable_sort(order.begin(), order.end(), [&](std::uint16_t a, std::uint16_t b) {
             return static_cast<int>(table[a].band) > static_cast<int>(table[b].band);
@@ -1609,11 +1612,281 @@ void draw_groups(const world& w, ui_state& s)
     }
 }
 
+/// A whole-number input that may be BLANK (BL-1940): @p value < 0 draws empty over @p hint. True
+/// when an edit ended this frame, @p value then the figure typed to the nearest whole, or -1
+/// for a box cleared or typed below 0. Text that is no number sends nothing. The callers clamp
+/// it to the seam's range.
+bool blank_number_input(const char* id, float width, float& value, const char* hint)
+{
+    char buf[16] = "";
+    if (value >= 0.0f)
+        std::snprintf(buf, sizeof buf, value < 10.0f && value != std::round(value) ? "%.1f" : "%.0f", static_cast<double>(value));
+    ImGui::SetNextItemWidth(width);
+    ImGui::InputTextWithHint(id, hint, buf, sizeof buf, ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll);
+    if (!ImGui::IsItemDeactivatedAfterEdit())
+        return false;
+    char* end = nullptr;
+    const float v = std::strtof(buf, &end);
+    if (end == buf)
+    {
+        value = -1.0f;
+        return buf[0] == '\0';
+    }
+    value = !(v >= 0.0f) ? -1.0f : v < 10.0f ? std::round(v * 10.0f) / 10.0f : std::round(v); // as shown
+    return true;
+}
+
+/// BL-1868 (military.md § Goods; MARKETS.md § The one held stock): the viewing nation's own
+/// Strategic Headquarters, at its capital - never another nation's, so no rival stockpile is
+/// readable. The Auto press, the month's purse, then per military good: stock, target, price
+/// cap, monthly limit, the market's price, last month's intake and draws.
+void draw_goods(const world& w, const recipe_registry& reg, ui_state& s)
+{
+    military_ledger_state& m = s.military;
+    const entity_id nation = viewing_nation(w);
+    // ONE SHQ PER WORLD (Ben, 2026-12-21, NR-1452): its capital's, and one at each base it holds
+    // on another world. With more than one, a row of presses picks which this tab shows.
+    std::vector<entity_id> sites;
+    for (const auto& [at, rec] : w.shqs) // ascending site
+        if (rec.nation == nation && shq_of(w, at, nation) != nullptr)
+            sites.push_back(at);
+    if (std::find(sites.begin(), sites.end(), m.shq_site) == sites.end())
+        m.shq_site = shq_capital_site(w, nation);
+    const entity_id site = m.shq_site;
+    m.shq_count = static_cast<int>(sites.size());
+    if (sites.size() > 1)
+    {
+        int view = static_cast<int>(std::find(sites.begin(), sites.end(), site) - sites.begin());
+        for (std::size_t i = 0; i < sites.size(); ++i)
+        {
+            const std::string name = market_city_name(w, shq_site_market(w, sites[i]));
+            if (i > 0)
+                ImGui::SameLine();
+            const std::string label = (name.empty() ? std::string("Base") : name) + "###shq_site_" + std::to_string(i);
+            ui::nav_button(label.c_str(), static_cast<int>(i), view); // no close target: a selector
+        }
+        m.shq_site = sites[static_cast<std::size_t>(std::clamp(view, 0, static_cast<int>(sites.size()) - 1))];
+    }
+    {
+        const std::string place = site != null_entity ? market_city_name(w, shq_site_market(w, site)) : std::string();
+        chrome::label(place.empty() ? "Strategic Headquarters" : ("Strategic Headquarters, " + place).c_str());
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip(site == null_entity
+            ? "Your capital stands a Strategic Headquarters, holding your army's goods. You hold no capital."
+            : site != shq_capital_site(w, nation)
+            ? "Your units on this world draw their rations, ordnance, fuel and kit off this stock, at your "
+              "base, and pay the haul from it. It buys off this world's market, so its goods come by "
+              "rocket or from works here. Losing the base loses the stock."
+            : "Every unit on your home world draws its rations, ordnance, fuel and kit off this stock, at "
+              "your capital, and pays the haul from it: roads and railroads cut it. It buys toward each "
+              "target, faster the further the price is under the cap. Losing your capital loses the stock.");
+    const shq_component* q = shq_of(w, site, nation);
+    const auto mit = w.markets.find(shq_site_market(w, site));
+    if (q == nullptr || mit == w.markets.end())
+        return;
+
+    // AUTO (Ben, 2026-12-19): the army's goods set at one press, through the same verbs the boxes send.
+    {
+        const std::vector<shq_auto_setting> set = shq_auto_settings(w, reg, nation, site);
+        ImGui::BeginDisabled(set.empty());
+        const bool pressed = ImGui::Button("Auto");
+        ImGui::EndDisabled();
+        const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        m.auto_x = (a.x + b.x) * 0.5f;
+        m.auto_y = (a.y + b.y) * 0.5f;
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        {
+            const shq_params& p = reg.military().shq;
+            if (set.empty())
+                ImGui::SetTooltip("You have no army to supply.");
+            else
+                ImGui::SetTooltip("Set every good your army draws: hold %.0f months of it, buy at most %.0f "
+                                  "months' worth a month, and pay at most %.0fx its usual price (%.0fx for rations).",
+                                  p.auto_months, p.auto_buy_months, p.auto_cap_mult, p.auto_cap_mult_rations);
+        }
+        if (pressed)
+            for (const shq_auto_setting& x : set)
+            {
+                corp_command cmd;
+                cmd.corp        = viewing_seat(w); // re-pointed to the nation by app::player_command
+                cmd.verb        = corp_verb::set_shq_intake;
+                cmd.subject     = site;
+                cmd.target      = x.good;
+                cmd.quantity    = x.target;
+                cmd.floor_price = x.cap;
+                s.pending_order_commands.push_back(cmd);
+                m.sent[static_cast<int>(x.good)] = {x.target, x.cap, ImGui::GetTime()};
+                cmd.verb        = corp_verb::set_shq_limit;
+                cmd.order       = 1;
+                cmd.quantity    = x.limit;
+                cmd.floor_price = 0.0f;
+                s.pending_order_commands.push_back(cmd);
+            }
+    }
+
+    // BL-1940: THE MONTH'S PURSE, in units - one figure over every good, and what it comes to.
+    {
+        const auto     set    = w.shq_supply_units.find(nation);
+        const bool     capped = set != w.shq_supply_units.end();
+        float          figure = capped ? static_cast<float>(set->second) : -1.0f;
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Cap at");
+        ImGui::SameLine();
+        const bool sent = blank_number_input("##supply_units",
+            ImGui::CalcTextSize("0000").x + ImGui::GetStyle().FramePadding.x * 2.0f, figure, "-");
+        const bool hovered = ImGui::IsItemHovered();
+        ImGui::SameLine();
+        if (capped)
+            ImGui::Text("units: Cr %s", fmt::sig3(shq_supply_cost(w, reg, nation, set->second)).c_str());
+        else
+            ImGui::TextUnformatted("units");
+        if (hovered || ImGui::IsItemHovered())
+            ImGui::SetTooltip("The most it spends in a month: what a month of supply for this many of your "
+                              "units costs. Blank sets no cap. Your %u now cost Cr %s a month.",
+                              shq_force_units(w, nation),
+                              fmt::sig3(shq_supply_cost(w, reg, nation, shq_force_units(w, nation))).c_str());
+        if (sent)
+        {
+            corp_command cmd;
+            cmd.corp  = viewing_seat(w); // re-pointed to the nation by app::player_command
+            cmd.verb  = corp_verb::set_army_supply;
+            cmd.order = figure < 0.0f ? k_shq_supply_no_cap
+                                      : static_cast<uint32_t>(std::min(figure, static_cast<float>(k_shq_supply_units_max)));
+            s.pending_order_commands.push_back(cmd);
+        }
+    }
+    ImGui::Spacing();
+
+    // SEVEN NARROW COLUMNS (the shell column is ~235 px at 1280 wide): the good is its item glyph
+    // with its name on hover (ICONS.md § 2b), and last month's intake and draws share one cell.
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {2.0f, ImGui::GetStyle().FramePadding.y}); // BL-1940: room for Max
+    const float in_w  = ImGui::CalcTextSize("0000").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+    const float glyph = ImGui::GetTextLineHeight();
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {2.0f, ImGui::GetStyle().CellPadding.y});
+    if (!ImGui::BeginTable("##shq_goods", 7, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg
+                                                 | ImGuiTableFlags_NoPadOuterX))
+    {
+        ImGui::PopStyleVar(2);
+        return;
+    }
+    ImGui::TableSetupColumn("Good", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoHeaderLabel, glyph);
+    ImGui::TableSetupColumn("Stock");
+    ImGui::TableSetupColumn("Target", ImGuiTableColumnFlags_WidthFixed, in_w);
+    ImGui::TableSetupColumn("Cap", ImGuiTableColumnFlags_WidthFixed, in_w);
+    ImGui::TableSetupColumn("Max", ImGuiTableColumnFlags_WidthFixed, in_w);
+    ImGui::TableSetupColumn("Price");
+    ImGui::TableSetupColumn("In/out", ImGuiTableColumnFlags_WidthStretch);
+    chrome::headers_row();
+    static const char* const k_head_tips[7] = {
+        "The military goods it holds.",
+        "What it holds now.",
+        "The stock it buys toward. Edit to set it.",
+        "The highest price it pays; it buys faster the further the price is under it, and nothing at or over it. Edit to set it.",
+        "The most it buys in a month. Blank sets no limit; 0 buys none.",
+        "The market's price this month.",
+        "Last month: what it bought, and what units, refits and hires drew off it.",
+    };
+    int rows = 0;
+    for (const resource_type rt : k_shq_goods)
+    {
+        const std::size_t r = static_cast<std::size_t>(rt);
+        ImGui::PushID(static_cast<int>(r));
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        {
+            const ImVec2 p0 = ImGui::GetCursorScreenPos();
+            ImGui::Dummy({glyph, glyph});
+            icons::item(ImGui::GetWindowDrawList(), {p0.x + glyph * 0.5f, p0.y + glyph * 0.5f}, glyph * 0.5f, rt);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", resource_name(rt));
+        }
+        ImGui::TableSetColumnIndex(1);
+        const bool short_ = q->stock[r] + 1e-3f < q->drawn_last[r];
+        if (short_)
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative), "%s", fmt::sig3(q->stock[r]).c_str());
+        else
+            ImGui::TextUnformatted(fmt::sig3(q->stock[r]).c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s: %s held.%s", resource_name(rt), fmt::sig3(q->stock[r]).c_str(),
+                              short_ ? " Less than last month's draws." : "");
+        float target = q->target[r], cap = q->cap[r];
+        constexpr double k_sent_s = 1.5; // longer than a command takes to land
+        if (const auto it = m.sent.find(static_cast<int>(r));
+            it != m.sent.end() && ImGui::GetTime() - it->second.at < k_sent_s)
+        {
+            target = it->second.target;
+            cap    = it->second.cap;
+        }
+        ImGui::TableSetColumnIndex(2);
+        ImGui::SetNextItemWidth(in_w);
+        ImGui::InputFloat("##target", &target, 0.0f, 0.0f, "%.0f");
+        bool send = ImGui::IsItemDeactivatedAfterEdit();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", k_head_tips[2]);
+        ImGui::TableSetColumnIndex(3);
+        ImGui::SetNextItemWidth(in_w);
+        ImGui::InputFloat("##cap", &cap, 0.0f, 0.0f, "%.0f");
+        send = send || ImGui::IsItemDeactivatedAfterEdit();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", k_head_tips[3]);
+        if (send)
+        {
+            corp_command cmd;
+            cmd.corp        = viewing_seat(w); // re-pointed to the nation by app::player_command
+            cmd.verb        = corp_verb::set_shq_intake;
+            cmd.subject     = site;
+            cmd.target      = rt;
+            cmd.quantity    = target;
+            cmd.floor_price = cap;
+            s.pending_order_commands.push_back(cmd);
+            m.sent[static_cast<int>(r)] = {target, cap, ImGui::GetTime()};
+        }
+        ImGui::TableSetColumnIndex(4);
+        {
+            float limit = q->limit[r];
+            const bool limit_set = blank_number_input("##limit", in_w, limit, "-");
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", k_head_tips[4]);
+            if (limit_set)
+            {
+                corp_command cmd;
+                cmd.corp     = viewing_seat(w);
+                cmd.verb     = corp_verb::set_shq_limit;
+                cmd.subject  = site;
+                cmd.target   = rt;
+                cmd.order    = limit < 0.0f ? 0u : 1u;
+                cmd.quantity = std::clamp(limit, 0.0f, k_shq_limit_max);
+                s.pending_order_commands.push_back(cmd);
+            }
+        }
+        ImGui::TableSetColumnIndex(5);
+        const float price = posted_price(mit->second, r);
+        const bool  over  = q->cap[r] > 0.0f && price >= q->cap[r];
+        if (over)
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative), "%s", fmt::sig3(price).c_str());
+        else
+            ImGui::TextUnformatted(fmt::sig3(price).c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s: Cr %s.%s", k_head_tips[5], fmt::sig3(price).c_str(),
+                              over ? " At or over the cap: it buys none." : "");
+        ImGui::TableSetColumnIndex(6);
+        ImGui::Text("+%s -%s", fmt::sig3(q->intake[r]).c_str(), fmt::sig3(q->drawn_last[r]).c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Last month: bought %s, drawn %s.", fmt::sig3(q->intake[r]).c_str(),
+                              fmt::sig3(q->drawn_last[r]).c_str());
+        ImGui::PopID();
+        ++rows;
+    }
+    ImGui::EndTable();
+    ImGui::PopStyleVar(2);
+    m.goods_rows = rows;
+}
+
 void draw_military_ledger(const world& w, const recipe_registry& reg, ui_state& s, bool& open)
 {
     military_ledger_state& m = s.military;
     m.tab_x[0] = m.tab_x[1] = m.tab_y[0] = m.tab_y[1] = -1.0f;
     m.no_base_x = m.no_base_y = -1.0f;
+    m.auto_x = m.auto_y = -1.0f;
     m.bases.clear();
     m.raises.clear();
     m.class_rows.clear();
@@ -1631,6 +1904,8 @@ void draw_military_ledger(const world& w, const recipe_registry& reg, ui_state& 
     m.space_building.clear();  // BL-1828
     m.space_sites = 0;
     m.queue_rows = 0;
+    m.tab_goods_x = m.tab_goods_y = -1.0f; // BL-1868
+    m.shq_count = m.goods_rows = 0;
 
     if (!open)
     {
@@ -1666,7 +1941,13 @@ void draw_military_ledger(const world& w, const recipe_registry& reg, ui_state& 
         ImGui::SetTooltip("Your army groups: each one's units, men and the ground it spans.");
     s.army_drawn.groups_tab_x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
     s.army_drawn.groups_tab_y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
-    if (m.view < 0 || m.view > 2)
+    ImGui::SameLine();
+    ui::nav_button("Goods", 3, m.view, &open); // BL-1868 (military.md § Goods)
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Your Strategic Headquarters: the army's goods each holds, what it buys and what draws on it.");
+    m.tab_goods_x = (ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f;
+    m.tab_goods_y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+    if (m.view < 0 || m.view > 3)
         m.view = 0;
     ImGui::Separator();
     ImGui::Spacing();
@@ -1675,7 +1956,8 @@ void draw_military_ledger(const world& w, const recipe_registry& reg, ui_state& 
     {
         if (m.view == 0)      draw_recruit(w, reg, s);
         else if (m.view == 1) draw_design(w, reg, s);
-        else                  draw_groups(w, s); // BL-1737
+        else if (m.view == 2) draw_groups(w, s); // BL-1737
+        else                  draw_goods(w, reg, s);  // BL-1868
     }
     else
         m.raise_pressed = false;
