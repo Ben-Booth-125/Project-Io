@@ -164,6 +164,11 @@ road_plan tile_road_plan(const bake_source& src, std::size_t i);
 /// edits road / lane, the classes or the installations in place calls it again.
 void rederive_routes(bake_source& s);
 
+/// BL-1957: the tier laid across each of tile @p i's six sides (hex_neighbors order; 0 none, else
+/// k_route_*), as the route pass draws them: a road side its own edge tier, a rail tile rail on every
+/// side it links. All zero off the road network.
+void tile_side_tiers(const bake_source& s, std::size_t i, std::uint8_t (&out)[6]);
+
 /// The route pass over a window (absolute bake pixels px0, py0; pw x ph),
 /// honouring @p tag exactly (never paints lock fill or the margin). @p cover:
 /// 100 = water (a lane's wake paints only there), 0 = untouchable, else land

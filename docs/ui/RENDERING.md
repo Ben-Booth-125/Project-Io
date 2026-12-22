@@ -533,7 +533,7 @@ tier. The four tiers' looks are farmland's mocks (Ben, 2026-12-22, taking all of
 packed-earth lane with worn verges; a Road the ruled setts between dry-stone walls; a Highway two
 carriageways with a grass median and crash barriers, meeting other arms at grade in a paved
 junction; Rail ballast, sleepers and twin rails with telegraph poles beside the line. A tile with no
-road keeps the game's own set paint. **Rivers are a layer** (Ben, 2026-12-22):
+road keeps the game's own set paint. **A tile with two tiers takes an overlay** (Ben, 2026-12-22: "Tier overlay"): the ground drawing of its lower tier, and over it the higher tier's arms as a transparent layer, one per tier and layout for each set, so the higher road runs on through the tile at its own width. **Rivers are a layer** (Ben, 2026-12-22):
 each set has a river drawn through each of the 13 layouts of sides a river crosses, its banks in the
 set's own ground, on a transparent ground; the bake lays it over the ground drawing and under the road,
 and a road crossing it is carried on a bridge, which stands as a solid. The relief stays the game's:
@@ -556,13 +556,30 @@ houses and gardens at its edge, a civic dome and pocket parks; a metropolis and 
 blocks round a heart of towers. A river wanders through its tile between banks of reeds and willows,
 and ends in a pool where it ends, or where rivers meet.
 
-The plot assets ship in `assets/tiles/plots`, the building assets in `assets/tiles/buildings`; each
-asset's solids travel as a `.solids` text file, one `structure_solid` a line, so the game reads
-numbers and no parser. The assets are read once, the first time the bake asks, and shared read-only
-by its workers.
+**How a tile finds its drawings.** A tile's road layout is the set of sides a road crosses, each
+at its tier; it is one of the 13 canonical layouts turned by whole sides and mirrored across the
+east-west line, and the bake lays the canonical drawing turned and mirrored to match. A tile takes its
+drawings in this order, bottom first: its ground drawing (open form, at its lightest tier); its river
+layer, where a river crosses it; each heavier tier's overlay, and over a river every tier's, so the road
+is carried across the water it was laid under; its settlement's layer last, over the roads it carries as
+streets. A works tile takes the plot form at its heaviest tier and no overlay, since an overlay's
+straight arms would cross the plot the plot form's arms bend round; a works tile a river crosses keeps
+the game's own ground, and a tile with neither a road nor a settlement keeps the game's ground and
+river. A drawing is the tile's whole ground inside its hex: it covers the game's road paint, river and
+landform there, is feathered a little way past the hex edge into its neighbour, and stands its own
+trees, walls and buildings as solids, where the country's trees give way. Every tile takes the
+drawing of its own set.
 
-The set comes to 16 x 26 ground drawings and 38 building images, 454 in all; with three variants
-of each ground drawing, about 1,290.
+The plot assets ship in `assets/tiles/plots`, the building assets in `assets/tiles/buildings`, the
+ground drawings in `assets/tiles/ground` (`gnd_<tier>_<set>_<layout>_<open|plot>`) and the layers in
+`assets/tiles/layers` (`ovl_<tier>_<set>_<layout>`, `riv_<set>_<layout>`, `twn_<set>_<scale>_<layout>`), all
+PNG; a ground drawing is a 256-colour palette image. Each asset's solids travel as a `.solids` text
+file, one `structure_solid` a line, so the game reads numbers and no parser. Each asset is decoded the
+first time the bake asks for it and shared read-only by its workers.
+
+The set comes to 1,600 ground drawings (16 sets, 4 tiers, 13 layouts, two forms, less the empty
+layout's open form), 768 overlays, 192 river layers, 1,040 settlement layers (16 sets, 5 scales, 13
+layouts), 38 building images and 16 plots: 3,654 in all.
 
 The assets are **images rendered offline** by the mock painter (`tools/art/town_mocks`,
 `tools/art/road_mocks`) from its presets and shipped with the game, so the game draws exactly

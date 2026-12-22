@@ -79,14 +79,14 @@ try {
     full(PX, PY, 400); gl.readPixels(0, 0, PX, PY, gl.RGBA, gl.FLOAT, hb); const at = (v, n) => Math.max(0, Math.min(n - 1, Math.round(v * n))), gh = (x, y) => hb[(at((y - Y0) / HH, PY) * PX + at((x - X0) / WW, PX)) * 4 + 3];
     // The ground-drawing export (BL-1957; Ben, 2026-12-22): top-down, 256 px over the hex's square
     // (x, y in [-1, 1], y south, so the image's top is the hex's north). <key>.jpg the ground's colour,
-    // <key>_h.png its height in 8 bits, grey, over the range in <key>.json, <key>_top.png the
+    // <key>_top.png the
     // solids from straight above (lit, no cast shadow, transparent elsewhere), <key>.json the solids as parts.
     if (exp) { const N = 256, E = 1, SU = 4, cn = document.createElement('canvas'); cn.width = cn.height = N; const cg = cn.getContext('2d'), id = cg.createImageData(N, N), hs = new Float32Array(N * N); let h0 = 1e9, h1 = -1e9;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let r = 0, g = 0, b = 0, h = 0; for (let v = 0; v < SU; v++) for (let u = 0; u < SU; u++) { const x = -E + (i + (u + .5) / SU) / N * 2 * E, y = -E + (j + (v + .5) / SU) / N * 2 * E, k = (at((y - Y0) / HH, PY) * PX + at((x - X0) / WW, PX)) * 4; r += hb[k]; g += hb[k + 1]; b += hb[k + 2]; h += hb[k + 3]; }
         const q = SU * SU, o = (j * N + i) * 4; id.data[o] = Math.round(Math.min(1, Math.max(0, r / q)) * 255); id.data[o + 1] = Math.round(Math.min(1, Math.max(0, g / q)) * 255); id.data[o + 2] = Math.round(Math.min(1, Math.max(0, b / q)) * 255); id.data[o + 3] = 255; hs[j * N + i] = h / q; h0 = Math.min(h0, h / q); h1 = Math.max(h1, h / q); }
       const post = async (name, type, q) => { const bl = await new Promise(r => cn.toBlob(r, type, q)); await fetch('/file/' + name, { method: 'POST', body: bl }); };
-      cg.putImageData(id, 0, 0); await post(key + '.jpg', 'image/jpeg', .92);
-      const hd = cg.createImageData(N, N); for (let i = 0; i < N * N; i++) { const v = Math.round((hs[i] - h0) / Math.max(1e-6, h1 - h0) * 255); hd.data[i * 4] = hd.data[i * 4 + 1] = hd.data[i * 4 + 2] = v; hd.data[i * 4 + 3] = 255; } cg.putImageData(hd, 0, 0); await post(key + '_h.png', 'image/png');
+      await fetch('/raw/' + key + '.png', { method: 'POST', body: id.data }); // a palette PNG, written by the server (road_mocks/png8.mjs)
+      // The height file is not written (Ben, 2026-12-22: the relief stays the game's, so the bake reads no height).
       const mesh = toMesh(K.parts, gh), n = mesh.length / 12; if (!ex.pg) { const sh = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(h); return h; }; ex.pg = gl.createProgram();
         gl.attachShader(ex.pg, sh(gl.VERTEX_SHADER, IN + 'out vec3 N,K; void main(){ N=n; K=c; gl_Position=vec4(p.x,-p.z,-p.y*.4,1.); }')); gl.attachShader(ex.pg, sh(gl.FRAGMENT_SHADER, FP + 'in vec3 N,K; out vec4 o; const vec3 L=normalize(vec3(-.62,.66,-.42)); void main(){ vec3 n=normalize(N); if(n.y<0.) n=-n; vec3 c=pow(K,vec3(2.2)); vec3 l=c*(vec3(1.75,1.60,1.32)*max(dot(n,L),0.)+mix(vec3(.17,.15,.12),vec3(.34,.40,.48),n.y*.5+.5)*1.15); l=mix(vec3(dot(l,vec3(.2126,.7152,.0722))),l,.80)*.88; l=l/(1.+.22*l); o=vec4(pow(clamp(l,0.,1.),vec3(1./2.2)),1.); }')); gl.linkProgram(ex.pg);
         ex.cv = document.createElement('canvas'); ex.cv.width = ex.cv.height = N * 4; ex.gl = null; }

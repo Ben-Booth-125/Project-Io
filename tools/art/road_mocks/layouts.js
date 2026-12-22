@@ -17,6 +17,7 @@ export const variants = m => new Set(Array.from({ length: 12 }, (_, i) => rot6(i
 const inHex = (x, y) => Math.abs(x) < 1.9 && y > -1.9 && y < 1.7;
 // The roadside: farmland's green verge and hedges unless a tile set gives its own (verge colour, plant or null).
 let SIDE = { verge: 0x6f7a3e, plant: 'hedge' };
+export const side = () => SIDE, setSide = s => { const was = SIDE; SIDE = s; return was; };
 export const setts = (K, pts, j, walls = true) => {
   // The fields stop at the road: a grass verge cleared of them, a hedge along its far side.
   const q = K.line(pts, .09, SIDE.verge, .55, { clear: 2.3, blur: .02, take: 1 }); K.line(q, .2, SIDE.verge, .3, { straight: 1, blur: .03 });
@@ -173,6 +174,7 @@ for (const set of Object.keys(SET_EDGES)) for (const i of [4, 7]) layouts['edge_
 export const PLOT_S = .45; // the plot is 0.74 x 0.66 of this, half-extents: 0.33 x 0.30 of the hex radius
 SET_EDGES.fields = { ground: 'grass_a', fill: 0x6f7a3e, name: 'Farmland', plant: 'hedge', edge: bushE('hedge', .024, .016, .021), what: 'a hedge' };
 export const fitPlot = m => { const F = fit(m); return { ...F, s: PLOT_S }; };
+export const roundRectAt = (F, hw, hd, r) => roundRect(F, hw, hd, r), turnAt = (F, x, y) => turn(F, x, y);
 const ground = (set, m, withPlot, seed) => { const E = SET_EDGES[set], farm = set === 'fields'; return { ...base, ground: E.ground, bare: E.fill, seed, build(K) {
   SIDE = { verge: E.fill, plant: E.plant ?? null }; const F = fitPlot(m), S = sidesOf(m);
   lay(K, m, withPlot ? F.j : [0, 0], true, withPlot ? { b: F.b, r: F.s + .04 } : null);

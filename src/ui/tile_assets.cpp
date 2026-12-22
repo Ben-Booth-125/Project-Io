@@ -7,6 +7,9 @@
 #include <cmath>
 #include <fstream>
 #include <iterator>
+#include <map>
+#include <memory>
+#include <mutex>
 #include <sstream>
 
 namespace ui::ground::tile_assets
@@ -238,6 +241,207 @@ bool raise(towns::plan& p, const towns::country& land, towns::work w, std::uint3
     stand(p, plot, u, c, s, ox, oy, rot);
     stand(p, b, u, c, s, ox, oy, rot);
     p.clear = 1.0f * u; // the plot's corners: the country stands no tree inside them
+    p.tint = true;
+    return true;
+}
+
+// ---- The tile drawings and layers (BL-1957; Ben, 2026-12-22: "Build it all").
+
+namespace
+{
+constexpr const char* k_tier_key[5] = { "", "track", "road", "hwy", "rail" };
+// The canonical layouts (tools/art/road_mocks/layouts.js LAYOUTS), fewest sides first: every six-side
+// mask is one of these turned and mirrored.
+constexpr std::uint8_t k_layouts[13] = { 0, 1, 3, 5, 9, 7, 11, 21, 15, 23, 27, 31, 63 };
+// Where each layout's plot form stands its plot (layouts.js fitPlot): centre, turn, hex units.
+constexpr float k_plot_fit[13][3] = { { 0.0f, 0.0f, 0.0f }, { -0.12f, 0.0f, -1.5708f }, { -0.1559f, 0.09f, 4.1888f },
+    { -0.09f, 0.1559f, 3.6652f }, { 0.0f, 0.18f, 3.1416f }, { -0.09f, 0.1559f, 3.6652f }, { 0.0f, 0.18f, 3.1416f },
+    { 0.16f, 0.2771f, 2.618f }, { 0.0f, 0.18f, 3.1416f }, { 0.16f, 0.2771f, 2.618f }, { 0.16f, 0.2771f, 2.618f },
+    { 0.16f, 0.2771f, 2.618f }, { 0.3984f, 0.23f, 2.0944f } };
+constexpr float k_plot_s = 0.45f; // layouts.js PLOT_S: hex units a plot unit
+constexpr float k_pi3 = 1.04719755f;
+
+std::uint8_t turned(std::uint8_t m, int rot, bool flip)
+{
+    std::uint8_t o = 0;
+    for (int k = 0; k < 6; ++k)
+        if (m >> k & 1)
+            o |= static_cast<std::uint8_t>(1u << (((flip ? (6 - k) % 6 : k) + rot) % 6));
+    return o;
+}
+
+/// The layout a six-side mask draws with, and the turn (sides) and mirror that lay it on the tile.
+bool match(std::uint8_t m, int& L, int& rot, bool& flip)
+{
+    for (int f = 0; f < 2; ++f)
+        for (int r = 0; r < 6; ++r)
+            for (int l = 0; l < 13; ++l)
+                if (turned(k_layouts[l], r, f != 0) == (m & 63u))
+                {
+                    L = l; rot = r; flip = f != 0;
+                    return true;
+                }
+    return false;
+}
+
+std::string two(int n) { return std::string(1, static_cast<char>('0' + n / 10)) + static_cast<char>('0' + n % 10); }
+
+struct cache
+{
+    std::mutex m;
+    std::map<std::string, std::unique_ptr<asset>> by_key;
+    std::string root = "assets/tiles";
+};
+cache& the_cache() { static cache c; return c; }
+
+/// Lay one hex layer's solids: mirror (y), then turn by @p rot, at the tile centre.
+void stand_hex(towns::plan& p, const asset& a, float rot, bool flip)
+{
+    const float c = std::cos(rot), s = std::sin(rot);
+    const auto at = [&](float& x, float& y) { const float X = x, Y = flip ? -y : y; x = X * c - Y * s; y = X * s + Y * c; };
+    for (structure_solid q : a.solids)
+    {
+        at(q.x, q.y);
+        if (q.kind == structure_solid::beam)
+            at(q.x2, q.y2);
+        q.rot = (flip ? -q.rot : q.rot) + rot;
+        p.solids.push_back(q);
+    }
+}
+
+void lay_one(towns::plan& p, const asset* a, float rot, bool flip)
+{
+    if (!a)
+        return;
+    towns::paint q;
+    q.kind = towns::paint::image;
+    q.hw = q.hd = a->extent;
+    q.rot = rot;
+    q.flip = flip;
+    q.hexclip = true;
+    q.img = &a->yard;
+    p.ground.push_back(q);
+    stand_hex(p, *a, rot, flip);
+}
+} // namespace
+
+const asset* find(const std::string& key)
+{
+    cache& c = the_cache();
+    const std::lock_guard<std::mutex> lock(c.m);
+    auto it = c.by_key.find(key);
+    if (it == c.by_key.end())
+    {
+        auto a = std::make_unique<asset>();
+        const bool layer = key.rfind("gnd_", 0) != 0;
+        load(*a, c.root + (layer ? "/layers/" : "/ground/") + key, 1.0f);
+        it = c.by_key.emplace(key, std::move(a)).first;
+    }
+    return it->second->ok ? it->second.get() : nullptr;
+}
+
+bool plan_drawing(const std::uint8_t (&tiers)[6], std::uint8_t rivers, std::uint8_t set, int scale, bool works, drawing& d)
+{
+    d = drawing{};
+    if (set < 1 || set >= sets::k_kinds)
+        return false;
+    const std::string sk = k_set_key[set];
+    std::uint8_t all = 0, lo = 0, hi = 0;
+    for (int k = 0; k < 6; ++k)
+        if (tiers[k] >= 1 && tiers[k] <= 4)
+        {
+            all |= static_cast<std::uint8_t>(1u << k);
+            lo = lo ? std::min(lo, tiers[k]) : tiers[k];
+            hi = std::max(hi, tiers[k]);
+        }
+    int L = 0, rot = 0;
+    bool flip = false;
+    const auto angle = [](int r) { return -r * k_pi3; };
+    if (works)
+    {
+        // A works stands in the plot form at its heaviest tier: its arms bend round the plot, which
+        // an overlay's straight arms would cross; a river through it keeps the game's own ground.
+        if (!all || (rivers & 63u) || !match(all, L, rot, flip))
+            return false;
+        d.ground = find("gnd_" + std::string(k_tier_key[hi]) + "_" + sk + "_" + two(L) + "_plot");
+        if (!d.ground)
+            return false;
+        d.g_rot = angle(rot); d.g_flip = flip;
+        // The plot, turned and mirrored with the drawing; the building faces the plot's front.
+        const float* f = k_plot_fit[L];
+        const float c = std::cos(d.g_rot), s = std::sin(d.g_rot), y = flip ? -f[1] : f[1];
+        d.plot = true;
+        d.bx = f[0] * c - y * s; d.by = f[0] * s + y * c;
+        float fx = -std::sin(f[2]), fy = std::cos(f[2]);
+        if (flip) fy = -fy;
+        const float gx = fx * c - fy * s, gy = fx * s + fy * c;
+        d.brot = std::atan2(-gx, gy);
+        return true;
+    }
+    if (all && match(all, L, rot, flip))
+    {
+        d.ground = find("gnd_" + std::string(k_tier_key[lo]) + "_" + sk + "_" + two(L) + "_open");
+        if (d.ground)
+        {
+            d.g_rot = angle(rot); d.g_flip = flip;
+            int rl = 0, rr = 0;
+            bool rf = false;
+            if ((rivers & 63u) && match(rivers & 63u, rl, rr, rf))
+                if ((d.river = find("riv_" + sk + "_" + two(rl))))
+                {
+                    d.r_rot = angle(rr); d.r_flip = rf;
+                }
+            // Each heavier tier's arms over the lower tier's drawing; over a river every tier's, so
+            // the road crosses the water it was laid under.
+            for (std::uint8_t t = d.river ? lo : static_cast<std::uint8_t>(lo + 1); t <= hi && d.n_over < 4; ++t)
+            {
+                std::uint8_t m = 0;
+                for (int k = 0; k < 6; ++k)
+                    if (tiers[k] == t)
+                        m |= static_cast<std::uint8_t>(1u << k);
+                int ol = 0, orot = 0;
+                bool of = false;
+                if (m && match(m, ol, orot, of))
+                    if (const asset* o = find("ovl_" + std::string(k_tier_key[t]) + "_" + sk + "_" + two(ol)))
+                    {
+                        d.over[d.n_over] = o; d.o_rot[d.n_over] = angle(orot); d.o_flip[d.n_over] = of; ++d.n_over;
+                    }
+            }
+        }
+    }
+    if (scale >= 1 && scale <= 5)
+    {
+        int tl = 0, tr = 0;
+        bool tf = false;
+        if (match(all, tl, tr, tf))
+            if ((d.town = find("twn_" + sk + "_" + std::to_string(scale) + "_" + two(tl))))
+            {
+                d.t_rot = angle(tr); d.t_flip = tf;
+            }
+    }
+    return d.ground || d.town;
+}
+
+void lay(towns::plan& p, const drawing& d)
+{
+    lay_one(p, d.ground, d.g_rot, d.g_flip);
+    lay_one(p, d.river, d.r_rot, d.r_flip);
+    for (int k = 0; k < d.n_over; ++k)
+        lay_one(p, d.over[k], d.o_rot[k], d.o_flip[k]);
+    lay_one(p, d.town, d.t_rot, d.t_flip);
+}
+
+bool raise_on_plot(towns::plan& p, const towns::country& land, towns::work w, std::uint32_t seed, const drawing& d)
+{
+    const library& L = shared();
+    const look lk = look_of(w, land.set, seed);
+    if (!d.plot || lk == look::none || !L.buildings[static_cast<int>(lk)].ok)
+        return false;
+    const asset& b = L.buildings[static_cast<int>(lk)];
+    const float c = std::cos(d.brot), s = std::sin(d.brot);
+    p.ground.push_back(flat(b, k_plot_s, d.bx, d.by, d.brot, 0.5f));
+    stand(p, b, k_plot_s, c, s, d.bx, d.by, d.brot);
+    p.clear = 1.0f;
     p.tint = true;
     return true;
 }

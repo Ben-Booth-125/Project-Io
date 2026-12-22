@@ -66,6 +66,33 @@ look look_of(towns::work w, std::uint8_t set, std::uint32_t seed);
 bool raise(towns::plan& p, const towns::country& land, towns::work w, std::uint32_t seed,
            float ox, float oy, float k, float fx, float fy);
 
+/// A tile drawing or layer (BL-1957), decoded on first use and kept for the process's life, the bake's
+/// workers sharing one copy (the lock guards only the table; an asset is never written once read):
+/// gnd_<tier>_<set>_<LL>_<open|plot> from assets/tiles/ground, ovl_/riv_/twn_ keys from assets/tiles/layers.
+/// Its image covers the hex's square, [-1, 1] each way, tile-relative. Null where the files are absent.
+const asset* find(const std::string& key);
+
+/// What a tile lays from its drawings: the ground drawing of its road layout (the plot form under a
+/// works), a river layer, the heavier tiers' overlays, a settlement's layer, each turned (radians, the
+/// bake's sense) and mirrored (across the east-west line, before the turn) onto the tile's sides.
+struct drawing
+{
+    const asset* ground = nullptr; float g_rot = 0; bool g_flip = false;
+    const asset* river = nullptr;  float r_rot = 0; bool r_flip = false;
+    const asset* over[4] = {};     float o_rot[4] = {}; bool o_flip[4] = {}; int n_over = 0;
+    const asset* town = nullptr;   float t_rot = 0; bool t_flip = false;
+    bool  plot = false;            ///< The ground is the plot form: a works stands at (bx, by), turned brot.
+    float bx = 0, by = 0, brot = 0;
+};
+/// The tile's drawing from the tier laid across each side (route_paint.hpp tile_side_tiers), its river
+/// sides, its set, its settlement's scale (0: none) and whether it stands works. False, @p d empty,
+/// where it lays nothing - no road and no settlement, or the files are absent.
+bool plan_drawing(const std::uint8_t (&tiers)[6], std::uint8_t rivers, std::uint8_t set, int scale, bool works, drawing& d);
+/// Lay @p d into @p p, tile-relative: its paint, bottom first, and its solids.
+void lay(towns::plan& p, const drawing& d);
+/// Stand works @p w's building in the plot of @p d's plot form. False where it has no plot or no look.
+bool raise_on_plot(towns::plan& p, const towns::country& land, towns::work w, std::uint32_t seed, const drawing& d);
+
 /// How many plot units one tile-relative unit holds at road-plan scale 1 (the plot's size).
 constexpr float k_plot_unit = 0.70f;
 

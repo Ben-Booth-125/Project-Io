@@ -48,6 +48,8 @@ struct paint
     float tint = 0;        ///< A works' paint: how far it takes the tile set's ground (0 covers it, 1 a yard).
     rgb   c;
     const tile_assets::image* img = nullptr; ///< An image: laid over the square of half-side hw, turned by rot (tile_assets.hpp).
+    bool  flip = false;    ///< An image: mirrored across its east-west line before the turn.
+    bool  hexclip = false; ///< An image: kept to the tile's hex, feathered just past its edge.
 };
 
 struct pit { float x = 0, y = 0, r = 0, sx = 1, sy = 1, deep = 0, phase = 0; int steps = 1; };

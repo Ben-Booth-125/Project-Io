@@ -10,7 +10,7 @@ Ben, 2026-12-21: close-up tiles from authored assets in layers — ground with e
 - [x] Ground set: 416 drawings exported at 256 px (colour, height, solids, roof) into assets/tiles/ground.
 - [x] The bake lays each works tile's set plot and building (images and solids) at the road plan; the game keeps its roads, open ground and relief (Ben, 2026-12-22). ground_bake_check 174 PASS, the old P32 FAIL; depot capture checked.
 - [x] Second ruling mocked on farmland (road tiers, river layer, settlements by size); Ben took all 32 (2026-12-22).
-- [ ] Every set's tier drawings, river layer and settlements; exported; the bake lays them (tiles with two tiers need a rule).
+- [x] Every set's tier drawings, river layer and settlements; exported; the bake lays them (a tile with two tiers: the lower tier's drawing and the higher tier's overlay, Ben 2026-12-22). Built 2026-12-22: 3,600 assets exported, the bake lays them; bridges over a drawn river are not yet solids.
 - [ ] Ben's live look.
 
 ## BL-1955 (remaining building looks) — opened 2026-12-21

@@ -268,6 +268,11 @@ struct structure_solid
 /// through the pass's own tile builder, so the geometry is exactly what the bake would paint.
 void installation_solids(const bake_source& src, int c, int r, std::vector<structure_solid>& out);
 
+/// BL-1957: whether tile @p i is laid from its tile drawing (tile_assets.hpp) - a land tile with a road
+/// or a settlement whose drawing files are present. Its roads are then the drawing's, not the route
+/// pass's, and what the drawing stands comes through installation_solids.
+bool tile_drawn(const bake_source& src, std::size_t i);
+
 /// How far the works on raster tile @p i dig the ground down at tile-relative (@p x, @p y):
 /// an open pit, or a town sunk in a crater. 0 for every other tile.
 float installation_dug(const bake_source& src, std::size_t i, float x, float y);

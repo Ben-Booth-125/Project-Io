@@ -2,7 +2,7 @@
 // --export writes the shipped top-down ground drawings instead of the view (town_mocks/scene.js, BL-1957).
 // The grounds are the ruled tile-set mocks in ../tile_mocks; the kit and scene are the town mocks'; the routes are in roads.js.
 import http from 'http'; import fs from 'fs'; import path from 'path'; import os from 'os'; import { spawn, spawnSync } from 'child_process'; import { fileURLToPath } from 'url';
-import { mocks } from '../tile_mocks/mocks.mjs'; import { roads as towns } from './roads.js';
+import { mocks } from '../tile_mocks/mocks.mjs'; import { png8 } from './png8.mjs'; import { roads as towns } from './roads.js';
 const here = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2), exp = argv.includes('--export'), [out, ...only] = argv.filter(a => a !== '--export'); fs.mkdirSync(out, { recursive: true });
 const tile = f => fs.readFileSync(path.join(here, '../tile_mocks', f), 'utf8'), keys = Object.keys(towns).filter(k => !only.length || only.some(o => k.startsWith(o)));
 const jobs = { jobs: keys, common: tile('common.glsl'), base: tile('base.glsl'), W: 1080, H: 675, exp, grounds: Object.fromEntries(mocks.map(m => [m.key, { code: m.code, base: m.base ?? 0 }])) };
@@ -22,7 +22,8 @@ const srv = http.createServer((q, r) => { const b = []; q.on('data', d => b.push
   else if (q.url === '/roads.js') { r.setHeader('content-type', 'text/javascript'); r.end(fs.readFileSync(path.join(here, 'roads.js'))); }
   else if (q.url === '/jobs') r.end(JSON.stringify(jobs)); else if (q.url === '/log') { console.log(d.toString()); r.end(); }
   else if (q.url.startsWith('/img/')) { fs.writeFileSync(path.join(out, path.basename(q.url) + '.jpg'), d); n++; r.end(); }
+  else if (q.url.startsWith('/raw/')) { fs.writeFileSync(path.join(out, path.basename(q.url)), png8(d, 256, 256)); n++; r.end(); }
   else if (q.url.startsWith('/file/')) { fs.writeFileSync(path.join(out, path.basename(q.url)), d); n++; r.end(); }
   else if (q.url === '/done') { r.end(); console.log('rendered', n, 'of', keys.length); stop(0); } else { r.statusCode = 404; r.end(); } }); });
 srv.listen(0, '127.0.0.1', () => spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new', '--no-first-run', '--user-data-dir=' + prof, 'http://127.0.0.1:' + srv.address().port + '/'], { stdio: 'ignore' }));
-setTimeout(() => { console.log('TIMEOUT after', n); stop(1); }, 9 * 60000);
+setTimeout(() => { console.log('TIMEOUT after', n); stop(1); }, 150 * 60000);

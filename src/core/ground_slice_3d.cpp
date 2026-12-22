@@ -1800,7 +1800,7 @@ void build_buildings(const ui::ground::bake_source& src, float x0, float y0, flo
     std::vector<ui::ground::structure_solid> solids;
     for_tiles_in(x0, y0, x1, y1, [&](int c, int r) {
         const std::size_t i = static_cast<std::size_t>(r) * src.gw + ((c % src.gw) + src.gw) % src.gw;
-        if (i >= src.inst.of_tile.size() || src.inst.of_tile[i] < 0)
+        if (i >= src.inst.of_tile.size() || (src.inst.of_tile[i] < 0 && !ui::ground::tile_drawn(src, i))) // BL-1957: a drawing stands its own
             return;
         float shift = 0.0f;
         const std::vector<ui::ground::structure_solid>& own = solids_of(src, c, r, shift);
@@ -2439,7 +2439,7 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
             return;
         const std::size_t at = index(c, r);
         const std::int32_t li = at < src.inst.of_tile.size() ? src.inst.of_tile[at] : -1;
-        if (li >= 0)
+        if (li >= 0 || ui::ground::tile_drawn(src, at)) // BL-1957: a drawn tile plants its drawing's trees
             town_of(c, r);
     });
     std::vector<std::array<std::vector<tree>, 3>> rows(static_cast<std::size_t>(std::max(0, j1 - j0 + 1)));

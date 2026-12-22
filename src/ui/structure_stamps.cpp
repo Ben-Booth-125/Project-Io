@@ -455,6 +455,8 @@ struct part
     /// puts it behind what it stands on.
     bool   attach = false;
     const tile_assets::image* img = nullptr; ///< gimage: what it lays.
+    bool   flip = false;    ///< gimage: mirrored across its east-west line before the turn.
+    bool   hexclip = false; ///< gimage: kept to its tile's hex (centred on it), feathered just past the edge.
 };
 
 struct view
@@ -604,7 +606,18 @@ void draw_image(raster& R, const view& v, double lift, const part& p)
         {
             const double gx = (R.px0 + x + 0.5) / v.s - p.x;
             // Into the image's frame: undo the turn.
-            const double u = gx * c + gy * s, w = -gx * s + gy * c;
+            const double u = gx * c + gy * s, w = p.flip ? gx * s - gy * c : -gx * s + gy * c;
+            float clip = 1.0f;
+            if (p.hexclip)
+            {
+                // Pointy-top hex of radius 1: full inside, gone k_feather past the edge, so two drawn
+                // tiles overlap and one drawn beside the bake's own ground runs into it.
+                constexpr double k_feather = 0.08;
+                const double ax = std::fabs(gx), d = 0.8660254 - std::max(ax, 0.5 * ax + 0.8660254 * std::fabs(gy));
+                if (d <= -k_feather)
+                    continue;
+                clip = static_cast<float>(std::min(1.0, 1.0 + d / k_feather));
+            }
             if (std::fabs(u) >= e || std::fabs(w) >= e)
                 continue;
             const double fx = (u + e) * kx - 0.5, fy = (w + e) * ky - 0.5;
@@ -627,7 +640,7 @@ void draw_image(raster& R, const view& v, double lift, const part& p)
                 continue;
             }
             const rgb col{ acc[0] / acc[3], acc[1] / acc[3], acc[2] / acc[3] };
-            put(R, x, y, col, p.alpha * acc[3] / 255.0f, false, p.tint);
+            put(R, x, y, col, clip * p.alpha * acc[3] / 255.0f, false, p.tint);
         }
     }
 }
@@ -2161,11 +2174,44 @@ towns::work work_of(const stamp_key& k)
 /// The 3D ground's plan of raster tile @p i, tile-relative; false where the tile stands
 /// nothing with a look by ground. A pure function of the source, so the ground pass, the
 /// mesh, the trees and the height field each lay the same town.
+/// BL-1957: tile @p i's drawing - its side tiers, rivers, set, settlement and works.
+bool tile_drawing(const bake_source& src, std::size_t i, tile_assets::drawing& d)
+{
+    if (i >= src.cls.size() || src.set.size() != src.cls.size()
+        || src.cls[i] != static_cast<std::uint8_t>(bake_source::tile_class::land))
+        return false;
+    std::uint8_t tiers[6];
+    tile_side_tiers(src, i, tiers);
+    const std::int32_t li = i < src.inst.of_tile.size() ? src.inst.of_tile[i] : -1;
+    int scale = 0;
+    bool works = false;
+    if (li >= 0)
+    {
+        const tile_installation& ti = src.inst.list[static_cast<std::size_t>(li)];
+        if (ti.settlement.subject == stamp_subject::ruin)
+            return false;
+        if (ti.settlement.subject == stamp_subject::settlement)
+            scale = std::clamp<int>(ti.settlement.scale, 1, 5);
+        else
+            works = ti.n_stacks > 0 && work_of(ti.stacks[0]) != towns::work::none;
+    }
+    const std::uint8_t set = src.set[i]; // the tile's own set: its drawing is its ground, as the bake paints it
+    const std::uint8_t rivers = (i < src.river_in.size() ? src.river_in[i] : 0) | (i < src.river_out.size() ? src.river_out[i] : 0);
+    return tile_assets::plan_drawing(tiers, rivers, set, scale, works, d);
+}
+
 bool tile_plan(const bake_source& src, std::size_t i, towns::plan& out)
 {
     const std::int32_t li = i < src.inst.of_tile.size() ? src.inst.of_tile[i] : -1;
+    tile_assets::drawing drawn;
+    const bool has_drawing = tile_drawing(src, i, drawn);
     if (li < 0 || src.set.size() != src.cls.size())
-        return false;
+    {
+        if (!has_drawing)
+            return false;
+        tile_assets::lay(out, drawn);
+        return true;
+    }
     const tile_installation& ti = src.inst.list[static_cast<std::size_t>(li)];
     const int cw = static_cast<int>(i % static_cast<std::size_t>(src.gw)), r = static_cast<int>(i / static_cast<std::size_t>(src.gw));
     const std::uint32_t seed = static_cast<std::uint32_t>(h01(cw, r, 0x70B4u) * 16777216.0f) * 2654435761u + 7u;
@@ -2199,8 +2245,12 @@ bool tile_plan(const bake_source& src, std::size_t i, towns::plan& out)
         if (mouths.size() == 2)
             break;
     }
+    if (has_drawing && !drawn.plot)
+        tile_assets::lay(out, drawn);
     if (ti.settlement.subject == stamp_subject::settlement)
     {
+        if (drawn.town)
+            return true; // the settlement's own layer
         if (i < src.route_first.size() && src.route_first[i] >= 0)
             for (int k = 0; k < src.route_count[i]; ++k)
             {
@@ -2220,6 +2270,16 @@ bool tile_plan(const bake_source& src, std::size_t i, towns::plan& out)
     const towns::work w = work_of(ti.stacks[0]);
     if (w == towns::work::none)
         return false;
+    if (has_drawing && drawn.plot)
+    {
+        // BL-1957: the works stands in the plot its road layout's drawing leaves it.
+        tile_assets::lay(out, drawn);
+        if (!tile_assets::raise_on_plot(out, land, w, seed, drawn))
+            towns::raise(out, land, w, seed, drawn.bx, drawn.by, 0.6f);
+        return true;
+    }
+    if (has_drawing)
+        return true; // works with no look of its own on a drawn tile: the drawing alone
     const road_plan plan = tile_road_plan(src, i);
     // BL-1957: a works with its authored assets stands in its set's plot, its front to the road.
     if (ti.settlement.subject != stamp_subject::ruin)
@@ -2250,9 +2310,10 @@ void build_tile(const bake_source& src, const geometry& g, const bake_params& p,
     const int cw = ((c % src.gw) + src.gw) % src.gw;
     const std::size_t i = static_cast<std::size_t>(r) * src.gw + cw;
     const std::int32_t li = src.inst.of_tile[i];
-    if (li < 0)
+    if (li < 0 && p.standing)
         return;
-    const tile_installation& ti = src.inst.list[static_cast<std::size_t>(li)];
+    static const tile_installation k_bare{};
+    const tile_installation& ti = li >= 0 ? src.inst.list[static_cast<std::size_t>(li)] : k_bare;
     // Hashes on the WRAPPED coordinate, positions on the UNWRAPPED centre.
     const double hx = kSqrt3 * (c + odd);
     const double hy = 1.5 * r;
@@ -2296,12 +2357,18 @@ void build_tile(const bake_source& src, const geometry& g, const bake_params& p,
                 t.cast = t.inked = false;
                 t.wet = src.set[i] == sets::k_pools;
                 t.tint = tp.tint ? q.tint : 0.0f;
+                t.flip = q.flip;
+                t.hexclip = q.hexclip;
+                if (q.hexclip) // a drawing is the tile's ground: it covers whatever the ground holds
+                    t.wet = true;
                 parts.push_back(t);
             }
             end_instance();
             if (ti.settlement.subject != stamp_subject::ruin)
                 return;
         }
+        if (li < 0)
+            return;
     }
 
     // The pad: cleared ground under the works, so a tile with something
@@ -2591,7 +2658,7 @@ bool installation_tile_bounds(const bake_source& src, const geometry& g, const b
     if (src.gw <= 0 || r < 0 || r >= src.gh || src.inst.of_tile.size() != src.cls.size())
         return false;
     const std::size_t i = static_cast<std::size_t>(r) * src.gw + ((c % src.gw) + src.gw) % src.gw;
-    if (src.inst.of_tile[i] < 0)
+    if (src.inst.of_tile[i] < 0 && (p.standing || !tile_drawn(src, i)))
         return false;
     // A raster window around the tile one canonical unit wider than the
     // pass's own reach every way: a primitive touching its border means the
@@ -2674,9 +2741,19 @@ std::uint64_t installation_hash(const bake_source& src, const geometry& g,
             const std::size_t i = static_cast<std::size_t>(r) * src.gw + cw;
             const std::int32_t li = src.inst.of_tile[i];
             if (li < 0)
+            {
+                // BL-1957: a drawn tile lays its set's drawing of its roads and rivers.
+                if (i < src.near_route.size() && (src.near_route[i] & 1u))
+                {
+                    mix(i ^ 0xD4A3u);
+                    mix(src.set[i]);
+                    mix((i < src.river_in.size() ? src.river_in[i] : 0u) | (i < src.river_out.size() ? src.river_out[i] : 0u) << 8);
+                }
                 continue;
+            }
             const tile_installation& ti = src.inst.list[static_cast<std::size_t>(li)];
             mix(i);
+            mix(src.set.size() == src.cls.size() ? src.set[i] : 0u);
             mix(ti.n_stacks);
             for (int j = 0; j < ti.n_stacks; ++j)
                 mix(ti.stacks[j].packed());
@@ -2769,8 +2846,7 @@ float installation_clear_radius(const bake_source& src, std::size_t i)
 
 void installation_solids(const bake_source& src, int c, int r, std::vector<structure_solid>& out)
 {
-    if (src.inst.list.empty() || src.inst.of_tile.size() != src.cls.size() || src.gw <= 0
-        || r < 0 || r >= src.gh)
+    if (src.inst.of_tile.size() != src.cls.size() || src.gw <= 0 || r < 0 || r >= src.gh)
         return;
     towns::plan tp;
     if (const std::size_t i = static_cast<std::size_t>(r) * src.gw + ((c % src.gw) + src.gw) % src.gw; tile_plan(src, i, tp))
@@ -2781,7 +2857,8 @@ void installation_solids(const bake_source& src, int c, int r, std::vector<struc
             q.x += hx; q.y += hy; q.x2 += hx; q.y2 += hy;
             out.push_back(q);
         }
-        if (src.inst.list[static_cast<std::size_t>(src.inst.of_tile[i])].settlement.subject != stamp_subject::ruin)
+        if (src.inst.of_tile[i] < 0
+            || src.inst.list[static_cast<std::size_t>(src.inst.of_tile[i])].settlement.subject != stamp_subject::ruin)
             return;
     }
     geometry g;
@@ -2892,6 +2969,12 @@ int installation_stack_spots(const bake_source& src, std::size_t i,
         out[j].building = ti.rep[j];
     }
     return ns;
+}
+
+bool tile_drawn(const bake_source& src, std::size_t i)
+{
+    tile_assets::drawing d;
+    return tile_drawing(src, i, d) && d.ground;
 }
 
 } // namespace ui::ground

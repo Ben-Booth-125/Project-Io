@@ -2,6 +2,7 @@
 
 #include "ground_bake.hpp"
 #include "terrain_palette.hpp"
+#include "structure_stamps.hpp"
 #include "world/hex_neighbors.hpp"
 #include "world/river_generation.hpp" // BL-1340: hex_side_for_offset — a road crosses an edge
 #include "world/world.hpp"
@@ -1038,6 +1039,29 @@ inline double dashes(double along, double half, double period, double duty, doub
 
 } // namespace
 
+void tile_side_tiers(const bake_source& s, std::size_t i, std::uint8_t (&out)[6])
+{
+    for (std::uint8_t& t : out)
+        t = 0;
+    if (s.gw <= 0 || i >= s.road.size() || i >= s.road_sides.size() || i >= s.cls.size()
+        || s.cls[i] != static_cast<std::uint8_t>(bake_source::tile_class::land))
+        return;
+    const int r = static_cast<int>(i / static_cast<std::size_t>(s.gw)), c = static_cast<int>(i % static_cast<std::size_t>(s.gw));
+    const std::uint8_t links = road_links_of(s, c, r);
+    const bool rail = s.road[i] == k_route_rail;
+    for (int n = 0; n < k_road_links; ++n)
+        if (links >> n & 1u)
+        {
+            int dc = 0, dr = 0;
+            link_off(r, n, dc, dr);
+            const int side = hex_side_for_offset(dc, dr, (r & 1) != 0);
+            if (side < 0)
+                continue;
+            const std::uint8_t et = static_cast<std::uint8_t>((s.road_sides[i] >> (2 * side)) & 0x3u);
+            out[side] = rail ? k_route_rail : et ? et : std::max<std::uint8_t>(1, s.road[i]);
+        }
+}
+
 // =============================================================================
 // The plan and the derivation
 // =============================================================================
@@ -1245,6 +1269,15 @@ void paint_routes(const bake_source& s, const geometry& g, const bake_params& p,
     const double k    = std::clamp(static_cast<double>(p.route_strength), 0.0, 1.0);
     const float  Lx = -0.554700196f, Ly = -0.832050323f; // the NW light every pass uses
     const auto   land = static_cast<std::uint8_t>(bake_source::tile_class::land);
+    std::vector<std::pair<int, bool>> drawn_seen; // the tiles this window asked about, and the answer
+    const auto drawn_tile = [&](int t) {
+        for (const auto& q : drawn_seen)
+            if (q.first == t)
+                return q.second;
+        const bool d = tile_drawn(s, static_cast<std::size_t>(t));
+        drawn_seen.emplace_back(t, d);
+        return d;
+    };
 
     for (int y = 0; y < ph; ++y)
         for (int x = 0; x < pw; ++x)
@@ -1290,6 +1323,9 @@ void paint_routes(const bake_source& s, const geometry& g, const bake_params& p,
             }
             query(s, qx, qy, /*lanes=*/false, h, &t0, &cx0);
             if (h.tile < 0)
+                continue;
+            // BL-1957: a tile laid from its drawing carries its roads in the drawing.
+            if (!p.standing && !water && drawn_tile(h.tile))
                 continue;
             if (h.e - h.out >= 0.0)
                 continue; // past the chosen piece's reach (its surface, margin and treatment)
