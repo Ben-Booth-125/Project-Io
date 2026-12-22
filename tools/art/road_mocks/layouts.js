@@ -196,3 +196,9 @@ export const placeIn = (K, key, F) => { if (RECT[key]) { const inside = (x, y) =
   T[key].build(sub(K, ox, oy, s, F.a, inside, .64 / f.k)); };
 const inPlot = (set, key, m, seed = 5) => { const g = ground(set, m, true, seed), E = SET_EDGES[set]; return { ...g, build(K) { g.build(K); SIDE = { verge: E.fill, plant: E.plant ?? null }; placeIn(K, key, fitPlot(m)); SIDE = { verge: 0x6f7a3e, plant: 'hedge' }; } }; };
 for (const key of BUILDINGS) layouts['bld2_' + key] = inPlot('fields', key, LAYOUTS[4]);
+
+// The shipped building asset (BL-1957; Ben, 2026-12-22: "transparent building images at 256 px").
+// One per building type, set-free: drawn in the plot's own frame (centre 0, front +y, 1 unit = one
+// plot unit), its yards worn toward a neutral ground so every set's yard shows through the same.
+export const NEUTRAL_YARD = 0x7a7462;
+export function drawAsset(K, key) { const was = SIDE; SIDE = { verge: NEUTRAL_YARD, plant: null }; try { placeIn(K, key, { b: [0, 0], a: 0, s: 1 }); } finally { SIDE = was; } }

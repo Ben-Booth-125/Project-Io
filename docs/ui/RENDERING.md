@@ -485,7 +485,15 @@ bake composes them:
   plot and turns it so its front faces the junction. It is painted without shadows, because it
   turns; its solids, standing in 3D, cast them. A building is scaled to fill the rectangle, a
   launchpad and a school alike. This replaces a drawing for each building with each layout on each
-  set (Ben's "combination textures"), which came to about 8,500 images against 454.
+  set (Ben's "combination textures"), which came to about 8,500 images against 454. **A building's
+  asset is three files** (Ben, 2026-12-22: "transparent building images at 256 px"), all in the plot's
+  own frame - centre at the plot's centre, its front toward +y, the image covering the plot's long
+  half-extent each way: the **yard**, a 256 px image of its paint and water where the plot is cleared,
+  transparent elsewhere, so the plot drawing's own yard shows round it; the **solids**, its buildings
+  as parts (box, gable, hip, cylinder, dome, beam, tree) in plot units, which the bake meshes and
+  stands on the ground; and the **roof**, the solids seen from straight above as a 256 px image, lit
+  and without a cast shadow, for the far zoom where the solids are not drawn. The yard's worn ground
+  is drawn toward one neutral tone, so it sits on every set alike.
 - **The fit is one rule for every building.** The plot takes the widest gap between the roads,
   turned so its front faces the junction; the junction moves the other way. The plot is the same
   size everywhere: half-extents 0.33 by 0.30 of the hex radius, corners rounded, small enough that
