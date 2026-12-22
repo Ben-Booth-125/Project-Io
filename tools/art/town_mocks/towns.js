@@ -292,3 +292,4 @@ export const towns = {
     K.blob(0, 0, .60, 0x8a8478, .95, { rough: .06 }); K.road([[.2, .3], [.4, .8], [.3, 2.9]], .05, 0x8f8a80); for (const [x, y, a] of [[-.30, -.16, .6], [.10, -.24, .9]]) { K.cyl(x, y, .11, .04, { roof: 0x6f7478, wall: 0x5a5e62, n: 30 }); K.box(x, y, .06, .05, .05, { z0: .04, roof: 0x7a8086, wall: 0x6a7076 }); K.beam([x, y, .08], [x + Math.cos(a) * .10, y - .02, .46], .016, 0x4a5056); K.beam([x + .03, y, .08], [x + .03 + Math.cos(a) * .10, y - .02, .46], .016, 0x4a5056); }
     for (const [x, y] of [[.40, .06], [-.40, .26]]) { K.cyl(x, y, .06, .05, { roof: 0xd8d8d4, wall: 0xc4c4be }); K.dome(x, y, .06, .06, { z0: .05, roof: 0xeceeee }); } K.box(.10, .20, .12, .07, .08, { roof: 0x8f979b, wall: 0x9a9284, st: .04 }); stack(K, .26, .22, .20, .016, 0xb0b4b4); } },
 };
+export { house, stack, boat, trees, logs, lattice, heap, pipe, turned, RED };

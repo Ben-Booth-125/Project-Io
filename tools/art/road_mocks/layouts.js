@@ -3,6 +3,7 @@
 // turning and mirroring fold to the 13 drawn here. Side k faces heading -k*60 degrees, as the game's.
 import { towns as T } from '../town_mocks/towns.js';
 import { mixc } from '../town_mocks/kit.js';
+import { footprint, BUILDINGS } from './footprint.mjs';
 const TAU = Math.PI * 2, AP = Math.sqrt(3) / 2;
 const dir = k => [Math.cos(-k * TAU / 6), Math.sin(-k * TAU / 6)];
 const rot6 = (m, r) => ((m << r) | (m >> (6 - r))) & 63, flip = m => { let o = 0; for (let k = 0; k < 6; k++) if (m >> k & 1) o |= 1 << ((6 - k) % 6); return o; };
@@ -43,30 +44,32 @@ export function lay(K, m, j = [0, 0], walls = true, keep = null) {
 const country = (K, m) => { const S = sidesOf(m); for (let k = 0; k < 6; k++) { if (S.includes(k)) continue; const a = -(k + .5) * TAU / 6; if ((k * 7 + m) % 3 === 0) farm(K, Math.cos(a) * .52, Math.sin(a) * .52, a); else copse(K, Math.cos(a) * .55, Math.sin(a) * .55, 7, .16); } };
 
 // A building's mock drawn at scale s about (ox, oy), turned by a: the kit with its coordinates moved.
-function sub(K, ox, oy, s, a = 0) {
+// clip: (x, y) => bool in the mock's own coordinates; what falls outside is not drawn, a path keeps the points inside.
+function sub(K, ox, oy, s, a = 0, clip = null, cap = Infinity) {
   const ca = Math.cos(a), sa = Math.sin(a);
   const P = (x, y) => [ox + (x * ca - y * sa) * s, oy + (x * sa + y * ca) * s], Q = q => q.map(([x, y]) => P(x, y));
   const iv = (x, y) => { const u = (x - ox) / s, v = (y - oy) / s; return [u * ca + v * sa, -u * sa + v * ca]; };
   const I = q => { const o = q.map(([x, y]) => iv(x, y)); o.w = (q.w ?? 0) / s; return o; };
-  const O = o => { if (!o || typeof o !== 'object') return o; const r = { ...o }; for (const k of ['edge', 'soft', 'blur', 'dig', 'wz']) if (typeof r[k] === 'number') r[k] *= s; return r; };
+  const O = o => { if (!o || typeof o !== 'object') return o; const r = { ...o }; for (const k of ['edge', 'soft', 'blur', 'dig', 'wz', 'r2', 'z0', 'rh', 'st', 'rim', 'eave']) if (typeof r[k] === 'number') r[k] *= s; return r; };
   const OR = o => ({ ...(O(o) ?? {}), rot: (o?.rot ?? 0) + a });
   const F = f => (x, y, h, ...r) => f(...iv(x, y), typeof h === 'number' ? h - a : h, ...r), L = v => v * s;
   // The building's own approach roads cross the tile: the layout's roads stand in for them.
   const far = q => q.some(([x, y]) => Math.hypot(x, y) > 1.3), skip = q => { const o = q.map(p => [...p]); o.w = 0; return o; };
   // Its yards are the ground worn, not a slab: the field's grass shows through.
   const worn = (big, c, al) => big ? [mixc(c, SIDE.verge, .35), (al ?? .9) * .6] : [c, al];
+  const In0 = clip ?? (() => true), Ib = (x, y, hw, hd, t = 0) => { const c = Math.cos(t), q = Math.sin(t); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([u, v]) => In0(x + u * hw * c - v * hd * q, y + u * hw * q + v * hd * c)); }, In = (x, y, r = 0) => In0(x - r, y - r) && In0(x + r, y - r) && In0(x - r, y + r) && In0(x + r, y + r), C = q => q.filter(([x, y]) => In(x, y)), ok = q => C(q).length >= 2, cr = v => Math.min(v, cap);
   return { ...K,
-    road: (q, w, c, o) => far(q) ? skip(q) : I(K.road(Q(q), L(w), c, O(o))), line: (q, w, c, al, o) => far(q) && w > .03 ? skip(q) : I(K.line(Q(q), L(w), c, al, O(o))),
-    sink: (q, d, so) => K.sink(Q(q), L(d), so), water: (q, w) => K.water(Q(q), L(w)),
-    blob: (x, y, r, c, al, o) => K.blob(...P(x, y), L(r), ...worn(r > .4, c, al), O(o)), rect: (x, y, hw, hd, r, c, al, o) => K.rect(...P(x, y), L(hw), L(hd), r + a, ...worn(hw > .3 && hd > .2, c, al), O(o)),
-    rows: (x, y, hw, hd, r, c1, c2, n) => K.rows(...P(x, y), L(hw), L(hd), r + a, c1, c2, n), pond: (x, y, r, o) => K.pond(...P(x, y), L(r), O(o)),
-    dig: (x, y, r, d, n, o) => K.dig(...P(x, y), L(r), L(d), n, O(o)), take: (x, y, r) => K.take(...P(x, y), L(r)), free: (x, y, r) => K.free(...P(x, y), L(r)),
-    box: (x, y, hw, hd, h, o) => K.box(...P(x, y), L(hw), L(hd), L(h), OR(o)), gable: (x, y, hw, hd, h, rh, o) => K.gable(...P(x, y), L(hw), L(hd), L(h), L(rh), OR(o)),
-    hip: (x, y, hw, hd, h, rh, o) => K.hip(...P(x, y), L(hw), L(hd), L(h), L(rh), OR(o)), cyl: (x, y, r, h, o) => K.cyl(...P(x, y), L(r), L(h), O(o)),
-    dome: (x, y, r, h, o) => K.dome(...P(x, y), L(r), L(h), O(o)), tree: (x, y, r, k) => K.tree(...P(x, y), L(r), k),
-    beam: (p, q, w, c, o) => K.beam([...P(p[0], p[1]), L(p[2] ?? 0)], [...P(q[0], q[1]), L(q[2] ?? 0)], L(w), c, O(o)),
+    road: (q, w, c, o) => far(q) || !ok(q) ? skip(q) : I(K.road(Q(C(q)), L(w), c, O(o))), line: (q, w, c, al, o) => (far(q) && w > .03) || !ok(q) ? skip(q) : I(K.line(Q(C(q)), L(w), c, al, O(o))),
+    sink: (q, d, so) => ok(q) && K.sink(Q(C(q)), L(d), so), water: (q, w) => ok(q) && K.water(Q(C(q)), L(w)),
+    blob: (x, y, r, c, al, o) => In(x, y) && K.blob(...P(x, y), L(cr(r)), ...worn(r > .4, c, al), O(o)), rect: (x, y, hw, hd, r, c, al, o) => In(x, y) && K.rect(...P(x, y), L(cr(hw)), L(cr(hd)), r + a, ...worn(hw > .3 && hd > .2, c, al), O(o)),
+    rows: (x, y, hw, hd, r, c1, c2, n) => In(x, y) && K.rows(...P(x, y), L(cr(hw)), L(cr(hd)), r + a, c1, c2, n), pond: (x, y, r, o) => In(x, y) && K.pond(...P(x, y), L(cr(r)), O(o)),
+    dig: (x, y, r, d, n, o) => In(x, y) && K.dig(...P(x, y), L(cr(r)), L(d), n, O(o)), take: (x, y, r) => K.take(...P(x, y), L(r)), free: (x, y, r) => K.free(...P(x, y), L(r)),
+    box: (x, y, hw, hd, h, o) => Ib(x, y, hw, hd, o?.rot) && K.box(...P(x, y), L(hw), L(hd), L(h), OR(o)), gable: (x, y, hw, hd, h, rh, o) => Ib(x, y, hw, hd, o?.rot) && K.gable(...P(x, y), L(hw), L(hd), L(h), L(rh), OR(o)),
+    hip: (x, y, hw, hd, h, rh, o) => Ib(x, y, hw, hd, o?.rot) && K.hip(...P(x, y), L(hw), L(hd), L(h), L(rh), OR(o)), cyl: (x, y, r, h, o) => In(x, y, Math.max(r, o?.r2 ?? 0)) && K.cyl(...P(x, y), L(r), L(h), O(o)),
+    dome: (x, y, r, h, o) => In(x, y, r) && K.dome(...P(x, y), L(r), L(h), O(o)), tree: (x, y, r, k) => In(x, y, r) && K.tree(...P(x, y), L(r), k),
+    beam: (p, q, w, c, o) => In(p[0], p[1]) && In(q[0], q[1]) && K.beam([...P(p[0], p[1]), L(p[2] ?? 0)], [...P(q[0], q[1]), L(q[2] ?? 0)], L(w), c, O(o)),
     along: (q, g, off, sz, f) => K.along(Q(q), L(g), L(off), L(sz), F(f)), scatter: (n, x, y, r, sz, f, o) => K.scatter(n, ...P(x, y), L(r), L(sz), F(f), o && o.ok ? { ...o, ok: F(o.ok) } : o),
-    wall: (q, h, w, o) => K.wall(Q(q), L(h), L(w), O(o)), grid: (cx, cy, R, Pp, st, r, f, o) => K.grid(...P(cx, cy), L(R), L(Pp), L(st), r + a, F(f), o),
+    wall: (q, h, w, o) => ok(q) && K.wall(Q(C(q)), L(h), L(w), O(o)), grid: (cx, cy, R, Pp, st, r, f, o) => K.grid(...P(cx, cy), L(R), L(Pp), L(st), r + a, F(f), o),
   };
 }
 
@@ -178,3 +181,18 @@ const ground = (set, m, withPlot, seed) => { const E = SET_EDGES[set], farm = se
     SIDE = { verge: 0x6f7a3e, plant: 'hedge' }; E.edge(K, P, front); K.take(F.b[0], F.b[1], .9 * F.s); }
   SIDE = { verge: 0x6f7a3e, plant: 'hedge' }; if (farm) country(K, m); outline(K); } }; };
 for (const set of Object.keys(SET_EDGES)) LAYOUTS.forEach((m, i) => { for (const p of [0, 1]) layouts['gnd_' + set + '_' + String(i).padStart(2, '0') + (p ? '_plot' : '_open')] = ground(set, m, p, 21 + i); });
+
+// Every building refitted to fill the one plot (Ben, 2026-12-21: "recreate building assets for each
+// building, considering we're now filling a rectangle"). Its core - what stands and its hard yards,
+// measured by footprint.mjs - is centred and scaled evenly (never stretched) to the plot less a margin;
+// what falls outside the plot is not drawn, and washes and yards are held inside it.
+const INNER = [.68, .60]; // of the plot's half-extents .74 x .66, in the plot's own units
+export function fill(key) { const b = footprint(key, true), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, hw = Math.max(.05, (b.x1 - b.x0) / 2), hd = Math.max(.05, (b.y1 - b.y0) / 2);
+  const k = Math.min(INNER[0] / hw, INNER[1] / hd, 1.8); return { cx, cy, k, cover: (hw * k * hd * k) / (INNER[0] * INNER[1]) }; }
+import { RECT } from './rect_looks.js';
+export const placeIn = (K, key, F) => { if (RECT[key]) { const inside = (x, y) => Math.abs(x) <= .72 && Math.abs(y) <= .64; return RECT[key](sub(K, F.b[0], F.b[1], F.s, F.a, inside)); }
+   const f = fill(key), s = F.s * f.k, ca = Math.cos(F.a), sa = Math.sin(F.a), dx = -f.cx * s, dy = -f.cy * s;
+  const ox = F.b[0] + dx * ca - dy * sa, oy = F.b[1] + dx * sa + dy * ca, inside = (x, y) => Math.abs(x - f.cx) * f.k <= .72 && Math.abs(y - f.cy) * f.k <= .64;
+  T[key].build(sub(K, ox, oy, s, F.a, inside, .64 / f.k)); };
+const inPlot = (set, key, m, seed = 5) => { const g = ground(set, m, true, seed), E = SET_EDGES[set]; return { ...g, build(K) { g.build(K); SIDE = { verge: E.fill, plant: E.plant ?? null }; placeIn(K, key, fitPlot(m)); SIDE = { verge: 0x6f7a3e, plant: 'hedge' }; } }; };
+for (const key of BUILDINGS) layouts['bld2_' + key] = inPlot('fields', key, LAYOUTS[4]);
