@@ -55,6 +55,7 @@
 #include "world/construction.hpp"    // demolish path (the building element's Demolish)
 #include "world/logistics.hpp"       // invalidate_logistics_caches (idle/resume flips the anchor set)
 #include "world/logistic_points.hpp" // BL-1522: rig_supply_port_tile - a rig's own port in reach
+#include "world/terrain_bonus.hpp" // TILES.md § Terrain as a throughput quantity
 #include "world/placement_rules.hpp" // buildable-type validity + stack capacity
 #include "world/population_generation.hpp" // k_population_for_scale (BL-1776: the promotion rows)
 #include "world/province.hpp"        // BL-534: province membership + BL-513 building ceiling
@@ -1594,6 +1595,85 @@ bool tile_icon_button(const char* id, ImVec2 sz, bool enabled, const char* tip,
 // retired with the standalone layout: everything the card says now fits one
 // card — a status line, then the Profitability charts — so there is nothing to
 // page between.
+
+/// A building's throughput bonus (TILES.md § Terrain as a throughput quantity):
+/// one "Throughput +N%" line under its status, the product of its terrain bonus
+/// and its nation's research (the processing_yield or extraction_rate nodes it
+/// holds, as the tick folds them). The tooltip splits it: each terrain axis that
+/// gives a share, then research. Terrain is public, so a rival's card shows its
+/// terrain part; a rival's research is private (@p open false), so it is left out.
+/// Nothing when there is no bonus. Returns the line drawn, or empty.
+static std::string draw_throughput_line(const world& w, const recipe_registry& reg,
+                                        entity_id bid, const building_component& b, bool open)
+{
+    const auto tt = w.tiles.find(b.tile);
+    if (tt == w.tiles.end())
+        return {};
+    const tile_component& tc = tt->second;
+    const entity_id nation = owner_nation_of(w, bid);
+    terrain_bonus::reading r;
+    float research = 1.0f;
+    if (b.type == building_type::processing_facility)
+    {
+        const recipe* rcp = reg.get_recipe(b.recipe);
+        if (rcp == nullptr)
+            return {};
+        r = terrain_bonus::processing_reading(tc, rcp->group, rcp->name);
+        if (open && nation != null_entity)
+            for (std::size_t g = 0; g < resource_count; ++g)
+                if (rcp->outputs[g] > 0.0f)
+                {
+                    effect_target at;
+                    at.group    = rcp->group;
+                    at.recipe   = rcp->name;
+                    at.resource = static_cast<int>(g);
+                    research = nation_scalar(w, nation, modifier_subject::processing_yield, at, 1.0f);
+                    break; // the recipe's first output names its yield
+                }
+    }
+    else if (b.type == building_type::extraction_site)
+    {
+        const bool depositless = placement_rules::is_depositless_site(w, b.tile, b.target_resource);
+        r = terrain_bonus::extraction_reading(tc, b.target_resource, depositless);
+        if (open && nation != null_entity)
+        {
+            effect_target at;
+            at.resource = static_cast<int>(b.target_resource);
+            at.site     = extraction_site_name(b.target_resource, depositless);
+            research = nation_scalar(w, nation, modifier_subject::extraction_rate, at, 1.0f);
+        }
+    }
+    else
+        return {};
+    const float total = (1.0f + r.share) * research - 1.0f;
+    if (std::fabs(total) < 0.005f)
+        return {};
+    char line[48];
+    std::snprintf(line, sizeof line, "%+.0f%%", static_cast<double>(total) * 100.0);
+    ImGui::TextDisabled("Throughput");
+    ImGui::SameLine();
+    ImGui::TextUnformatted(line);
+    if (ImGui::IsItemHovered())
+    {
+        std::string tip;
+        const auto row = [&](const char* name, float p) {
+            char s[96];
+            std::snprintf(s, sizeof s, "%s%s%s %+.0f%%", tip.empty() ? "" : "\n",
+                          std::string_view(name) == "Research" ? "" : "Terrain: ", name,
+                          static_cast<double>(p) * 100.0);
+            tip += s;
+        };
+        if (r.cover > 0.0f)     row(cover_name(tc.cover), r.cover);
+        if (r.substrate > 0.0f) row(substrate_name(tc.substrate), r.substrate);
+        if (r.landform > 0.0f)  row(landform_name(tc.landform), r.landform);
+        if (r.cover + r.substrate + r.landform > r.share + 1e-4f)
+            tip += "\nTerrain capped at +15%";
+        if (std::fabs(research - 1.0f) >= 0.005f)
+            row("Research", research - 1.0f);
+        ImGui::SetTooltip("%s", tip.c_str());
+    }
+    return std::string("Throughput ") + line;
+}
 
 // The expanded card's STATUS LINE: the running state WITH ITS REASON, never a
 // bare "Operating." (BL-1239), or the construction rate and ETA while the
@@ -4155,6 +4235,7 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
         ui.tile_card.method = method;
     }
     ui.tile_card.status = draw_building_status_line(w, reg, report, bid, open);
+    draw_throughput_line(w, reg, bid, b, open);
     if (!mine)
         draw_rival_building_summary(w, reg, bid, god); // god view: the rival's rows
     // The recipe rows, then the workforce row: the player's own building only

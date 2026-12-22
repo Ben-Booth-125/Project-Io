@@ -546,6 +546,10 @@ The rules, each a separate call of Ben's (2026-12-22):
 - **Keyed on the axes**, as every terrain rule is. The tile hover names the ground as it always has
   and adds a **Suits** line: each building the tile favours and its share, so the bonus is learnable
   where the player looks at ground. The 16 rendering sets carry no player-facing name to show.
+  A building's own card carries a **Throughput** line under its status (Ben, 2026-12-22): the whole
+  bonus it runs at, "Throughput +15%", the terrain share times its nation's research (the yield or
+  extraction nodes it holds). The tooltip splits it, each terrain axis that gives a share, then
+  research. Terrain is public; a rival's research is not, so a rival's card shows its terrain part only.
 
 | Axis | Value | Building | Bonus |
 |---|---|---|---|

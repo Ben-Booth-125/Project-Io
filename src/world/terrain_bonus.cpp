@@ -24,23 +24,23 @@ bool any_of(std::string_view g, std::initializer_list<std::string_view> names)
 
 } // namespace
 
-float processing_share(const tile_component& tc, std::string_view g, std::string_view recipe)
+reading processing_reading(const tile_component& tc, std::string_view g, std::string_view recipe)
 {
+    reading r;
     if (is_water(tc) || g.empty())
-        return 0.0f;
-    float s = 0.0f;
+        return r;
 
     // Cover.
     switch (tc.cover)
     {
     case terrain_cover::grass:
-        if (g == "Food Processor") s += 0.05f;
+        if (g == "Food Processor") r.cover += 0.05f;
         break;
     case terrain_cover::forest:
-        if (any_of(g, { "Sawmill", "Charcoal Works" })) s += 0.10f;
+        if (any_of(g, { "Sawmill", "Charcoal Works" })) r.cover += 0.10f;
         break;
     case terrain_cover::salt:
-        if (g == "Propellant Plant") s += 0.10f;
+        if (g == "Propellant Plant") r.cover += 0.10f;
         break;
     default:
         break;
@@ -50,16 +50,16 @@ float processing_share(const tile_component& tc, std::string_view g, std::string
     switch (tc.substrate)
     {
     case terrain_substrate::rocky:
-        if (g == "Stonemason") s += 0.10f;
+        if (g == "Stonemason") r.substrate += 0.10f;
         break;
     case terrain_substrate::volcanic:
-        if (g == "Propellant Plant") s += 0.05f;
+        if (g == "Propellant Plant") r.substrate += 0.05f;
         break;
     case terrain_substrate::metallic:
-        if (any_of(g, { "Steel Mill", "Copper Refinery", "Bloomery", "Toolmaker" })) s += 0.10f;
+        if (any_of(g, { "Steel Mill", "Copper Refinery", "Bloomery", "Toolmaker" })) r.substrate += 0.10f;
         break;
     case terrain_substrate::regolith:
-        if (any_of(g, { "Stonemason", "Potter's Kiln" })) s += 0.05f;
+        if (any_of(g, { "Stonemason", "Potter's Kiln" })) r.substrate += 0.05f;
         break;
     default:
         break;
@@ -69,18 +69,24 @@ float processing_share(const tile_component& tc, std::string_view g, std::string
     switch (tc.landform)
     {
     case terrain_landform::plains:
-        s += 0.05f; // flat sites, every processing building
+        r.landform += 0.05f; // flat sites, every processing building
         break;
     case terrain_landform::valley:
-        if (g == "Food Processor") s += 0.05f;
+        if (g == "Food Processor") r.landform += 0.05f;
         break;
     case terrain_landform::highland:
-        if (recipe == "wind_turbine") s += 0.05f; // a Power Plant row keys on its plant type
+        if (recipe == "wind_turbine") r.landform += 0.05f; // a Power Plant row keys on its plant type
         break;
     default:
         break;
     }
-    return std::min(s, k_cap);
+    r.share = std::min(r.cover + r.substrate + r.landform, k_cap);
+    return r;
+}
+
+float processing_share(const tile_component& tc, std::string_view g, std::string_view recipe)
+{
+    return processing_reading(tc, g, recipe).share;
 }
 
 std::vector<suit> suits(const tile_component& tc, bool deposits_known)
@@ -119,25 +125,31 @@ std::vector<suit> suits(const tile_component& tc, bool deposits_known)
     return out;
 }
 
-float extraction_share(const tile_component& tc, resource_type target, bool depositless)
+reading extraction_reading(const tile_component& tc, resource_type target, bool depositless)
 {
+    reading r;
     if (is_water(tc) || depositless)
-        return 0.0f;
-    float s = 0.0f;
+        return r;
     switch (tc.landform)
     {
     case terrain_landform::valley:
-        if (target == resource_type::agricultural_produce) s += 0.10f;
+        if (target == resource_type::agricultural_produce) r.landform += 0.10f;
         break;
     case terrain_landform::canyon:
         if (target == resource_type::stone || target == resource_type::sand
             || target == resource_type::clay || target == resource_type::silica)
-            s += 0.10f;
+            r.landform += 0.10f;
         break;
     default:
         break;
     }
-    return std::min(s, k_cap);
+    r.share = std::min(r.landform, k_cap);
+    return r;
+}
+
+float extraction_share(const tile_component& tc, resource_type target, bool depositless)
+{
+    return extraction_reading(tc, target, depositless).share;
 }
 
 } // namespace terrain_bonus

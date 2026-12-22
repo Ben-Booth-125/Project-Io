@@ -24,6 +24,23 @@ namespace terrain_bonus
 
 inline constexpr float k_cap = 0.15f; ///< The largest share one tile gives.
 
+/// A bonus split by the axis that gives it, for a card that names its source.
+/// `share` is the capped total; the three parts are each axis's own share, and
+/// may sum past the cap.
+struct reading
+{
+    float share     = 0.0f;
+    float cover     = 0.0f;
+    float substrate = 0.0f;
+    float landform  = 0.0f;
+};
+
+/// processing_share, split by axis.
+reading processing_reading(const tile_component& tc, std::string_view group, std::string_view recipe = {});
+
+/// extraction_share, split by axis (landform only, by construction).
+reading extraction_reading(const tile_component& tc, resource_type target, bool depositless);
+
 /// The share (0 to k_cap) a processing building of product group @p group,
 /// running recipe @p recipe (its `name`), earns on @p tc. Most rows key on the
 /// group; a Power Plant's key on its plant type, the recipe (Ben, 2026-12-22).

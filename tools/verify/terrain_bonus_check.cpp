@@ -118,6 +118,12 @@ int main()
               "T15: a valley lists Farm only when it holds produce and its deposits are known");
     }
 
+    {
+        const tb::reading r = tb::processing_reading(ground(S::volcanic, C::salt, L::plains), "Propellant Plant");
+        check(near(r.cover, 0.10f) && near(r.substrate, 0.05f) && near(r.landform, 0.05f) && near(r.share, 0.15f),
+              "T16: the card's reading splits the bonus by axis (salt 10%, volcanic 5%, plains 5%) and caps the total");
+    }
+
     // Wiring: the credited output carries the share.
     {
         world w;
