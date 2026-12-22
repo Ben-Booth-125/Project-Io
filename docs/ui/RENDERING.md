@@ -567,7 +567,10 @@ straight arms would cross the plot the plot form's arms bend round; a works tile
 the game's own ground, and a tile with neither a road nor a settlement keeps the game's ground and
 river. A drawing is the tile's whole ground inside its hex: it covers the game's road paint, river and
 landform there, is feathered a little way past the hex edge into its neighbour, and stands its own
-trees, walls and buildings as solids, where the country's trees give way. Every tile takes the
+trees, walls and buildings as solids, where the country's trees give way; the game's own standing road
+work (decks, banks, walls, poles) stands on undrawn tiles only. Where a road's arm crosses the river
+layer's water, a bridge stands over it: a deck the tier's width, a parapet each side and piers in the
+water, in stone for a Road or Highway, timber for a Track and dark steel for rail. Every tile takes the
 drawing of its own set.
 
 The plot assets ship in `assets/tiles/plots`, the building assets in `assets/tiles/buildings`, the

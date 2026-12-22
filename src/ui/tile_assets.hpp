@@ -81,6 +81,7 @@ struct drawing
     const asset* river = nullptr;  float r_rot = 0; bool r_flip = false;
     const asset* over[4] = {};     float o_rot[4] = {}; bool o_flip[4] = {}; int n_over = 0;
     const asset* town = nullptr;   float t_rot = 0; bool t_flip = false;
+    std::uint8_t tiers[6] = {};    ///< The tier laid across each side (route_paint.hpp tile_side_tiers).
     bool  plot = false;            ///< The ground is the plot form: a works stands at (bx, by), turned brot.
     float bx = 0, by = 0, brot = 0;
 };
@@ -88,7 +89,8 @@ struct drawing
 /// sides, its set, its settlement's scale (0: none) and whether it stands works. False, @p d empty,
 /// where it lays nothing - no road and no settlement, or the files are absent.
 bool plan_drawing(const std::uint8_t (&tiers)[6], std::uint8_t rivers, std::uint8_t set, int scale, bool works, drawing& d);
-/// Lay @p d into @p p, tile-relative: its paint, bottom first, and its solids.
+/// Lay @p d into @p p, tile-relative: its paint, bottom first, and its solids; where a road's arm
+/// crosses the river layer's water, a bridge stands over it (deck, parapets and piers).
 void lay(towns::plan& p, const drawing& d);
 /// Stand works @p w's building in the plot of @p d's plot form. False where it has no plot or no look.
 bool raise_on_plot(towns::plan& p, const towns::country& land, towns::work w, std::uint32_t seed, const drawing& d);

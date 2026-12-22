@@ -345,6 +345,8 @@ bool plan_drawing(const std::uint8_t (&tiers)[6], std::uint8_t rivers, std::uint
     d = drawing{};
     if (set < 1 || set >= sets::k_kinds)
         return false;
+    for (int k = 0; k < 6; ++k)
+        d.tiers[k] = tiers[k];
     const std::string sk = k_set_key[set];
     std::uint8_t all = 0, lo = 0, hi = 0;
     for (int k = 0; k < 6; ++k)
@@ -422,6 +424,87 @@ bool plan_drawing(const std::uint8_t (&tiers)[6], std::uint8_t rivers, std::uint
     return d.ground || d.town;
 }
 
+namespace
+{
+/// Whether the river layer @p a, laid turned @p rot and mirrored @p flip, holds water at (x, y).
+bool water_at(const asset& a, float rot, bool flip, float x, float y)
+{
+    const float c = std::cos(rot), s = std::sin(rot);
+    float u = x * c + y * s, w = -x * s + y * c; // undo the turn
+    if (flip)
+        w = -w;
+    const image& im = a.yard;
+    const int ix = static_cast<int>((u + 1.0f) * 0.5f * im.w), iy = static_cast<int>((w + 1.0f) * 0.5f * im.h);
+    if (ix < 0 || iy < 0 || ix >= im.w || iy >= im.h)
+        return false;
+    const std::uint8_t* q = im.rgba.data() + (static_cast<std::size_t>(iy) * im.w + ix) * 4;
+    // The exporter writes water opaque in one colour (tools/art/road_mocks/bexport.js).
+    return q[3] > 200 && std::abs(q[0] - 38) < 14 && std::abs(q[1] - 66) < 14 && std::abs(q[2] - 74) < 14;
+}
+
+structure_solid beam_of(float x0, float y0, float z0, float x1, float y1, float z1, float w, float depth, const float (&col)[3])
+{
+    structure_solid q;
+    q.kind = structure_solid::beam;
+    q.x = x0; q.y = y0; q.z0 = z0; q.x2 = x1; q.y2 = y1; q.z2 = z1; q.w = w; q.rim = depth;
+    for (int k = 0; k < 3; ++k)
+        q.roof[k] = q.wall[k] = col[k];
+    return q;
+}
+
+/// A bridge on each arm that crosses the river's water: the arm runs straight from its side's edge
+/// midpoint to the tile's centre, as the drawings lay it (tools/art/road_mocks/presets.js arms).
+void bridges(towns::plan& p, const drawing& d)
+{
+    if (!d.river)
+        return;
+    constexpr float k_width[5] = { 0.0f, 0.075f, 0.09f, 0.2f, 0.09f }; // presets.js TIERS w
+    constexpr int k_steps = 48;
+    constexpr float k_deck = 0.026f, k_slab = 0.009f;
+    for (int k = 0; k < 6; ++k)
+    {
+        const std::uint8_t t = d.tiers[k];
+        if (t < 1 || t > 4)
+            continue;
+        const float h = towns::kit::heading(k), ex = 0.8660254f * std::cos(h), ey = 0.8660254f * std::sin(h);
+        int first = -1, last = -1;
+        for (int n = 0; n <= k_steps; ++n)
+        {
+            const float f = static_cast<float>(n) / k_steps;
+            if (water_at(*d.river, d.r_rot, d.r_flip, ex * (1.0f - f), ey * (1.0f - f)))
+            {
+                if (first < 0)
+                    first = n;
+                last = n;
+            }
+        }
+        if (first < 0)
+            continue;
+        // The span: the water and a bank's width either side, never past the edge or the centre.
+        const float pad = 0.05f / 0.8660254f;
+        const float f0 = std::max(0.0f, static_cast<float>(first) / k_steps - pad), f1 = std::min(1.0f, static_cast<float>(last) / k_steps + pad);
+        const float ax = ex * (1.0f - f0), ay = ey * (1.0f - f0), bx = ex * (1.0f - f1), by = ey * (1.0f - f1);
+        const float w = k_width[t], nx = -std::sin(h), ny = std::cos(h);
+        const bool rail = t == 4, track = t == 1;
+        const float deck[3] = { rail ? 0.42f : track ? 0.46f : 0.64f, rail ? 0.41f : track ? 0.37f : 0.61f, rail ? 0.38f : track ? 0.27f : 0.56f };
+        const float side[3] = { deck[0] * 0.86f, deck[1] * 0.86f, deck[2] * 0.86f };
+        p.solids.push_back(beam_of(ax, ay, k_deck, bx, by, k_deck, w * 1.05f, k_slab, deck));
+        for (float sd : { -1.0f, 1.0f })
+        {
+            const float ox = nx * w * 0.5f * sd, oy = ny * w * 0.5f * sd;
+            p.solids.push_back(beam_of(ax + ox, ay + oy, k_deck + 0.008f, bx + ox, by + oy, k_deck + 0.008f, 0.006f, 0.008f, side));
+        }
+        // Piers: one pair a third of the way in from each end, under the deck's edges.
+        for (float u : { 1.0f / 3.0f, 2.0f / 3.0f })
+        {
+            const float px = ax + (bx - ax) * u, py = ay + (by - ay) * u;
+            for (float sd : { -0.35f, 0.35f })
+                p.solids.push_back(beam_of(px + nx * w * sd, py + ny * w * sd, 0.0f, px + nx * w * sd + 1e-4f, py + ny * w * sd, k_deck - k_slab * 0.5f, 0.014f, 0.014f, side));
+        }
+    }
+}
+} // namespace
+
 void lay(towns::plan& p, const drawing& d)
 {
     lay_one(p, d.ground, d.g_rot, d.g_flip);
@@ -429,6 +512,7 @@ void lay(towns::plan& p, const drawing& d)
     for (int k = 0; k < d.n_over; ++k)
         lay_one(p, d.over[k], d.o_rot[k], d.o_flip[k]);
     lay_one(p, d.town, d.t_rot, d.t_flip);
+    bridges(p, d);
 }
 
 bool raise_on_plot(towns::plan& p, const towns::country& land, towns::work w, std::uint32_t seed, const drawing& d)

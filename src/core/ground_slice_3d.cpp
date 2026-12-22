@@ -2108,6 +2108,8 @@ void build_routes(const ui::ground::bake_source& src, float x0, float y0, float 
         const std::size_t i = static_cast<std::size_t>(r) * src.gw + cw;
         if (i >= src.route_first.size() || src.route_count[i] == 0 || src.road[i] == 0)
             return;
+        if (ui::ground::tile_drawn(src, i)) // BL-1957: a drawn tile's roads and bridges are its drawing's
+            return;
         float cx, cy;
         centre_of(c, r, cx, cy);
         const bool built = i < src.inst.of_tile.size() && src.inst.of_tile[i] >= 0;
