@@ -50,7 +50,7 @@ const topFs = FP + `in float y; out vec4 o; void main(){ o=vec4(y,0.,0.,1.); }`;
 const shVs = IN + `uniform mat4 uS; void main(){ gl_Position=uS*vec4(p,1.); }`, shFs = FP + `void main(){}`;
 
 try {
-  const { jobs, common, base, grounds, W, H } = await (await fetch('/jobs')).json(), SS = 2, MW = PX / 2, MH = PY / 2;
+  const { jobs, common, base, grounds, W, H, exp } = await (await fetch('/jobs')).json(), SS = 2, MW = PX / 2, MH = PY / 2;
   const cv = document.createElement('canvas'); cv.width = W * SS; cv.height = H * SS; const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: true });
   await log('gpu ready ' + ['EXT_color_buffer_float', 'OES_texture_float_linear'].map(e => !!gl.getExtension(e)));
   const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(h); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); return p; };
@@ -66,6 +66,7 @@ try {
   const full = (w, h, step) => { gl.enable(gl.SCISSOR_TEST); for (let y = 0; y < h; y += step) { gl.scissor(0, y, w, step); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); } gl.disable(gl.SCISSOR_TEST); };
   // Contact sheets for checking, nine to a sheet.
   const sh = document.createElement('canvas'), cs = sh.getContext('2d'), CW = 640, CH = 400; sh.width = CW * 3; sh.height = CH * 3; let nth = 0; const sheet = async last => { if (nth && (last || nth % 9 === 0)) { const b = await new Promise(r => sh.toBlob(r, 'image/jpeg', .9)); await fetch('/img/_sheet' + Math.ceil(nth / 9), { method: 'POST', body: b }); cs.clearRect(0, 0, sh.width, sh.height); } };
+  const ex = {};
   for (const key of jobs) { try {
     const t = towns[key], g = grounds[t.ground], K = makeKit(t.seed ?? 7); t.build(K);
     for (const [i, c] of [[4, K.canvases[0]], [5, K.canvases[1]]]) { gl.activeTexture(gl.TEXTURE0 + i); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); }
@@ -76,6 +77,24 @@ try {
     for (let n = 0; n < 3; n++) for (const st of [1, NX]) { const o = new Float32Array(NX * NY); for (let i = 0; i < o.length; i++) { let a = 0, c = 0; for (let k = -5; k <= 5; k++) { const j = i + k * st; if (j < 0 || j >= o.length || (st === 1 && (j / NX | 0) !== (i / NX | 0))) continue; a += lo[j]; c++; } o[i] = a / c; } lo = o; }
     gl.activeTexture(gl.TEXTURE6); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NY, gl.RED, gl.FLOAT, lo); gl.uniform1i(U(pg, 'uPre'), 0); gl.viewport(0, 0, PX, PY);
     full(PX, PY, 400); gl.readPixels(0, 0, PX, PY, gl.RGBA, gl.FLOAT, hb); const at = (v, n) => Math.max(0, Math.min(n - 1, Math.round(v * n))), gh = (x, y) => hb[(at((y - Y0) / HH, PY) * PX + at((x - X0) / WW, PX)) * 4 + 3];
+    // The ground-drawing export (BL-1957; Ben, 2026-12-22): top-down, 256 px over the hex's square
+    // (x, y in [-1, 1], y south, so the image's top is the hex's north). <key>.jpg the ground's colour,
+    // <key>_h.png its height in 8 bits, grey, over the range in <key>.json, <key>_top.png the
+    // solids from straight above (lit, no cast shadow, transparent elsewhere), <key>.json the solids as parts.
+    if (exp) { const N = 256, E = 1, SU = 4, cn = document.createElement('canvas'); cn.width = cn.height = N; const cg = cn.getContext('2d'), id = cg.createImageData(N, N), hs = new Float32Array(N * N); let h0 = 1e9, h1 = -1e9;
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let r = 0, g = 0, b = 0, h = 0; for (let v = 0; v < SU; v++) for (let u = 0; u < SU; u++) { const x = -E + (i + (u + .5) / SU) / N * 2 * E, y = -E + (j + (v + .5) / SU) / N * 2 * E, k = (at((y - Y0) / HH, PY) * PX + at((x - X0) / WW, PX)) * 4; r += hb[k]; g += hb[k + 1]; b += hb[k + 2]; h += hb[k + 3]; }
+        const q = SU * SU, o = (j * N + i) * 4; id.data[o] = Math.round(Math.min(1, Math.max(0, r / q)) * 255); id.data[o + 1] = Math.round(Math.min(1, Math.max(0, g / q)) * 255); id.data[o + 2] = Math.round(Math.min(1, Math.max(0, b / q)) * 255); id.data[o + 3] = 255; hs[j * N + i] = h / q; h0 = Math.min(h0, h / q); h1 = Math.max(h1, h / q); }
+      const post = async (name, type, q) => { const bl = await new Promise(r => cn.toBlob(r, type, q)); await fetch('/file/' + name, { method: 'POST', body: bl }); };
+      cg.putImageData(id, 0, 0); await post(key + '.jpg', 'image/jpeg', .92);
+      const hd = cg.createImageData(N, N); for (let i = 0; i < N * N; i++) { const v = Math.round((hs[i] - h0) / Math.max(1e-6, h1 - h0) * 255); hd.data[i * 4] = hd.data[i * 4 + 1] = hd.data[i * 4 + 2] = v; hd.data[i * 4 + 3] = 255; } cg.putImageData(hd, 0, 0); await post(key + '_h.png', 'image/png');
+      const mesh = toMesh(K.parts, gh), n = mesh.length / 12; if (!ex.pg) { const sh = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(h); return h; }; ex.pg = gl.createProgram();
+        gl.attachShader(ex.pg, sh(gl.VERTEX_SHADER, IN + 'out vec3 N,K; void main(){ N=n; K=c; gl_Position=vec4(p.x,-p.z,-p.y*.4,1.); }')); gl.attachShader(ex.pg, sh(gl.FRAGMENT_SHADER, FP + 'in vec3 N,K; out vec4 o; const vec3 L=normalize(vec3(-.62,.66,-.42)); void main(){ vec3 n=normalize(N); if(n.y<0.) n=-n; vec3 c=pow(K,vec3(2.2)); vec3 l=c*(vec3(1.75,1.60,1.32)*max(dot(n,L),0.)+mix(vec3(.17,.15,.12),vec3(.34,.40,.48),n.y*.5+.5)*1.15); l=mix(vec3(dot(l,vec3(.2126,.7152,.0722))),l,.80)*.88; l=l/(1.+.22*l); o=vec4(pow(clamp(l,0.,1.),vec3(1./2.2)),1.); }')); gl.linkProgram(ex.pg);
+        ex.cv = document.createElement('canvas'); ex.cv.width = ex.cv.height = N * 4; ex.gl = null; }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, Math.min(cv.width, N * 4), Math.min(cv.height, N * 4)); gl.clearColor(0, 0, 0, 0); gl.enable(gl.DEPTH_TEST); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(ex.pg); gl.bindVertexArray(vm); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW); if (n) gl.drawArrays(gl.TRIANGLES, 0, n);
+      const vw = Math.min(cv.width, N * 4), vh = Math.min(cv.height, N * 4); cg.clearRect(0, 0, N, N); cg.imageSmoothingQuality = 'high'; cg.drawImage(cv, 0, cv.height - vh, vw, vh, 0, 0, N, N); await post(key + '_top.png', 'image/png'); gl.clearColor(0, 0, 0, 1);
+      const rd = v => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : Array.isArray(v) ? v.map(rd) : v; const parts = K.parts.map(p => Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'seed').map(([k, v]) => [k, rd(v)])));
+      await fetch('/file/' + key + '.json', { method: 'POST', body: JSON.stringify({ key, units: 'hex', extent: E, height: [rd(h0), rd(h1)], parts }) });
+      gl.deleteProgram(pg); await log(`${key} exported ${parts.length} parts`); continue; }
     const mesh = toMesh(K.parts, gh), n = mesh.length / 12; gl.bindVertexArray(vm); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
     gl.enable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, fM); gl.viewport(0, 0, MW, MH); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(pt); gl.drawArrays(gl.TRIANGLES, 0, n);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fS); gl.viewport(0, 0, 4096, 4096); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(ps); gl.uniformMatrix4fv(U(ps, 'uS'), false, uS); gl.drawArrays(gl.TRIANGLES, 0, n);

@@ -479,7 +479,12 @@ bake composes them:
   drawn twice (Ben, 2026-12-21: "If we use the same rectangle for each building, then we could just
   have two texture types for each terrain (with buildings)"): **open**, and **with the plot** - the
   one rectangle every building stands in, set where the fit puts it, the roads drawn round it, the
-  set's own edge round it. So a set is 26 drawings.
+  set's own edge round it. So a set is 26 drawings. **A ground drawing is four files** (Ben,
+  2026-12-22: "the ground set at 256 px"), seen from straight above over the hex's square, north at
+  the top: its **colour** (256 px); its **height**, 256 px of grey over the drawing's own range, so
+  the relief, the road's bed and the plot's level stand in the 3D ground; its **solids** (walls,
+  hedges, fences, copses, farmsteads) as parts for the bake to mesh; and its **roof**, those solids
+  from above, lit and without a cast shadow, for the far zoom.
 - **A building, by type alone.** Every building fills the same rectangle: one image per building
   type, on a transparent ground, carrying its yard paint and markings. The bake sets it into the
   plot and turns it so its front faces the junction. It is painted without shadows, because it
