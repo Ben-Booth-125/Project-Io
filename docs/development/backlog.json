@@ -2729,7 +2729,7 @@
    ],
    "title": "Terrain throughput bonus: ground that suits a works makes it run better",
    "design": "TILES.md § Terrain as a throughput quantity: bonuses only, capped at +15%, processing reads all three axes, extraction reads landform only; the tile hover lists what the ground suits.",
-   "work": "Pure terrain_bonus module; folded where output is credited and wherever a works is priced (site finder, rival placement and glut forecast, the workforce dial, realised profit); Suits line on the tile hover; terrain_bonus_check (15 rows). Owed: the economy goldens move (plains give every processing building +5%) and need Ben's re-bless call; the Power Plant rows key on the group, so every plant recipe gains on volcanic, rift and highland ground (Ben's call); selection_panel and input_reach still back-derive runs from credited output, as they already did for Discontent."
+   "work": "Pure terrain_bonus module; folded where output is credited and wherever a works is priced (site finder, rival placement and glut forecast, the workforce dial, realised profit); Suits line on the tile hover; terrain_bonus_check (16 rows). Power Plant rows key on plant type (Ben, 2026-12-22): Wind Turbine on highland; no geothermal plant, so no volcanic or rift row. Owed: the economy goldens move (plains give every processing building +5%) and need Ben's re-bless call; selection_panel and input_reach still back-derive runs from credited output, as they already did for Discontent."
   }
  ]
 }

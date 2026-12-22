@@ -553,18 +553,20 @@ The rules, each a separate call of Ben's (2026-12-22):
 | Cover | Forest | Sawmill, Charcoal Works | +10% |
 | Cover | Salt | Propellant Plant | +10% |
 | Substrate | Rocky | Stonemason | +10% |
-| Substrate | Volcanic | Power Plant (geothermal) | +10% |
 | Substrate | Volcanic | Propellant Plant | +5% |
 | Substrate | Metallic | Steel Mill, Copper Refinery, Bloomery, Toolmaker | +10% |
 | Substrate | Regolith | Stonemason, Potter's Kiln | +5% |
 | Landform | Plains | every processing building (flat sites) | +5% |
 | Landform | Valley | Food Processor | +5% |
-| Landform | Highland | Power Plant (wind) | +5% |
-| Landform | Rift | Power Plant (geothermal) | +15% |
+| Landform | Highland | Wind Turbine | +5% |
 | Landform | Valley | a farm (not a fishing wharf) | +10% |
 | Landform | Canyon | a quarry of stone, sand, clay or silica (exposed faces) | +10% |
 
-So a Steel Mill on metallic plains makes 15% more, a Power Plant on a volcanic rift 15% (the cap),
+**A Power Plant's rows key on its plant type**, the recipe, not the group (Ben, 2026-12-22): a coal
+plant has no reason to favour a rift. Only the Wind Turbine has a row; no plant draws on the ground's
+heat, so volcanic and rift ground carry no power row.
+
+So a Steel Mill on metallic plains makes 15% more, a Propellant Plant on volcanic salt plains 15% (the cap),
 and a farm in a valley draws 10% faster. Every figure that prices a works reads the bonus the tick
 credits: the site finder and a rival nation's placement score, the workforce dial's solver, and the
 realised profit, which counts the inputs a run drew rather than the bonus output it reports.

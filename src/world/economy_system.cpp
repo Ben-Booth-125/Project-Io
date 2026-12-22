@@ -620,7 +620,7 @@ float ground_output_scalar(const world& w, const recipe_registry& reg, entity_id
     float s = discontent_output_scalar(w, tile, reg.tax());
     const auto it = w.tiles.find(tile);
     if (it != w.tiles.end())
-        s *= terrain_bonus::processing_scalar(it->second, rcp.group);
+        s *= terrain_bonus::processing_scalar(it->second, rcp.group, rcp.name);
     return s;
 }
 
@@ -1319,7 +1319,7 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
                 // TILES.md § Terrain as a throughput quantity: solved against the
                 // output the tick credits. Inputs are drawn per batch, unscaled.
                 const auto  tt       = w.tiles.find(b.tile);
-                const float terrain  = tt == w.tiles.end() ? 1.0f : terrain_bonus::processing_scalar(tt->second, rcp->group);
+                const float terrain  = tt == w.tiles.end() ? 1.0f : terrain_bonus::processing_scalar(tt->second, rcp->group, rcp->name);
                 const float batches  = e.base_rate * eff * wts;
                 const float runs     = batches * terrain;
                 const float runs_now = e.base_rate * eff * now * terrain;

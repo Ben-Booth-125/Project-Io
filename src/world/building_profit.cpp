@@ -136,7 +136,7 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
             // carries the terrain bonus, the inputs drawn do not, so the runs
             // drawn are the output over the bonus.
             const auto  tt      = w.tiles.find(b.tile);
-            const float terrain = tt == w.tiles.end() ? 1.0f : terrain_bonus::processing_scalar(tt->second, rec->group);
+            const float terrain = tt == w.tiles.end() ? 1.0f : terrain_bonus::processing_scalar(tt->second, rec->group, rec->name);
             const float runs = (total_out > 0.0f) ? br->output_quantity / (total_out * terrain) : 0.0f;
             const price_band_params& band = reg.price_band();
             for (std::size_t ri = 0; ri < resource_count; ++ri)
@@ -514,7 +514,7 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
             const float batches = econ.base_rate * wf * building_supply_scalar(bc);
             // TILES.md § Terrain as a throughput quantity: more output from the
             // same inputs, so the bonus lifts revenue and leaves input cost.
-            const float terrain = terrain_bonus::processing_scalar(tc, rcp->group);
+            const float terrain = terrain_bonus::processing_scalar(tc, rcp->group, rcp->name);
             for (std::size_t ri = 0; ri < resource_count; ++ri)
             {
                 const float p = price(static_cast<resource_type>(ri));

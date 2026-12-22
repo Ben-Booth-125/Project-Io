@@ -6354,7 +6354,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     {
                         const auto  ttile      = w.tiles.find(tile); // the terrain bonus the tick credits
                         const float added_rate = abs->outputs[static_cast<std::size_t>(rt)] * batches
-                            * (ttile == w.tiles.end() ? 1.0f : terrain_bonus::processing_scalar(ttile->second, abs->group));
+                            * (ttile == w.tiles.end() ? 1.0f : terrain_bonus::processing_scalar(ttile->second, abs->group, abs->name));
                         const int   horizon    = authored_build_ticks(pe) + p.forecast_clearing_ticks;
                         if (!feeds_short_grid(body, tile, rt)
                             && forecast_glut_multiplier(w, tile, rt, added_rate, horizon, p, &pending_out()) <= 0.0f)

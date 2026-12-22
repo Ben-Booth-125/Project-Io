@@ -24,9 +24,11 @@ namespace terrain_bonus
 
 inline constexpr float k_cap = 0.15f; ///< The largest share one tile gives.
 
-/// The share (0 to k_cap) a processing building of product group @p group earns
-/// on @p tc. Water and unknown groups earn 0.
-float processing_share(const tile_component& tc, std::string_view group);
+/// The share (0 to k_cap) a processing building of product group @p group,
+/// running recipe @p recipe (its `name`), earns on @p tc. Most rows key on the
+/// group; a Power Plant's key on its plant type, the recipe (Ben, 2026-12-22).
+/// Water and unknown groups earn 0.
+float processing_share(const tile_component& tc, std::string_view group, std::string_view recipe = {});
 
 /// The share (0 to k_cap) an extraction site of @p target earns on @p tc: its
 /// landform only. A depositless site (a Well, a Fishing Wharf) earns 0.
@@ -48,9 +50,9 @@ struct suit
 std::vector<suit> suits(const tile_component& tc, bool deposits_known);
 
 /// 1 + processing_share: the output multiplier.
-inline float processing_scalar(const tile_component& tc, std::string_view group)
+inline float processing_scalar(const tile_component& tc, std::string_view group, std::string_view recipe)
 {
-    return 1.0f + processing_share(tc, group);
+    return 1.0f + processing_share(tc, group, recipe);
 }
 
 /// 1 + extraction_share: the draw multiplier.

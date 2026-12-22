@@ -47,8 +47,12 @@ int main()
     // The doc's worked examples.
     check(near(tb::processing_share(ground(S::metallic, C::none, L::plains), "Steel Mill"), 0.15f),
           "T1: a Steel Mill on metallic plains makes 15% more");
-    check(near(tb::processing_share(ground(S::volcanic, C::none, L::rift), "Power Plant"), 0.15f),
-          "T2: a Power Plant on a volcanic rift stops at the cap (10% + 15% -> 15%)");
+    check(near(tb::processing_share(ground(S::volcanic, C::salt, L::plains), "Propellant Plant"), 0.15f),
+          "T2: a Propellant Plant on volcanic salt plains stops at the cap (10% + 5% + 5% -> 15%)");
+    check(near(tb::processing_share(ground(S::sedimentary, C::none, L::highland), "Power Plant", "wind_turbine"), 0.05f)
+              && near(tb::processing_share(ground(S::sedimentary, C::none, L::highland), "Power Plant", "coal_power_plant"), 0.0f)
+              && near(tb::processing_share(ground(S::volcanic, C::none, L::rift), "Power Plant", "coal_power_plant"), 0.0f),
+          "T2b: Power Plant rows key on plant type - a Wind Turbine gains on highland, a coal plant nowhere");
     check(near(tb::extraction_share(ground(S::sedimentary, C::grass, L::valley),
                                     resource_type::agricultural_produce, false), 0.10f),
           "T3: a farm in a valley draws 10% faster");

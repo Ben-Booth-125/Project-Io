@@ -24,7 +24,7 @@ bool any_of(std::string_view g, std::initializer_list<std::string_view> names)
 
 } // namespace
 
-float processing_share(const tile_component& tc, std::string_view g)
+float processing_share(const tile_component& tc, std::string_view g, std::string_view recipe)
 {
     if (is_water(tc) || g.empty())
         return 0.0f;
@@ -53,7 +53,6 @@ float processing_share(const tile_component& tc, std::string_view g)
         if (g == "Stonemason") s += 0.10f;
         break;
     case terrain_substrate::volcanic:
-        if (g == "Power Plant") s += 0.10f;
         if (g == "Propellant Plant") s += 0.05f;
         break;
     case terrain_substrate::metallic:
@@ -76,10 +75,7 @@ float processing_share(const tile_component& tc, std::string_view g)
         if (g == "Food Processor") s += 0.05f;
         break;
     case terrain_landform::highland:
-        if (g == "Power Plant") s += 0.05f;
-        break;
-    case terrain_landform::rift:
-        if (g == "Power Plant") s += 0.15f;
+        if (recipe == "wind_turbine") s += 0.05f; // a Power Plant row keys on its plant type
         break;
     default:
         break;
@@ -89,17 +85,22 @@ float processing_share(const tile_component& tc, std::string_view g)
 
 std::vector<suit> suits(const tile_component& tc, bool deposits_known)
 {
-    static constexpr std::string_view k_named[] = {
-        "Food Processor", "Sawmill", "Charcoal Works", "Propellant Plant", "Stonemason",
-        "Power Plant", "Steel Mill", "Copper Refinery", "Bloomery", "Toolmaker", "Potter's Kiln",
+    struct named { std::string_view group, recipe, label; };
+    static constexpr named k_named[] = {
+        { "Food Processor", {}, "Food Processor" }, { "Sawmill", {}, "Sawmill" },
+        { "Charcoal Works", {}, "Charcoal Works" }, { "Propellant Plant", {}, "Propellant Plant" },
+        { "Stonemason", {}, "Stonemason" }, { "Power Plant", "wind_turbine", "Wind Turbine" },
+        { "Steel Mill", {}, "Steel Mill" }, { "Copper Refinery", {}, "Copper Refinery" },
+        { "Bloomery", {}, "Bloomery" }, { "Toolmaker", {}, "Toolmaker" },
+        { "Potter's Kiln", {}, "Potter's Kiln" },
     };
     std::vector<suit> out;
     const float general = processing_share(tc, "*"); // a building the table names nowhere
-    for (const std::string_view g : k_named)
+    for (const named& n : k_named)
     {
-        const float s = processing_share(tc, g);
+        const float s = processing_share(tc, n.group, n.recipe);
         if (s > general)
-            out.push_back({ g, s });
+            out.push_back({ n.label, s });
     }
     std::stable_sort(out.begin(), out.end(),
                      [](const suit& a, const suit& b) { return a.share > b.share; });
