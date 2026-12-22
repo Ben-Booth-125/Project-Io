@@ -17,7 +17,7 @@ export const variants = m => new Set(Array.from({ length: 12 }, (_, i) => rot6(i
 const inHex = (x, y) => Math.abs(x) < 1.9 && y > -1.9 && y < 1.7;
 // The roadside: farmland's green verge and hedges unless a tile set gives its own (verge colour, plant or null).
 let SIDE = { verge: 0x6f7a3e, plant: 'hedge' };
-const setts = (K, pts, j, walls = true) => {
+export const setts = (K, pts, j, walls = true) => {
   // The fields stop at the road: a grass verge cleared of them, a hedge along its far side.
   const q = K.line(pts, .09, SIDE.verge, .55, { clear: 2.3, blur: .02, take: 1 }); K.line(q, .2, SIDE.verge, .3, { straight: 1, blur: .03 });
   for (const sd of [-1, 1]) for (const [x, y] of K.off(q, .1 * sd).filter((_, i) => i % 3 === 0)) if (inHex(x, y) && (!j || Math.hypot(x - j[0], y - j[1]) > .16) && SIDE.plant && K.free(x, y, .006)) K.tree(x, y, K.rr(.016, .022), SIDE.plant); K.line(q, .052, 0x8e8578, 1, { straight: 1 }); K.line(q, .046, 0x6f6a62, .5, { straight: 1, dash: [.004, .006] });

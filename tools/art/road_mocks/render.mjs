@@ -16,6 +16,7 @@ const srv = http.createServer((q, r) => { const b = []; q.on('data', d => b.push
   else if (q.url === '/towns.js') { r.setHeader('content-type', 'text/javascript'); r.end("export { roads as towns } from '/roads.js';"); }
   else if (q.url === '/rect_looks.js') { r.setHeader('content-type', 'text/javascript'); r.end(fs.readFileSync(path.join(here, 'rect_looks.js'))); }
   else if (q.url === '/footprint.mjs') { r.setHeader('content-type', 'text/javascript'); r.end(fs.readFileSync(path.join(here, 'footprint.mjs'))); }
+  else if (q.url === '/presets.js') { r.setHeader('content-type', 'text/javascript'); r.end(fs.readFileSync(path.join(here, 'presets.js'))); }
   else if (q.url === '/layouts.js') { r.setHeader('content-type', 'text/javascript'); r.end(fs.readFileSync(path.join(here, 'layouts.js'))); }
   else if (/^\/town_mocks\/(kit|towns)\.js$/.test(q.url)) { r.setHeader('content-type', 'text/javascript'); r.end(fs.readFileSync(path.join(here, '..', q.url.slice(1)))); }
   else if (q.url === '/roads.js') { r.setHeader('content-type', 'text/javascript'); r.end(fs.readFileSync(path.join(here, 'roads.js'))); }

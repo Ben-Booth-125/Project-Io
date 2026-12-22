@@ -523,22 +523,43 @@ bake composes them:
 - **What stands on it.** Trees, banks, bridges and the building's solids stay geometry in the 3D
   ground, placed on the assets, so the camera's tilt and light still read.
 
-**What the bake lays** (Ben, 2026-12-22, on building the bake: "Game draws roads; assets give the
-plot and building at the game's road plan"; "Only tiles with a building"; height "Not yet; keep the
-game's relief"). The game draws the roads and every open tile's ground, as § Tiles hold their own
-ground and the route pass have them; the ground drawings are the look those follow, not images the
-bake lays. A tile with a works takes two images and their solids: the **set's plot** - one asset per
-tile set, the cleared yard as an image and the set's edge as solids, its gateway at the front - and
-the **building's** yard image and solids over it. Both stand where the tile's road plan puts the works
-(`route_paint.hpp` `tile_road_plan`): centred on the plan's cluster, scaled by its scale, the front
-turned away from the free side, toward the roads; with no road, in the middle with the front to the
-south. A port faces its sea. The images take the set's ground under them as a works' paint does - the
-yard fully, the building's markings by half - so the set's grain shows through the worn ground. The
-relief stays the game's: the assets' height files are not read. A works whose building or set has no
-asset keeps its procedural look by ground (`town_forms.hpp`). The plot assets ship in
-`assets/tiles/plots`, the building assets in `assets/tiles/buildings`; each asset's solids travel as
-a `.solids` text file, one `structure_solid` a line, so the game reads numbers and no parser. The
-assets are read once, the first time the bake asks, and shared read-only by its workers.
+**What the bake lays** (Ben, 2026-12-22, second ruling: "go back to presets for roads, and also
+rivers"; it overturns the same day's "Game draws roads"). Every tile a road crosses takes its set's
+ground drawing for its road layout - the open form, or the plot form where it stands a works - so
+the road is painted with its ground and meets each neighbour's at the side's midpoint. **Each tier
+has its own drawings** (Ben, 2026-12-22: "A drawing per tier"): the road, the rail line and the
+motorway are each drawn through all 13 layouts in both forms, so a set's ground is 26 drawings per
+tier. The four tiers' looks are farmland's mocks (Ben, 2026-12-22, taking all of them): a Track a
+packed-earth lane with worn verges; a Road the ruled setts between dry-stone walls; a Highway two
+carriageways with a grass median and crash barriers, meeting other arms at grade in a paved
+junction; Rail ballast, sleepers and twin rails with telegraph poles beside the line. A tile with no
+road keeps the game's own set paint. **Rivers are a layer** (Ben, 2026-12-22):
+each set has a river drawn through each of the 13 layouts of sides a river crosses, its banks in the
+set's own ground, on a transparent ground; the bake lays it over the ground drawing and under the road,
+and a road crossing it is carried on a bridge, which stands as a solid. The relief stays the game's:
+the assets' height files are not read. On a works tile the plot and the building's yard image and
+solids stand where the layout's fit puts the plot, the front to the junction; the images take the
+set's ground under them as a works' paint does, so the grain shows through the worn yard. A works
+with no building asset keeps its procedural look by ground (`town_forms.hpp`).
+
+**A settlement is an asset too, sized by its scale** (Ben, 2026-12-22: "do the same for cities too -
+except give cities more room"). It stands in its own plot, larger than a building's and growing with
+the settlement: a village's a little larger than a works plot, a city's most of the tile, a
+megacity's out to the roadside verge. **Its streets are the roads** (Ben, 2026-12-22): a settlement is
+drawn once for each road layout, its main streets running on from the roads at the sides, so the road
+network passes through the town rather than stopping at its edge. Its plot's boundary is the set's
+edge, as a works plot's is, broken where a street leaves. The plots' half-extents, of the hex radius
+(Ben, 2026-12-22, taking farmland's mocks): a village 0.42 by 0.38, a town 0.55 by 0.50, a city 0.66
+by 0.60, a metropolis 0.74 by 0.68, a megacity 0.80 by 0.74. A village and a town are houses with
+gardens along their streets and a back lane, a church among them; a city is mid-rise blocks with
+houses and gardens at its edge, a civic dome and pocket parks; a metropolis and a megacity grow taller
+blocks round a heart of towers. A river wanders through its tile between banks of reeds and willows,
+and ends in a pool where it ends, or where rivers meet.
+
+The plot assets ship in `assets/tiles/plots`, the building assets in `assets/tiles/buildings`; each
+asset's solids travel as a `.solids` text file, one `structure_solid` a line, so the game reads
+numbers and no parser. The assets are read once, the first time the bake asks, and shared read-only
+by its workers.
 
 The set comes to 16 x 26 ground drawings and 38 building images, 454 in all; with three variants
 of each ground drawing, about 1,290.

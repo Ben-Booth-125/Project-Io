@@ -129,3 +129,6 @@ export const roads = {
 };
 // BL-1957: farmland's road layouts and buildings on roaded farmland (layouts.js).
 Object.assign(roads, layouts);
+// The second ruling's mocks: road tiers, the river layer, settlements by size (presets.js).
+import { presets } from './presets.js';
+Object.assign(roads, presets);
