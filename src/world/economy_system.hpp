@@ -1378,7 +1378,8 @@ float credit_processing_outputs(world& w, const recipe_registry& reg, entity_id 
                                 entity_id ground_tile = null_entity);
 
 /// What @p outq units of good @p r, as recipe @p rcp states them, come to for owner @p corp on
-/// @p tile: its nation's processing_yield modifiers and the ground's Discontent, the scaling
+/// @p tile: its nation's processing_yield modifiers, the ground's Discontent and its terrain
+/// bonus (TILES.md § Terrain as a throughput quantity), the scaling
 /// `credit_processing_outputs` lands. A pure read, for a surface that says what a works makes.
 float processing_output_at(const world& w, const recipe_registry& reg, entity_id corp,
                            const recipe& rcp, std::size_t r, float outq, entity_id tile);

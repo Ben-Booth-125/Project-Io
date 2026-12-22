@@ -17,6 +17,7 @@
 #include "format.hpp"
 #include "world/resource_names.hpp"
 #include "world/recipe_registry.hpp" // the processing card names its recipe
+#include "world/terrain_bonus.hpp" // TILES.md § Terrain as a throughput quantity
 #include "world/logistics.hpp" // landform_logistics_cost — the landform's real cost (BL-232)
 
 #include <imgui.h>
@@ -187,11 +188,28 @@ void hover_tile_resource(const tile_component& tile, const std::vector<resource_
 // Fallback tile content (plain canvas or non-resource lens). This is the variant the
 // player sees when simply looking at the map with no lens up, so it is where the
 // landform glyph gets explained rather than merely named.
-void hover_tile_default(const tile_component& tile)
+void hover_tile_default(const tile_component& tile, bool deposits_known)
 {
     hover_terrain_header(tile);
     ImGui::Text("Habitability: %.0f%%",
                 static_cast<double>(tile.habitability) * 100.0);
+
+    // TILES.md § Terrain as a throughput quantity: what this ground makes run
+    // better, so the bonus is learnable where the player looks at ground.
+    const std::vector<terrain_bonus::suit> suit = terrain_bonus::suits(tile, deposits_known);
+    if (!suit.empty())
+    {
+        std::string line = "Suits: ";
+        for (std::size_t k = 0; k < suit.size(); ++k)
+        {
+            char part[64];
+            std::snprintf(part, sizeof part, "%s%.*s +%.0f%%", k ? ", " : "",
+                          static_cast<int>(suit[k].who.size()), suit[k].who.data(),
+                          static_cast<double>(suit[k].share) * 100.0);
+            line += part;
+        }
+        ImGui::TextUnformatted(line.c_str());
+    }
 
     // The consequence, not just the name. Movement cost is the landform's real
     // mechanical effect — the multiplier the intra-body A* actually pays
@@ -354,7 +372,7 @@ void draw_hover_content(const world& w, const ui_state& ui, entity_id eid,
             hover_tile_resource(tile, ui.lens_resources,
                                 tile_deposits_readable(w, tile, ui.spectating && ui.god_view));
         else
-            hover_tile_default(tile);
+            hover_tile_default(tile, tile_deposits_readable(w, tile, ui.spectating && ui.god_view));
         return;
     }
 

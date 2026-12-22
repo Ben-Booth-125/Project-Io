@@ -2,6 +2,7 @@
 
 #include "import_rule.hpp" // shelf_imports: a body imports only what it makes (BL-1921)
 
+#include "terrain_bonus.hpp"     // TILES.md § Terrain as a throughput quantity
 #include "budget_system.hpp"    // compute_building_opex, body_mean_habitability
 #include "components.hpp"
 #include "construction.hpp"     // construction_initial_workforce (BL-1307)
@@ -131,12 +132,17 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
             float total_out = 0.0f;
             for (float o : rec->outputs)
                 total_out += o;
-            const float runs = (total_out > 0.0f) ? br->output_quantity / total_out : 0.0f;
+            // TILES.md § Terrain as a throughput quantity: the reported output
+            // carries the terrain bonus, the inputs drawn do not, so the runs
+            // drawn are the output over the bonus.
+            const auto  tt      = w.tiles.find(b.tile);
+            const float terrain = tt == w.tiles.end() ? 1.0f : terrain_bonus::processing_scalar(tt->second, rec->group);
+            const float runs = (total_out > 0.0f) ? br->output_quantity / (total_out * terrain) : 0.0f;
             const price_band_params& band = reg.price_band();
             for (std::size_t ri = 0; ri < resource_count; ++ri)
             {
                 const float p = price(static_cast<resource_type>(ri));
-                out.revenue    += rec->outputs[ri] * runs * p;
+                out.revenue    += rec->outputs[ri] * runs * terrain * p;
                 // MARKETS.md § An empty shelf imports: an input its shelf holds
                 // none of was bought at the ceiling, 1.5x the quantity.
                 const float pin = (rec->inputs[ri] > 0.0f && mkt != nullptr && shelf_imports(w, reg, *mkt, ri))
@@ -427,6 +433,7 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
                                       : richness_rate_scalar(econ, tc.resource_deposit[ri])) * wf
                               * building_supply_scalar(bc)
                               * (1.0f - tc.hazard_level)
+                              * terrain_bonus::extraction_scalar(tc, target, well)
                               * placement_rules::stack_output_scalar(rank);
 
         // Combined draw of the stack this candidate would join, itself included and at
@@ -505,6 +512,9 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
         if (const recipe* rcp = reg.get_recipe(recipe_id))
         {
             const float batches = econ.base_rate * wf * building_supply_scalar(bc);
+            // TILES.md § Terrain as a throughput quantity: more output from the
+            // same inputs, so the bonus lifts revenue and leaves input cost.
+            const float terrain = terrain_bonus::processing_scalar(tc, rcp->group);
             for (std::size_t ri = 0; ri < resource_count; ++ri)
             {
                 const float p = price(static_cast<resource_type>(ri));
@@ -516,7 +526,7 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
                         ? import_price(*mkt, ri, reg.price_band().import_mult, reg.price_band().ceil_mult)
                               * k_import_quantity_mult
                         : p;
-                out.revenue    += rcp->outputs[ri] * batches * p;
+                out.revenue    += rcp->outputs[ri] * batches * terrain * p;
                 out.input_cost += rcp->inputs[ri]  * batches * pin;
             }
         }

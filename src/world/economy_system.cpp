@@ -1,5 +1,6 @@
 #include "economy_system.hpp"
 #include "army_groups.hpp" // BL-1737: prune_army_groups
+#include "terrain_bonus.hpp" // TILES.md § Terrain as a throughput quantity
 #include "space_units.hpp" // BL-1595: run_space_unit_day
 #include "space_battle.hpp" // BL-1597: run_space_battle_day
 #include "debris.hpp"       // BL-1598: run_space_debris_day
@@ -161,7 +162,9 @@ float extraction_nominal(const world& w, const recipe_registry& reg,
          * (b.workforce_assigned * contention)
          * wt_scalar
          * building_supply_scalar(b)
-         * (1.0f - tc.hazard_level);
+         * (1.0f - tc.hazard_level)
+         // TILES.md § Terrain as a throughput quantity: the site's landform.
+         * terrain_bonus::extraction_scalar(tc, b.target_resource, depositless);
     // BL-1273/BL-1274: the owning corp's home nation's held-node
     // extraction_rate modifiers (scoped to this site's resource, or "all"),
     // folded into the single definition of the draw. A nation holding nothing
@@ -607,6 +610,20 @@ bool market_wired(world& w, entity_id market)
     return rc >= 0.0f && std::isfinite(rc);
 }
 
+/// What a processing building's ground does to its output: the ground's
+/// Discontent (BL-1335) times its terrain bonus (TILES.md § Terrain as a
+/// throughput quantity). Exactly 1.0f with no tile.
+float ground_output_scalar(const world& w, const recipe_registry& reg, entity_id tile, const recipe& rcp)
+{
+    if (tile == null_entity)
+        return 1.0f;
+    float s = discontent_output_scalar(w, tile, reg.tax());
+    const auto it = w.tiles.find(tile);
+    if (it != w.tiles.end())
+        s *= terrain_bonus::processing_scalar(it->second, rcp.group);
+    return s;
+}
+
 /// BL-1274: one output good of one run, as the owning corp's home nation's
 /// held processing_yield modifiers make it (scope "all", the good, the recipe or
 /// its group). A nation holding nothing gets @p outq back untouched. The ONE
@@ -633,7 +650,7 @@ float processing_output(const world& w, entity_id corp, const recipe& rcp, std::
 float processing_output_at(const world& w, const recipe_registry& reg, entity_id corp,
                            const recipe& rcp, std::size_t r, float outq, entity_id tile)
 {
-    return processing_output(w, corp, rcp, r, outq, discontent_output_scalar(w, tile, reg.tax()));
+    return processing_output(w, corp, rcp, r, outq, ground_output_scalar(w, reg, tile, rcp));
 }
 
 // Exported (BL-1274): declared in economy_system.hpp so nation_tech_harness can
@@ -645,9 +662,9 @@ float credit_processing_outputs(world& w, const recipe_registry& reg, entity_id 
                                 entity_id market, const recipe& rcp, float batches,
                                 entity_id ground_tile)
 {
-    // BL-1335: the building's ground's Discontent, read once for the run.
-    const float ground = ground_tile == null_entity
-                       ? 1.0f : discontent_output_scalar(w, ground_tile, reg.tax());
+    // BL-1335: the building's ground's Discontent, read once for the run, with
+    // its terrain bonus (TILES.md § Terrain as a throughput quantity).
+    const float ground = ground_output_scalar(w, reg, ground_tile, rcp);
     // BL-708 — THE STOCKPILE CEILING, and it is power's one genuinely novel
     // property against the rest of the roster (PRODUCTION.md § Power: "a
     // generator running into a full store is producing nothing anyone will ever
@@ -724,9 +741,8 @@ float store_run_limit(const world& w, entity_id corp, const recipe_registry& reg
                       entity_id ground_tile = null_entity)
 {
     // BL-1335: sized against the output the run will be credited, Discontent
-    // included, exactly as credit_processing_outputs credits it.
-    const float ground = ground_tile == null_entity
-                       ? 1.0f : discontent_output_scalar(w, ground_tile, reg.tax());
+    // included, exactly as credit_processing_outputs credits it (terrain too).
+    const float ground = ground_output_scalar(w, reg, ground_tile, rcp);
     const grid_goods_params& grid = reg.grid_goods();
     float limit = 0.0f;
     bool any_output = false;
@@ -1280,7 +1296,9 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
             // reads it, so the dial is solved against the curve the building
             // realises (BL-346). Every rank now yields in full (Ben, 2026-10-26).
             const float decay = placement_rules::stack_output_scalar(stack_rank);
-            const float k    = e.base_rate * rich * eff * (1.0f - tit->second.hazard_level) * decay;
+            const float k    = e.base_rate * rich * eff * (1.0f - tit->second.hazard_level) * decay
+                             * terrain_bonus::extraction_scalar(tit->second, b.target_resource,
+                                   placement_rules::is_depositless_site(w, b.tile, b.target_resource));
             const float root = k * wts;
             float q = root, q_now = k * now;
             // PRODUCTION.md § Extraction methods: the yield the shelf would supply at each
@@ -1298,8 +1316,13 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
         {
             if (const recipe* rcp = reg.get_recipe(b.recipe))
             {
-                const float runs     = e.base_rate * eff * wts;
-                const float runs_now = e.base_rate * eff * now;
+                // TILES.md § Terrain as a throughput quantity: solved against the
+                // output the tick credits. Inputs are drawn per batch, unscaled.
+                const auto  tt       = w.tiles.find(b.tile);
+                const float terrain  = tt == w.tiles.end() ? 1.0f : terrain_bonus::processing_scalar(tt->second, rcp->group);
+                const float batches  = e.base_rate * eff * wts;
+                const float runs     = batches * terrain;
+                const float runs_now = e.base_rate * eff * now * terrain;
                 for (std::size_t r = 0; r < resource_count; ++r)
                 {
                     if (rcp->outputs[r] > 0.0f)
@@ -1313,7 +1336,7 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
                     // listed as a good at the cap and zeroed a plant paying
                     // ~3.2 a unit for petroleum it was forecast at the ceiling.
                     if (rcp->inputs[r] > 0.0f)
-                        input_cost += rcp->inputs[r] * runs * (mkt ? posted_price(*mkt, r) : 0.0f);
+                        input_cost += rcp->inputs[r] * batches * (mkt ? posted_price(*mkt, r) : 0.0f);
                 }
             }
         }

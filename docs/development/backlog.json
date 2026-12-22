@@ -2703,6 +2703,33 @@
    ],
    "title": "Close-up tiles from authored assets: ground with roads, and buildings, by tile set",
    "design": "RENDERING.md § Installations, 'Close up, a tile is drawn from authored assets, in layers': per tile set, its ground with each of the 13 road layouts (64 folded by turning and mirroring) drawn twice - open, and with the one plot rectangle every building stands in, the set's own edge round it (a hedge on farmland, fifteen others ruled) - 26 per set; one image per building type on a transparent ground, set into the plot and turned at the bake, shadowless since its solids stay 3D; the plot fitted to the widest gap at a fixed size, 0.33 by 0.30 of the hex radius. 454 images, about 1,290 with three ground variants; at 256 px about 8 MB (21 MB with variants), measured from the mocks (Ben, 2026-12-21). Images rendered offline by the mock painter and shipped in assets/; the hex edge band still blends into neighbours so no grid shows. A building's asset is three files in the plot's frame (Ben, 2026-12-22: 256 px): the yard image (paint and water, transparent elsewhere), the solids as parts for the bake to mesh, and the roof image (solids from above, no cast shadow) for the far zoom; exported by tools/art/road_mocks/export.mjs into assets/tiles/buildings. Each of the 416 ground drawings is four files at 256 px over the hex's square (colour, 8-bit height over its own range, solids as parts, roof), exported by tools/art/road_mocks/render.mjs --export into assets/tiles/ground: about 40 MB with the buildings' 1.7 MB. Open for the build: the bake loading, turning and composing the layers. Note: this branch's BL-1955 (remaining building looks) collides with main's BL-1955 and is renumbered at merge. The bake (Ben, 2026-12-22): the game draws the roads, open tiles and relief; a works tile lays its set's plot asset (assets/tiles/plots) and its building asset at the road plan, images tinted into the set's ground and solids standing; height files unread; a works without an asset keeps its procedural look (src/ui/tile_assets.cpp). Second ruling the same day: road presets on every roaded tile, a drawing per tier (road, rail, motorway); a river layer per set over 13 layouts, under the road, bridged; settlements as assets sized by scale, one drawing per road layout, streets running on from the roads. Mock farmland first, then build."
+  },
+  {
+   "status": "open",
+   "glyph": "○",
+   "version_goal": null,
+   "written": "2026-12-22",
+   "parked": false,
+   "blocked_on": null,
+   "author": "Claude (2026-12-22), from Ben's terrain bonus rulings",
+   "requires": [],
+   "category": "Economy",
+   "priority": "C",
+   "difficulty": 3,
+   "id": "BL-1958",
+   "short_name": "TERRAIN_THROUGHPUT_BONUS",
+   "authority_doc": "docs/economy/TILES.md",
+   "files": [
+    "src/world/terrain_bonus.cpp",
+    "src/world/economy_system.cpp",
+    "src/world/building_profit.cpp",
+    "src/world/corp_ai.cpp",
+    "src/ui/hover_content.cpp",
+    "tools/verify/terrain_bonus_check.cpp"
+   ],
+   "title": "Terrain throughput bonus: ground that suits a works makes it run better",
+   "design": "TILES.md § Terrain as a throughput quantity: bonuses only, capped at +15%, processing reads all three axes, extraction reads landform only; the tile hover lists what the ground suits.",
+   "work": "Pure terrain_bonus module; folded where output is credited and wherever a works is priced (site finder, rival placement and glut forecast, the workforce dial, realised profit); Suits line on the tile hover; terrain_bonus_check (15 rows). Owed: the economy goldens move (plains give every processing building +5%) and need Ben's re-bless call; the Power Plant rows key on the group, so every plant recipe gains on volcanic, rift and highland ground (Ben's call); selection_panel and input_reach still back-derive runs from credited output, as they already did for Discontent."
   }
  ]
 }

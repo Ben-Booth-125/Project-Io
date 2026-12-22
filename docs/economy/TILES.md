@@ -527,6 +527,48 @@ the homeworld's land. The traversal multipliers are authored constants in
 
 ---
 
+## Terrain as a throughput quantity
+
+**Ground that suits a works makes it run better** (Ben, 2026-12-22: "give different terrain types
+throughput bonuses for matching buildings"). A building on a matching tile gains a share of its
+output: a processing building more output from the same inputs, exactly as a yield node in the tech
+tree gives; an extraction site a faster draw on its deposit. It is a pure function of the tile's
+three axes and the building, `src/world/terrain_bonus.{hpp,cpp}`, with no stored field and nothing
+on the serialisation seam, folded in where the ground's Discontent already scales output.
+
+The rules, each a separate call of Ben's (2026-12-22):
+- **Bonuses only.** Terrain never cuts a building's output; an unsuited tile is simply one without a bonus.
+- **Capped at +15%.** The shares of the three axes add, and the total stops at 15%.
+- **Processing first.** Every processing building can stand anywhere its inputs reach, so the bonus
+  is a real choice of site. **An extraction site gains only from its landform**: substrate and cover
+  already decide which deposits a tile holds and how rich they are (§ Resource deposit profiles), so
+  a bonus on those axes would only pay twice for the same ground. Landform gates no deposit.
+- **Keyed on the axes**, as every terrain rule is. The tile hover names the ground as it always has
+  and adds a **Suits** line: each building the tile favours and its share, so the bonus is learnable
+  where the player looks at ground. The 16 rendering sets carry no player-facing name to show.
+
+| Axis | Value | Building | Bonus |
+|---|---|---|---|
+| Cover | Grass | Food Processor | +5% |
+| Cover | Forest | Sawmill, Charcoal Works | +10% |
+| Cover | Salt | Propellant Plant | +10% |
+| Substrate | Rocky | Stonemason | +10% |
+| Substrate | Volcanic | Power Plant (geothermal) | +10% |
+| Substrate | Volcanic | Propellant Plant | +5% |
+| Substrate | Metallic | Steel Mill, Copper Refinery, Bloomery, Toolmaker | +10% |
+| Substrate | Regolith | Stonemason, Potter's Kiln | +5% |
+| Landform | Plains | every processing building (flat sites) | +5% |
+| Landform | Valley | Food Processor | +5% |
+| Landform | Highland | Power Plant (wind) | +5% |
+| Landform | Rift | Power Plant (geothermal) | +15% |
+| Landform | Valley | a farm (not a fishing wharf) | +10% |
+| Landform | Canyon | a quarry of stone, sand, clay or silica (exposed faces) | +10% |
+
+So a Steel Mill on metallic plains makes 15% more, a Power Plant on a volcanic rift 15% (the cap),
+and a farm in a valley draws 10% faster. Every figure that prices a works reads the bonus the tick
+credits: the site finder and a rival nation's placement score, the workforce dial's solver, and the
+realised profit, which counts the inputs a run drew rather than the bonus output it reports.
+
 ## Terrain as a combat quantity
 
 SYSTEMS.md § Environment assigns terrain "the difficulty of military operations".

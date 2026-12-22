@@ -1,4 +1,5 @@
 #include "corp_ai.hpp"
+#include "terrain_bonus.hpp" // TILES.md § Terrain as a throughput quantity
 #include "logistic_points.hpp" // BL-1309: lp_plan_chain, lp_site_request_tile
 #include "lp_bill.hpp"         // BL-1843: the bill a site, a front and a depot are scored on
 
@@ -5742,8 +5743,10 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                             joined_weight += extraction_method_need(*joined, r, hand) * fill
                                            * lp_haul_weight(static_cast<resource_type>(r));
                     }
+                // TILES.md § Terrain as a throughput quantity: the tick's landform bonus.
+                const float terrain       = terrain_bonus::extraction_scalar(tc, s.target, placement_rules::is_depositless_site(w, s.tile, s.target));
                 const float revenue       = ex.base_rate * rich * wf * (1.0f - tc.hazard_level)
-                                          * stack_scalar * joined_scalar * price;
+                                          * stack_scalar * joined_scalar * terrain * price;
                 const float net           = revenue - joined_cost - ex.maintenance - ex.base_wage * wf;
                 if (net <= 0.0f)
                 {
@@ -5783,7 +5786,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 // market_component.supply/demand, the same public aggregates
                 // export_corp_blackboard shows a rival (BL-068).
                 const float added_rate = ex.base_rate * rich * wf * (1.0f - tc.hazard_level)
-                                       * stack_scalar * joined_scalar;
+                                       * stack_scalar * joined_scalar * terrain;
                 const int   horizon    = authored_build_ticks(ex) + p.forecast_clearing_ticks;
                 float       glut       = forecast_glut_multiplier(w, s.tile, s.target, added_rate, horizon, p, &pending_out());
                 // BL-1227, the chain start (AI_OPPONENT.md § 11): a mine vetoed
@@ -6349,7 +6352,9 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     // WIN the net argmax. The taper (0 < glut < 1) still scales
                     // the chosen candidate's score below.
                     {
-                        const float added_rate = abs->outputs[static_cast<std::size_t>(rt)] * batches;
+                        const auto  ttile      = w.tiles.find(tile); // the terrain bonus the tick credits
+                        const float added_rate = abs->outputs[static_cast<std::size_t>(rt)] * batches
+                            * (ttile == w.tiles.end() ? 1.0f : terrain_bonus::processing_scalar(ttile->second, abs->group));
                         const int   horizon    = authored_build_ticks(pe) + p.forecast_clearing_ticks;
                         if (!feeds_short_grid(body, tile, rt)
                             && forecast_glut_multiplier(w, tile, rt, added_rate, horizon, p, &pending_out()) <= 0.0f)
@@ -6741,7 +6746,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         placement_rules::prospective_stack_rank(w, s.tile, building_type::extraction_site,
                                                                 s.target));
                     const float price   = local_price(w, s.tile, ri);
-                    const float revenue = ex.base_rate * rich * wf * (1.0f - tc.hazard_level) * stack * price;
+                    const float revenue = ex.base_rate * rich * wf * (1.0f - tc.hazard_level) * stack
+                                        * terrain_bonus::extraction_scalar(tc, s.target, placement_rules::is_depositless_site(w, s.tile, s.target)) * price;
                     const float net     = revenue - ex.maintenance - ex.base_wage * wf;
                     if (net <= best_net)
                     { if (rt != nullptr) ++rt->net; continue; } // never extend toward a loss, and keep only the single best
