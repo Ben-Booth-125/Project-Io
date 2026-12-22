@@ -202,3 +202,11 @@ for (const key of BUILDINGS) layouts['bld2_' + key] = inPlot('fields', key, LAYO
 // plot unit), its yards worn toward a neutral ground so every set's yard shows through the same.
 export const NEUTRAL_YARD = 0x7a7462;
 export function drawAsset(K, key) { const was = SIDE; SIDE = { verge: NEUTRAL_YARD, plant: null }; try { placeIn(K, key, { b: [0, 0], a: 0, s: 1 }); } finally { SIDE = was; } }
+
+// A tile set's plot asset (BL-1957; Ben, 2026-12-22: "Export and build"): the plot's cleared yard
+// and the set's own edge round it, gateway toward +y, nothing else - the game draws the roads and
+// the set's ground and stands this where its road plan puts the building. Drawn at the plot's mock
+// size (PLOT_S hex radii), so the edge's posts and stones keep the size Ben ruled.
+export const PLOT_SETS = Object.keys(SET_EDGES);
+export function drawPlot(K, set) { const E = SET_EDGES[set], F = { b: [0, 0], a: 0, s: PLOT_S }, s = PLOT_S, P = roundRect(F, .74 * s, .66 * s, .1 * s);
+  K.poly(P, E.fill, .55); E.edge(K, P, turn(F, 0, .66 * s)); }

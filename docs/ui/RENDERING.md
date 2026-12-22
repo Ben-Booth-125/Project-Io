@@ -523,6 +523,23 @@ bake composes them:
 - **What stands on it.** Trees, banks, bridges and the building's solids stay geometry in the 3D
   ground, placed on the assets, so the camera's tilt and light still read.
 
+**What the bake lays** (Ben, 2026-12-22, on building the bake: "Game draws roads; assets give the
+plot and building at the game's road plan"; "Only tiles with a building"; height "Not yet; keep the
+game's relief"). The game draws the roads and every open tile's ground, as § Tiles hold their own
+ground and the route pass have them; the ground drawings are the look those follow, not images the
+bake lays. A tile with a works takes two images and their solids: the **set's plot** - one asset per
+tile set, the cleared yard as an image and the set's edge as solids, its gateway at the front - and
+the **building's** yard image and solids over it. Both stand where the tile's road plan puts the works
+(`route_paint.hpp` `tile_road_plan`): centred on the plan's cluster, scaled by its scale, the front
+turned away from the free side, toward the roads; with no road, in the middle with the front to the
+south. A port faces its sea. The images take the set's ground under them as a works' paint does - the
+yard fully, the building's markings by half - so the set's grain shows through the worn ground. The
+relief stays the game's: the assets' height files are not read. A works whose building or set has no
+asset keeps its procedural look by ground (`town_forms.hpp`). The plot assets ship in
+`assets/tiles/plots`, the building assets in `assets/tiles/buildings`; each asset's solids travel as
+a `.solids` text file, one `structure_solid` a line, so the game reads numbers and no parser. The
+assets are read once, the first time the bake asks, and shared read-only by its workers.
+
 The set comes to 16 x 26 ground drawings and 38 building images, 454 in all; with three variants
 of each ground drawing, about 1,290.
 

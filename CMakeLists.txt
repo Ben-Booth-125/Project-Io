@@ -331,6 +331,8 @@ set(IO_GROUND_BAKE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ground_bake.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/structure_stamps.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/route_paint.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/tile_assets.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/png_decode.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/terrain_palette.cpp")
 list(REMOVE_ITEM GAME_SOURCES ${IO_GROUND_BAKE_SOURCES})
 if(MSVC AND POLICY CMP0184)
@@ -755,6 +757,8 @@ add_executable(ground_bake_check
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/structure_stamps.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/route_paint.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/terrain_palette.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/tile_assets.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/png_decode.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/core/png_writer.cpp"
 )
 target_include_directories(ground_bake_check PRIVATE

@@ -1,5 +1,6 @@
 #include "structure_stamps.hpp"
 #include "town_forms.hpp"
+#include "tile_assets.hpp"
 #include "world/hex_neighbors.hpp"
 
 #include "ground_bake.hpp"
@@ -420,6 +421,7 @@ enum class pk : std::uint8_t
     gline,    ///< Ground paint: a thick line, w across.
     gquad,    ///< Ground paint: a turned rectangle.
     gblob,    ///< Ground paint: an uneven patch.
+    gimage,   ///< Ground paint: an authored image (tile_assets.hpp), a turned square.
 };
 inline bool is_paint(pk k) { return k >= pk::gell; }
 
@@ -452,6 +454,7 @@ struct part
     /// block, a tower's setback on its tower), so the painter's sort never
     /// puts it behind what it stands on.
     bool   attach = false;
+    const tile_assets::image* img = nullptr; ///< gimage: what it lays.
 };
 
 struct view
@@ -577,6 +580,58 @@ int silhouette(const part& p, pt* out, int cap, const view& v, double lift, bool
     return n;
 }
 
+/// An authored image laid flat (BL-1957): each pixel of the turned square's box asks the image at
+/// its own ground point, by the ABSOLUTE bake pixel, so every chunk lays the same pixel alike (P11).
+/// Straight alpha, filtered premultiplied; the part's tint takes the set's ground as put() does.
+void draw_image(raster& R, const view& v, double lift, const part& p)
+{
+    const tile_assets::image* im = p.img;
+    if (!im || im->w < 2 || im->h < 2)
+        return;
+    const double e = p.hw, ext = e * 1.41422;
+    const pt a = proj(v, lift, p.x - ext, p.y - ext, 0.0), b = proj(v, lift, p.x + ext, p.y + ext, 0.0);
+    const int x0 = std::max(0, static_cast<int>(std::floor(std::min(a.x, b.x)))), x1 = std::min(R.pw - 1, static_cast<int>(std::ceil(std::max(a.x, b.x))));
+    const int y0 = std::max(0, static_cast<int>(std::floor(std::min(a.y, b.y)))), y1 = std::min(R.ph - 1, static_cast<int>(std::ceil(std::max(a.y, b.y))));
+    if (x0 > x1 || y0 > y1)
+        return;
+    const double c = std::cos(p.rot), s = std::sin(p.rot);
+    const double kx = 0.5 * im->w / e, ky = 0.5 * im->h / e;
+    const std::uint8_t* px = im->rgba.data();
+    for (int y = y0; y <= y1; ++y)
+    {
+        const double gy = (R.py0 + y + 0.5) / v.s + lift + v.y_min - p.y;
+        for (int x = x0; x <= x1; ++x)
+        {
+            const double gx = (R.px0 + x + 0.5) / v.s - p.x;
+            // Into the image's frame: undo the turn.
+            const double u = gx * c + gy * s, w = -gx * s + gy * c;
+            if (std::fabs(u) >= e || std::fabs(w) >= e)
+                continue;
+            const double fx = (u + e) * kx - 0.5, fy = (w + e) * ky - 0.5;
+            const int ix = std::clamp(static_cast<int>(std::floor(fx)), 0, im->w - 2), iy = std::clamp(static_cast<int>(std::floor(fy)), 0, im->h - 2);
+            const float tx = static_cast<float>(std::clamp(fx - ix, 0.0, 1.0)), ty = static_cast<float>(std::clamp(fy - iy, 0.0, 1.0));
+            float acc[4] = { 0, 0, 0, 0 };
+            for (int k = 0; k < 4; ++k)
+            {
+                const int qx = ix + (k & 1), qy = iy + (k >> 1);
+                const float wt = ((k & 1) ? tx : 1.0f - tx) * ((k >> 1) ? ty : 1.0f - ty);
+                const std::uint8_t* q = px + (static_cast<std::size_t>(qy) * im->w + qx) * 4;
+                const float al = q[3] * wt;
+                acc[0] += q[0] * al; acc[1] += q[1] * al; acc[2] += q[2] * al; acc[3] += al;
+            }
+            if (acc[3] <= 0.5f)
+                continue;
+            if (R.bounds)
+            {
+                R.grow(x, y);
+                continue;
+            }
+            const rgb col{ acc[0] / acc[3], acc[1] / acc[3], acc[2] / acc[3] };
+            put(R, x, y, col, p.alpha * acc[3] / 255.0f, false, p.tint);
+        }
+    }
+}
+
 /// Draw one part in one mode.
 void draw_part(raster& R, const view& v, double lift, const part& p, mode m)
 {
@@ -632,7 +687,7 @@ void draw_part(raster& R, const view& v, double lift, const part& p, mode m)
                           p.w * px_per * 0.5f, dil * 0.6f, sk);
             return;
         }
-        if (p.k == pk::ring || p.k == pk::grect)
+        if (p.k == pk::ring || p.k == pk::grect || p.k == pk::gimage)
             return;
         if (p.k == pk::gell)
         {
@@ -706,6 +761,9 @@ void draw_part(raster& R, const view& v, double lift, const part& p, mode m)
             }
             return;
         }
+        case pk::gimage:
+            draw_image(R, v, lift, p);
+            return;
         case pk::gblob:
         {
             sink s2 = sk; s2.c = p.roof; s2.sh = flat(1.0f);
@@ -2163,6 +2221,15 @@ bool tile_plan(const bake_source& src, std::size_t i, towns::plan& out)
     if (w == towns::work::none)
         return false;
     const road_plan plan = tile_road_plan(src, i);
+    // BL-1957: a works with its authored assets stands in its set's plot, its front to the road.
+    if (ti.settlement.subject != stamp_subject::ruin)
+    {
+        const float ox = plan.roaded ? static_cast<float>(plan.kx) : 0.0f, oy = plan.roaded ? static_cast<float>(plan.ky) : 0.0f;
+        const float k = plan.roaded ? static_cast<float>(plan.scale) : 1.0f;
+        const float fx = plan.roaded ? static_cast<float>(-plan.fx) : 0.0f, fy = plan.roaded ? static_cast<float>(-plan.fy) : 1.0f;
+        if (tile_assets::raise(out, land, w, seed, ox, oy, k, fx, fy))
+            return true;
+    }
     if (ti.settlement.subject == stamp_subject::ruin)
         towns::raise(out, land, w, seed, 0.42f, 0.36f, 0.45f);
     else if (plan.roaded)
@@ -2219,11 +2286,12 @@ void build_tile(const bake_source& src, const geometry& g, const bake_params& p,
             for (const towns::paint& q : tp.ground)
             {
                 part t;
-                t.k = q.kind == towns::paint::blob ? pk::gblob : q.kind == towns::paint::line ? pk::gline : pk::gquad;
+                t.k = q.kind == towns::paint::blob ? pk::gblob : q.kind == towns::paint::line ? pk::gline : q.kind == towns::paint::image ? pk::gimage : pk::gquad;
+                t.img = q.img;
                 t.x = hx + q.x; t.y = hy + q.y; t.x2 = hx + q.x2; t.y2 = hy + q.y2;
                 t.hw = q.hw; t.hd = q.hd; t.w = 2.0f * q.hw; t.rot = q.rot; t.z0 = q.phase; t.rh = q.rough;
                 t.feather = q.feather; t.alpha = q.alpha; t.roof = { q.c.r, q.c.g, q.c.b };
-                if (t.roof.g > t.roof.r) // greens sit among the country's, which are darker than a roof's
+                if (t.k != pk::gimage && t.roof.g > t.roof.r) // greens sit among the country's, which are darker than a roof's
                     t.roof = t.roof * 0.74f;
                 t.cast = t.inked = false;
                 t.wet = src.set[i] == sets::k_pools;

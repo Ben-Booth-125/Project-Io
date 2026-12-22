@@ -8,7 +8,7 @@ Ben, 2026-12-21: close-up tiles from authored assets in layers — ground with e
 - [x] Plot edges for every set ruled; one plot rectangle for every building, two ground forms per layout (454 images, about 8 MB at 256 px).
 - [x] Building assets: 41 looks drawn to the rectangle, exported at 256 px (yard, solids, roof) into assets/tiles/buildings.
 - [x] Ground set: 416 drawings exported at 256 px (colour, height, solids, roof) into assets/tiles/ground.
-- [ ] The bake loads, turns and composes the layers; edge bands blend; captures and ground_bake_check.
+- [x] The bake lays each works tile's set plot and building (images and solids) at the road plan; the game keeps its roads, open ground and relief (Ben, 2026-12-22). ground_bake_check 174 PASS, the old P32 FAIL; depot capture checked.
 - [ ] Ben's live look.
 
 ## BL-1955 (remaining building looks) — opened 2026-12-21

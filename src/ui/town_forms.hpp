@@ -22,6 +22,8 @@
 #include <functional>
 #include <vector>
 
+namespace ui::ground::tile_assets { struct image; }
+
 namespace ui::ground::towns {
 
 using col = std::uint32_t; // 0xRRGGBB
@@ -34,7 +36,7 @@ using path = std::vector<vec>;
 /// Paint laid on the ground, in the order it is laid.
 struct paint
 {
-    enum kind_t : std::uint8_t { quad, blob, line };
+    enum kind_t : std::uint8_t { quad, blob, line, image };
     kind_t kind = quad;
     float x = 0, y = 0;    ///< Centre; a line's first end.
     float hw = 0, hd = 0;  ///< Half extents; a blob's radii; a line's half-width in hw.
@@ -45,6 +47,7 @@ struct paint
     float alpha = 1;
     float tint = 0;        ///< A works' paint: how far it takes the tile set's ground (0 covers it, 1 a yard).
     rgb   c;
+    const tile_assets::image* img = nullptr; ///< An image: laid over the square of half-side hw, turned by rot (tile_assets.hpp).
 };
 
 struct pit { float x = 0, y = 0, r = 0, sx = 1, sy = 1, deep = 0, phase = 0; int steps = 1; };
