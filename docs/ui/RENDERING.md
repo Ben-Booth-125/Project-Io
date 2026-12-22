@@ -1432,5 +1432,5 @@ Design owners: BL-732 (ground bake renderer) — the mechanism; BL-733 (biome br
 structure art pipeline) — the authored assets; BL-734 (ground/chrome layer contract)
 — the fate of each analytic channel over painterly ground. The 2026-10-08 visibility
 pass: BL-1241 (structures baked) — § Installations; BL-1242 (landforms and rivers baked)
-— § Mountains, rivers and terrain variety; BL-1940 (tile groups) — § Tile sets; BL-1244
+— § Mountains, rivers and terrain variety; BL-1959 (tile groups) — § Tile sets; BL-1244
 (never magnify the ground) — § Level of detail.

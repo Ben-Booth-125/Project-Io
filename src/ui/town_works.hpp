@@ -1,5 +1,5 @@
 #pragma once
-// town_works.hpp - THE REMAINING BUILDING LOOKS (BL-1955, Ben 2026-12-21: every one of the 29
+// town_works.hpp - THE REMAINING BUILDING LOOKS (BL-1962, Ben 2026-12-21: every one of the 29
 // mocks in tools/art/town_mocks/towns.js, keys x_*, taken as drawn). Included by town_forms.hpp
 // inside its namespace, after the kit and the first nine looks; each function lays one work about
 // the tile's middle, one unit to a hex's radius, and raise() then fits it to its share of the tile.

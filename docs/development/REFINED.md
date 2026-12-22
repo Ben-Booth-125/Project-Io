@@ -13,7 +13,7 @@ Ben, 2026-12-21: close-up tiles from authored assets in layers — ground with e
 - [x] Every set's tier drawings, river layer and settlements; exported; the bake lays them (a tile with two tiers: the lower tier's drawing and the higher tier's overlay, Ben 2026-12-22). Built 2026-12-22: 3,600 assets exported, the bake lays them; bridges over a drawn river stand as solids, and the game's own standing road work keeps off drawn tiles.
 - [ ] Ben's live look.
 
-## BL-1955 (remaining building looks) — opened 2026-12-21
+## BL-1962 (remaining building looks) — opened 2026-12-21
 
 Ben, 2026-12-21, took all 29 mocks (tools/art/town_mocks, keys x_*) and ruled that buildings take about 70% of the space and blend into the ground. Requirements: remaining-building-looks.
 

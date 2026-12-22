@@ -1207,7 +1207,7 @@ Method inputs follow the import rule a works' inputs follow. Without it no mine 
 
 *Files: `docs/economy/MARKETS.md`, `docs/politics/NATIONS.md`*
 
-### NR-1452 — What does an oasis do?
+### NR-1456 — What does an oasis do?
 *question · raised 2026-12-20 · from BL-1944 (OASIS), tile set rulings 2026-12-20*
 
 You ruled to add an oasis: one tile of water and palms inside dunes. It was offered as needing rules, and none are written. Dune ground takes no Farm, and a Well only where a river or lake is beside it.
@@ -1222,8 +1222,8 @@ You ruled to add an oasis: one tile of water and palms inside dunes. It was offe
 
 *Files: `docs/economy/TILES.md`, `docs/economy/PRODUCTION.md`*
 
-### NR-1453 — Tile sets: three calls taken in writing up your rulings
-*decision taken on your behalf · raised 2026-12-20 · from BL-1940 (TILE_GROUPS), tile set rulings 2026-12-20*
+### NR-1457 — Tile sets: three calls taken in writing up your rulings
+*decision taken on your behalf · raised 2026-12-20 · from BL-1959 (TILE_GROUPS), tile set rulings 2026-12-20*
 
 (1) A large run of one type is split into several groups, or the widest plains would be one look for thousands of tiles. (2) Water drawn inside a tile set (a woodland lake, melt pools, a gorge's stream) is decoration: no rule reads it. (3) Savanna replaces the patchwork fields in the two warm bands, so fields appear only in cooler country.
 

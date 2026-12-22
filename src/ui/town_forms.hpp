@@ -60,7 +60,7 @@ struct plan
     std::vector<solid> solids; ///< Trees among them (structure_solid::tree).
     std::vector<pit>   pits;
     float clear = 0.5f;        ///< Inside this radius the country stands no tree of its own.
-    bool  tint = false;        ///< A works' ground: its paint tints the tile set's ground, keeping its grain (BL-1955).
+    bool  tint = false;        ///< A works' ground: its paint tints the tile set's ground, keeping its grain (BL-1962).
 };
 
 /// What a tile's country lends its town.
@@ -1232,7 +1232,7 @@ inline void settle(plan& p, const country& land, int scale, std::uint32_t seed)
 enum class work : std::uint8_t
 {
     none, pit, farm, brick_works, sheds, smelter, cooling, panels, turbines,
-    // BL-1955: the remaining types (town_works.hpp)
+    // BL-1962: the remaining types (town_works.hpp)
     quarry, oil, water, timber, plantation, peat, trapping,
     fuel, construction, chemical, refinery, computers, fabrication, fusion,
     port, launchpad, depot, market, rail, astro,

@@ -1,7 +1,7 @@
 #pragma once
 
-// TILE SETS (RENDERING.md § Tile sets: each group is its own place; BL-1940 (tile groups),
-// BL-1941 (open ground)). What a group of tiles is, and what each set paints and raises.
+// TILE SETS (RENDERING.md § Tile sets: each group is its own place; BL-1959 (tile groups),
+// BL-1960 (open ground)). What a group of tiles is, and what each set paints and raises.
 //
 // One body of pure functions read by both halves of the ground: the bake (ground_bake.cpp)
 // takes the colour, the 3D ground (ground_slice_3d.cpp) the rise, the crags and where trees

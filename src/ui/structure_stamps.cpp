@@ -168,7 +168,7 @@ inline void put(raster& R, int x, int y, rgb c, float a, bool grain, float tint 
     const float ig = static_cast<float>(palette::col_g(dst));
     const float ib = static_cast<float>(palette::col_b(dst));
     a = std::min(a, 1.0f);
-    if (tint > 0.0f) // BL-1955: a works' ground is the tile set's ground, worn - its light and dark
+    if (tint > 0.0f) // BL-1962: a works' ground is the tile set's ground, worn - its light and dark
     {                // kept, its colour moved part way to the paint's; a yard (1) more than a track (0.5)
         const float L = 0.30f * ir + 0.59f * ig + 0.11f * ib, Lc = std::max(8.0f, 0.30f * c.r + 0.59f * c.g + 0.11f * c.b);
         const float kb = 0.75f - 0.4f * tint, share = 0.81f - 0.26f * tint;
@@ -756,7 +756,7 @@ void draw_part(raster& R, const view& v, double lift, const part& p, mode m)
                 quad(at(-p.hw, -p.hd), at(p.hw, -p.hd), at(p.hw, p.hd), at(-p.hw, p.hd), p.roof, flat(1.0f));
                 return;
             }
-            // A soft yard (BL-1955): nested quads, widest first, so its edge fades into the
+            // A soft yard (BL-1962): nested quads, widest first, so its edge fades into the
             // ground over its feather instead of stopping on a line. Ring k ends at coverage
             // alpha * (k + 1) / n; each quad lays what takes the ring below it there.
             constexpr int n = 6;
@@ -2127,7 +2127,7 @@ towns::work work_of(const stamp_key& k)
         case extraction_family::trapping:   return work::trapping;
         default:                            return work::none;
         }
-    switch (bt) // BL-1955: every other type has its look too
+    switch (bt) // BL-1962: every other type has its look too
     {
     case building_type::port:                      return work::port;
     case building_type::launchpad:                 return work::launchpad;
