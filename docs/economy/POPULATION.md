@@ -402,6 +402,11 @@ carry them up. Ben: *"Internet consumer demand should affect cities below stratu
 names the key it waits on (`mechanic`) and the least centre scale it reaches (`min_scale`); a
 centre of a nation without the key bids nothing for that row.
 
+**Large cities buy artificial intelligence (Ben, 2026-12-28).** No household buys intelligence until its nation holds the
+Space Colonisation technology that opens it to them; from then the large cities do. It is the first **grid good** a
+household buys, so a city buys it only off its own market, where a Data Centre serves it (`RESOURCES.md` § Era goods).
+The least centre scale it reaches, and its volume, are set when it is priced.
+
 **Every settlement buys cars (Ben, 2026-12-28).** Most of a nation's settlements are villages, so a good
 that waits for a town has almost no buyer. Automobiles join at rung 1 from the start of the campaign, by
 headcount, enough that one Automobile Works selling at home pays back in about six years. They are a
@@ -743,7 +748,8 @@ fraction (§ Qualification).
   goods each stratum consumes and how volume scales; the rung volumes are measured, and what a
   head must earn to afford its basket stays open, coupled to BL-544 (unit wage reference).
 - **Whether households buy power.** Power is a bought good for buildings (`PRODUCTION.md`
-  § Power); a household rung for it is natural and unasked.
+  § Power); a household rung for it is natural and unasked. Large cities buying intelligence, the other
+  grid good, does not settle it.
 - **Wage-clearing detail.** BL-614 (wage competition)'s first cut answers both of its own
   questions provisionally, flagged for overturn (NR-629): the dial is **per building**
   (`wage_bid`, § Wages), and the qualified pool clears **by the same wage rule, before** the

@@ -165,7 +165,7 @@ spends boost and uses one rocket up.
 **A pad makes boost by a production method** (Ben, 2026-12-15). A method names the goods a unit of
 boost takes and how many units a staffed pad banks a day, and the player picks one per pad as a
 processor's recipe is picked. The first burns spacecraft components and propellant; later ones are
-opened by the Early Space tree, and one burns propellant alone, for a base that makes its own.
+opened by the Space Colonisation tree, and one burns propellant alone, for a base that makes its own.
 
 | Method | A unit of boost takes | Boost a day | Opened by |
 |---|---|---|---|

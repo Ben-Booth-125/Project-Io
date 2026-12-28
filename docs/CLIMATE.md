@@ -10,7 +10,7 @@
 Authority doc for **climate**: the state of a body's habitability as it changes during play, what
 changes it, and what that does to the people and nations living under it.
 
-**Scope, stated first.** Climate is **Era 2's defining pressure** — Early Space — not Era 1's. Ben,
+**Scope, stated first.** Climate is **Era 2's defining pressure** — Space Colonisation — not Era 1's. Ben,
 2026-08-31: *"I am not against climate change being a large problem for Era 2, but our prototype
 works solely on Era 1 for now."* **Climate is in prototype scope (Ben, 2026-12-12)**: *"Let's mark climate as in scope now, although we won't do anything to build it immediately."* That overturns the 2026-08-31 placement: climate is a
 prototype system, still Era 2's pressure, and other docs may design against it.
@@ -36,7 +36,7 @@ than a series of unrelated set-pieces, and it means the machinery built for the 
 watched accumulating scalar, red herrings with tells, deed-gated capstones — is the machinery the
 second rung reuses.
 
-| | Era 1 — Terrestrial | Era 2 — Early Space |
+| | Era 1 — Digitisation | Era 2 — Space Colonisation |
 |---|---|---|
 | Watched scalar | **Alarm** — how threatened others feel | **Load** — how hard a body is pushed |
 | Raised by | Visible capability, severed trade, posture, unrest | Extraction and processing at scale |

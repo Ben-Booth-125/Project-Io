@@ -3006,6 +3006,331 @@
    ],
    "title": "A second SHQ at a nation's capital on each other world, supplied by rocket",
    "design": "Ben, 2026-12-21 (NR-1452): MARKETS.md § The one held stock, 'Another world has its own SHQ'. WORK: one SHQ per (nation, body) at its capital there; units off the home body draw from it; its intake arrives by rocket as other cargo; the Goods tab and alert cover it; save section. DONE WHEN: an army on another body is fed only through rocket cargo, and save_roundtrip and shq_harness cover the second stockpile."
+  },
+  {
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "designed",
+   "priority": "A",
+   "difficulty": 4,
+   "id": "BL-1966",
+   "short_name": "DEAD_TECHS_FIRST_HALF",
+   "authority_doc": "docs/economy/tech/DIGITISATION_TREE.md",
+   "files": [
+    "docs/economy/tech/digitisation_tree.json",
+    "src/world/nation_tech.cpp"
+   ],
+   "title": "Dead techs, first half: five levers that bring most unread Digitisation nodes to life",
+   "design": "Ben, 2026-12-28: fix dead techs before adding new ones. 41 of 132 Digitisation nodes are wholly unread; three go with the cut quests (BL-1967). WORK, five levers: \"unrest\" reworded to Discontent (8 nodes); unit and ship strength by nation (8); Marketplace trade capacity (4); building fuel draw (3, all of Energy's travel); tax yield (Social Insurance). DONE WHEN: each node's effect is read in play and shown on its card, nation_tech_harness covers each lever, and the store declares none of them unread. Plan: docs/research/TECH_AGES_PLAN.md § 4.1."
+  },
+  {
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1720"
+   ],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "designed",
+   "priority": "A",
+   "difficulty": 5,
+   "id": "BL-1967",
+   "short_name": "SPACE_COLONISATION_RESHAPE",
+   "authority_doc": "docs/economy/tech/EARLY_SPACE_TREE.md",
+   "files": [
+    "docs/economy/tech/digitisation_tree.json",
+    "docs/economy/tech/early_space_tree.json",
+    "tools/session/tech_tree_store.js",
+    "src/world/nation_tech.cpp",
+    "src/world/world_save.cpp"
+   ],
+   "title": "Space Colonisation around the moon: six quests cut, branches reshaped, artificial intelligence on its own branch",
+   "design": "Ben, 2026-12-28: EARLY_SPACE_TREE.md § The shape and DIGITISATION_TREE.md § Quests. WORK: cut the six quest nodes from the Digitisation store; reshape Space Colonisation to its branches, Orbital Assembly becoming Artificial Intelligence and Asteroid Prospecting becoming Moon Industry; take the trim (BL-1720 (Early Space trim)); give Interplanetary Trade a deed that one open body allows; drop the keying checks from tech_tree_store.js. BLOCKED IN PART on NR-1461: whether the late goods chain moves to the third age. TRAPS: held nodes are saved by index, so a removal needs a save conversion; a recipe no node names is OPEN, so a moved recipe needs a mechanic key no tree carries. station grid keys (space_grid_7x5, space_grid_9x7) and station modules are under separate discussion: leave them. DONE WHEN: both stores pass --check, an older save loads with its held techs intact, and no moved recipe is buildable. Plan: docs/research/TECH_AGES_PLAN.md §§ 2.4, 4.2."
+  },
+  {
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "designed",
+   "priority": "A",
+   "difficulty": 4,
+   "id": "BL-1968",
+   "short_name": "NATION_DEED_RECORD",
+   "authority_doc": "docs/economy/RESEARCH.md",
+   "files": [
+    "src/world/nation_tech.cpp",
+    "src/world/world_save.cpp",
+    "src/world/condition_set.cpp"
+   ],
+   "title": "A saved deed record per nation, and the five Digitisation quests completed by it",
+   "design": "Ben, 2026-12-28: DIGITISATION_TREE.md § Quests and the next age lists the five deeds. Today deed_met returns false for every quest. Reinvents BL-1285 (quest deed state). WORK: per nation, a count of months in a row and a once-only mark; read by each deed in the monthly research pass; the research panel shows progress. Wire the two unread quest bonuses too (First Cargo to Orbit, Proven Readiness). DONE WHEN: nation_tech_harness completes each of the five and shows a broken run resets a month count, and save_roundtrip covers the record. Plan: docs/research/TECH_AGES_PLAN.md § 5."
+  },
+  {
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1967",
+    "BL-1968"
+   ],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "designed",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1969",
+   "short_name": "FOUR_QUEST_GATE",
+   "authority_doc": "docs/economy/ERAS.md",
+   "files": [
+    "src/world/nation_tech.cpp",
+    "src/ui/tech_tree_panel.cpp",
+    "src/world/corp_command.cpp"
+   ],
+   "title": "Any four of five quests open Space Colonisation, with every branch open on arrival",
+   "design": "Ben, 2026-12-28: ERAS.md § Era 1 -> Era 2 gate, RESEARCH.md § Quests key the next age. WORK: the gate counts held quests beside the space gate; branch_keyed_in and its stand-in on the quest's major go; the panel shows the count and what is missing; ACTIONS.json preconditions follow. OPEN, NR-1461: where the quests sit in their branches, and whether running campaigns keep the old rule. DONE WHEN: three quests do not open the age and any four do, on every combination, and a live click confirms the panel. Plan: docs/research/TECH_AGES_PLAN.md § 3.2."
+  },
+  {
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1969"
+   ],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "designed",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1970",
+   "short_name": "QUEST_GATE_PACING",
+   "authority_doc": "docs/economy/RESEARCH.md",
+   "files": [
+    "tools/verify/nation_tech_harness.cpp"
+   ],
+   "title": "Measure the quest gate: rivals' quests met, first launch and first base over the seed library",
+   "design": "Rivals research a quest only once its deed is met and never pursue one; making them pursue deeds would be a new AI grant, which is Ben's to give. WORK: over the sixteen library seeds, report how many nations hold four quests and when, the first launch, and the first base. Re-measure the first launch at about 1995 in RESEARCH.md § Cost, which predates the present tree. DONE WHEN: the figures are recorded and put to Ben if few rivals reach the age. Plan: docs/research/TECH_AGES_PLAN.md § 5."
+  },
+  {
+   "glyph": "~",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1966"
+   ],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "design-owed",
+   "priority": "B",
+   "difficulty": 5,
+   "id": "BL-1971",
+   "short_name": "DEAD_TECHS_REST",
+   "authority_doc": "docs/economy/tech/DIGITISATION_TREE.md",
+   "files": [
+    "docs/economy/tech/digitisation_tree.json",
+    "scripts/economy.lua",
+    "src/world/nation_tech.cpp"
+   ],
+   "title": "Dead techs, the rest: the remaining unread Digitisation nodes, with the Nuclear Plant",
+   "design": "Ben, 2026-12-28: fix dead techs before adding new ones. The Nuclear Plant is a building the game lacks, and Civil Nuclear Power opens nothing without it; its design is owed. The rest wait on one or two levers each: roads, launch and pad cost, muster time, tariffs, sentiment, Alarm. DONE WHEN: the Digitisation store declares no node wholly unread. Plan: docs/research/TECH_AGES_PLAN.md § 4.1."
+  },
+  {
+   "glyph": "~",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1967"
+   ],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "design-owed",
+   "priority": "B",
+   "difficulty": 4,
+   "id": "BL-1972",
+   "short_name": "CITIES_BUY_INTELLIGENCE",
+   "authority_doc": "docs/economy/POPULATION.md",
+   "files": [
+    "scripts/economy.lua",
+    "src/world/market_clearing.cpp",
+    "docs/economy/tech/early_space_tree.json"
+   ],
+   "title": "Large cities buy artificial intelligence, and a building on an AI method needs fewer workers",
+   "design": "RULED (Ben, 2026-12-28): large cities buy intelligence once a Space Colonisation technology opens it to them (POPULATION.md § The stratum ladder). It is the first grid good a household buys. OWED: the least centre scale, the volume, and whether the screen says Artificial Intelligence rather than Intelligence. PROPOSED, not ruled: a second major, Autonomous Works, under which a building on an Applied AI method needs fewer workers. Plan: docs/research/TECH_AGES_PLAN.md § 4.2."
+  },
+  {
+   "glyph": "~",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1967",
+    "BL-1968",
+    "BL-1971"
+   ],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "design-owed",
+   "priority": "B",
+   "difficulty": 5,
+   "id": "BL-1973",
+   "short_name": "SPACE_COLONISATION_MAJORS",
+   "authority_doc": "docs/economy/tech/EARLY_SPACE_TREE.md",
+   "files": [
+    "docs/economy/tech/early_space_tree.json"
+   ],
+   "title": "Space Colonisation's other new majors: Settlement, Moon Industry, depots, orbital market, early warning",
+   "design": "Ben, 2026-12-28, chose the six branches; what each new major does is a proposal in the plan, and several need a system designed first. Settlement leans on BL-1934 (Discontent per province). DONE WHEN: each branch is authored whole, and no node is unread. Plan: docs/research/TECH_AGES_PLAN.md § 4.2."
+  },
+  {
+   "glyph": "~",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1971"
+   ],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "design-owed",
+   "priority": "C",
+   "difficulty": 4,
+   "id": "BL-1974",
+   "short_name": "DIGITISATION_CLUSTERS",
+   "authority_doc": "docs/economy/tech/DIGITISATION_TREE.md",
+   "files": [
+    "docs/economy/tech/digitisation_tree.json"
+   ],
+   "title": "Four new Digitisation clusters: Public Health, High-Speed Rail, Grid Interconnection, Rover Programme",
+   "design": "Proposed in the plan and not ruled: one minor and one major each on Order, Freight, Energy and Markets & Orbit. Waits on the dead techs (Ben, 2026-12-28). New nodes go at the END of the store, which keeps older saves loading. Plan: docs/research/TECH_AGES_PLAN.md § 4.1."
+  },
+  {
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "designed",
+   "priority": "B",
+   "difficulty": 5,
+   "id": "BL-1975",
+   "short_name": "TREES_FOR_ANY_AGE",
+   "authority_doc": "docs/economy/RESEARCH.md",
+   "files": [
+    "src/world/nation_tech.hpp",
+    "src/world/nation_tech.cpp",
+    "src/world/world_save.cpp",
+    "src/ui/tech_tree_panel.cpp",
+    "src/world/nation_ai.cpp"
+   ],
+   "title": "Technology trees for any number of ages, in place of two hard-coded ones",
+   "design": "Ben, 2026-12-28: four ages. The code holds exactly two trees, each with its own held set, queue and functions (held/es_held, queue/es_queue). WORK: one structure indexed by age, through the save, the one queue, the research panel, the rival scorer and the verify calls, with no change in behaviour. DONE WHEN: both trees run through it, an older save loads, and the determinism digests do not move. Plan: docs/research/TECH_AGES_PLAN.md § 6."
+  },
+  {
+   "glyph": "~",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1973",
+    "BL-1975"
+   ],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "design-owed",
+   "priority": "C",
+   "difficulty": 5,
+   "id": "BL-1976",
+   "short_name": "SPACE_INDUSTRIALISATION_AGE",
+   "authority_doc": "docs/economy/ERAS.md",
+   "files": [],
+   "title": "Design the third age, Space Industrialisation, then author its tree",
+   "design": "Ben, 2026-12-28, named the age; everything in it is a proposal: which bodies open and in what order, six branches, the gate into it. Holds the late goods chain if NR-1461 moves it there. Plan: docs/research/TECH_AGES_PLAN.md § 4.3."
+  },
+  {
+   "glyph": "~",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [
+    "BL-1976"
+   ],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "Economy",
+   "status": "design-owed",
+   "priority": "C",
+   "difficulty": 5,
+   "id": "BL-1977",
+   "short_name": "MEGASTRUCTURES_AGE",
+   "authority_doc": "docs/economy/ERAS.md",
+   "files": [],
+   "title": "Design the fourth age, Megastructures: shorter space routes that burn antimatter",
+   "design": "Ben, 2026-12-28: Dimensional is dropped, and its shorter space routes and burning antimatter are kept. The plan proposes transit rings: two giant accelerators, one at each end of a route, that add a cheap link to the orbital graph and burn antimatter per crossing. Not to be authored before the third age has been played. Plan: docs/research/TECH_AGES_PLAN.md § 4.4."
+  },
+  {
+   "glyph": "✓",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-28",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Ben (2026-12-28); filed by Claude",
+   "category": "UI",
+   "status": "designed",
+   "priority": "B",
+   "difficulty": 2,
+   "id": "BL-1978",
+   "short_name": "AGE_NAME_ON_SCREEN",
+   "authority_doc": "docs/economy/ERAS.md",
+   "files": [
+    "src/ui/tech_tree_panel.cpp",
+    "docs/ai/ACTIONS.json",
+    "docs/ui/question_log.json",
+    "docs/ui/ui_elements.json",
+    "CLAUDE.md"
+   ],
+   "title": "Rename Early Space to Space Colonisation on screen, in the action dictionary and in the tree tables",
+   "design": "Ben, 2026-12-28: ERAS.md § The ladder. The research panel's tab and its action entries still say Early Space. Code identifiers, the store's key and its file names stay. DONE WHEN: no player-facing text says Early Space, and the generated mirrors are re-rendered. Plan: docs/research/TECH_AGES_PLAN.md § 2."
   }
  ]
 }

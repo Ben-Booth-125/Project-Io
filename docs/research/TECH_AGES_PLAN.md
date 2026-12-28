@@ -5,7 +5,9 @@
 > (`../economy/ERAS.md`) · the nodes that exist today (`../economy/tech/`).
 > **Confused with:** ERAS.md, RESEARCH.md, tech/DIGITISATION_TREE.md, tech/EARLY_SPACE_TREE.md.
 
-Read against the uncommitted docs, trees and code in the `playtest-2026-12-22` worktree.
+Read against the docs, trees and code of commit `d90b660da`. The rulings below are written into the authority docs
+(`ERAS.md`, `RESEARCH.md`, `RESOURCES.md`, `POPULATION.md`, the two tree docs, `CONCEPT.md`); this file keeps the proposals.
+The calls still open are NR-1461 in the review queue.
 
 **Ruled by Ben and taken as fixed:**
 

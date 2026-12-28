@@ -2,7 +2,7 @@
 
 > **Settles:** the nodes of the Digitisation age's tech tree — its three trees, ten branches,
 > clusters, pairs, masteries and quests · every node's advantage, ring and
-> requirements · which next-age branch each quest keys · which node unlocks each near-space
+> requirements · the quests that open the next age · which node unlocks each near-space
 > thing · the traps the tree carries for Era 1.
 > **Not here:** the grammar every age's tree obeys, research points and the queue (../RESEARCH) ·
 > what Era 1 is and what opens the next (../ERAS) · what a recipe or building does once
@@ -51,8 +51,7 @@ Network. A nation that wants industry and space can pass the whole Military tree
 
 **Markets and Signal & Orbit are one branch, Markets & Orbit (Ben, 2026-12-28).** *"Let's merge the branches
 for Markets and Signal & Orbit, they both have mainly one chain."* Each brought one arm: trade runs down one,
-the telephone and the computer down the other, and the way to orbit follows Electronic Settlement. It carries
-both branches' quests. The nodes whose whole advantage was a share of national research were cut with it.
+the telephone and the computer down the other, and the way to orbit follows Electronic Settlement. The nodes whose whole advantage was a share of national research were cut with it.
 
 ## One branch, node by node
 
@@ -66,8 +65,8 @@ lengthen its arms with kit clusters (§ Kit):
 | 3 | Each arm's cluster minors |
 | 4 | Each arm's major (needs its minors) → the branch's **mastery** (needs both majors) |
 
-A cluster has one minor or two (`../RESEARCH.md` § Links require). The branch's **quest** hangs off
-one of its cluster majors and costs a quest's base (`../RESEARCH.md` § Cost). A pair cluster has one minor and two
+A cluster has one minor or two (`../RESEARCH.md` § Links require). A branch's **quest**, where it has one, hangs off
+one of its majors and costs a quest's base (`../RESEARCH.md` § Cost). A pair cluster has one minor and two
 majors, of which a nation may hold one.
 
 **Wind Power is a major (Ben, 2026-11-07), off Energy's spine.** It opens a recipe, so it costs what
@@ -121,23 +120,20 @@ system lands it brings its cluster: espionage on Force, politics on Markets & Or
 
 ## Quests and the next age
 
-Each quest keys the same branch of the next age's tree, the Early Space tree
-(`EARLY_SPACE_TREE.md`). It authors In-Situ Propellant, Interplanetary Convoys and Space Force; the
-other branches are reserved there. The branches, sketched by what the quests open:
+**Five quests, and any four open the next age** (Ben, 2026-12-28; `../RESEARCH.md` § Quests key the next age), beside
+reaching space (`../ERAS.md` § Era 1 → Era 2 gate). Holding four opens every branch of the Space Colonisation tree
+(`EARLY_SPACE_TREE.md`) at once. No quest keys a branch of its own, and all five can be done at peace.
 
-| Branch | Quest | Keys |
+| Branch | Quest | Deed |
 |---|---|---|
-| Extraction | Strategic Reserve | Asteroid Prospecting — iron-nickel ore, platinum group metals, regolith |
-| Processing | Domestic Chips | Orbital Assembly — the Assembly Plant |
-| Energy | Propellant at Scale | In-Situ Propellant — the Ice Extractor |
-| Markets & Orbit | First Cargo to Orbit | Interplanetary Convoys — the outer bodies in reach |
-| Markets & Orbit | Open Markets | Off-World Exchange — markets on other bodies |
-| Freight | Ten Lanes | Orbital Port & Depots — staging and refuelling above the home body |
-| Force | Proven Readiness | Space Force — units that hold orbit |
-| Air & Signals | Command of the Air | Orbital Reconnaissance — eyes over other bodies |
-| Naval | Blue Water | Orbital Fleet — ships that keep the lanes between bodies |
-| Order | Broad Consensus | Settlement Charters — governing off-world population |
-| Accord | Quiet Borders | Planetary Accords — shared limits on climate Load |
+| Extraction | Strategic Reserve | Five Mines or Oil Platforms fully staffed for 12 months |
+| Processing | Domestic Chips | A Computer Works fully staffed for 24 months |
+| Energy | Propellant at Scale | A Propellant Plant fully staffed for 24 months |
+| Markets & Orbit | First Cargo to Orbit | One rocket delivers to another body |
+| Force | Proven Readiness | A war won, or ten land units kept in full supply for 24 months |
+
+**Six quests are cut**: Open Markets, Ten Lanes, Broad Consensus, Quiet Borders, Blue Water and Command of the Air. Each
+keyed a branch the next age never held. Freight, Order, Accord, Air & Signals and Naval carry no quest.
 
 ## Kit
 

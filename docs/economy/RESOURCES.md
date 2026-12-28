@@ -455,7 +455,7 @@ Arms Works on its own; like ordnance they are the arms sector of state industry.
 ## Era goods (Ben, 2026-12-12)
 
 **Each age unlocks goods that were not mass-produced before it.** Ben's pattern, from his two
-examples (computers in the Digitisation age, artificial intelligence in Early Space): a good first
+examples (computers in the Digitisation age, artificial intelligence in Space Colonisation): a good first
 becomes buildable for a **narrow use**, and a later technology **spreads** it — its demand and its
 production methods across many buildings. The spreading is done by **authored production methods,
 bulk-unlocked by a technology** (Ben, 2026-12-12): one node opens a method on each of a range of
@@ -480,14 +480,14 @@ capacity) is never listed. A spectator's god view lists every live good. One fun
 | **Computers** | Digitisation, open | — | Computer Works | spacecraft components, the kit goods, data centres; households once the Internet is held |
 | **Batteries** | Digitisation, open | — | Battery Works | the Appliance Line; the Solar Array; Battery-Electric Drones |
 | **Solar panels** | Digitisation | Wind Power | Solar Panel Works | the Solar Array (power with no fuel chain) |
-| **Intelligence** | Early Space | Data Centres | Data Centre | the Applied AI methods on most buildings |
+| **Intelligence** | Space Colonisation | Data Centres | Data Centre | the Applied AI methods on most buildings; large cities, once a technology opens it to them |
 | **Orbital crystals** | from a station | the Microgravity factory module | a station's Microgravity factory | Crystal-Wafer computers; quantum processors |
-| **Superconductors** | late Early Space | Superconductors | Superconductor Works | quantum processors, fusion cells |
-| **Helium-3** | late Early Space | Regolith Volatiles | Helium-3 Plant, from regolith | fusion cells |
-| **Nanomaterials** | late Early Space | Carbon Nanotubes | Nanotube Works | Nanocomposite Assembly; Solid-State Cells |
-| **Quantum processors** | late Early Space | Quantum Computing | Quantum Foundry | the Quantum Data Centre |
-| **Fusion cells** | late Early Space | Helium-3 Fusion | Fusion Cell Works | the Fusion Reactor; the fusion drive (`../military/SPACE_FLEETS.md`) |
-| **Antimatter** | Era 3 | an Era 3 key no tree yet carries | Antimatter Works | none yet — exempted (below) |
+| **Superconductors** | a later step; which age is open (below) | Superconductors | Superconductor Works | quantum processors, fusion cells |
+| **Helium-3** | a later step; which age is open (below) | Regolith Volatiles | Helium-3 Plant, from regolith | fusion cells |
+| **Nanomaterials** | a later step; which age is open (below) | Carbon Nanotubes | Nanotube Works | Nanocomposite Assembly; Solid-State Cells |
+| **Quantum processors** | a later step; which age is open (below) | Quantum Computing | Quantum Foundry | the Quantum Data Centre |
+| **Fusion cells** | a later step; which age is open (below) | Helium-3 Fusion | Fusion Cell Works | the Fusion Reactor; the fusion drive (`../military/SPACE_FLEETS.md`) |
+| **Antimatter** | Megastructures (Era 4) | an Era 4 key no tree yet carries | Antimatter Works | none yet — exempted (below) |
 
 **Computers replace the name electronics (Ben, 2026-12-12).** The rename is total: enum, recipes, building,
 prose. Computers are an important spacecraft component from the start. Households buy none until
@@ -495,7 +495,7 @@ their nation holds the Internet (`POPULATION.md` § The stratum ladder).
 
 **Batteries climb in three methods.** Lead-acid cells are open in 1960 and feed one narrow use, the
 Consumer Goods Factory's Appliance Line. Lithium-ion cells (Energy Security, Digitisation) and
-solid-state cells (Solid-State Electrolytes, Early Space) are upgrades of the Battery Works, each
+solid-state cells (Solid-State Electrolytes, Space Colonisation) are upgrades of the Battery Works, each
 more output per input, and each opens a better battery use: the Solar Array's storage and
 Battery-Electric Drones. Ben: *"better use cases for advanced batteries and higher profit from
 these later tech unlocks."*
@@ -505,11 +505,16 @@ a tile its network reaches, and its store has a ceiling (`economy.grid_goods`). 
 on grid power and computers, and an Applied AI method buys its intelligence from its own market.
 Compute is made where the power is and used close by.
 
+**Intelligence is artificial intelligence, and it is domestic production's good (Ben, 2026-12-28).** It is the home world's
+industry in the second age, beside the moon base, with a branch of its own. **Large cities buy it too (Ben,
+2026-12-28)**, once a technology of that age opens it to them, as the Internet opens computers
+(`POPULATION.md` § The stratum ladder). So a Data Centre has a buyer before the factories are upgraded.
+
 **The late goods are one chain off the homeworld.** Each link pulls a different off-world raw:
 regolith (helium-3), platinum-group metals (superconductors), iron-nickel ore (nanomaterials,
 as the catalyst), rare earths (superconductors) and silicon grown in orbit (orbital crystals).
-They sit late in the Early Space tree, because early space builds unprofitable colonies and
-these come once mass production and trade off-world begin. They double as the preparation for far
+They come once mass production and trade off-world begin. Superconductors and nanomaterials need asteroid ore, which the
+moon does not carry, so which age's tree holds the chain is open (`ERAS.md` § The age's goods). They double as the preparation for far
 space. Helium-3 is a **by-product of regolith processing**, not a new deposit layer.
 
 **Orbital crystals are made only on a station (Ben, 2026-12-12).** A station's Microgravity factory
@@ -518,7 +523,7 @@ the home market (`SPACE_ASSETS.md` § Space stations). They need no other resear
 
 **Antimatter enters now, as a placeholder (Ben, 2026-12-12).** It has an enum value and one
 recipe, the Antimatter Works (fusion cells into a trace of antimatter). That recipe names a
-mechanic key that no tree carries until Era 3 has one (`ERAS.md` § Era 3 and beyond), so nobody
+mechanic key that no tree carries until Era 4 has one (`ERAS.md` § Era 3 and beyond), so nobody
 can build it. With no consumer it would fail the admission rule; it is named in `chain_depth`'s
 exemption table as a placeholder instead.
 
