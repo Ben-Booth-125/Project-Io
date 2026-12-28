@@ -184,8 +184,8 @@ that was never written. Three of them had working bonuses, and all were small.
 **Ruled: masteries (Ben, 2026-12-28).** The 23 years rests on them. The rule reads simply: finish most of the branches you choose.
 Changing what a quest requires costs no save compatibility.
 
-**New campaigns only, I suggest.** Ben's run is 2.4 years from a base today, and the new gate would make it about 11.
-A save would have to carry which rule it was started under.
+**Ruled: every campaign, Ben's own included (Ben, 2026-12-28).** His run goes from about 2.4 years from a base to about 11.
+No save has to carry which rule it was started under.
 
 ### 3.3 The same rule, age by age
 
@@ -421,7 +421,7 @@ Slices 1 to 7 need neither; Settlement waits on v0.6.0, and so does the Emission
 | # | Decision | State or recommendation | The main cost of it |
 |---|---|---|---|
 | 1 | How many ages, and their names | **Ruled: four**, as named above | A shorter campaign |
-| 2 | What opens Space Colonisation? | **Ruled: any 4 of 5 quests, all branches open.** Quests at the ends of their branches. Still open: new campaigns only | Needs the deed record first; rivals may lag |
+| 2 | What opens Space Colonisation? | **Ruled: any 4 of 5 quests, all branches open.** Quests at the ends of their branches. Every campaign, his own included | Needs the deed record first; rivals may lag |
 | 3 | Do all other bodies open in Space Industrialisation, near ones first? | Yes | A crowded age, staged by its landers |
 | 4 | Move superconductors, fusion, quantum and nanotubes into it? | **Ruled: yes** | The moon age has fewer goods; artificial intelligence fills part of the gap |
 | 5 | Do households buy artificial intelligence? | **Ruled: yes, large cities** | The first grid good a household buys |

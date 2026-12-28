@@ -1310,14 +1310,14 @@ Built from the ruling on NR-1452. Calls taken: (1) a hire or refit takes its kit
 
 *Files: `src/world/shq.cpp`, `src/world/nation_ai.cpp`, `src/ui/military_ledger.cpp`, `src/world/world_save.cpp`, `docs/economy/MARKETS.md`*
 
-### NR-1461 — Tech ages: three calls left open by the 2026-12-28 rulings
+### NR-1461 — Tech ages: two calls left open by the 2026-12-28 rulings
 *question · raised 2026-12-28 · from Tech ages planning session, 2026-12-28*
 
-Ben ruled the four ages, the five quests with any four opening Space Colonisation, open branches, and dead techs first. Of five calls recommended to him, (1) is ANSWERED (Ben, 2026-12-28): superconductors, fusion, nanotubes and quantum computing move to Space Industrialisation. (2) is ANSWERED the same day: four of the five quests sit at the ends of their branches. Three are open: (3) bind the new gate to new campaigns only; (4) ask for any three of six quests to leave each later age, beside one large deed; (5) price later ages at 1.5 times the RP unit, about 45 years an age.
+Ben ruled the four ages, the five quests with any four opening Space Colonisation, open branches, and dead techs first. Of five calls recommended to him, (1) is ANSWERED (Ben, 2026-12-28): superconductors, fusion, nanotubes and quantum computing move to Space Industrialisation. (2) is ANSWERED the same day: four of the five quests sit at the ends of their branches. (3) is ANSWERED against the recommendation: the new gate binds running campaigns too, his own included. Two are open: (4) ask for any three of six quests to leave each later age, beside one large deed; (5) price later ages at 1.5 times the RP unit, about 45 years an age.
 
-**Why it matters.** (3) decides whether his running campaign is set back about eight years.
+**Why it matters.** Both shape how long the later ages last. Neither blocks current work: they can wait until those ages are designed.
 
-- A) Take the remaining three as recommended.
+- A) Take the remaining two as recommended.
 - B) Change named calls (say which).
 
 > **Recommendation:** A. Calls 4 and 5 can wait until the later ages are designed.
