@@ -123,7 +123,7 @@ metallic ground, which is what asteroids are made of (`tile_generation.cpp`, rea
 So these cannot be made in an age that opens the moon alone: superconductors, and through them quantum processors and
 fusion cells; and nanomaterials, through their nickel catalyst. Helium-3 can be dug on the moon, but its one buyer is the fusion cell.
 
-**All of that chain should move to Space Industrialisation**, where the asteroids are. That also fits `RESOURCES.md`:
+**All of that chain moves to Space Industrialisation (ruled, Ben, 2026-12-28)**, where the asteroids are. That also fits `RESOURCES.md`:
 these goods come "once mass production and trade off-world begin".
 
 ---
@@ -423,7 +423,7 @@ Slices 1 to 7 need neither; Settlement waits on v0.6.0, and so does the Emission
 | 1 | How many ages, and their names | **Ruled: four**, as named above | A shorter campaign |
 | 2 | What opens Space Colonisation? | **Ruled: any 4 of 5 quests, all branches open.** Proposed with it: quests on masteries, new campaigns only | Needs the deed record first; rivals may lag |
 | 3 | Do all other bodies open in Space Industrialisation, near ones first? | Yes | A crowded age, staged by its landers |
-| 4 | Move superconductors, fusion, quantum and nanotubes into it? | Yes, and now, before any save holds them | The moon age has fewer goods; artificial intelligence fills part of the gap |
+| 4 | Move superconductors, fusion, quantum and nanotubes into it? | **Ruled: yes** | The moon age has fewer goods; artificial intelligence fills part of the gap |
 | 5 | Do households buy artificial intelligence? | **Ruled: yes, large cities** | The first grid good a household buys |
 | 6 | How long between ages? | 30 years for the first, about 45 for each later one, by a dearer RP unit | Slower later ages; the multiplier waits on a playtest without stops |
 | 7 | What comes first: dead nodes, or new ones? | **Ruled: dead nodes** | New ages arrive later |

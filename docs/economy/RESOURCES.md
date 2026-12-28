@@ -482,11 +482,11 @@ capacity) is never listed. A spectator's god view lists every live good. One fun
 | **Solar panels** | Digitisation | Wind Power | Solar Panel Works | the Solar Array (power with no fuel chain) |
 | **Intelligence** | Space Colonisation | Data Centres | Data Centre | the Applied AI methods on most buildings; large cities, once a technology opens it to them |
 | **Orbital crystals** | from a station | the Microgravity factory module | a station's Microgravity factory | Crystal-Wafer computers; quantum processors |
-| **Superconductors** | a later step; which age is open (below) | Superconductors | Superconductor Works | quantum processors, fusion cells |
-| **Helium-3** | a later step; which age is open (below) | Regolith Volatiles | Helium-3 Plant, from regolith | fusion cells |
-| **Nanomaterials** | a later step; which age is open (below) | Carbon Nanotubes | Nanotube Works | Nanocomposite Assembly; Solid-State Cells |
-| **Quantum processors** | a later step; which age is open (below) | Quantum Computing | Quantum Foundry | the Quantum Data Centre |
-| **Fusion cells** | a later step; which age is open (below) | Helium-3 Fusion | Fusion Cell Works | the Fusion Reactor; the fusion drive (`../military/SPACE_FLEETS.md`) |
+| **Superconductors** | Space Industrialisation | Superconductors | Superconductor Works | quantum processors, fusion cells |
+| **Helium-3** | Space Industrialisation | Regolith Volatiles | Helium-3 Plant, from regolith | fusion cells |
+| **Nanomaterials** | Space Industrialisation | Carbon Nanotubes | Nanotube Works | Nanocomposite Assembly; Solid-State Cells |
+| **Quantum processors** | Space Industrialisation | Quantum Computing | Quantum Foundry | the Quantum Data Centre |
+| **Fusion cells** | Space Industrialisation | Helium-3 Fusion | Fusion Cell Works | the Fusion Reactor; the fusion drive (`../military/SPACE_FLEETS.md`) |
 | **Antimatter** | Megastructures (Era 4) | an Era 4 key no tree yet carries | Antimatter Works | none yet — exempted (below) |
 
 **Computers replace the name electronics (Ben, 2026-12-12).** The rename is total: enum, recipes, building,
@@ -495,7 +495,7 @@ their nation holds the Internet (`POPULATION.md` § The stratum ladder).
 
 **Batteries climb in three methods.** Lead-acid cells are open in 1960 and feed one narrow use, the
 Consumer Goods Factory's Appliance Line. Lithium-ion cells (Energy Security, Digitisation) and
-solid-state cells (Solid-State Electrolytes, Space Colonisation) are upgrades of the Battery Works, each
+solid-state cells (Solid-State Electrolytes, Space Industrialisation) are upgrades of the Battery Works, each
 more output per input, and each opens a better battery use: the Solar Array's storage and
 Battery-Electric Drones. Ben: *"better use cases for advanced batteries and higher profit from
 these later tech unlocks."*
@@ -514,7 +514,7 @@ industry in the second age, beside the moon base, with a branch of its own. **La
 regolith (helium-3), platinum-group metals (superconductors), iron-nickel ore (nanomaterials,
 as the catalyst), rare earths (superconductors) and silicon grown in orbit (orbital crystals).
 They come once mass production and trade off-world begin. Superconductors and nanomaterials need asteroid ore, which the
-moon does not carry, so which age's tree holds the chain is open (`ERAS.md` § The age's goods). They double as the preparation for far
+moon does not carry, so the chain is Space Industrialisation's (Ben, 2026-12-28; `ERAS.md` § Era 3 and beyond). They double as the preparation for far
 space. Helium-3 is a **by-product of regolith processing**, not a new deposit layer.
 
 **Orbital crystals are made only on a station (Ben, 2026-12-12).** A station's Microgravity factory

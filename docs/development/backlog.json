@@ -3056,7 +3056,7 @@
     "src/world/world_save.cpp"
    ],
    "title": "Space Colonisation around the moon: six quests cut, branches reshaped, artificial intelligence on its own branch",
-   "design": "Ben, 2026-12-28: EARLY_SPACE_TREE.md § The shape and DIGITISATION_TREE.md § Quests. WORK: cut the six quest nodes from the Digitisation store; reshape Space Colonisation to its branches, Orbital Assembly becoming Artificial Intelligence and Asteroid Prospecting becoming Moon Industry; take the trim (BL-1720 (Early Space trim)); give Interplanetary Trade a deed that one open body allows; drop the keying checks from tech_tree_store.js. BLOCKED IN PART on NR-1461: whether the late goods chain moves to the third age. TRAPS: held nodes are saved by index, so a removal needs a save conversion; a recipe no node names is OPEN, so a moved recipe needs a mechanic key no tree carries. station grid keys (space_grid_7x5, space_grid_9x7) and station modules are under separate discussion: leave them. DONE WHEN: both stores pass --check, an older save loads with its held techs intact, and no moved recipe is buildable. Plan: docs/research/TECH_AGES_PLAN.md §§ 2.4, 4.2."
+   "design": "Ben, 2026-12-28: EARLY_SPACE_TREE.md § The shape and DIGITISATION_TREE.md § Quests. WORK: cut the six quest nodes from the Digitisation store; reshape Space Colonisation to its branches, Orbital Assembly becoming Artificial Intelligence and Asteroid Prospecting becoming Moon Industry; take the trim (BL-1720 (Early Space trim)); give Interplanetary Trade a deed that one open body allows; drop the keying checks from tech_tree_store.js. RULED (Ben, 2026-12-28): the late goods chain (Superconductors, Helium-3 Fusion, Carbon Nanotubes, Quantum Computing and the nodes that lead to them) leaves this tree for Space Industrialisation; until that tree exists its recipes stay locked behind a key no tree carries. TRAPS: held nodes are saved by index, so a removal needs a save conversion; a recipe no node names is OPEN, so a moved recipe needs a mechanic key no tree carries. station grid keys (space_grid_7x5, space_grid_9x7) and station modules are under separate discussion: leave them. DONE WHEN: both stores pass --check, an older save loads with its held techs intact, and no moved recipe is buildable. Plan: docs/research/TECH_AGES_PLAN.md §§ 2.4, 4.2."
   },
   {
    "glyph": "✓",
@@ -3282,7 +3282,7 @@
    "authority_doc": "docs/economy/ERAS.md",
    "files": [],
    "title": "Design the third age, Space Industrialisation, then author its tree",
-   "design": "Ben, 2026-12-28, named the age; everything in it is a proposal: which bodies open and in what order, six branches, the gate into it. Holds the late goods chain if NR-1461 moves it there. Plan: docs/research/TECH_AGES_PLAN.md § 4.3."
+   "design": "Ben, 2026-12-28, named the age; everything in it is a proposal: which bodies open and in what order, six branches, the gate into it. It holds the late goods chain (Ben, 2026-12-28). Plan: docs/research/TECH_AGES_PLAN.md § 4.3."
   },
   {
    "glyph": "~",

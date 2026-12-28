@@ -996,7 +996,7 @@ the campaign build walks.
 **Two more power methods burn no fuel chain.** The Solar Array, opened beside the Wind Turbine by
 Wind Power, draws solar panels as they wear and batteries as its night storage; Solid-State
 Electrolytes opens a Storage Solar Array that draws more batteries for twice the output. The
-Fusion Reactor, late in the Space Colonisation tree, draws fusion cells. Each is a Power Plant method
+Fusion Reactor, which Space Industrialisation opens (Ben, 2026-12-28), draws fusion cells. Each is a Power Plant method
 (§ Era goods' buildings and methods).
 
 ### Why this closes the fuel chain at BOTH ends

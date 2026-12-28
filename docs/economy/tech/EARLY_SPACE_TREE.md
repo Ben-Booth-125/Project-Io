@@ -53,8 +53,9 @@ intelligence at home. The tree keeps the age's three trees — *Production*, *Ne
 **Settlement takes in what Broad Consensus and Quiet Borders would have keyed.** The branches the other cut quests keyed are not
 reserved: no tree holds room for one (`../RESEARCH.md` § No placeholders).
 
-**Where the late goods chain sits is open.** *Superconductors*, *Helium-3 Fusion*, *Carbon Nanotubes* and *Quantum Computing*
-need asteroid ore, directly or through each other, and this age opens the moon alone (`../ERAS.md` § The age's goods).
+**The late goods chain is the next age's (Ben, 2026-12-28).** *Superconductors*, *Helium-3 Fusion*, *Carbon Nanotubes*,
+*Quantum Computing* and the nodes that lead to them belong to Space Industrialisation. They need asteroid ore, directly or
+through each other, and this age opens the moon alone (`../ERAS.md` § Era 3 and beyond).
 
 **Every branch is the seventeen-node spine**: Travel I → Travel II → the first cluster's two minors
 → its major → two arms, Travel III and Travel V → Travel IV and Travel VI → each arm's two minors →
@@ -174,7 +175,7 @@ Its left arm ends in *Applied AI*, which opens an intelligence-drawing method on
 buildings at once. Its right arm ends in *Quantum Computing*: the Quantum Foundry and the Quantum
 Data Centre. Orbital crystals need no node: a station's Microgravity factory grows them.
 
-**The late chain off the homeworld** was authored on Asteroid Prospecting; which age holds it is open (above). Its first major,
+**The late chain off the homeworld** was authored on Asteroid Prospecting and belongs to Space Industrialisation (above). Its first major,
 *Superconductors*, opens the Superconductor Works. Its left arm runs *Regolith Volatiles* (the
 Helium-3 Plant) to *Helium-3 Fusion*: the Fusion Cell Works, the Fusion Reactor and the fusion
 drive. Its right arm runs *Solid-State Electrolytes* (solid-state cells and the Storage Solar
