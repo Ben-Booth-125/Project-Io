@@ -3727,7 +3727,7 @@ void run_tail(generation_cursor& c)
     //
     // The premium's size is authored, not derived (Ben, 2026-09-24, NR-916:
     // "1.25 is fine, we can tune later"). It is well inside the price band's
-    // ceiling (10x), so a capital's steel can still be undercut by a haul from
+    // ceiling (5x), so a capital's steel can still be undercut by a haul from
     // a carve market.
     {
         // BL-1841: the constant is shared with a major's capital market (market_found.hpp).

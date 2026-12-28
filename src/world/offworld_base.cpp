@@ -122,7 +122,7 @@ entity_id most_populous_centre(const world& w, entity_id nation, entity_id body,
 }
 
 /// A Lander's goods by resource: a Launchpad's own construction basket, as a site draws it.
-const std::array<float, resource_count>& launchpad_parts(const recipe_registry& reg)
+std::array<float, resource_count> launchpad_parts(const recipe_registry& reg)
 {
     return reg.resource_build_cost_for(building_type::launchpad, resource_type::iron_ore, no_recipe);
 }
@@ -234,6 +234,20 @@ int32_t lander_colonists(const offworld_base_params& p)
     return std::clamp(std::max(staff, p.min_colonists), 1, k_rocket_colonists_max);
 }
 
+bool offworld_base_home_moon(const world& w, entity_id nation, entity_id body)
+{
+    const auto it = w.bodies.find(body);
+    if (it == w.bodies.end() || it->second.type != body_type::moon || it->second.parent == null_entity)
+        return false;
+    const entity_id p = it->second.parent;
+    return p == space_home_body_of(w, nation) || p == w.home_body;
+}
+
+bool offworld_base_body_open(const world& w, entity_id nation, entity_id body)
+{
+    return offworld_base_home_moon(w, nation, body) && nation_has_mechanic(w, nation, space_keys::base_founding);
+}
+
 int landers_in_flight(const world& w, entity_id nation)
 {
     int n = 0;
@@ -276,6 +290,8 @@ lander_quote quote_lander(const world& w, const recipe_registry& reg, entity_id 
     if (const auto tit = w.tiles.find(tile); tit != w.tiles.end())
     {
         q.to_body    = tit->second.body;
+        if (ground == offworld_base_result::ok && !offworld_base_body_open(w, nation, q.to_body))
+            refuse(offworld_base_result::rejected_tech_locked);
         q.province   = w.provinces.province_of(tile);
         q.stands_pad = !holds_pad_on(w, nation, q.to_body);
         for (const auto& [id, f] : w.rocket_flights) // any-of

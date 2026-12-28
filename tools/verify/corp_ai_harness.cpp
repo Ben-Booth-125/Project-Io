@@ -1002,7 +1002,7 @@ int main()
             }
             shelve(s.w, k_home, resource_type::steel, 3.0f);
             shelve(s.w, k_hidden, resource_type::steel, 4.0f);
-            shelve(s.w, k_home, resource_type::coal, 100.0f); // the energy axis, met
+            shelve(s.w, k_home, resource_type::refined_fuel, 100.0f); // the energy axis, met
             const auto r = hire(s, iron_foot);
             check(r == corp_command_result::applied && s.w.musters.size() == 1 && s.w.units.empty(),
                   "BL-352 R4: goods on the corp's shelves make the gated row hireable through the seam");
@@ -1032,7 +1032,7 @@ int main()
             scene s = make_scene(1000.0f);
             add_muster_base(s);
             shelve(s.w, s.market, resource_type::steel, 3.0f);
-            shelve(s.w, s.market, resource_type::coal, 100.0f); // the energy axis, met
+            shelve(s.w, s.market, resource_type::refined_fuel, 100.0f); // the energy axis, met
             const auto r = hire(s, iron_foot);
             check(r == corp_command_result::rejected_funds && s.w.units.empty() &&
                   s.w.markets.at(s.market).inventory[ri(resource_type::steel)] == 3.0f,

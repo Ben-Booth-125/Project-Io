@@ -1144,13 +1144,20 @@ corp_command_result march_check(world& w, entity_id actor, entity_id unit, entit
     }
     const std::function<bool(const tile_component&)> dwall =
         domain_wall(uit->second.type);
-    const std::function<bool(const tile_component&)> wall =
+    const std::function<bool(const tile_component&)> own_wall =
         march_wall(uit->second.type, cwall);
+    // A MARCH GOES ROUND ANOTHER NATION'S LAND (Ben, 2026-12-22; MILITARY.md § Marching).
+    const std::function<bool(const tile_component&)> wall =
+        border_wall(w, uit->second.type, uit->second.owner, uit->second.position, tile, own_wall, assume_hostile);
     const std::vector<entity_id> path =
         march_path(w, sit->second.body, uit->second.position, tile, foreign,
                    wall ? &wall : nullptr, mil, &uit->second);
     if (path.size() < 2)
     {
+        // Open the borders: a route then means only another nation's land is in the way.
+        if (march_path(w, sit->second.body, uit->second.position, tile, foreign,
+                       own_wall ? &own_wall : nullptr).size() >= 2)
+            return corp_command_result::rejected_border;
         // The second search names the reason, and runs only where class walls exist:
         // solved around the domain alone, a route found means only the class's walls
         // stand in the way.

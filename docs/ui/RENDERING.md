@@ -448,7 +448,7 @@ the water. Processing: coke ovens and gas holders for fuel, a yard of tower cran
 spheres and pipe racks for chemicals, cracking towers and a tank farm for a refinery, a white campus
 for computers, one vast clean hall for advanced fabrication. A truck depot is a cross-dock shed with
 lorries at its bays; a railway station has platforms under canopies; a port has quays, gantry cranes
-and ships, turned to face its sea; the Planetary Marketplace is a domed exchange and a covered
+and ships, turned to face its sea; the Marketplace is a domed exchange and a covered
 market; a launchpad has its rocket at a service tower. The astronaut training centre has its
 centrifuge; a research institute an observatory and a dish; schooling a yard of classrooms and a
 running track; a university stone quadrangles and a clock tower. Centre works is a village half
@@ -573,6 +573,16 @@ layer's water, a bridge stands over it: a deck the tier's width, a parapet each 
 water, in stone for a Road or Highway, timber for a Track and dark steel for rail. Every tile takes the
 drawing of its own set.
 
+**Only the home world shows greenery (Ben, 2026-12-28).** On every other body plant cover is drawn
+as the bare ground under it, and tiles take only the bare sets: rock becomes mesas. No tree or shrub
+stands there, and the ground and its boulders are painted with no green.
+
+**No drawing paints a plant (Ben, 2026-12-23).** A tree or bush seen from above reads as a flat disc, so
+plants always stand. Old wood, jungle, gullies, snow and crags are painted as bare floor, and the game
+grows on them what it grows on an undrawn tile of the set, kept off the drawing's roads, plot, drive,
+river and settlement (`tile_assets.hpp` `ground_open`). Farmland's hedges, ash's burnt trunks and
+savanna's acacias are the drawing's own solids. Lily pads, which do lie flat, are painted.
+
 The plot assets ship in `assets/tiles/plots`, the building assets in `assets/tiles/buildings`, the
 ground drawings in `assets/tiles/ground` (`gnd_<tier>_<set>_<layout>_<open|plot>`) and the layers in
 `assets/tiles/layers` (`ovl_<tier>_<set>_<layout>`, `riv_<set>_<layout>`, `twn_<set>_<scale>_<layout>`), all
@@ -693,7 +703,7 @@ each tile picked a variant by a hash of its own cell.
 | Grassland | **Patchwork farms**: ploughed strips, hedges, small woods | golden strip fields; green pasture with woods |
 | Scrub | **Bushy gullies**: bare slopes, bushes thick along dry gullies | soil colour; the gullies' direction |
 | Forest | **Old woodland**: large mixed crowns, clearings, a small lake | green or olive; how much is clearing |
-| Marsh | **Pools and reedbeds**: open water, lily pads, tall reed edges | reed colour; share of water |
+| Marsh | **Pools and reedbeds**: more reedbed than water (Ben, 2026-12-22), lily pads, tall reed edges | reed colour; share of water |
 | Rocky | **Crags in turf**: clusters of standing rock on grass | grey spires; broad brown blocks |
 | Barren | **Low mesas**: flat-topped hills with banded cliffs | one large mesa; several low ones; rock colour |
 | Dunes | **Crescent dunes**: separate curved dunes on hard ground | dune size; sand colour; wind direction |
@@ -702,7 +712,7 @@ each tile picked a variant by a hash of its own cell.
 | Ash | **Gullied ash**: soft ash cut by rain | grey; reddish |
 | Metallic | **Nodule field**: scattered metal lumps in dust | ground colour; lump size and share |
 | Regolith | **Cratered plain**: craters of every size | crater count; dust colour |
-| Snow | **Snow, rock and firs**: rock and snowy trees through the snow | open snow; dense firs |
+| Snow | **Snow, rock and firs**: rock and snowy trees through the snow; no trees on icy ground (Ben, 2026-12-28) | open snow; dense firs |
 | Icy | **Melt pools**: white ice with blue pools and streams | many small pools; few large ones |
 | Mountain | **Single peak**: the group is one mountain | snowy grey; bare red |
 | Highland | **Wooded tables**: flat-topped steps with cliffs and trees | green with firs; red cliffs with broadleaf |
@@ -716,7 +726,7 @@ the tile's latitude, which every tile already has, so neither changes a rule or 
 - **Rainforest** is forest in the tropical band: a tall uneven canopy, flowering trees, brown
   water, mist.
 - **Savanna** is grass in the subtropical and tropical bands: golden grass, scattered flat-topped
-  trees, termite mounds. Grassland's fields stay in the cooler bands.
+  trees, termite mounds. The trees stand as solids; none is painted on the ground (Ben, 2026-12-22). Grassland's fields stay in the cooler bands.
 
 An **oasis** is a tile with rules of its own (TILES.md § What is deliberately NOT on these axes);
 its look is a pool ringed by palms inside the dunes. Northern forest, tundra, badlands, mangrove
@@ -732,6 +742,11 @@ tiles look better"; the rule is "just for the massive spikes".
   within a small limit of that height (the tuning panel's Tile bumps).
 - **Where two tiles stand far apart, a cliff joins them** along the side they share. Where they
   stand within the limit the ground runs on unbroken, so open country shows no steps.
+- **A cliff wears its own rock** (Ben, 2026-12-28: "a dedicated cliff texture"), never the tile's art
+  stretched down it: uneven beds split into blocks, mapped on the face itself, for every kind of
+  ground. The stone takes a little of the ground's hue - sandstone under dunes, pale rock under salt
+  and ice, basalt under ash and cones. It begins where the join is steeper than about 26 degrees and
+  is whole by 37; a gentler step keeps the ground's own art.
 - **Mountains, craters, gorges, rifts and volcano cones are exceptions** and keep their own shape.
 - **A river crosses a cliff on a ramp; a road or a line crosses it on a viaduct** (§ Roads and sea
   lanes, Ben 2026-12-21). A built tile is level.
@@ -853,7 +868,9 @@ takes the light, the grade and the lens wash like the ground does:
   round higher ground and round a roaded cluster, the forecourt spurs, a curve's two tiers),
   read off the snapshot the active body's ground was baked from. **One path source:** the paint
   and the highlight are the same polylines, so they cannot read as two roads, and no lens
-  toggle re-bakes anything. Only the player's chain is stroked; every other road, line and lane
+  toggle re-bakes anything. **On a tile laid from a drawing the path is the drawing's** (Ben,
+  2026-12-22: the lens "should use the updated road pathways"): its arms, from each side's midpoint
+  through the layout's own curve, bent round the plot where works stand. Only the player's chain is stroked; every other road, line and lane
   is the paint alone. A rail or sea leg of the chain follows its track's or lane's pieces in
   the same way, the pieces of each leg tile that run toward the tiles before and after it. A
   tile whose ground is not yet baked (the vector fallback) has no pieces and no paint, so there
@@ -1031,7 +1048,7 @@ zoom, and neither does the shader (Ben, 2026-12-21, below).
     town's paving) and every pixel of a river's water carries the **lowest bit of its blue
     channel**, read unfiltered. Neither bit moves a colour by more than one step in 255; each
     mip level keeps a bit where at least two of the four pixels it averages carry it.
-  - **A bare steep face takes a rock grain**, in beds that follow the height, from the
+  - **A bare steep face takes a rock grain** (a cliff between tiles has its own: § Level tiles), in beds that follow the height, from the
     generated textures in `assets/detail/` (`tools/art/gen_detail_textures.py`, fixed seeds).
 - **The farthest rung is a flat map (Ben, 2026-11-16: "flat map, cross-fade from 12 px";
   it shows national colour, inked coastlines and rivers as lines).** At ~6 px a hex the painted

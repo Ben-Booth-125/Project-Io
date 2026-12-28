@@ -84,6 +84,7 @@ struct drawing
     std::uint8_t tiers[6] = {};    ///< The tier laid across each side (route_paint.hpp tile_side_tiers).
     bool  plot = false;            ///< The ground is the plot form: a works stands at (bx, by), turned brot.
     float bx = 0, by = 0, brot = 0;
+    float jx = 0, jy = 0;          ///< Where the plot form's arms meet, tile-relative: its drive runs there.
 };
 /// The tile's drawing from the tier laid across each side (route_paint.hpp tile_side_tiers), its river
 /// sides, its set, its settlement's scale (0: none) and whether it stands works. False, @p d empty,
@@ -92,6 +93,16 @@ bool plan_drawing(const std::uint8_t (&tiers)[6], std::uint8_t rivers, std::uint
 /// Lay @p d into @p p, tile-relative: its paint, bottom first, and its solids; where a road's arm
 /// crosses the river layer's water, a bridge stands over it (deck, parapets and piers).
 void lay(towns::plan& p, const drawing& d);
+/// The road arms @p d paints, tile-relative, bottom first (the presets' own curves:
+/// tools/art/road_mocks/presets.js arms, smoothed as kit.js does). Appended to @p out.
+void road_paths(const drawing& d, std::vector<road_path>& out);
+/// Whether set @p set's drawings leave its plants to the game: their ground is painted bare, and what
+/// grows on an undrawn tile of the set (tile_sets.hpp growth_at) grows on a drawn one, where
+/// ground_open says. The other sets' drawings stand their own, or their ground has none.
+bool grows(std::uint8_t set);
+/// Whether @p d leaves its set's ground open at (@p x, @p y), tile-relative, with room for a crown: clear
+/// of its roads (@p roads: road_paths), its plot and drive, and of every layer laid over it.
+bool ground_open(const drawing& d, const std::vector<road_path>& roads, float x, float y);
 /// Stand works @p w's building in the plot of @p d's plot form. False where it has no plot or no look.
 bool raise_on_plot(towns::plan& p, const towns::country& land, towns::work w, std::uint32_t seed, const drawing& d);
 

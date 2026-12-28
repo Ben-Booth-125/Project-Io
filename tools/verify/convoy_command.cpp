@@ -170,7 +170,7 @@ entity_id tile_at(world& w, entity_id body, int c, int r)
                                    + static_cast<std::size_t>(c)];
 }
 
-/// A corporation holding one staffed Planetary Marketplace in the SOURCE
+/// A corporation holding one staffed Marketplace in the SOURCE
 /// market's catchment (one trade point a tick at the registry's rate), far off
 /// every haul route. NR-1018 (Ben, 2026-10-10): a trade building makes its
 /// points for the market it stands in, and trades leave only from such a

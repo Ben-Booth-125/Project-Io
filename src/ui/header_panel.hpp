@@ -39,6 +39,7 @@ namespace ui {
 void draw_header_panel(const world& w,
                        const recipe_registry& reg,
                        const std::vector<float>& balance_history,
+                       const std::vector<float>& net_history, ///< each month's operating net, oldest first
                        const economy_report& report,
                        float left,
                        float right);

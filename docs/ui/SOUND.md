@@ -63,12 +63,14 @@ Six families make sound. **Trade is silent**: market clearing, convoys and trade
 make no cue (Ben, 2026-11-22). A trade problem that needs the player reaches them as an alert.
 **Research is silent too (Ben, 2026-12-10):** the research-complete cue is retired, and a
 completed technology makes no sound. The research-not-set alert keeps its low-tier cue.
+**A finished building is silent too (Ben, 2026-12-22):** the building-complete cue is retired. A
+stalled site keeps its cue.
 
 | Family | Cues |
 |---|---|
 | **UI presses** | press · toggle on · toggle off · refused press · ledger open/close |
 | **Alerts** | one cue as an alert *first* appears, per severity tier — not per kind, not on repaint |
-| **Construction** | building complete · construction stalled |
+| **Construction** | construction stalled |
 | **Conflict** | war declared · the battle layer — continuous gunfire while the battle viewer is open on a live battle with time running (Ben, 2026-11-27); a battle's start and end make no cue of their own |
 | **Time** | pause · resume · speed change — **no per-tick sound** |
 | **Space** | launch · arrival in orbit or at a body · the engine bed — continuous while the player's own ships move near the camera on a space rung (Ben, 2026-12-03) |
@@ -90,7 +92,7 @@ station launch is not a ship and keeps its cues on every rung. It fades in and o
 table's times, sits in the event volume group, and is outside the voice cap and the merge window,
 as the battle layer is; `scripts/sounds.lua`'s `engine` table holds its sound and distances.
 
-**Alert tiers.** High: at war. Low: research not set, army supplies not set. Every other alert is mid. **The low-runway
+**Alert tiers.** High: at war. Low: research not set, army supplies not set, buildings can upgrade. Every other alert is mid. **The low-runway
 alert is silent (Ben, 2026-11-25: "it's not useful"):** the header's runway figure already says it.
 A count rising within one alert (one stalled site becoming two) does not sound again.
 
@@ -105,6 +107,9 @@ moment the mouse goes down on it; every other control plays the plain press. The
 release then makes is silent, so a press stays one cue. A change made from the keyboard (Esc,
 the speed keys) sounds when it lands, and a refusal the game answers after the press still
 sounds its own cue. A press dragged off its control before release has already sounded.
+
+**Closing an open dropdown is silent (Ben, 2026-12-28).** A press on its own header, or on anything
+else behind it, only closes it: it is neither a press nor a refusal.
 
 **Density is the middle setting (Ben, 2026-11-22, 3 on a 1-5 scale).** Every press makes a
 sound, as does every event in the families above that is the player's own. Nothing sounds

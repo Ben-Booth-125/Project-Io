@@ -33,6 +33,9 @@ enum class alert_kind
     /// Goods the player's army draws that its Strategic Headquarters is not set to buy (Ben,
     /// 2026-12-19); cleared once every one has a setting.
     supplies_not_set,
+    /// Buildings of the player's with a next tier open, while the treasury can pay for one
+    /// (Ben, 2026-12-28).
+    upgradeable_buildings,
 };
 
 /// One alert as drawn this frame, so a check presses the real control.
@@ -46,11 +49,11 @@ struct alert_drawn
 
 /// The strip's rows, recomputed from the live world and the last economy report. Empty
 /// with nobody seated. @p rockets_lost / @p landers_lost: the unread loss notes
-/// (`ui_state::rocket`). Pure: a read of what the screen already says elsewhere.
+/// (`ui_state::rocket`); @p upgradeable: `affordable_upgrades`. Pure: a read of what the screen already says elsewhere.
 std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
                                      const std::vector<float>& balance_history,
                                      const economy_report& report,
-                                     int rockets_lost = 0, int landers_lost = 0);
+                                     int rockets_lost = 0, int landers_lost = 0, int upgradeable = 0);
 
 /// Draw the strip, centred between @p left and @p right, just below the header. Draws
 /// nothing with nothing to say, so it never takes canvas input for no reason.

@@ -5,7 +5,7 @@
 // docs/economy/SPACE_ASSETS.md § Satellites, § Space stations, § Comms coverage.
 // A hand-built fixture: a star, a home planet at 1.0 AU, its moon (a 32x16 grid,
 // eight survey regions, hidden), a far planet, and two nations on the home
-// planet with one home market. Assets are STAGED by writing node, role and state
+// planet with one home market. Assets are STAGED by writing node and state
 // directly — the launch path is another lane's. Rows:
 //
 //   C1  coverage from home: exactly the home low and high orbit.
@@ -152,7 +152,7 @@ void build(fixture& f)
     w.markets.emplace(f.market, mc);
 }
 
-entity_id stage_sat(world& w, entity_id owner, orbital_node node, space_satellite_role role,
+entity_id stage_sat(world& w, entity_id owner, orbital_node node,
                     space_asset_state state = space_asset_state::active)
 {
     const entity_id id = w.create_entity();
@@ -163,7 +163,6 @@ entity_id stage_sat(world& w, entity_id owner, orbital_node node, space_satellit
     a.dest = {node.body, space_slot::orbit};
     a.state = state;
     a.node = node;
-    a.role = role;
     w.space_assets.emplace(id, a);
     return id;
 }
@@ -218,14 +217,6 @@ entity_id stage_station(world& w, entity_id owner, orbital_node node, int core_c
     return core;
 }
 
-int comms_node_index()
-{
-    for (int i = 0; i < io::dg::node_count; ++i)
-        if (std::strcmp(io::dg::nodes[static_cast<std::size_t>(i)].id, "DG-NE-MK-B1") == 0)
-            return i;
-    return -1;
-}
-
 std::set<orbital_node> body_nodes(entity_id b)
 {
     std::set<orbital_node> s;
@@ -273,7 +264,7 @@ void rows_coverage()
     }
     {
         fixture f; build(f);
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::comms);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
         std::set<orbital_node> want = home_pair(f.home);
         for (const auto& n : body_nodes(f.moon)) want.insert(n);
         check(space_coverage(f.w, f.a) == want, "C2", "an active Comms satellite at the moon covers its seven nodes");
@@ -285,17 +276,17 @@ void rows_coverage()
                                           space_asset_state::lost})
         {
             fixture f; build(f);
-            stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::comms, s);
+            stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, s);
             none = none && space_coverage(f.w, f.a) == home_pair(f.home);
         }
-        check(none, "C2c", "a Comms satellite in transit, decaying or lost covers nothing");
+        check(none, "C2c", "a satellite in transit, decaying or lost covers nothing");
         fixture f; build(f);
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::navigation);
-        check(space_coverage(f.w, f.a) == home_pair(f.home), "C2d", "a non-Comms satellite covers nothing");
+        stage_sat(f.w, f.b, {f.moon, orbital_node_kind::low_orbit});
+        check(space_coverage(f.w, f.a) == home_pair(f.home), "C2d", "another nation's satellite covers nothing");
     }
     {
         fixture f; build(f);
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l1}, space_satellite_role::comms);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l1});
         const auto cov = space_coverage(f.w, f.a);
         check(cov.count({f.moon, orbital_node_kind::low_orbit}) == 1 && cov.size() == 9, "C3",
               fmt("an L-point Comms satellite serves the pair's smaller body (%zu nodes)", cov.size()));
@@ -432,7 +423,7 @@ void rows_survey()
     std::printf("\nS survey satellite / O observatory\n");
     {
         fixture f; build(f);
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
         // BL-1801 (NR-1284): no comms satellite at the moon - it maps anyway.
         const auto r = step(f.w);
         const survey_state& s = f.w.bodies.at(f.moon).survey;
@@ -459,11 +450,13 @@ void rows_survey()
         stage_station(f.w, f.a, {f.home, orbital_node_kind::low_orbit}, 2, {station_module_kind::observatory});
         auto r = step(f.w);
         check(r.observatory_regions == 0, "O1", "only the home world in coverage: nothing to map");
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::comms);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
         r = step(f.w, 2);
         // BL-1642: 2 regions a QUARTER, spread over its months - tick 2's share.
         const int share = quarter_count_this_tick(k_p.observatory_regions_per_quarter, 2);
-        check(share > 0 && r.observatory_regions == share && f.w.bodies.at(f.moon).survey.regions_done == share, "O1b",
+        // The satellite that gives the coverage maps too (Ben, 2026-12-28: one satellite does every job).
+        check(share > 0 && r.observatory_regions == share && r.survey_regions > 0
+                  && f.w.bodies.at(f.moon).survey.regions_done == share + r.survey_regions, "O1b",
               fmt("the moon in coverage: the Observatory maps its month's share, %d region(s) (%d)", share,
                   r.observatory_regions));
         check(f.w.bodies.at(f.far).survey.phase == survey_phase::hidden, "O1c", "a body out of coverage is untouched");
@@ -476,23 +469,23 @@ void rows_reads()
     {
         fixture f; build(f);
         check(space_navigation_factor(f.w, f.a, f.home) == 1.0f, "N1", "no satellite: factor 1");
-        stage_sat(f.w, f.a, {f.home, orbital_node_kind::high_orbit}, space_satellite_role::navigation);
+        stage_sat(f.w, f.a, {f.home, orbital_node_kind::high_orbit});
         check(space_navigation_factor(f.w, f.a, f.home) == 0.9f, "N1b", "an active Navigation satellite: 0.9 on its body");
         check(space_navigation_factor(f.w, f.b, f.home) == 1.0f && space_navigation_factor(f.w, f.a, f.moon) == 1.0f,
               "N1c", "1 for another nation, 1 on another body");
-        stage_sat(f.w, f.a, {f.home, orbital_node_kind::low_orbit}, space_satellite_role::navigation);
+        stage_sat(f.w, f.a, {f.home, orbital_node_kind::low_orbit});
         check(space_navigation_factor(f.w, f.a, f.home) == 0.9f, "N1d", "two do not stack");
         fixture g; build(g);
-        stage_sat(g.w, g.a, {g.home, orbital_node_kind::high_orbit}, space_satellite_role::navigation,
+        stage_sat(g.w, g.a, {g.home, orbital_node_kind::high_orbit},
                   space_asset_state::decaying);
         check(space_navigation_factor(g.w, g.a, g.home) == 1.0f, "N1e", "a decaying one: factor 1");
     }
     {
         fixture f; build(f);
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::observation);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
         // BL-1801 (NR-1284): no coverage gate - the fog lifts wherever the satellite is.
         check(space_observation_lifts_vision(f.w, f.a, f.moon), "V1", "out of coverage: the fog lifts over the moon");
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit});
         check(space_observation_lifts_vision(f.w, f.a, f.moon), "V1b", "in coverage too");
         check(!space_observation_lifts_vision(f.w, f.b, f.moon) && !space_observation_lifts_vision(f.w, f.a, f.home),
               "V1c", "for its owner only, over its body only");
@@ -508,17 +501,10 @@ void rows_reads()
         const int now = 10000;
         const auto vis = [&] { return body_activity_visibility(f.w, f.moon, now); };
         check(vis() == activity_vis::known_stale, "A1", "a cold route: known_stale");
-        const int node = comms_node_index();
-        f.w.nation_tech[f.a].held.set(static_cast<std::size_t>(node));
-        check(vis() == activity_vis::known_stale && !space_comms_lifts_activity_fog(f.w, f.a), "A1b",
-              "the technology alone lifts nothing");
-        f.w.nation_tech[f.a].held.reset(static_cast<std::size_t>(node));
-        stage_sat(f.w, f.a, {f.home, orbital_node_kind::high_orbit}, space_satellite_role::comms);
-        check(vis() == activity_vis::known_stale && !space_comms_lifts_activity_fog(f.w, f.a), "A1c",
-              "the satellite alone lifts nothing");
-        f.w.nation_tech[f.a].held.set(static_cast<std::size_t>(node));
+        check(!space_comms_lifts_activity_fog(f.w, f.a), "A1b", "no satellite lifts nothing");
+        stage_sat(f.w, f.a, {f.home, orbital_node_kind::high_orbit});
         check(vis() == activity_vis::visible && space_comms_lifts_activity_fog(f.w, f.a), "A1d",
-              "both: the market it trades with reads visible (world.cpp twin agrees)");
+              "a satellite, and no other technology: the market it trades with reads visible (world.cpp twin agrees)");
         check(body_activity_visibility(f.w, f.far, now) == activity_vis::unknown, "A1e",
               "a body it does not trade with stays unknown");
     }
@@ -562,7 +548,7 @@ void row_navigation_generated()
     check(nat != null_entity, "N2", fmt("found a viable intra-body leg: %.4f credits", before));
     if (nat == null_entity)
         return;
-    stage_sat(w, nat, {w.home_body, orbital_node_kind::high_orbit}, space_satellite_role::navigation);
+    stage_sat(w, nat, {w.home_body, orbital_node_kind::high_orbit});
     const convoy_leg after = price_trade_leg(w, reg, nodes, nat, m1, m2, ri, 10.0f);
     check(after.viable && after.cost < before && after.cost >= 0.9f * before - 1e-4f, "N2b",
           fmt("with a Navigation satellite: %.4f -> %.4f (x%.4f)", before, after.cost, after.cost / before));
@@ -576,8 +562,8 @@ void row_navigation_generated()
 void programme(fixture& f)
 {
     world& w = f.w;
-    stage_sat(w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
-    stage_sat(w, f.a, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
+    stage_sat(w, f.a, {f.moon, orbital_node_kind::low_orbit});
+    stage_sat(w, f.a, {f.moon, orbital_node_kind::high_orbit});
     stage_station(w, f.a, {f.home, orbital_node_kind::low_orbit}, 3,
                   {station_module_kind::power, station_module_kind::habitation, station_module_kind::life_support,
                    station_module_kind::research, station_module_kind::observatory});

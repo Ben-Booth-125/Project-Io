@@ -16,13 +16,8 @@
 //   A3  THE OFF-ROAD LEG. A tile with no roaded edge still belongs to a market, and it
 //       is priced as its anchor's cost plus the per-step leg: a tile one step off the
 //       road and a tile three steps off it both route, and the farther one is dearer.
-//   (A PULL FIXTURE IS OWED, AND IS NOT HERE. `centre_pull` reads `market_pull` off the
-//       centre's nation through `nation_scalar`, and NOTHING RAISES IT yet - BL-1350 is
-//       the provisional pull technologies, BL-1349 the building on the centre - so the
-//       division by pull is exercised by nothing and a fixture would have to invent a
-//       held node to test it. Named here as owed rather than claimed as covered: a
-//       banner that lists a row the file does not contain is worse than a gap, because
-//       it reads as cover. BL-1350 brings the fixture with the thing it tests.)
+//   A4  A TECHNOLOGY'S PULL. Trunk Dialling, completed from the research queue, wins its
+//       holder's centre an evenly priced tile on the next read, and no nearer rival's.
 //   A5  THE SAME-NATION FIFTH. A tile owned by the centre's nation is 1.2x as attracted
 //       to it, as a property of the PAIR: the same centre pulls no harder on foreign
 //       ground. Asserted on a fixture where the bonus is what decides.
@@ -41,6 +36,8 @@
 #include "world/river_generation.hpp" // hex_side_for_offset: a step becomes a side
 #include "world/market_clearing.hpp"
 #include "world/world.hpp"
+#include "world/digitisation_tree_data.hpp"
+#include "world/nation_tech.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -280,6 +277,41 @@ void a5_home_nation_pull()
 }
 
 // ---------------------------------------------------------------------------
+// A4 — a technology's pull
+// ---------------------------------------------------------------------------
+
+void a4_technology_pull()
+{
+    std::printf("\n-- A4  a held technology pulls 5%% harder --\n");
+    // Two equal-cost centres in two nations and an unowned subject between them.
+    world w;
+    const entity_id body = make_body(w, 21, 1);
+    const entity_id west = add_market(w, body, 0, 0);
+    const entity_id east = add_market(w, body, 20, 0);
+    road_row(w, body, 0, 0, 20, 2);
+    own_rect(w, body, 18, 20, 0, 0, "East");
+    own_rect(w, body, 0, 2, 0, 0, "West");
+    invalidate_logistics_caches(w);
+    const entity_id mid = tile_at(w, body, 10, 0);
+    check(market_for_tile(w, mid) == west, "equal pull: the tie goes to the lowest market id");
+
+    // Researched through the queue, with no cache touched by hand: the catchment must move.
+    const entity_id nation = w.tile_to_nation.at(tile_at(w, body, 20, 0));
+    int node = -1;
+    for (std::size_t i = 0; i < io::dg::nodes.size(); ++i)
+        if (std::string(io::dg::nodes[i].id) == "DG-NE-MK-B1") node = static_cast<int>(i);
+    nation_tech_state& st = w.nation_tech[nation];
+    for (std::size_t i = 0; i < io::dg::nodes.size(); ++i)
+        if (static_cast<int>(i) != node && std::string(io::dg::nodes[i].branch) == "NE-MK") st.held.set(i);
+    st.queue.push_back(static_cast<std::uint16_t>(node));
+    st.pool_milli = 1'000'000'000'000;
+    check(flow_research_queue(w, nation, research_params{}) == 1, "Trunk Dialling completes from the queue");
+    check(market_for_tile(w, mid) == east, "the holder's centre wins the even tile on the next read");
+    check(market_for_tile(w, tile_at(w, body, 9, 0)) == west, "and not a tile 20% nearer the other centre");
+    check(market_for_tile(w, mid) == market_for_tile_scan(w, mid), "the cached field equals a fresh one");
+}
+
+// ---------------------------------------------------------------------------
 // G1 — the generated world
 // ---------------------------------------------------------------------------
 
@@ -369,6 +401,7 @@ int main(int argc, char** argv)
     a1_road_beats_grid();
     a2_road_moves_the_edge();
     a3_offroad_leg();
+    a4_technology_pull();
     a5_home_nation_pull();
 
     lua_state lua;

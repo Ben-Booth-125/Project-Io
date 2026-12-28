@@ -121,7 +121,7 @@ of them. What is particular to this rung:
   its orbital radius measured from the anchor, not from the star (§ Visual
   elements).
 - **A selected moon or planet offers Launch Lander** on its Selection element (`SELECTION.md` § The
-  body element's order is Launch Lander). The landing site is not picked on this rung: the press
+  body element's orders). The landing site is not picked on this rung: the press
   opens the body's surface canvas, where the ground is (`PLANETARY.md`, Base candidate sites).
 - **A press with no anchor has nothing to act on.** When `active_body` is unknown
   the canvas shows a "No body selected" notice instead of a view (§ The anchor).
@@ -160,7 +160,7 @@ The rung draws the anchor's part of the orbital graph
 | Low and high orbit | Two thin rings around the anchor and around each moon, inside the moon-orbit spacing, the high ring wider. Structural colour, a touch brighter than the moon-orbit rings. |
 | Lagrange points | A small diamond at each L1, L2, L4 and L5 of every planet–moon pair shown, placed from the pair's live angles, so it moves with the moon. Labelled on hover. |
 | Slot occupancy | Beside each node, a row of small pips — one per slot, filled for a held slot in its holder's identity colour, hollow for a free one. |
-| Satellites | A small glyph riding its node's orbit, in its owner's colour, with its role's icon. |
+| Satellites | A small glyph riding its node's orbit, in its owner's colour. |
 | Stations | A larger glyph riding its node's orbit, in its owner's colour, sized by its grid. |
 | In transit | A short dashed segment along the link the asset travels, with a marker at its share of the way. |
 | Fleets | One mark per nation per node: a pointed hull in the owner's colour carrying the lead unit's hull mark, the fleet's size as a badge. Idle, riding its node's orbit. In transit, on its segment at its share of the way. |
@@ -188,7 +188,7 @@ pips and the Lagrange diamonds stay as the node's anchors.
   strength, its segment ending on it. Debris stays beside its node.
 
 **Hover** a node: its name, its free slots, and the thrust cost and days from the player's home
-surface. **Hover** a satellite or station: its owner, class or role, and state. **Press** a satellite
+surface. **Hover** a satellite or station: its owner, class and state. **Press** a satellite
 or station: it becomes `selected_entity`, and the Selection band shows its card; a station's card is
 where it is managed (`SELECTION.md` § The station element). A node is not a selectable entity.
 

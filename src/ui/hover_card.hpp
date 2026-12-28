@@ -105,6 +105,10 @@ inline constexpr float kFreezableTooltipFreezeSec = 2.0f;
 /// dwell step (the fixed verify step under `--verify`). Returns true while it is frozen.
 bool freezable_tooltip(const char* id, float dt, const std::function<void()>& content);
 
+/// The freeze's progress wheel at the current window's top right, @p frac of the way round.
+/// Call inside the card, after its content (TOOLTIP.md § The freezable tooltip).
+void draw_freeze_wheel(float frac);
+
 /// Is a freezable tooltip frozen now, and whose (`ImGui::GetID` of its @p id)? For the
 /// verify reads.
 bool freezable_tooltip_frozen(unsigned* owner = nullptr);

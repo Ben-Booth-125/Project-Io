@@ -212,8 +212,8 @@ are not the target. Rulings, all Ben, 2026-12-02:
 - **The tech tree keeps wide8's background idea** — a terraced basin, redesigned for the
   current ring rather than ported from `Ui-Development`'s `fdd35ea40`, which targets the
   retired 150-tech constellation.
-- **A full tech card on hover** — branch glyph, tier marks, RP cost, advantage, and what
-  the tech unlocks.
+- **A full tech card on hover** — branch glyph, tier marks, RP cost, what the tech
+  unlocks, and what it leads to.
 - **Settle a game-wide style standard now** — palette roles, type scale, button states,
   frame metrics — in a UI authority doc, so later surfaces read from tokens.
 

@@ -44,10 +44,11 @@ strip's *Rocket lost* until this ledger has shown it (`../LAYOUT.md` § Alert st
 
 **A rover travelling to another body is in flight, and the ledger shows its journey day by day**
 (Ben, 2026-12-03; BL-1830, rover journey progress: *"show the progress of the journey for rovers
-day by day … the same as cargo later on"*). Each of the nation's rovers in transit gets a row at
-the head of the list: **Rover**, then *from body → to body (Space)* on a wrapping route line, a
-progress bar at its share of the journey carrying the **days left**, and the launch cost already
-paid. It leaves the list the day the rover lands. The heading count, *N in flight*, counts it.
+day by day … the same as cargo later on"*). Everything the nation launches gets the same row while in transit
+(Ben, 2026-12-28: satellites and station parts too), at the head of the list: **what it
+is**, then *from body → to body (Space)* on a wrapping route line, a
+progress bar at its share of the journey carrying the **days left**, and the launch cost
+already paid when it had one. It leaves the list the day it lands. The heading count, *N in flight*, counts it.
 
 The row reads to the day without a field of its own. A space transit is written in econ ticks
 ([`SPACE_ASSETS.md`](../../economy/SPACE_ASSETS.md) § The orbital graph): it departs at the tick

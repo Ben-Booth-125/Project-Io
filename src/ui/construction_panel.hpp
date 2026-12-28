@@ -315,6 +315,7 @@ struct grid_explainer
     ImU32       ink = 0;           ///< 0 = the disabled ink; otherwise the body's colour.
     std::string title_figure;      ///< Drawn beside the card's title, e.g. the press's cost.
     ImU32       title_ink = 0;     ///< The figure's colour.
+    std::function<void()> body;    ///< Drawn under the text, e.g. the recipe table. Empty = none.
 };
 
 /// The cell occupied by a column @p w px wide drawn at @p cursor (the
@@ -408,5 +409,9 @@ void draw_construction_panel(world& w,
                              const economy_report& report,
                              ui_state& state,
                              bool* p_open);
+
+/// The Buildings tab's Upgradeable count while the treasury can pay for at least one of them,
+/// else 0: the alert strip's read (LAYOUT.md § Alert strip).
+int affordable_upgrades(const world& w, const recipe_registry& reg, const economy_report& report, const ui_state& ui);
 
 } // namespace ui

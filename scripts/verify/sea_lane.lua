@@ -49,7 +49,7 @@ print(string.format("sea_lane: markets %d -> %d, ports (%d,%d) / (%d,%d), %d see
 -- A trade building makes points only when its upkeep (fuel and building
 -- materials, bought off its own market's shelf) is met, and the verify world's
 -- shelves may be bare of them: stock every market on the body with both bands'
--- upkeep goods, so the fixture's Ports run (TRADE.md § The Planetary Marketplace).
+-- upkeep goods, so the fixture's Ports run (TRADE.md § The Marketplace).
 for _, m in ipairs(verify.markets_on_body(fx.body)) do
     for _, g in ipairs({ "charcoal", "coal", "timber", "stone" }) do
         verify.stock_market(m, g, 200.0)

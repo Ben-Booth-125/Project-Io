@@ -193,7 +193,7 @@ std::string missing_gate(const roster_row& r, const campaign_roster_gate_input& 
     std::vector<const char*> lacks;
     if (r.gate.ore_q    > in.ore_q)    lacks.push_back("steel or iron ore");
     if (r.gate.farm_q   > in.farm_q)   lacks.push_back("food");
-    if (r.gate.energy_q > in.energy_q) lacks.push_back("coal or fuel");
+    if (r.gate.energy_q > in.energy_q) lacks.push_back("refined fuel");
     if (r.gate.port_q   > in.port_q)   lacks.push_back("a port");
     if (lacks.empty())
         return {};
@@ -1035,7 +1035,7 @@ space_raise_reading read_space_raise(const world& w, const recipe_registry& reg,
     std::array<float, resource_count> lot = st.goods;
     lot[static_cast<std::size_t>(resource_type::propellant)] += st.tank;
     float credits = 0.0f;
-    if (!space_quote_lot(w, up, market, lot, &credits))
+    if (!space_quote_lot(w, up, market, lot, &credits, nation))
     {
         // Name the good the shelf is short of: the first whose own lot fails.
         for (std::size_t g = 0; g < resource_count; ++g)
@@ -1045,10 +1045,12 @@ space_raise_reading read_space_raise(const world& w, const recipe_registry& reg,
             std::array<float, resource_count> one{};
             one[g] = lot[g];
             float c = 0.0f;
-            if (!space_quote_lot(w, up, market, one, &c))
+            if (!space_quote_lot(w, up, market, one, &c, nation))
             {
                 char buf[160];
-                std::snprintf(buf, sizeof buf, "The shelf cannot sell %.0f %s.", static_cast<double>(lot[g]),
+                std::snprintf(buf, sizeof buf,
+                              shq_good(g) ? "Your SHQ on this body holds less than %.0f %s."
+                                          : "The shelf cannot sell %.0f %s.", static_cast<double>(lot[g]),
                               resource_name(static_cast<resource_type>(g)));
                 r.reason = buf;
                 return r;
@@ -1064,7 +1066,7 @@ space_raise_reading read_space_raise(const world& w, const recipe_registry& reg,
     else if (pad != null_entity && r.boost > 0.0f && !(r.banked >= r.boost))
     {
         char buf[160];
-        std::snprintf(buf, sizeof buf, "The pad holds %.0f of the %.0f boost the climb needs; it banks some each day.",
+        std::snprintf(buf, sizeof buf, "The pad holds %.1f of the %.1f boost the climb needs; it banks some each day.",
                       static_cast<double>(r.banked), static_cast<double>(r.boost));
         r.reason = buf;
     }
@@ -1102,7 +1104,7 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
         ImGui::TextDisabled("You hold no nation.");
         return;
     }
-    ImGui::TextDisabled("Astronauts %d", w.nations.at(nation).astronauts);
+    ImGui::Text("Astronauts %d ready", w.nations.at(nation).astronauts);
 
     // ── Sites ── (as land's "Raise at" base picker)
     struct site { entity_id id = null_entity; bool station = false; int yards = 0, working = 0; };
@@ -1167,7 +1169,7 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
             ImGui::PushID(static_cast<int>(st.id) + 0xA0000);
             char label[240];
             if (!st.station)
-                std::snprintf(label, sizeof label, "%s  -  boost %.0f banked", site_name(st.id).c_str(),
+                std::snprintf(label, sizeof label, "%s  -  boost %.1f banked", site_name(st.id).c_str(),
                               static_cast<double>(space_pad_boost(w, st.id)));
             else
                 std::snprintf(label, sizeof label, "%s  -  Shipyard %d of %d working", site_name(st.id).c_str(),
@@ -1255,8 +1257,8 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
                 ImGui::EndTooltip();
             }
             // The right edge, as the land row: the build days and the cost, then Raise.
-            char days_s[32];
-            std::snprintf(days_s, sizeof days_s, "%d d", days);
+            char days_s[48];
+            std::snprintf(days_s, sizeof days_s, "%d crew, %d d", rr.crew, days);
             const std::string price_s = rr.price > 0.0f ? fmt::credits(rr.price) : std::string("-");
             const float days_w  = ImGui::CalcTextSize(days_s).x;
             const float price_w = ImGui::CalcTextSize(price_s.c_str()).x;
@@ -1268,7 +1270,8 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
                 ImGui::SameLine(days_x);
                 ImGui::TextDisabled("%s", days_s);
                 if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Under construction %d days at the site before it joins.", days);
+                    ImGui::SetTooltip("Takes %d astronaut%s; %d ready.\nUnder construction %d days at the site before it joins.",
+                                      rr.crew, rr.crew == 1 ? "" : "s", w.nations.at(nation).astronauts, days);
                 ImGui::SameLine(price_x);
                 if (enabled) ImGui::TextUnformatted(price_s.c_str());
                 else         ImGui::TextDisabled("%s", price_s.c_str());
@@ -1304,7 +1307,7 @@ void draw_recruit_space(const world& w, const recipe_registry& reg, ui_state& s)
                     ImGui::Text("Raise a %s here for %s; it joins after %d days.", hulls[hi].name,
                                 fmt::credits(rr.price).c_str(), days);
                 if (!chosen->station && rr.price > 0.0f)
-                    ImGui::TextDisabled("The climb spends %.0f boost of the %.0f banked.",
+                    ImGui::TextDisabled("The climb spends %.1f boost of the %.1f banked.",
                                         static_cast<double>(rr.boost), static_cast<double>(rr.banked));
                 bool any = rr.tank > 0.0f;
                 for (std::size_t g = 0; g < resource_count; ++g)
@@ -1702,8 +1705,8 @@ void draw_goods(const world& w, const recipe_registry& reg, ui_state& s)
                 ImGui::SetTooltip("You have no army to supply.");
             else
                 ImGui::SetTooltip("Set every good your army draws: hold %.0f months of it, buy at most %.0f "
-                                  "months' worth a month, and pay at most %.0fx its usual price (%.0fx for rations).",
-                                  p.auto_months, p.auto_buy_months, p.auto_cap_mult, p.auto_cap_mult_rations);
+                                  "months' worth a month, and pay at most %.0fx its usual price.",
+                                  p.auto_months, p.auto_buy_months, std::max(p.auto_cap_mult, p.auto_cap_mult_rations));
         }
         if (pressed)
             for (const shq_auto_setting& x : set)

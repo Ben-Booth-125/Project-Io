@@ -80,7 +80,7 @@ struct corp_rollups
     /// every space charge since the last return, booked inside `upkeep`. It never
     /// exceeds `budget.upkeep`; the Balance card draws it as its own Space segment and
     /// the rest as Upkeep. The hover card splits it per class, derived at draw time:
-    /// what each ACTIVE satellite, rover or crewed mission (`space_assets`), each active
+    /// what each ACTIVE satellite or rover (`space_assets`), each active
     /// station part (`space_stations`) and each paid-up space unit (`space_units`) paid,
     /// and the rest (`space_supply`) the life-support rations and depot propellant.
     float space_total    = 0.0f;
@@ -89,6 +89,20 @@ struct corp_rollups
     float space_units    = 0.0f;
     float space_supply   = 0.0f;
     float space_booked() const { return space_total; }
+
+    /// What the nation's SHQs bought this month (Ben, 2026-12-23): `economy_report::shq_spend`,
+    /// billed inside `budget.expenditure` at the same posted prices. Never more than that; the
+    /// Balance card draws it as Military goods and the rest as Inputs.
+    float military_goods = 0.0f;
+    /// What its Launchpads bought this month for boost and rockets (Ben, 2026-12-24):
+    /// `economy_report::pad_spend`, inside `budget.expenditure` likewise.
+    float launch_goods = 0.0f;
+
+    /// The month's haulage split three ways, for the Haulage segment's hover
+    /// (`world::state_tick_ledger`); `budget.haulage` is their sum.
+    float haul_buildings = 0.0f;
+    float haul_trades    = 0.0f;
+    float haul_units     = 0.0f;
 
     /// The quarter's net: the budget's, plus a nation's tax income, less its research.
     float net() const { return budget.net() + tax_income - research; }
@@ -109,11 +123,11 @@ struct balance_columns
 {
     /// Income, plus national subsidies when a nation paid any this quarter, plus
     /// refunds when the quarter's return booked any (BL-1215).
-    charts::stack_segment earnings[4]{}; // BL-1406: + a nation's Taxes
+    charts::stack_segment earnings[6]{}; // BL-1406: + a nation's Taxes; + Trade profit, Tariffs
     std::size_t           earning_count = 0;
 
     /// Every outflow `corp_budget::net()` subtracts, each its own segment.
-    charts::stack_segment expenses[9]{}; // BL-1335: + Taxes; BL-1539: + Research; BL-1790: + Space
+    charts::stack_segment expenses[13]{}; // + Launch goods; + Trade losses, Haulage; BL-1335: + Taxes; BL-1539: + Research; BL-1790: + Space; + Military goods
     std::size_t           expense_count = 0;
 
     /// Sum of the drawn expense segments — the quarter's real expenditure.
@@ -131,9 +145,20 @@ struct balance_columns
 /// when positive and absent otherwise. @p research (BL-1539) likewise, on the expense side.
 /// @p space (BL-1790) is the space part of `b.upkeep`: drawn as its own Space segment, with
 /// @p space_detail as its hover lines, and taken out of Upkeep so the column still totals.
+/// @p military_goods is drawn as Military goods and taken out of Inputs, likewise.
+/// TRADE IS ONE SEGMENT (Ben, 2026-12-28): the budget's trade sales less its trade purchases,
+/// @p trade_haul (a part of `b.haulage`) and the tariffs it paid, drawn as Trade profit on the
+/// earnings bar or Trade losses on the expenses bar, and taken out of Income, Inputs and Haulage.
+/// @p trade_detail is its hover lines.
+/// @p haul_detail is the Haulage segment's hover lines. @p launch_goods is drawn as Launch goods
+/// and taken out of Inputs, as Military goods is.
 balance_columns build_balance_columns(const corp_budget& b, float refunds = 0.0f,
                                       float tax_income = 0.0f, float research = 0.0f,
-                                      float space = 0.0f, const char* space_detail = nullptr);
+                                      float space = 0.0f, const char* space_detail = nullptr,
+                                      float military_goods = 0.0f,
+                                      const char* haul_detail = nullptr,
+                                      float launch_goods = 0.0f, float trade_haul = 0.0f,
+                                      const char* trade_detail = nullptr);
 
 /// How many cards the ledger draws. One; exposed so a check can assert that
 /// rather than trusting a comment.

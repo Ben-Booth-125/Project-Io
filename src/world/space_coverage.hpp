@@ -14,7 +14,7 @@ struct world;
 // stored: a pure function of the world's assets and stations.
 //
 //   * the nation's home body's low and high orbit, always;
-//   * every node of a body an ACTIVE Comms satellite of the nation orbits;
+//   * every node of a body an ACTIVE satellite of the nation orbits;
 //   * a WORKING Comms relay module's station node and every node one link away.
 //
 // Coverage gates REACH only (NR-1284 retired signal delay): the Observatory maps

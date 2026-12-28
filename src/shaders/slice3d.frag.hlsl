@@ -332,6 +332,45 @@ float3 rock_at(float3 base, float3 wp, float3 n, float own)
     return tint * (0.95 + 1.5 * (g - 0.5) + 0.9 * (f - 0.5) + 0.55 * (bed - 0.3));
 }
 
+// THE CLIFF FACE (Ben, 2026-12-28: "a dedicated cliff texture"): what stands where one tile
+// drops well below its neighbour, in place of the tile's art stretched down it. Mapped on the
+// face itself - @p along the side it stands on, @p up its height - so nothing on it smears:
+// beds of uneven thickness split by joints into blocks, each its own tone, a lit lip on a
+// bed's top edge and a dark seam under it, and the rock texture's grain over all.
+float cliff_hash(float2 q) { return frac(sin(dot(q, float2(127.1, 311.7))) * 43758.5453); }
+
+// The rock's own colour by the ground above it (tile_sets.hpp's numbering).
+float3 cliff_tint(int k, float3 ground)
+{
+    float3 rock = float3(0.500, 0.455, 0.392);                         // grey-brown stone
+    if (k == 8 || k == 10 || k == 16) rock = float3(0.62, 0.60, 0.56); // under salt, ice and pools: pale
+    if (k == 11 || k == 12) rock = float3(0.255, 0.240, 0.235);        // under a cone or its ash: basalt
+    const float y = max(dot(ground, float3(0.2126, 0.7152, 0.0722)), 0.05);
+    const float3 hue = clamp(ground / y, 0.55, 1.6);
+    return rock * lerp(float3(1, 1, 1), hue, k == 9 ? 0.75 : 0.30);    // sand stands on its own sandstone
+}
+
+float3 cliff_at(float3 tint, float along, float up, float2 p)
+{
+    const float grain = u_detail.SampleLevel(u_detail_sampler, float2(along, up * 1.35) / u_det.y, 0).a;
+    const float fine  = u_fine.SampleLevel(u_fine_sampler, float2(along, up * 1.35) / u_det.w, 0).a;
+    const float sway  = roll_tex(p / 5.0) - 0.5, crook = roll_tex(float2(along * 0.9, up * 2.0)) - 0.5;
+    // Beds, about eighteen to a hex radius of height, dipping gently along the face.
+    const float q   = (up + 0.22 * sway + 0.085 * crook) * 18.0;
+    const float bed = floor(q), f = frac(q);
+    // Joints: each bed's blocks have their own width and start.
+    const float wide  = lerp(1.6, 7.5, cliff_hash(float2(bed, 3.0)));
+    const float u     = along * wide + 7.0 * cliff_hash(float2(bed, 11.0)) + 2.6 * crook + 0.35 * (f - 0.5);
+    const float block = floor(u), g = frac(u);
+    const float tone  = 0.80 + 0.40 * cliff_hash(float2(block, bed)) + 0.22 * (cliff_hash(float2(bed, 29.0)) - 0.5);
+    const float px    = max(fwidth(along) * wide, fwidth(up) * 18.0);  // seams fade before they shimmer
+    const float show  = saturate(1.4 - 1.6 * px);
+    const float joint = 1.0 - smoothstep(0.03, 0.11, min(g, 1.0 - g));
+    const float seam  = 1.0 - smoothstep(0.02, 0.24, f), lip = smoothstep(0.72, 0.95, f);
+    const float mark  = 0.30 * lip - 0.42 * seam - 0.26 * joint * smoothstep(0.30, 0.65, grain);
+    return tint * max(lerp(1.0, tone, show) + show * mark + 0.75 * (grain - 0.5) + 0.60 * (fine - 0.5), 0.12);
+}
+
 float4 main(PSIn i) : SV_Target0
 {
     const float2 p = i.wpos.xz + u_org.xy; // canonical (x east, y south)
@@ -415,11 +454,27 @@ float4 main(PSIn i) : SV_Target0
             const float soil = own.x > 0.5 && (own.z > 0.5 || own.y > 2.5) ? 1.0 : 1.7; // rock shows sooner in a range
             const float bare = marked ? 0.0 : smoothstep(0.045 * soil, 0.135 * soil, 1.0 - n.y) * u_water.z
                              * (abs(i.col.r - 0.5) < 0.09 ? 1.0 : painted); // a cliff's foot, whatever is painted there
-            wet *= 1.0 - bare;
-            if (bare > 0.0)
+            // A cliff between two tiles stands within a tenth of a hex or so of the side they share;
+            // a landform's or a mountain's own slope away from the side keeps its painted rock.
+            const float shaped = formed(cell, wi, hi) || own.z > 0.5 || own.y > 2.5 ? 1.0 : 0.0;
+            const float beside = lerp(1.0, 1.0 - smoothstep(0.09, 0.15, d), shaped);
+            // The bake's paint mark does not hold it off: every tile set's art carries the mark, and a
+            // road crosses on its own viaduct. A river's water does, by having no land mark.
+            const float cliff  = smoothstep(0.10, 0.20, 1.0 - n.y) * beside * u_water.z
+                               * (!marked && abs(i.col.r - 0.5) < 0.09 ? 1.0 : painted);
+            wet *= 1.0 - max(bare, cliff);
+            if (bare > 0.0 && cliff < 1.0)
             {
                 const float2 rs = formed(cell, wi, hi) ? float2(0.45, 0.9) : rock_share(set_of(cell, wi, hi)); // a landform's rock is painted
                 c = lerp(c, rock_at(c, float3(p.x, i.wpos.y, p.y), n, rs.y), rs.x * bare);
+            }
+            if (cliff > 0.0)
+            {
+                // Along the side: one direction for the pair of tiles that share it.
+                const float  side = (k < -0.5 ? k + 3.0 : k > 2.5 ? k - 3.0 : k) * k_sixth;
+                const float3 rock = cliff_at(cliff_tint(set_of(cell, wi, hi), bake_at(i.uv)),
+                                             dot(p, float2(-sin(side), cos(side))), i.wpos.y, p);
+                c = lerp(c, rock, cliff);
             }
             // No fine-grain detail layer and no grass or sand motion (Ben, 2026-12-21): the
             // tile sets, the 3D forms and the built things carry the close-up look. The rock

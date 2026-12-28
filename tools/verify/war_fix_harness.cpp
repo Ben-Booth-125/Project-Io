@@ -16,6 +16,7 @@
 //   W11  the auto path reaches the "front closed" reason.
 //   W12  a line whose nearest egress crosses a front tries the next station.
 //   W14  the save reader refuses what the verb refuses.
+//   W15  ground walked into unopposed takes its province: score, cession, and peace.
 //
 // Run: node tools/verify/build_harness.js war_fix_harness --run
 // ---------------------------------------------------------------------------
@@ -856,6 +857,78 @@ int main()
             check(g.w.units.at(post).defend_province == no_province, "W14k its defender's order ended with the ground");
             world out;
             check(from_bytes(to_bytes(g.w), out), "W14j a defended province ceded still loads");
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Ben, 2026-12-23 ("I'm not getting any warscore even though I control all of the
+    // opponent's land"): a province was held only by winning a battle in it.
+    std::printf("\nW15 - ground walked into unopposed takes its province\n");
+    {
+        const uint16_t rifles = static_cast<uint16_t>(row_named("Rifle Infantry"));
+        const auto march = [&](fixture& f, entity_id by, int k, int from, int to) { // tiles of block k
+            bool batch = false;
+            for (int i = from; i < to; ++i)
+                (void)occupy_on_entry(f.w, by, rifles, f.at(3 * k + i % 3, 3 + i / 3), batch);
+            if (batch) reanchor_fronts(f.w);
+        };
+        const auto score = [](fixture& f, entity_id a, entity_id b) { return war_score(f.w, f.w.wars.at({ a, b })); };
+
+        fixture f; build(f);
+        open_war(f, f.A, f.B, f.block(1));
+        march(f, f.A, 1, 0, 4);
+        settle_occupied_holders(f.w);
+        check(province_holder_for(f.w, f.block(1)) == f.B && score(f, f.A, f.B) == 0,
+              "W15a four of nine tiles do not take the province");
+        const entity_id last = add_unit(f, f.B, f.at(5, 5));
+        march(f, f.A, 1, 4, 8);
+        settle_occupied_holders(f.w);
+        check(province_holder_for(f.w, f.block(1)) == f.B, "W15b nor do eight while an enemy unit stands in it");
+        f.w.units.erase(last);
+        settle_occupied_holders(f.w);
+        check(province_holder_for(f.w, f.block(1)) == f.A && score(f, f.A, f.B) == 50,
+              "W15c most of it with no enemy left does, and the score reads the goal held (+50)");
+        march(f, f.A, 2, 0, 9); // a province no one named
+        settle_occupied_holders(f.w);
+        check(province_holder_for(f.w, f.block(2)) == f.A, "W15d so does a province no one named as a goal");
+        {
+            fixture g = f;
+            const sentiment_params sp{};
+            peace_terms t; t.kind = peace_kind::cession; t.gainer = g.A; t.provinces = { g.block(1) };
+            check(offer_peace(g.w, g.A, g.B, t) == war_result::applied
+                      && accept_peace(g.w, sp, g.B, g.A) == war_result::applied
+                      && province_owner(g.w, g.block(1)) == g.A && province_holder_for(g.w, g.block(1)) == g.A,
+                  "W15e a goal taken by marching can be asked for in the peace");
+            check(province_owner(g.w, g.block(2)) == g.B && province_holder_for(g.w, g.block(2)) == g.B,
+                  "W15f and the province no one named goes home, holder and all");
+        }
+        {
+            fixture g = f;
+            check(white_peace(g.w, g.A, g.B) && province_holder_for(g.w, g.block(1)) == g.B
+                      && province_holder_for(g.w, g.block(2)) == g.B, "W15g a white peace hands both back");
+        }
+        {
+            fixture g = f;
+            march(g, g.B, 1, 0, 3);
+            check(province_holder_for(g.w, g.block(1)) == g.A, "W15h the owner back on three tiles does not hold it");
+            march(g, g.B, 1, 3, 5);
+            check(province_holder_for(g.w, g.block(1)) == g.B && score(g, g.A, g.B) == 0,
+                  "W15i back on most of it, it does, and the score goes with it");
+        }
+        {
+            // The defender's side: B declared, A answered with a goal and marched in.
+            fixture g; build(g);
+            open_war(g, g.B, g.A, g.at(1, 1));
+            g.w.wars.at({ g.B, g.A }).defender_goals = { g.block(1) };
+            g.w.wars.at({ g.B, g.A }).answered = true;
+            march(g, g.A, 1, 0, 9);
+            settle_occupied_holders(g.w);
+            check(score(g, g.B, g.A) == -50, "W15j a defender's marched-in goal counts for the defender (-50)");
+        }
+        {
+            world back;
+            check(from_bytes(to_bytes(f.w), back) && back.province_holder == f.w.province_holder,
+                  "W15k the save holds the holders");
         }
     }
 

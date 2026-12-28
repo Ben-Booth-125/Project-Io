@@ -118,7 +118,7 @@ std::string method_goods(const boost_method& m)
         if (!(g.qty > 0.0f))
             continue;
         char buf[96];
-        std::snprintf(buf, sizeof buf, "%s%.2f %s", s.empty() ? "" : " + ", static_cast<double>(g.qty),
+        std::snprintf(buf, sizeof buf, "%s%.3g %s", s.empty() ? "" : " + ", static_cast<double>(g.qty),
                       good_name(g.resource).c_str());
         s += buf;
     }
@@ -131,9 +131,9 @@ std::string method_line(const world& w, const recipe_registry& reg, entity_id pa
     const boost_method m     = boost_method_at(reg.space_assets(), i);
     const float        price = rocket_boost_method_price(w, reg, pad, i);
     char buf[224];
-    std::snprintf(buf, sizeof buf, "One boost: %s%s%s\nUp to %.1f boost a day", method_goods(m).c_str(),
+    std::snprintf(buf, sizeof buf, "One boost: %s%s%s\nUp to %.0f boost a month", method_goods(m).c_str(),
                   price > 0.0f ? ", " : "", price > 0.0f ? money_text(price).c_str() : "",
-                  static_cast<double>(m.per_day));
+                  static_cast<double>(m.per_day) * k_econ_tick_days);
     return buf;
 }
 
@@ -463,7 +463,8 @@ void open_rocket_trade(ui_state& ui)
     ui.overlay            = overlay_mode::market; // the lens the rail slot arms (market.md § 3)
 }
 
-void draw_pad_card_section(const world& w, const recipe_registry& reg, ui_state& ui, entity_id pad)
+void draw_pad_card_section(const world& w, const recipe_registry& reg, const economy_report& report,
+                           ui_state& ui, entity_id pad)
 {
     const auto bit = w.buildings.find(pad);
     if (bit == w.buildings.end())
@@ -485,14 +486,16 @@ void draw_pad_card_section(const world& w, const recipe_registry& reg, ui_state&
     }
 
     char buf[128];
-    std::snprintf(buf, sizeof buf, "Rockets %.1f / %.0f", static_cast<double>(b.rockets),
-                  static_cast<double>(reg.rockets().pad_storage));
+    // Both lines are a month's most (Ben, 2026-12-28), as the table beside them is.
+    std::snprintf(buf, sizeof buf, "Rockets %.1f / %.0f, up to +%.3g a month", static_cast<double>(b.rockets),
+                  static_cast<double>(reg.rockets().pad_storage), static_cast<double>(reg.rockets().pad_buys_per_month));
     out.rockets = buf;
-    ImGui::TextUnformatted(buf);
-    hover("Bought off this market while there is room.\nEach launch takes one whole rocket.");
     {
         const char* label = "Rocket trade";
         const float bw    = ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+        fit_text(text_box::table_cell, "selection.pad.rockets", buf,
+                 ImGui::GetContentRegionAvail().x - bw - ImGui::GetStyle().ItemSpacing.x);
+        hover("Bought off this market while there is room.\nEach launch takes one whole rocket.");
         ImGui::SameLine();
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - bw));
         const bool there = ui.show_market_ledger && ui.market_ledger_view == 2;
@@ -504,11 +507,40 @@ void draw_pad_card_section(const world& w, const recipe_registry& reg, ui_state&
 
     const uint8_t      now = pad_boost_method(w, nation, b);
     const boost_method m   = boost_method_at(reg.space_assets(), now);
-    std::snprintf(buf, sizeof buf, "Boost %.0f / %.0f, up to +%.1f a day", static_cast<double>(b.boost),
-                  static_cast<double>(reg.space_assets().boost_cap), static_cast<double>(m.per_day));
+    std::snprintf(buf, sizeof buf, "Boost %.1f / %.0f, up to +%.0f a month", static_cast<double>(b.boost),
+                  static_cast<double>(reg.space_assets().boost_cap), static_cast<double>(m.per_day) * k_econ_tick_days);
     out.boost = buf;
     fit_text(text_box::table_cell, "selection.pad.boost", buf, ImGui::GetContentRegionAvail().x);
     hover("Made from goods off this market's shelf.\nEvery launch spends it.");
+
+    // What it paid for them last month (Ben, 2026-12-24): the bill the clear booked, or the goods it lacked.
+    {
+        std::string line, tip;
+        const auto  row = report.pad_goods.find(pad);
+        if (row != report.pad_goods.end() && row->second.cost > 0.0f)
+        {
+            line = "Paid " + money_text(row->second.cost) + " for goods last month";
+            for (std::size_t r = 0; r < resource_count; ++r)
+                if (row->second.goods[r] > 0.0f)
+                    tip += (tip.empty() ? "" : "\n") + qty_text(row->second.goods[r]) + " "
+                         + good_name(static_cast<resource_type>(r));
+        }
+        else if (b.boost < reg.space_assets().boost_cap)
+        {
+            line = "Bought no goods last month";
+            if (const auto mk = w.markets.find(market_for_tile(w, b.tile)); mk != w.markets.end())
+                for (const boost_good& g : m.goods)
+                    if (g.qty > 0.0f && !(mk->second.inventory[static_cast<std::size_t>(g.resource)] > 0.0f))
+                        tip += (tip.empty() ? "" : "\n") + std::string("None on this market: ") + good_name(g.resource);
+        }
+        out.bought = line;
+        if (!line.empty())
+        {
+            fit_text(text_box::table_cell, "selection.pad.bought", line.c_str(), ImGui::GetContentRegionAvail().x);
+            if (!tip.empty())
+                hover(tip.c_str());
+        }
+    }
 
     // What a rocket landing HERE does. Pressing the lit "One way trip" goes back to a round trip.
     ImGui::TextDisabled("Rockets landing here");

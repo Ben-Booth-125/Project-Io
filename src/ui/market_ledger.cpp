@@ -244,7 +244,7 @@ namespace {
 // --- The Trades tab (BL-687, rebuilt for trade by BL-1269) ---------------------
 // "What am I moving out of and into this market, how much of my trade capacity is
 // mine to steer, and what could I be moving?" — plus what actually cleared.
-// `TRADE.md` owns the design (the Planetary Marketplace, trade points, capacity,
+// `TRADE.md` owns the design (the Marketplace, trade points, capacity,
 // manual and auto trade); `MARKETS.md` § The exchange record owns the history.
 //
 // TRADE IS THE ONLY WAY GOODS MOVE BETWEEN MARKETS (Ben, 2026-10-10). The order
@@ -693,7 +693,7 @@ void draw_trade_points(trade_points_record& p, ui_state& state, entity_id corp)
     // column edge rather than clip (NR-709's family).
     ImGui::PushTextWrapPos(0.0f);
     if (!(p.made > 0.0f))
-        ImGui::TextDisabled("No trade points yet: build a Planetary Marketplace or a Port.");
+        ImGui::TextDisabled("No trade points yet: build a Marketplace or a Port.");
     else
         ImGui::Text("Made %.1f pts \xc2\xb7 manual %.1f \xc2\xb7 auto %.1f",
                     static_cast<double>(p.made), static_cast<double>(p.reserve_used),
@@ -1270,7 +1270,7 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
             ? std::string{}
             : "You make no trade points in " + market_city_name(w, mid)
                   + ", so no trade can leave it. A trade leaves a market where you hold a working "
-                    "Planetary Marketplace or Port.";
+                    "Marketplace or Port.";
 
     if (g_cache_market != mid || g_cache_tick != w.current_econ_tick
         || g_cache_markets != w.markets.size() || g_cache_assets != assets
@@ -1392,7 +1392,7 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
                 no_take.push_back(has ? std::string{}
                                       : "You make no trade points in " + r.other_name
                                             + ", so no trade can leave it. A trade leaves a market where you "
-                                              "hold a working Planetary Marketplace or Port.");
+                                              "hold a working Marketplace or Port.");
             }
             ImGui::BeginChild("##pot_box", {0.0f, table_height(k_pot_cap)}, false);
             draw_potential_table(g_potential, no_take);

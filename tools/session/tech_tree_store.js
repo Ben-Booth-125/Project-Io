@@ -49,11 +49,12 @@ for (const n of nodes) {
   if (n.tier === 'major' && !n.placeholder && n.requires.length < 1) err(`${n.id}: a major needs its minors`);
   if (n.tier === 'quest' && (!n.deed || !n.keys_next_branch)) err(`${n.id}: a quest needs a deed and the branch it keys`);
 }
-// Every branch: exactly one quest, one mastery; every major either needs >=2 minors or is a pair side.
+// Every branch: a quest (two where two branches were merged: Ben, 2026-12-28), one mastery; every major either needs >=2 minors or is a pair side.
 const branches = store.trees.flatMap(t => t.branches.map(b => b.key));
 for (const b of branches) {
   const inB = nodes.filter(n => n.branch === b);
-  if (inB.filter(n => n.tier === 'quest').length !== 1) err(`${b}: needs exactly one quest`);
+  const quests = inB.filter(n => n.tier === 'quest').length;
+  if (quests < 1 || quests > 2) err(`${b}: needs one quest, or two`);
   if (inB.filter(n => n.mastery).length !== 1) err(`${b}: needs exactly one mastery`);
   for (const m of inB.filter(n => n.tier === 'major')) {
     if (!m.excludes && (m.requires.length < 1 || m.requires.length > 2)) err(`${m.id}: a major outside a pair needs one or two paths in (RESEARCH.md: a cluster has one minor or two)`);
@@ -70,7 +71,8 @@ const SUBJECTS = new Set(['extraction_rate', 'processing_yield', 'unit_upkeep', 
                           'alarm_toward', 'alarm_tell', 'alarm_decay', // modifier_set.hpp (BL-1432)
                           'province_ceiling', 'province_ceiling_infrastructure', // BL-1733
                           'offworld_base_limit', // BL-1817
-                          'rocket_payload', 'rocket_range', 'rocket_wear', 'flight_boost']); // BL-1920
+                          'rocket_payload', 'rocket_range', 'rocket_wear', 'flight_boost',
+                          'processing_rate', 'market_pull']); // BL-1920
 // Added in points, not percent: the subject and the word its prose names the figure after.
 const POINT_SUBJECTS = new Map([['alarm_tell', 'Alarm'],                   // BL-1432
                                 ['offworld_base_limit', 'base limit']]);   // BL-1817, a count of bases

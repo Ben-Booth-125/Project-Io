@@ -35,7 +35,7 @@
 //
 //   1. THE TAKE-UP, every major first (so no major's kit is laid against
 //      another major's walk): every extraction site, processor, research
-//      institute, school, university and Planetary Marketplace on a major's
+//      institute, school, university and Marketplace on a major's
 //      homeworld ground goes, whoever placed it. Ports, hubs, stations,
 //      launchpads, bases, bunkers, roads and track stay.
 //   2. Then, ascending major id, THE KIT, owned by the nation:

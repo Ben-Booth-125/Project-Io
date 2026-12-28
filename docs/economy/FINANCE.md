@@ -40,7 +40,7 @@ treasury += income − expenditure − maintenance − wages − upkeep + taxes
 - **Taxes** — the tier's share of the wages its buildings paid, returned to the treasury (Ben,
   2026-10-23; `NATIONS.md` § Taxes and Discontent). A higher tier lowers the net wage bill.
 
-**Interest and levies retire (Ben, 2026-10-23).** A nation never runs into debt, so there is no
+**Interest and levies retire (Ben, 2026-10-23).** A nation never borrows, so there is no
 debt charge (§ Debt interest); and the extraction levy was a nation charging a firm, which a nation
 cannot do to itself (§ Levies).
 
@@ -49,7 +49,14 @@ building stops producing and paying until the treasury can pay again. **A treasu
 briefly below zero (Ben, 2026-11-05).** The funding gate commits a tick's bills against posted
 prices, and the earners it admits at an empty treasury (below) can sell for less than that
 estimate; the shortfall is carried as a negative treasury, never clamped, so no money is created.
-It charges no interest (§ Debt interest) and refills from the same earnings. **Network nodes are paid first (Ben, 2026-10-22):** depots, stations and ports are funded
+It charges no interest (§ Debt interest) and refills from the same earnings.
+
+**A building site never waits on money (Ben, 2026-12-28).** Once placed it buys its materials every
+month, and what the treasury cannot cover drives the balance negative. It still waits for a material
+no market can supply. Placing a building still needs its whole build cost in the treasury. This holds
+for every nation in play.
+
+ **Network nodes are paid first (Ben, 2026-10-22):** depots, stations and ports are funded
 before any other building (`NATIONS.md` § What a nation owns).
 
 **Earners keep running (Ben, 2026-11-04; BL-1482, broke nation spiral).** A treasury at zero
@@ -169,7 +176,7 @@ resolver**, not merely more expensive.
 
 **The draw pays the posted price.** The retired ceiling (Ben, 2026-12-11) was read here; its record follows. The ceiling
 is `price_band.reservation_mult` (2.0 — twice what a good is worth at an even market: dear, but a
-price a supplied market reaches, where the 10× cap is the signal of a good nobody makes). Every
+price a supplied market reaches, where the price cap is the signal of a good nobody makes). Every
 goods draw from a shelf — unit and building upkeep, processor inputs, construction, and a
 nation's network upkeep and space programme — reads the posted price, the price the last clearing
 left standing (base, on a market that has never resolved one), takes the good only where that
@@ -184,7 +191,7 @@ What a draw is billed is only what the shelf gave.
 **The cost of listings-only supply, stated (at k = 0, Ben 2026-10-03).** While
 the shelf does not count as supply (MARKETS.md § Price resolution), a draw on a market nobody lists
 into prices itself out of a full shelf: its own want is demand against zero supply, the price
-resolves from 1.5× toward the 10× cap (5.75× in one tick), the draw is then over the ceiling and
+resolves from 1.5× toward the cap (then 10×; 5.75× in one tick), the draw is then over the ceiling and
 does not bid, and the price eases back under it over three ticks. Measured on a unit and on a
 processor beside a full shelf (`unit_upkeep` U13, `fair_price_ceiling` M5): each is fed **one tick
 in four** — 3 of 12 — never more than three ticks running without. The processor runs at a month
@@ -230,6 +237,11 @@ constant is multiplied at load by `economy.operating_cost.maintenance_mult` (`sc
 It is one of the figures that set what a building earns at base prices (PRODUCTION.md § What a
 building costs and earns). It lowers every building's profit, rivals' included: set high, and thin
 sites tip into the red and idle, taking their buyers with them.
+
+**A running cost can be charged on top, and is 0 (Ben, 2026-12-24).** `operating_cost.running_cost_rate`
+is a share of a mine's or works' own authored credits, charged each month with its maintenance. What a
+building earns is set by prices instead, through the six-year payback (PRODUCTION.md § What a building
+costs and earns): a flat charge on top tips thin mines into loss while barely touching rich ones.
 
 - **Material maintenance** — the **idle floor**, `economy.thresholds.idle_maintenance_floor`
   (`scripts/economy.lua`, reached in code as `recipe_registry::idle_maintenance_floor`): the
@@ -355,9 +367,17 @@ writes it, so the record is a pure downstream observation of the loop and cannot
 ### What a return does not carry — the movers outside the money loop
 
 The money loop is not the only thing that moves a treasury in a month. A return records
-`apply_budget`, and books the three figures above that land elsewhere: its `net` is the treasury's
+`apply_budget`, and books the figures above that land elsewhere: its `net` is the treasury's
 movement **across that call**, plus the refund, less the research, garrison pay and space charges paid
-since the last return. Every other debit or credit lands elsewhere in the tick and appears in **no** return:
+since the last return, less the month's haulage and import tariffs.
+
+**Haulage and tariffs count in the net (Ben, 2026-12-24).** Both are regular monthly costs paid earlier
+in the tick, so the return books them exactly: the haul of the nation's buildings' goods, its trades and
+its units' supplies (`LOGISTICS.md` § The bill), the import tariff its cargo paid abroad, and the tariff
+foreign cargo paid it (`NATIONS.md` § The import tariff). A trade's sales are inside `income` and its
+purchases inside `expenditure`; the Balance card nets them, with the trade's haul and tariffs, into one Trade profit or Trade losses segment (`../ui/ledgers/corporation.md`).
+
+ Every other debit or credit lands elsewhere in the tick and appears in **no** return:
 
 - **Construction** — the build press's charge: the site's whole flat credit cost, paid once at
   placement (Ben, 2026-10-25). (The site's materials are bought at the clear, at the shelf's posted
@@ -366,13 +386,11 @@ since the last return. Every other debit or credit lands elsewhere in the tick a
 - **Hiring** — a unit's hire cost and the kit it buys off the shelves — and a unit's
   **movement credits**, priced per Logistic Point drawn.
 - **Survey dispatch** — debited upfront.
-- **A launch** — a space asset's launch cost, once, at the launch (`SPACE_ASSETS.md`). Its monthly
+- **A Lander's or a space unit's launch** — its credits, once, at the launch (`SPACE_ASSETS.md`); a
+  satellite, rover or station part charges none (Ben, 2026-12-24). Its monthly
   upkeep is booked; the launch is a purchase, as construction is.
 - **A microgravity factory's trade** — the silicon it buys off the home shelf and the computers it
   sells onto it (`SPACE_ASSETS.md`). It is trade, not a charge, so it books nowhere.
-- **Trade** — the haul a trade pays at dispatch (its purchase at the source shelf is billed at the
-  clear and *is* in `expenditure`), and the **import tariff** a nation's goods pay on entering a
-  foreign nation's market, credited to that market's nation (`NATIONS.md` § The import tariff).
 - **The national budget** — what `run_nation_step` spends on the nation's priority lines, after
   `apply_budget` (`NATIONS.md` § 3). Garrison pay and space upkeep are the two it books, as above
   (Ben, 2026-11-07); research is free and books nothing (Ben, 2026-11-13).
@@ -420,7 +438,7 @@ an idle producer leaving the shelf is what clears a glut.
 - **Nation overview** — the Balance card's two bars, earnings against expenses, one segment per
   flow of the return. **Space** is its own expense line (BL-1790, space upkeep line): every space
   charge the return books inside `upkeep` - the monthly upkeep of the nation's satellites, rovers,
-  crewed missions, stations' cores and modules and space units, and the rations and depot
+  stations' cores and modules and space units, and the rations and depot
   propellant its stations buy. The bar draws it apart and takes it out of Upkeep, which then reads
   as the garrison's pay, so the column still totals. Its hover card lists each class's monthly sum.
 - **Header** — the RUNWAY read ("how long until the treasury runs dry", BL-177 runway) shows only

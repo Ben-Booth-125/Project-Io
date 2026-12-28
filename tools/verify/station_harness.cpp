@@ -335,8 +335,8 @@ int main()
                   && w.space_assets.at(research).cls == space_asset_class::station_module,
               "S3", "a Research module launches into empty slot 6 and holds it while in transit");
         check(w.nations.at(f.a).astronauts == pool - 1 && w.space_assets.at(research).crew == 1
-                  && w.nations.at(f.a).treasury < t,
-              "S3", "it draws its crew (1) from the pool and is paid through the launch path");
+                  && w.nations.at(f.a).treasury == t,
+              "S3", "it draws its crew (1) from the pool and charges no credits (Ben, 2026-12-24)");
 
         const snap before = take(f);
         struct rc { const char* what; station_op op; station_result want; };
@@ -543,8 +543,8 @@ int main()
               "S8", "upgrade: 5x3 -> 7x5");
         check(g.w.space_assets.size() == n + 1 && g.w.space_assets.at(u.asset).module
                       == static_cast<uint8_t>(station_module_kind::truss)
-                  && g.w.space_assets.at(u.asset).station_slot == -1 && g.w.nations.at(g.a).treasury < t,
-              "S8", "it is a launch: one truss asset in no slot, paid through the launch path");
+                  && g.w.space_assets.at(u.asset).station_slot == -1 && g.w.nations.at(g.a).treasury == t,
+              "S8", "it is a launch: one truss asset in no slot, charging no credits (Ben, 2026-12-24)");
         check(st.slots[static_cast<std::size_t>(st.centre())] == s.station && st.centre() == 17
                   && st.slots[static_cast<std::size_t>(slot_of(1, 1, 1))] == pw.asset
                   && st.slots[static_cast<std::size_t>(slot_of(1, 2, 1))] == dk.asset
@@ -931,7 +931,7 @@ int main()
             check(!from_bytes(to_bytes(raw2), vv2), "S12", "a slotted module naming no station refuses the stream whole");
             // A satellite carrying crew: plant one.
             world raw4 = w2;
-            const space_launch_quote sq = launch_space_asset(raw4, sp, g.a, space_asset_class::satellite, {g.home, orbital_node_kind::low_orbit}, space_satellite_role::comms);
+            const space_launch_quote sq = launch_space_asset(raw4, sp, g.a, space_asset_class::satellite, {g.home, orbital_node_kind::low_orbit});
             raw4.space_assets.at(sq.asset).crew = 2;
             world vv4;
             check(!from_bytes(to_bytes(raw4), vv4), "S12", "a satellite carrying crew refuses the stream whole");
@@ -945,12 +945,13 @@ int main()
         build(g);
         g.w.current_econ_tick = 0;
         const station_op s = found_station(g.w, sp, stp, g.a, hi);
+        // One tech opens every near-space module (Ben, 2026-12-28), so the held case runs first.
+        const station_op pw = fit_station_module(g.w, sp, stp, g.a, s.station, 5, station_module_kind::power);
         space_fixture::drop_key(g.w, g.a, space_keys::module_research);
         const snap b0 = take(g);
         const station_op r = fit_station_module(g.w, sp, stp, g.a, s.station, 6, station_module_kind::research);
         check(s.result == station_result::ok && r.result == station_result::rejected_tech_locked && same(b0, take(g)),
               "S14", "a Research module without space_module_research: rejected_tech_locked, nothing moved");
-        const station_op pw = fit_station_module(g.w, sp, stp, g.a, s.station, 6, station_module_kind::power);
         check(pw.result == station_result::ok, "S14", "a module whose key IS held still fits (power)");
         const snap b1 = take(g);
         const station_op sy = fit_station_module(g.w, sp, stp, g.a, s.station, 0, station_module_kind::shipyard);
@@ -980,7 +981,7 @@ int main()
         const int cap = orbital_slot_capacity(g.w, hi);
         int sats = 0;
         for (int i = 0; i < cap - 1; ++i)
-            sats += launch_space_asset(g.w, sp, g.a, space_asset_class::satellite, hi, space_satellite_role::comms).result
+            sats += launch_space_asset(g.w, sp, g.a, space_asset_class::satellite, hi).result
                     == space_launch_result::launched ? 1 : 0;
         const station_op s = found_station(g.w, sp, stp, g.a, hi);
         check(sats == cap - 1 && s.result == station_result::ok && orbital_slots_held(g.w, hi) == cap, "S15",

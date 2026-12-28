@@ -56,25 +56,10 @@ float rocket_pad_room(const building_component& b, const rocket_params& p)
     return std::max(0.0f, p.pad_storage - b.rockets);
 }
 
-bool nation_pads_want_rockets(const world& w, entity_id nation, entity_id body, const rocket_params& p)
+float rocket_pad_want(const building_component& b, const rocket_params& p)
 {
-    const auto nit = w.nations.find(nation);
-    if (nit == w.nations.end() || !research_age_open(w) || !nation_has_mechanic(w, nation, space_keys::dispatch))
-        return false;
-    for (const entity_id id : nit->second.state_assets) // an any-test: the order cannot matter
-        if (const auto bit = w.buildings.find(id); bit != w.buildings.end() && rocket_pad_room(bit->second, p) > 0.0f)
-            if (const auto tit = w.tiles.find(bit->second.tile); tit != w.tiles.end() && tit->second.body == body)
-                return true;
-    return false;
-}
-
-float rocket_works_topup(const world& w, const rocket_params& p, entity_id nation, entity_id body, const recipe* rc,
-                         float net, bool ran)
-{
-    if (rc == nullptr || !(rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f) || !ran
-        || !(net < 0.0f) || !std::isfinite(net) || !nation_pads_want_rockets(w, nation, body, p))
-        return 0.0f;
-    return -net;
+    const float most = std::isfinite(p.pad_buys_per_month) ? std::max(0.0f, p.pad_buys_per_month) : 0.0f;
+    return std::min(rocket_pad_room(b, p), most);
 }
 
 bool rocket_pad_has_rocket(const world& w, entity_id pad)

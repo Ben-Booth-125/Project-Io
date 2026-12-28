@@ -493,6 +493,7 @@ enum class corp_command_result : uint8_t
     rejected_no_lp,           ///< BL-597: no passive Logistic Points at the source anchor for this leg.
     rejected_wrong_air,       ///< The recipe cannot run on this body's air: propellant_electrolysis only on an airless body, propellant_atmospheric only under air (Ben, 2026-10-09).
     rejected_terrain,         ///< BL-1455: the unit's class cannot enter the destination, or every route to it crosses ground the class cannot enter without a road (MILITARY.md § Terrain and the classes).
+    rejected_border,          ///< Every route to the destination crosses the land of a nation the actor is neither hostile to nor friends with (Ben, 2026-12-22; MILITARY.md § Marching).
     rejected_no_recruits,     ///< BL-1463: the nation's recruit pool cannot fill the hire - a unit's men from the land pool, a wing's crew from the air pool (MILITARY.md § Recruits). Refused before any money moves.
 };
 

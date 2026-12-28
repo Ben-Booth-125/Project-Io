@@ -624,9 +624,15 @@ float gate_walk_pass(W& w, const recipe_registry& reg, const nation_component& n
             if (bill > 0.0f && std::isfinite(bill))
                 bound += bill * k_state_gate_headroom;
         }
-        const bool fits = std::isfinite(bound) && bound <= left;
+        bool fits = std::isfinite(bound) && bound <= left;
         if (fits)
             left -= bound;
+        // A SITE NEVER WAITS ON MONEY (Ben, 2026-12-28; FINANCE.md § The money loop): what it
+        // draws past the treasury drives the treasury below zero. It takes nothing from what
+        // is left, so it idles no other building this tick. The settle keeps the old rule: a
+        // nation there builds only from surplus.
+        else if (std::isfinite(bound) && bit->second.ticks_remaining > 0 && !w.settle_build_gate)
+            fits = true;
         on(bid, bit->second, bound, fits);
     }
     return left;
@@ -799,7 +805,7 @@ float state_building_cost_bound(const world& w, const recipe_registry& reg,
     // Maintenance and wages at a full labour grant: every grant the tick hands
     // out is <= 1 (economy_system.cpp's pools), so this is the most it pays.
     const float hab = (body != null_entity) ? body_mean_habitability(w, body) : 1.0f;
-    const building_opex ox = compute_building_opex(b, e, 1.0f, hab, reg.idle_maintenance_floor());
+    const building_opex ox = compute_building_opex(b, reg, 1.0f, hab);
     float bound = ox.maintenance + ox.wages;
 
     const entity_id mid = market_for_tile(w, b.tile);
@@ -851,7 +857,11 @@ float state_building_cost_bound(const world& w, const recipe_registry& reg,
         {
             const float wt_scalar = std::clamp(b.workforce_target / 100.0f, 0.0f, 2.0f);
             const float batches   = reg.economics(building_type::processing_facility).base_rate
-                                  * b.workforce_assigned * 1.0f * wt_scalar * building_supply_scalar(b);
+                                  * b.workforce_assigned * 1.0f * wt_scalar * building_supply_scalar(b)
+                                  * [&] {
+                                        const auto own = w.tile_to_nation.find(b.tile);
+                                        return processing_throughput(w, own != w.tile_to_nation.end() ? own->second : null_entity, *rc);
+                                    }();
             std::array<float, resource_count> need{};
             for (std::size_t r = 0; r < resource_count; ++r)
                 need[r] = rc->inputs[r] * batches;

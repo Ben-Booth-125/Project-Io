@@ -1,7 +1,7 @@
 #include "space_coverage.hpp"
 
 #include "orbital_graph.hpp"
-#include "solar_storm.hpp" // BL-1605: a struck Comms satellite is dark
+#include "solar_storm.hpp" // BL-1605: a struck satellite is dark
 #include "space_assets.hpp"
 #include "stations.hpp"
 #include "world.hpp"
@@ -11,7 +11,7 @@
 // BL-1587: the whole rule (space_coverage.hpp; SPACE_ASSETS.md § Comms coverage).
 //
 //   * the home body's low and high orbit, always;
-//   * every node of the body an ACTIVE Comms satellite of the nation serves —
+//   * every node of the body an ACTIVE satellite of the nation serves —
 //     the node's body, which for an L-point is the pair's smaller body (the key
 //     orbital_node.hpp gives it). "Every node" is the body's seven: its surface,
 //     low and high orbit, and the four L-points keyed on it;
@@ -78,12 +78,11 @@ std::set<orbital_node> space_coverage(const world& w, entity_id nation)
         out.insert(orbital_node{home, orbital_node_kind::high_orbit});
     }
 
-    // Comms satellites: every node of the body each serves.
+    // Satellites: every node of the body each serves.
     for (const auto& [id, a] : w.space_assets)
     {
         (void)id;
-        if (a.owner != nation || a.cls != space_asset_class::satellite
-            || a.role != space_satellite_role::comms || a.state != space_asset_state::active
+        if (a.owner != nation || a.cls != space_asset_class::satellite || a.state != space_asset_state::active
             || solar_storm_satellite_dark(w, a, w.current_econ_tick))
             continue;
         add_body_nodes(w, a.node.body, out);

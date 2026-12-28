@@ -74,7 +74,7 @@ station_op quote_station_launch(const world& w, const space_asset_params& sp, en
                                 entity_id from_body = null_entity)
 {
     station_op op;
-    const space_launch_quote q = quote_space_launch(w, sp, nation, cls, node, space_satellite_role::none, from_body);
+    const space_launch_quote q = quote_space_launch(w, sp, nation, cls, node, from_body);
     op.launch = q.result;
     if (q.result == space_launch_result::rejected_unknown_nation)
     {
@@ -104,7 +104,7 @@ station_op station_launch(world& w, const space_asset_params& sp, entity_id nati
     station_op op = quote_station_launch(w, sp, nation, cls, node, crew, from_body);
     if (op.result != station_result::ok)
         return op;
-    const space_launch_quote q = launch_space_asset(w, sp, nation, cls, node, space_satellite_role::none, from_body);
+    const space_launch_quote q = launch_space_asset(w, sp, nation, cls, node, from_body);
     op.launch = q.result;
     if (q.result != space_launch_result::launched) // unreachable: the quote above passed
     {

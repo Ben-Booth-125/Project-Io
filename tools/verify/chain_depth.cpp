@@ -1665,7 +1665,8 @@ int main()
 
     // --- R8: the method tags follow depth (Ben, 2026-11-11; PRODUCTION.md § Upgrades
     // and variants) --------------------------------------------------------------------
-    // An UPGRADE is the deeper route: its required depth exceeds the method it names.
+    // An UPGRADE is the deeper route: its required depth exceeds the method it names, or
+    // it draws all its base draws and one good more, for more of the product (Ben, 2026-12-28).
     // VARIANTS draw different raws at the same depth: a variant's required depth equals
     // the method it names. Read over the whole authored roster (band `any`), so the tag
     // an author writes is the depth the graph says, not a label beside it. Counted, so a
@@ -1691,19 +1692,28 @@ int main()
             const int d_self = reg.recipe_required_depth(static_cast<uint16_t>(i));
             const int d_base = reg.recipe_required_depth(b);
             const bool up = !r->upgrade_of.empty();
-            const bool ok = up ? (d_self > d_base) : (d_self == d_base);
+            const recipe* br = reg.get_recipe(b);
+            bool keeps = br != nullptr, adds = false, more = false;
+            for (std::size_t k = 0; br != nullptr && k < resource_count; ++k)
+            {
+                keeps = keeps && r->inputs[k] >= br->inputs[k];
+                adds  = adds || (r->inputs[k] > 0.0f && br->inputs[k] <= 0.0f);
+                more  = more || (br->outputs[k] > 0.0f && r->outputs[k] > br->outputs[k]);
+            }
+            const bool superset = keeps && adds && more;
+            const bool ok = up ? (d_self > d_base || superset) : (d_self == d_base && !superset);
             (up ? upgrades : variants)++;
             if (!ok)
             {
                 ++bad;
                 std::printf("      %s '%s' (required depth %d) %s '%s' (%d)\n", up ? "UPGRADE" : "VARIANT",
-                            r->name.c_str(), d_self, up ? "is not deeper than" : "is not level with",
+                            r->name.c_str(), d_self, up ? "is not deeper than, nor adds to," : "is not level with, or only adds to,",
                             base.c_str(), d_base);
             }
         }
         std::printf("      %d upgrade(s), %d variant(s) tagged\n", upgrades, variants);
         check(upgrades > 0 && variants > 0, "R8a the roster tags both kinds (non-vacuous)");
-        check(bad == 0, "R8b every upgrade is deeper than its base, every variant level with it");
+        check(bad == 0, "R8b every upgrade is deeper than its base or adds a good to its inputs for more out; every variant is level and does neither");
     }
 
     std::printf("\n=== %s (%d failure%s) ===\n",

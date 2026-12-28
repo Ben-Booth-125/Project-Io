@@ -114,7 +114,7 @@ space_command_outcome execute(world& w, const recipe_registry& reg, const space_
         {
             const space_launch_quote q =
                 launch_space_asset(w, sp, c.nation, static_cast<space_asset_class>(c.cls), node_of(c),
-                                   static_cast<space_satellite_role>(c.role), c.from_body);
+                                   c.from_body);
             space_command_outcome o;
             o.launch = q.result;
             o.asset  = q.asset;
@@ -162,9 +162,11 @@ space_command_outcome execute(world& w, const recipe_registry& reg, const space_
             return o;
         }
         case space_verb::retask_satellite:
-            return from_satellite(retask_satellite(w, c.nation, c.subject,
-                                                   static_cast<space_satellite_role>(c.role)),
-                                  c.subject);
+        {
+            satellite_order r;
+            r.result = satellite_order_result::rejected_retired;
+            return from_satellite(r, c.subject);
+        }
         case space_verb::move_satellite:
             return from_satellite(move_satellite(w, sp, c.nation, c.subject, node_of(c)), c.subject);
         // BL-1924: retired - a Lander mission founds a base (`launch_lander`).
@@ -304,8 +306,8 @@ space_command_result validate_space_command(const world& w, const space_command&
     {
         case space_verb::launch:
             // Station classes go through found_station / fit_module, never here.
-            if (c.cls > static_cast<uint8_t>(space_asset_class::crewed_mission)
-                || c.role >= space_satellite_role_count || !node_ok(w, c) || !from_ok())
+            if (c.cls > static_cast<uint8_t>(space_asset_class::rover)
+                || !node_ok(w, c) || !from_ok())
                 return space_command_result::rejected_invalid;
             return space_command_result::applied;
         case space_verb::found_station:
@@ -348,13 +350,7 @@ space_command_result validate_space_command(const world& w, const space_command&
         case space_verb::upgrade_station:
             return station_check();
         case space_verb::retask_satellite:
-        {
-            const space_command_result r = satellite_check();
-            if (r != space_command_result::applied)
-                return r;
-            return c.role >= 1 && c.role < space_satellite_role_count ? space_command_result::applied
-                                                                      : space_command_result::rejected_invalid;
-        }
+            return satellite_check(); // retired; the verb refuses with its reason
         case space_verb::move_satellite:
         {
             const space_command_result r = satellite_check();

@@ -288,7 +288,7 @@ void contribute(const world& w, const recipe_registry& reg, const input_reach& i
 {
     m = null_entity;
     {
-        if (!standing(b) && !pending_processor(b))
+        if (!standing(b) && (ir.standing_only || !pending_processor(b)))
             return;
         m = market_for_tile(w, b.tile);
         if (m == null_entity)

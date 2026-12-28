@@ -1,7 +1,7 @@
 #pragma once
 
 // BL-1266 — TRADE (docs/economy/TRADE.md). Trade is the only way goods move
-// between markets (Ben, 2026-10-10): a corporation's Planetary Marketplaces and
+// between markets (Ben, 2026-10-10): a corporation's Marketplaces and
 // Ports make TRADE POINTS each tick; each point moves a good's authored
 // CAPACITY in units; a TRADE buys on one market's shelf, pays the haul, and the
 // goods land and sell on another's. Manual trades spend the points an owner
@@ -41,7 +41,7 @@ struct trade_tick
 };
 
 /// Is @p t a TRADE building — one that makes trade points (TRADE.md § The
-/// Planetary Marketplace: the Marketplace, and Ports)?
+/// Marketplace: the Marketplace, and Ports)?
 inline bool is_trade_building(building_type t)
 {
     return t == building_type::planetary_marketplace || t == building_type::port;

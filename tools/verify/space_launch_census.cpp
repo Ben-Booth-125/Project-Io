@@ -137,7 +137,7 @@ void print_rocket_census(world& w, const recipe_registry& reg, std::uint32_t see
         if (!n.ended && !is_seated(w, nid))
             ids.push_back(nid);
     std::sort(ids.begin(), ids.end());
-    int rocketry = 0, pad = 0, running = 0, rocket = 0, works = 0, works_up = 0, works_run = 0, key = 0, survey_key = 0,
+    int rocketry = 0, pad = 0, running = 0, rocket = 0, works = 0, works_up = 0, works_run = 0, key = 0,
         base = 0, flying = 0, rover = 0, survey = 0, one_way = 0;
     std::map<int, int> far, ground, method, lander, launch;
     for (const entity_id n : ids)
@@ -146,7 +146,6 @@ void print_rocket_census(world& w, const recipe_registry& reg, std::uint32_t see
             continue;
         ++rocketry;
         key        += nation_has_mechanic(w, n, space_keys::base_founding) ? 1 : 0;
-        survey_key += nation_has_mechanic(w, n, space_keys::role_survey) ? 1 : 0;
         bool p = false, r = false, k = false, wk = false, wu = false, wr = false;
         for (const entity_id bid : w.nations.at(n).state_assets)
         {
@@ -184,15 +183,15 @@ void print_rocket_census(world& w, const recipe_registry& reg, std::uint32_t see
         if (a.state != space_asset_state::lost && !is_seated(w, a.owner))
         {
             rover  += a.cls == space_asset_class::rover ? 1 : 0;
-            survey += a.cls == space_asset_class::satellite && a.role == space_satellite_role::survey ? 1 : 0;
+            survey += a.cls == space_asset_class::satellite ? 1 : 0;
         }
     double shelf = 0.0;
     for (const auto& [mid, m] : w.markets)
         shelf += m.inventory[static_cast<std::size_t>(resource_type::rockets)];
     std::printf("  [rockets] seed %u %d: %zu rivals; Rocketry %d; pad %d (running %d); a whole rocket on it %d; "
-                "works %d (standing %d, running %d); survey key %d; base key %d; base %d (Landers in flight %d)\n",
-                seed, year, ids.size(), rocketry, pad, running, rocket, works, works_up, works_run, survey_key, key, base, flying);
-    std::printf("  [rockets]   survey satellites %d, rovers %d, flights ever %u, rockets on shelves %.1f, one-way pads %d; pads by method:",
+                "works %d (standing %d, running %d); base key %d; base %d (Landers in flight %d)\n",
+                seed, year, ids.size(), rocketry, pad, running, rocket, works, works_up, works_run, key, base, flying);
+    std::printf("  [rockets]   satellites %d, rovers %d, flights ever %u, rockets on shelves %.1f, one-way pads %d; pads by method:",
                 survey, rover, w.next_rocket_id - 1, shelf, one_way);
     for (const auto& [m, c] : method) std::printf(" [%d]=%d", m, c);
     std::printf("\n  [rockets]   far pick now (block, or -action):");

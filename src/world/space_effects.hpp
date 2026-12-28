@@ -15,8 +15,8 @@ struct station_params;
 // roster), § Comms coverage. What an ACTIVE satellite and a WORKING module DO.
 //
 // NOTHING HERE IS SAVED OF ITS OWN. The effects either read state live (the
-// reads below: a Navigation satellite's logistics discount, an Observation
-// satellite's vision lift, a Comms satellite's activity-fog lift) or move state
+// reads below: a satellite's logistics discount, an Observation
+// satellite's vision lift, a satellite's activity-fog lift) or move state
 // saved elsewhere (a nation's treasury and research pool, a market's inventory,
 // a body's survey, and each nation's survey knowledge — BL-1600's store,
 // survey_system.hpp). The quarterly step runs once per
@@ -38,7 +38,7 @@ struct station_params;
 //      lot of silicon off the home shelf and sells an output lot of computers
 //      onto it, both at the posted price. The resource roster has no orbit-only
 //      good; computers from silicon is the stand-in (see the report).
-//   4. Survey satellites. Each ACTIVE Survey satellite, wherever it is, maps
+//   4. satellites. Each ACTIVE satellite, wherever it is, maps
 //      `survey_regions_per_quarter` regions of the body it serves, for its owner.
 //   5. Observatory. Each working, not starved Observatory maps
 //      `observatory_regions_per_quarter` regions of every body in its owner's
@@ -46,7 +46,7 @@ struct station_params;
 //   6. Prospecting (BL-1820 (prospecting pace), Ben 2026-12-03). Per (owner, body),
 //      ascending: each ACTIVE rover gives
 //      `prospect_provinces_per_month`, and while at least one is there each ACTIVE,
-//      undarkened Survey satellite of the owner serving the body adds
+//      undarkened satellite of the owner serving the body adds
 //      `prospect_per_survey_satellite` (`space_prospect_rate`). That many of the owner's
 //      wholly mapped, unprospected provinces of the body are prospected this month,
 //      each a seeded uniform draw (survey_system.hpp); nothing when nothing is mapped.
@@ -71,7 +71,7 @@ struct station_params;
 struct space_effects_params
 {
     /// Navigation: the factor on the owner's intra-body logistics haul cost on
-    /// the body a Navigation satellite serves (0.9 = a 10% discount). Several
+    /// the body a satellite serves (0.9 = a 10% discount). Several
     /// satellites on one body do not stack.
     float navigation_logistics_factor = 0.9f;
 
@@ -107,7 +107,7 @@ struct space_effects_params
 struct space_prospect_rate_info
 {
     int rovers     = 0; ///< ACTIVE rovers at the body's surface.
-    int satellites = 0; ///< ACTIVE, undarkened Survey satellites serving the body.
+    int satellites = 0; ///< ACTIVE, undarkened satellites serving the body.
     int rate       = 0; ///< Provinces a month: prospectors x per_month, plus satellites x per_satellite while any prospector is there.
 };
 
@@ -126,7 +126,7 @@ struct space_effects_report
     int          factory_runs      = 0;
     float        factory_spent     = 0.0f; ///< Credits for input lots.
     float        factory_earned    = 0.0f; ///< Credits for output lots.
-    int          survey_regions    = 0;    ///< Regions mapped by Survey satellites.
+    int          survey_regions    = 0;    ///< Regions mapped by satellites.
     int          observatory_regions = 0;  ///< Regions mapped by Observatories.
     int          prospected_provinces  = 0;  ///< Provinces prospected by rovers.
     int          prospect_unmapped   = 0;  ///< Ground prospectors refused: nothing mapped left to prospect.
@@ -146,14 +146,12 @@ entity_id space_home_market_of(const world& w, entity_id nation);
 float space_navigation_factor(const world& w, entity_id nation, entity_id body,
                               const space_effects_params& p = {});
 
-/// Observation (READ, live): does @p nation have an ACTIVE Observation
+/// Observation (READ, live): does @p nation have an ACTIVE
 /// satellite serving @p body (wherever it is: NR-1284)? The vision
 /// fog over that body lifts for it.
 bool space_observation_lifts_vision(const world& w, entity_id nation, entity_id body);
 
-/// Comms (READ, live): does @p nation hold the Communication Satellites
-/// technology (`space_keys::role_comms`) AND an ACTIVE Comms satellite? Then
-/// the activity fog lifts on every market it trades with
+/// Comms (READ, live): does @p nation have an ACTIVE satellite? Then the activity fog lifts on every market it trades with
 /// (`body_activity_visibility` carries its own header-only twin of this test,
 /// because world.cpp links alone in several harness targets).
 bool space_comms_lifts_activity_fog(const world& w, entity_id nation);

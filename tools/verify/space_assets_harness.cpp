@@ -39,7 +39,7 @@
 //
 //   A10 SLOTS: a full node refuses a launch whole; in transit holds a slot; a
 //       lost asset frees its slot at once; crewed missions hold none.
-//   A11 GATE: no Rocketry, a missing role key, no / unstaffed / unfinished /
+//   A11 GATE: no Rocketry, no / unstaffed / unfinished /
 //       off-body pad, an empty or short shelf, no home market, a short treasury
 //       — each refused with nothing touched (hash, treasuries, shelf, store).
 //   A12 GOODS: a launch draws the shelf and debits the treasury the same priced lot.
@@ -47,7 +47,7 @@
 //       (signal delay is retired, BL-1801 / NR-1284); an order to a lost
 //       satellite is refused at once; a satellite move is refused at once
 //       (fixed orbit, BL-1787); every malformed field refuses whole.
-//   A14 SAVE v83/v106: node and role round-trip; the retired queue's words are
+//   A14 SAVE v83/v106: nodes round-trip; the retired queue's words are
 //       written zero and a non-zero one refuses; a v105 stream's pending order
 //       is validated and dropped; tampered tails refuse; the v81 prefix reads
 //       with derived nodes.
@@ -125,18 +125,13 @@ orbital_node LO(entity_id b)   { return {b, orbital_node_kind::low_orbit}; }
 orbital_node HO(entity_id b)   { return {b, orbital_node_kind::high_orbit}; }
 orbital_node SURF(entity_id b) { return {b, orbital_node_kind::surface}; }
 
-// A satellite launches with a role (comms); every other class with none.
-space_satellite_role role_for(space_asset_class c)
-{
-    return c == space_asset_class::satellite ? space_satellite_role::comms : space_satellite_role::none;
-}
 space_launch_quote Q(const world& w, const space_asset_params& p, entity_id n, space_asset_class c, orbital_node d)
 {
-    return quote_space_launch(w, p, n, c, d, role_for(c));
+    return quote_space_launch(w, p, n, c, d);
 }
 space_launch_quote L(world& w, const space_asset_params& p, entity_id n, space_asset_class c, orbital_node d)
 {
-    return launch_space_asset(w, p, n, c, d, role_for(c));
+    return launch_space_asset(w, p, n, c, d);
 }
 
 entity_id add_body(world& w, const char* name, body_type t, entity_id parent, float au)
@@ -268,19 +263,24 @@ int main()
                   && fs.reach == space_reach::far_surface && hh.reach == space_reach::home_orbit,
               "A2", "each node resolves to its reach tier (the travel floor)");
         const orbital_path_result pm = orbital_path(w, orbital_graph_params{}, SURF(f.home), LO(f.moon));
-        check(ho.cost < hh.cost && hh.cost < mo.cost && mo.dv == pm.dv && ho.dv > 0.0
+        // No class charges credits (Ben, 2026-12-24): distance is paid in boost.
+        check(ho.boost < hh.boost && hh.boost < mo.boost && mo.boost < fo.boost && ms.boost < fs.boost && fs.cost == 0.0f && mo.dv == pm.dv && ho.dv > 0.0
                   && mo.boost > ho.boost && ho.travel_quarters <= mo.travel_quarters
-                  && mo.cost < fo.cost && mo.travel_quarters < fo.travel_quarters,
-              "A2", fmt("a moon node costs more than home low orbit (%.0f > %.0f; %.2f dv > %.2f, the path's own), and spends more boost; far costs more again",
-                        mo.cost, ho.cost, mo.dv, ho.dv));
+                  && mo.travel_quarters < fo.travel_quarters,
+              "A2", fmt("a moon node spends more boost than home low orbit (%.0f > %.0f; %.2f dv > %.2f, the path's own); far more again, and none charges credits",
+                        mo.boost, ho.boost, mo.dv, ho.dv));
         // BL-1637 (SPACE_ASSETS.md § Boost): the goods are the pad's boost, so the
         // credits are the whole cost, and the boost is the old lot's goods.
-        const float expect = p.launch_cost[0] + p.credits_per_dv * static_cast<float>(ho.dv);
+        // A class given a base charge would pay it and its thrust; the shipped dials give none.
+        space_asset_params charged = p;
+        charged.launch_cost[1] = 6000.0f;
+        const float expect = charged.launch_cost[1] + p.credits_per_dv * static_cast<float>(ms.dv);
+        const space_launch_quote paid = Q(w, charged, f.a, space_asset_class::rover, SURF(f.moon));
         const float expect_boost = p.components_lot[0] + p.propellant_per_dv[0] * static_cast<float>(ho.dv);
-        check(std::fabs(ho.cost - expect) <= 1e-3f * expect && ho.cost == ho.credits && ho.goods_value == 0.0f
+        check(std::fabs(paid.cost - expect) <= 1e-3f * expect && ms.cost == 0.0f && ho.cost == 0.0f && ho.cost == ho.credits && ho.goods_value == 0.0f
                   && std::fabs(ho.boost - expect_boost) <= 1e-3f * expect_boost && ho.pad == f.pad_a
                   && ho.boost_held == space_pad_boost(w, f.pad_a),
-              "A2", fmt("home LO = base + credits/dv x dv (%.0f); it spends components + propellant/dv x dv of the pad's boost (%.1f)",
+              "A2", fmt("home LO and a moon rover are free of credits, a charged class pays base + credits/dv x dv (%.0f); it spends components + propellant/dv x dv of the pad's boost (%.1f)",
                         expect, expect_boost));
         // BL-1642 (the tick is a month): the floors are months (0/3/3/6/9), and a path's
         // own days now round to months, so a far trip can run past its floor.
@@ -293,51 +293,47 @@ int main()
         const entity_id outer = add_body(w, "Outer", body_type::planet, null_entity, 4.0f);
         const space_launch_quote oo = Q(w, p, f.a, space_asset_class::satellite, LO(outer));
         const int au_floor = p.travel_quarters[3] + static_cast<int>(std::floor(p.far_quarters_per_au * 3.0f));
-        check(oo.cost > fo.cost && oo.travel_quarters >= au_floor && oo.travel_quarters > fo.travel_quarters,
-              "A2", fmt("a body 3 AU out costs more (%.0f) and its floor grows by the per-AU months (%d >= %d)",
-                        oo.cost, oo.travel_quarters, au_floor));
+        check(oo.boost > fo.boost && oo.travel_quarters >= au_floor && oo.travel_quarters > fo.travel_quarters,
+              "A2", fmt("a body 3 AU out takes more boost (%.0f) and its floor grows by the per-AU months (%d >= %d)",
+                        oo.boost, oo.travel_quarters, au_floor));
     }
 
     // ---- A6 rejection mutates nothing --------------------------------------
     std::printf("--- A6 rejection ---\n");
     {
-        struct reject_case { const char* what; entity_id nation; space_asset_class cls; orbital_node d; space_satellite_role role; space_launch_result want; };
-        const auto C = space_satellite_role::comms;
-        const auto N = space_satellite_role::none;
-        const reject_case cases[] = {
-            {"unaffordable (Beta, 5000, crewed to the moon)", f.b, space_asset_class::crewed_mission, SURF(f.moon), N, space_launch_result::rejected_insufficient_treasury},
-            {"satellite to a surface", f.a, space_asset_class::satellite, SURF(f.moon), C, space_launch_result::rejected_illegal_destination},
-            {"rover to an orbit", f.a, space_asset_class::rover, LO(f.moon), N, space_launch_result::rejected_illegal_destination},
-            {"crewed mission to the home surface", f.a, space_asset_class::crewed_mission, SURF(f.home), N, space_launch_result::rejected_illegal_destination},
-            {"station core to a surface", f.a, space_asset_class::station_core, SURF(f.moon), N, space_launch_result::rejected_illegal_destination},
-            {"anything to the home surface", f.a, space_asset_class::rover, SURF(f.home), N, space_launch_result::rejected_illegal_destination},
-            {"anything to the star", f.a, space_asset_class::satellite, LO(f.star), C, space_launch_result::rejected_illegal_destination},
-            {"an unknown nation", 999999u, space_asset_class::satellite, LO(f.home), C, space_launch_result::rejected_unknown_nation},
-            {"a body as nation", f.home, space_asset_class::satellite, LO(f.home), C, space_launch_result::rejected_unknown_nation},
-            {"an unknown body", f.a, space_asset_class::satellite, LO(999999u), C, space_launch_result::rejected_unknown_body},
-            {"an out-of-range class", f.a, static_cast<space_asset_class>(7), LO(f.home), N, space_launch_result::rejected_invalid},
-            {"an out-of-range node kind", f.a, space_asset_class::satellite, {f.home, static_cast<orbital_node_kind>(9)}, C, space_launch_result::rejected_invalid},
-            {"an out-of-range role", f.a, space_asset_class::satellite, LO(f.home), static_cast<space_satellite_role>(9), space_launch_result::rejected_invalid},
-            {"a satellite with no role", f.a, space_asset_class::satellite, LO(f.home), N, space_launch_result::rejected_invalid},
-            {"a rover with a role", f.a, space_asset_class::rover, SURF(f.moon), C, space_launch_result::rejected_invalid},
+        struct reject_case { const char* what; entity_id nation; space_asset_class cls; orbital_node d; space_launch_result want; };
+        const reject_case cases[] = { // unaffordable: A11, on a class given a charge
+            {"satellite to a surface", f.a, space_asset_class::satellite, SURF(f.moon), space_launch_result::rejected_illegal_destination},
+            {"rover to an orbit", f.a, space_asset_class::rover, LO(f.moon), space_launch_result::rejected_illegal_destination},
+            {"a crewed mission anywhere (retired)", f.a, space_asset_class::crewed_mission, SURF(f.moon), space_launch_result::rejected_illegal_destination},
+            {"station core to a surface", f.a, space_asset_class::station_core, SURF(f.moon), space_launch_result::rejected_illegal_destination},
+            {"anything to the home surface", f.a, space_asset_class::rover, SURF(f.home), space_launch_result::rejected_illegal_destination},
+            {"anything to the star", f.a, space_asset_class::satellite, LO(f.star), space_launch_result::rejected_illegal_destination},
+            {"an unknown nation", 999999u, space_asset_class::satellite, LO(f.home), space_launch_result::rejected_unknown_nation},
+            {"a body as nation", f.home, space_asset_class::satellite, LO(f.home), space_launch_result::rejected_unknown_nation},
+            {"an unknown body", f.a, space_asset_class::satellite, LO(999999u), space_launch_result::rejected_unknown_body},
+            {"an out-of-range class", f.a, static_cast<space_asset_class>(7), LO(f.home), space_launch_result::rejected_invalid},
+            {"an out-of-range node kind", f.a, space_asset_class::satellite, {f.home, static_cast<orbital_node_kind>(9)}, space_launch_result::rejected_invalid},
         };
         for (const reject_case& c : cases)
         {
             const snap before = take(f);
             w.current_econ_tick = 3;
-            const space_launch_quote q = launch_space_asset(w, p, c.nation, c.cls, c.d, c.role);
+            const space_launch_quote q = launch_space_asset(w, p, c.nation, c.cls, c.d);
             const snap after = take(f);
             check(q.result == c.want && q.asset == null_entity && same(before, after), "A6",
                   fmt("%s: refused (code %d), hash/treasuries/shelf/store/cursor unchanged", c.what, static_cast<int>(q.result)));
         }
-        // The boundary: a treasury exactly equal to the cost is affordable; one
-        // credit short is not.
+        // The boundary, on a class given a charge (the shipped dials give none): a treasury
+        // exactly equal to the cost is affordable; one credit short is not.
+        space_asset_params charged = p;
+        charged.launch_cost[0] = 3000.0f;
         const float keep = w.nations.at(f.b).treasury;
-        const space_launch_quote q0 = Q(w, p, f.a, space_asset_class::satellite, LO(f.home));
+        const space_launch_quote q0 = Q(w, charged, f.a, space_asset_class::satellite, LO(f.home));
         w.nations.at(f.b).treasury = q0.cost;
-        const space_launch_quote qe = Q(w, p, f.b, space_asset_class::satellite, LO(f.home));
+        const space_launch_quote qe = Q(w, charged, f.b, space_asset_class::satellite, LO(f.home));
         w.nations.at(f.b).treasury = q0.cost - 1.0f;
-        const space_launch_quote qs = Q(w, p, f.b, space_asset_class::satellite, LO(f.home));
+        const space_launch_quote qs = Q(w, charged, f.b, space_asset_class::satellite, LO(f.home));
         w.nations.at(f.b).treasury = keep;
         check(qe.result == space_launch_result::launched
                   && qs.result == space_launch_result::rejected_insufficient_treasury,
@@ -376,7 +372,7 @@ int main()
                       && a.dest.slot == space_slot::orbit && a.state == space_asset_state::in_transit
                       && a.launch_tick == t0 && a.arrival_tick == t0 + qq.travel_quarters
                       && a.upkeep == p.upkeep[0] && a.unpaid_quarters == 0
-                      && a.node == LO(f.moon) && a.role == space_satellite_role::comms,
+                      && a.node == LO(f.moon),
                   "A1", fmt("record: owner, class, destination, in_transit, launch %d, arrival %d, upkeep %.0f",
                             a.launch_tick, a.arrival_tick, a.upkeep));
         }
@@ -505,8 +501,8 @@ int main()
         // states present: active sat, lost rover, in-transit station; decaying via a fourth
         w.nations.at(f.a).treasury = 500000.0f;
         w.current_econ_tick = 20;
-        const space_launch_quote cm = L(w, p, f.a, space_asset_class::crewed_mission, SURF(f.moon));
-        check(cm.result == space_launch_result::launched, "A7", "fixture: a crewed mission to the moon surface");
+        const space_launch_quote cm = L(w, p, f.a, space_asset_class::rover, SURF(f.moon));
+        check(cm.result == space_launch_result::launched, "A7", "fixture: a second rover to the moon surface");
         if (cm.result == space_launch_result::launched)
         {
             // Drive it to decaying the honest way: one step with an empty treasury.
@@ -529,7 +525,7 @@ int main()
                      && x.dest.slot == a.dest.slot && x.state == a.state && x.launch_tick == a.launch_tick
                      && x.arrival_tick == a.arrival_tick && x.upkeep == a.upkeep
                      && x.unpaid_quarters == a.unpaid_quarters && x.launch_cost == a.launch_cost
-                     && x.node == a.node && x.role == a.role; // BL-1581 / BL-1586 (v83)
+                     && x.node == a.node; // BL-1581 (v83)
             }
         std::printf("    %zu assets:", w.space_assets.size());
         for (const auto& [id, a] : w.space_assets)
@@ -701,9 +697,6 @@ int main()
             const space_launch_quote full = L(kw, p, k.a, space_asset_class::satellite, hi);
             check(full.result == space_launch_result::rejected_no_slot && same(before, take(k)), "A10",
                   "a launch to the full node is refused whole (hash, treasuries, shelf, store, cursor)");
-            const space_launch_quote crewed = Q(kw, p, k.a, space_asset_class::crewed_mission, hi);
-            check(crewed.result == space_launch_result::launched, "A10",
-                  "a crewed mission holds no slot: it may still go to the full node");
         }
         // Beta stops paying: its satellite decays and is lost, freeing the slot at once.
         kw.nations.at(k.b).treasury = 0.0f;
@@ -728,11 +721,10 @@ int main()
         // In transit holds a slot too: a moon's high orbit holds 2.
         const orbital_node mh = HO(k.moon);
         L(kw, p, k.a, space_asset_class::satellite, mh);
-        const space_launch_quote m2 = L(kw, p, k.b, space_asset_class::satellite, mh);
         kw.nations.at(k.b).treasury = 1000000.0f;
         const space_launch_quote m2b = L(kw, p, k.b, space_asset_class::satellite, mh);
         const space_launch_quote m3 = Q(kw, p, k.a, space_asset_class::satellite, mh);
-        check(orbital_slot_capacity(kw, mh) == 2 && m2.result == space_launch_result::rejected_insufficient_treasury
+        check(orbital_slot_capacity(kw, mh) == 2
                   && m2b.result == space_launch_result::launched && m3.result == space_launch_result::rejected_no_slot
                   && kw.space_assets.at(m2b.asset).state == space_asset_state::in_transit,
               "A10", "two satellites IN TRANSIT to a moon's high orbit (2 slots) fill it: a third is refused");
@@ -740,7 +732,7 @@ int main()
         check(space_class_holds_slot(space_asset_class::station_core)
                   && !space_class_holds_slot(space_asset_class::station_module)
                   && !space_class_holds_slot(space_asset_class::rover),
-              "A10", "satellites and station cores hold slots; modules, rovers and crewed missions do not");
+              "A10", "satellites and station cores hold slots; modules and rovers do not");
     }
 
     // ---- A11 the launch gate (BL-1582) -------------------------------------
@@ -759,11 +751,6 @@ int main()
         };
         run_case("no Rocketry (space_dispatch)", space_launch_result::rejected_tech_locked,
                  [](fixture& k) { space_fixture::drop_key(k.w, k.a, space_keys::dispatch); });
-        run_case("no Rocketry: a rover too", space_launch_result::rejected_tech_locked,
-                 [](fixture& k) { space_fixture::drop_key(k.w, k.a, space_keys::dispatch); },
-                 space_asset_class::crewed_mission);
-        run_case("the comms role's key not held", space_launch_result::rejected_tech_locked,
-                 [](fixture& k) { space_fixture::drop_key(k.w, k.a, space_keys::role_comms); });
         run_case("no Launchpad", space_launch_result::rejected_no_launchpad,
                  [](fixture& k) {
                      auto& sa = k.w.nations.at(k.a).state_assets;
@@ -794,18 +781,21 @@ int main()
             check(q.result == space_launch_result::launched, "A11",
                   "an empty home shelf does not refuse a launch: its goods are the pad's boost");
         }
-        run_case("a short treasury", space_launch_result::rejected_insufficient_treasury,
-                 [](fixture& k) { k.w.nations.at(k.a).treasury = 100.0f; });
         {
-            // The role key gates only its role: without comms, a navigation satellite and a rover launch.
+            // A free launch asks nothing of the treasury; a charged one is refused whole.
+            space_asset_params charged = p;
+            charged.launch_cost[0] = 3000.0f;
             fixture k;
             build(k);
-            space_fixture::drop_key(k.w, k.a, space_keys::role_comms);
-            const space_launch_quote nav = quote_space_launch(k.w, p, k.a, space_asset_class::satellite, LO(k.home),
-                                                              space_satellite_role::navigation);
-            const space_launch_quote rov = Q(k.w, p, k.a, space_asset_class::rover, SURF(k.moon));
-            check(nav.result == space_launch_result::launched && rov.result == space_launch_result::launched, "A11",
-                  "a missing role key closes only that role: a navigation satellite and a rover still quote");
+            k.w.nations.at(k.a).treasury = 0.0f;
+            k.w.current_econ_tick = 4;
+            const snap before = take(k);
+            const space_launch_quote no = L(k.w, charged, k.a, space_asset_class::satellite, LO(k.home));
+            check(no.result == space_launch_result::rejected_insufficient_treasury && same(before, take(k)), "A11",
+                  "a charged class on an empty treasury: refused, nothing touched");
+            const space_launch_quote yes = L(k.w, p, k.a, space_asset_class::satellite, LO(k.home));
+            check(yes.result == space_launch_result::launched && k.w.nations.at(k.a).treasury == 0.0f, "A11",
+                  "a satellite launches on an empty treasury and charges nothing");
         }
     }
 
@@ -822,7 +812,6 @@ int main()
         launch.nation = k.a;
         launch.verb = static_cast<uint8_t>(space_verb::launch);
         launch.cls = static_cast<uint8_t>(space_asset_class::satellite);
-        launch.role = static_cast<uint8_t>(space_satellite_role::comms);
         launch.node_body = k.home;
         launch.node_kind = static_cast<uint8_t>(orbital_node_kind::low_orbit);
         const space_command_outcome lh = apply_space_command(kw, reg, launch);
@@ -835,19 +824,12 @@ int main()
         retask.nation = k.a;
         retask.verb = static_cast<uint8_t>(space_verb::retask_satellite);
         retask.subject = lh.asset;
-        retask.role = static_cast<uint8_t>(space_satellite_role::navigation);
         const space_command_outcome rh = apply_space_command(kw, reg, retask);
-        check(rh.result == space_command_result::applied
-                  && kw.space_assets.at(lh.asset).role == space_satellite_role::navigation,
-              "A13", "retasking a satellite in coverage (home low orbit) lands at once");
+        check(rh.result == space_command_result::rejected_refused
+                  && rh.satellite == satellite_order_result::rejected_retired,
+              "A13", "a retask is refused: one satellite does every job (Ben, 2026-12-28)");
 
-        // BL-1801 (NR-1284): signal delay is retired - outside coverage lands at once too.
         retask.subject = lm.asset;
-        retask.role = static_cast<uint8_t>(space_satellite_role::survey);
-        const space_command_outcome rm = apply_space_command(kw, reg, retask);
-        check(rm.result == space_command_result::applied
-                  && kw.space_assets.at(lm.asset).role == space_satellite_role::survey,
-              "A13", "retasking a satellite outside coverage (moon low orbit) lands at once (no signal delay)");
 
         // The save: v83's order-queue words are written zero (v106).
         {
@@ -889,7 +871,7 @@ int main()
                     u32(o, k.a);
                     u8(o, verb);
                     u8(o, 0);                                                    // cls
-                    u8(o, static_cast<std::uint8_t>(space_satellite_role::observation)); // role
+                    u8(o, 3);                                                    // the retired role
                     u32(o, 0);                                                   // node body
                     u8(o, 0);                                                    // node kind
                     u32(o, lm.asset);                                            // subject
@@ -929,8 +911,7 @@ int main()
                 world old105;
                 const std::string t105 = legacy(k_world_save_version_pre_signal_retired, retask_verb, 1, 8);
                 const bool ok105 = from_bytes(t105, old105);
-                check(ok105 && old105.space_assets.at(lm.asset).role == space_satellite_role::survey
-                          && ok112 && old105.state_hash(0) == w112.state_hash(0) && to_bytes(old105) == to_bytes(w112),
+                check(ok105 && ok112 && old105.state_hash(0) == w112.state_hash(0) && to_bytes(old105) == to_bytes(w112),
                       "A14", "a v105 stream's pending order is read and dropped: nothing applied, re-saved with zero words");
                 check(refused_bytes(legacy(k_world_save_version_pre_signal_retired, launch_verb, 1, 8)), "A14",
                       "a v105 pending order with a verb the retired rule never delayed refuses the stream whole");
@@ -953,21 +934,18 @@ int main()
             world old;
             const bool ok81 = from_bytes(o81.str(), old);
             check(ok81 && o81.str().size() + world_save_space_tail_bytes_after(k_world_save_version_research_books, kw) /* the space merge: a v89 stream carries no space section */ + world_save_era_goods_bytes(kw) /* BL-1891 (v113) */ == b.size()
-                      && old.space_assets.at(lm.asset).node == LO(k.moon)
-                      && old.space_assets.at(lm.asset).role == space_satellite_role::none,
-                  "A14", "a v89 stream (no space section) reads: nodes derived (moon low orbit), roles none");
+                      && old.space_assets.at(lm.asset).node == LO(k.moon),
+                  "A14", "a v89 stream (no space section) reads: nodes derived (moon low orbit)");
         }
 
         // An order to a satellite already lost is refused at once, nothing touched.
-        retask.role = static_cast<uint8_t>(space_satellite_role::observation);
         kw.space_assets.at(lm.asset).state = space_asset_state::lost;
         kw.space_assets.at(lm.asset).unpaid_quarters = 4;
         kw.current_econ_tick = 9;
         const space_command_outcome rq = apply_space_command(kw, reg, retask);
         check(rq.result == space_command_result::rejected_refused
-                  && rq.satellite == satellite_order_result::rejected_state
-                  && kw.space_assets.at(lm.asset).role == space_satellite_role::survey,
-              "A13", "a retask to a lost satellite is refused at once (rejected_state), its role unchanged");
+                  && rq.satellite == satellite_order_result::rejected_retired,
+              "A13", "a retask of a lost satellite is refused the same way");
 
         // BL-1787 (Ben, 2026-12-02): a satellite holds the orbit it is launched to.
         // A move is refused at once with its reason, nothing touched, never queued.
@@ -1006,11 +984,6 @@ int main()
         c.verb = 200;
         refused_whole(c, space_command_result::rejected_invalid, "an out-of-range verb");
         c = retask;
-        c.role = 9;
-        refused_whole(c, space_command_result::rejected_invalid, "an out-of-range role");
-        c = retask;
-        c.role = 0;
-        refused_whole(c, space_command_result::rejected_invalid, "a retask to no role");
         c = move;
         c.node_kind = 7;
         refused_whole(c, space_command_result::rejected_invalid, "an out-of-range node kind");

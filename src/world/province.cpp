@@ -1863,7 +1863,7 @@ province_sustain measure_province_sustain(const world& w, const province& pr)
         1.0f + static_cast<float>(pop_scale_total) / k_population_scale_max;
     s.units = (s.habitability_area + s.infrastructure_gain) * s.population_factor;
 
-    // A LAND province that exists at all sustains at least one building. That
+    // A LAND province that exists at all sustains at least k_province_land_room_floor. That
     // floor is the partition's own claim that this is habitable land, not a
     // tuning clamp: "some land, room for nothing" would be a contradiction
     // rather than a constraint. Since BL-516 the partition DOES emit sea
@@ -1917,7 +1917,7 @@ province_sustain measure_province_sustain(const world& w, const province& pr)
 
     const int scaled = static_cast<int>(
         s.units * k_province_buildings_per_sustain_unit * s.research_multiplier + 0.5f);
-    s.land_ceiling = scaled < 1 ? 1 : scaled;
+    s.land_ceiling = std::max(k_province_land_room_floor, scaled);
     s.ceiling      = s.land_ceiling + s.infrastructure_grant + s.centre_grant;
     return s;
 }

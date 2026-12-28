@@ -79,12 +79,12 @@ owning doc(s) for a source file, ranked by how often work on it cited each — t
 | `docs/economy/CONTRACTS.md` | Promises between named parties: procurement, the buy side. |
 | `docs/economy/LOGISTICS.md` | The network: traversal cost, reach, roads, scale/travel time, interdiction, Logistic Points. *Logistics is the road.* |
 | `docs/economy/SUPPLY.md` | The flow: convoys — cargo, dispatch, cost, arrival. *Supply is the traffic.* |
-| `docs/economy/TRADE.md` | How goods move between markets: the Planetary Marketplace, trade points, per-resource capacity, auto and reserved trades, trade through the generation rounds. |
+| `docs/economy/TRADE.md` | How goods move between markets: the Marketplace, trade points, per-resource capacity, auto and reserved trades, trade through the generation rounds. |
 | `docs/economy/TILES.md` | Two-axis terrain, deposit profiles, amenity tiles. |
 | `docs/economy/POPULATION.md` | Population centres, agglomeration, habitability, labour supply and contention. |
 | `docs/economy/ERAS.md` | The era ladder and the gate into space. |
 | `docs/economy/RESEARCH.md` | **Technology**: the nation holds it, every nation starts equal, research points, the grammar of every age's tree (travel/minor/major/quest, requirement groups, pairs, quests that key the next age, placeholders), the research queue. |
-| `docs/economy/tech/DIGITISATION_TREE.md` → `digitisation_tree.json` | The first age's tree: 212 nodes in three trees of ten branches. **The store is canonical; query or check it with `node tools/session/tech_tree_store.js [--check]`, which also renders the doc's tables.** |
+| `docs/economy/tech/DIGITISATION_TREE.md` → `digitisation_tree.json` | The first age's tree: 132 nodes in three trees of ten branches. **The store is canonical; query or check it with `node tools/session/tech_tree_store.js [--check]`, which also renders the doc's tables.** |
 | `docs/economy/tech/EARLY_SPACE_TREE.md` → `early_space_tree.json` | The next age's tree, first cut: far-space technology, keyed open by the Digitisation tree's quests. Checked by `node tools/session/tech_tree_store.js early_space [--check]`. |
 | `docs/economy/SPACE_ASSETS.md` | Near space: the orbital graph, slots, launching, satellites, astronauts, stations, signal delay, debris. |
 

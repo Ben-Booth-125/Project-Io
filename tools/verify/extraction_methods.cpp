@@ -662,7 +662,7 @@ void run_rules(recipe_registry& reg, const world_gen_config& cfg)
             for (const std::size_t in : {EN, RF}) mk.price[in] = mk.base_price[in] *= dear;
             corp_ai_params p{};
             p.spectating = spectating;
-            for (int t = 1; t <= 18; ++t)
+            for (int t = 1; t <= 24; ++t) // long enough for a second mine's upgrade to finish
             {
                 w.current_econ_tick = t;
                 economy_report rep = run_economy_step(w, reg);

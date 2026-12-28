@@ -30,7 +30,8 @@ namespace ui {
 
 /// The Launchpad's section of the building card: rockets held, boost held, what arriving
 /// rockets do, the boost method, and the door to rocket trade. The player's own pad only.
-void draw_pad_card_section(const world& w, const recipe_registry& reg, ui_state& ui, entity_id pad);
+void draw_pad_card_section(const world& w, const recipe_registry& reg, const economy_report& report,
+                           ui_state& ui, entity_id pad);
 
 /// The Market ledger's Rockets tab: one row per ordered pair of the player's pads.
 void draw_rocket_trade_tab(const world& w, const recipe_registry& reg, ui_state& ui);

@@ -577,11 +577,13 @@ uint32_t launch_rocket_trip(world& w, const recipe_registry& reg, economy_report
     space_spend_boost(w, q.from_pad, q.boost());
     auto& bought = report.purchases[std::make_pair(q.nation, q.from_market)];
     auto& wanted = report.wants[std::make_pair(q.nation, q.from_market)];
+    auto& traded = report.trade_purchases[std::make_pair(q.nation, q.from_market)];
     for (const rocket_cargo& g : q.load.goods)
     {
         const std::size_t ri = static_cast<std::size_t>(g.resource);
         mit->second.inventory[ri] = std::max(0.0f, mit->second.inventory[ri] - g.qty);
         bought[ri] += g.qty; // billed at the posted price by the clear
+        traded[ri] += g.qty; // and named as a trade's purchase in the return
         wanted[ri] += g.qty; // and read by the price as any bid is
         mit->second.traded_out_accum += g.cost; // TRADE.md § The trade value record
     }

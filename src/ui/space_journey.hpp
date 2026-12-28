@@ -66,9 +66,16 @@ struct space_journey_row
     std::string wait;               ///< Why it stands where it is; "" while it flies.
 };
 
-/// Every in-transit space asset of class @p cls owned by @p owner, soonest
-/// landing first (then id). Lost assets and arrived ones are not journeys.
-std::vector<space_journey_row> space_asset_journeys(const world& w, entity_id owner, space_asset_class cls);
+/// The clock of space asset @p a, in transit.
+space_journey_clock space_asset_clock(const world& w, const space_asset& a);
+
+/// The bar's words for a clock: its share, and the days left or "lands today".
+std::string space_journey_overlay(float share, int days_left);
+
+/// Every in-transit space asset owned by @p owner, soonest landing first (then id):
+/// satellites, rovers and station parts (Ben, 2026-12-28). Lost
+/// assets and arrived ones are not journeys.
+std::vector<space_journey_row> space_asset_journeys(const world& w, entity_id owner);
 
 /// Draw one journey row at the cursor, @p avail wide: the head, the route line
 /// (wrapping, as a convoy's route does), a progress bar carrying the share and

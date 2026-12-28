@@ -395,9 +395,9 @@ int main()
         const space_unit_op r1 = raise_space_unit_at_pad(w, p, f.a, space_hull::tug, f.home);
         const space_unit_op r4 = refuel_space_unit(w, p, reg.stations(), f.a, hand);
         const space_launch_quote r5 = quote_space_launch(w, space_asset_params{}, f.a, space_asset_class::satellite,
-                                                         f.home_low, space_satellite_role::comms);
+                                                         f.home_low);
         const space_launch_quote r5l = launch_space_asset(w, space_asset_params{}, f.a, space_asset_class::satellite,
-                                                          f.home_low, space_satellite_role::comms);
+                                                          f.home_low);
         const snap s1 = take(f);
         constexpr auto B = space_unit_result::rejected_blockaded;
         check(r1.result == B && r4.result == B

@@ -2267,7 +2267,7 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   points; nothing for the player's corp beyond its own opt-out dial. Pure, seeded,
   deterministic, replayable, legal verbs only, never a planner.
 
-  **A rival may build a Planetary Marketplace (Ben, 2026-10-10; `../economy/TRADE.md`).**
+  **A rival may build a Marketplace (Ben, 2026-10-10; `../economy/TRADE.md`).**
   Without it a rival's trade capacity would be fixed at what generation retrofits and the Ports it
   holds. The grant: the scorer may propose building a Marketplace in a market where the
   corporation already holds ground and no trade building. **It is scored as every build is
@@ -2404,7 +2404,7 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   stand-in surviving the budget verbs' arrival (`../politics/NATIONS.md` § What a nation does each tick).
 
   **AI nations run space programmes — granted (Ben, 2026-10-15; `../economy/SPACE_ASSETS.md` § Era 1
-  near space).** A new subject: rival nations may launch satellites, rovers, crewed missions and
+  near space).** A new subject: rival nations may launch satellites, rovers and
   station modules, and build the launch infrastructure they need, chosen by the scored-utility
   nation layer over the same legal verbs and paid from the treasury. **Not admitted:** any launch
   for the player's nation; any corporation owning a space asset; a mission sequence planned ahead
@@ -2413,7 +2413,7 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   **Rival nations go to space as the player does — granted (Ben, 2026-11-10; `../economy/SPACE_ASSETS.md`,
   `../military/SPACE_FLEETS.md`).** Widens the 2026-10-15 grant from its four classes to every space
   verb the player holds: station cores and modules placed in slots, templates, grid upgrades,
-  satellite roles, astronaut training, space-unit designs, fleets and their moves, space convoys,
+  astronaut training, space-unit designs, fleets and their moves, space convoys,
   off-world bases and space combat. Each is chosen one at a time by the scored-utility nation layer,
   paid from the treasury, over the same legal verbs. A rival may hold **one live design per
   space-unit class**, picked from what it has researched — the land designer's restriction (no rival
@@ -2425,15 +2425,14 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   **Rivals trade and settle by rocket — granted (Ben, 2026-12-15; `../economy/TRADE.md` § Trade between
   bodies: rockets, `../politics/NATIONS.md` § Off-world bases).** Carries the 2026-11-10 grant onto the
   rocket model, where Haulers and Lander hulls are retired: rival nations fly rocket trade by the same
-  automatic rule, choose each pad's arrival setting and boost method, pay the automatic top-up to their
-  Rocket Works, build Launchpads on any body they hold ground on, and launch Landers. **Not admitted:**
+  automatic rule, choose each pad's arrival setting and boost method, build Launchpads on any body they hold ground on, and launch Landers. **Not admitted:**
   a Lander, pad setting or standing order chosen for the player's nation; a sequence of missions planned
   ahead. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.
 
   **The rules the scorers follow under it.** Each is read afresh from the world, once a month.
   *Base:* a nation that may found bases and has fewer than its dial wants (Landers in flight count) takes
   the body it has mapped most of within its rockets' one-way range, then launches the one thing that body
-  lacks: a Survey satellite, a rover, or a Lander to the site with the most deposit, from the cheapest
+  lacks: a satellite, a rover, or a Lander to the site with the most deposit, from the cheapest
   pad. Every launch leaves its space reserve standing. *Rocket Works:* a nation whose running home pad has
   room for rockets, with no works of its own and none supplying that pad's market, builds one there, and
   the decision log says why; the general build scorer asks for a profit, which a works topped up to

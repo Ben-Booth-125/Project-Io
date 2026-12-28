@@ -45,7 +45,6 @@ struct circum_asset_mark
     entity_id id      = null_entity;  ///< The asset's id; a station's is its core's.
     entity_id owner   = null_entity;  ///< A nation.
     bool      station = false;
-    space_satellite_role role = space_satellite_role::none; ///< Satellites only.
     bool      in_transit = false;
     bool      storm      = false;     ///< BL-1609: a dark satellite / a stormed station (the bolt draws).
     int       node_index = -1;        ///< Into the node marks it was laid against.
@@ -106,7 +105,7 @@ void draw_circum_assets(ImDrawList* dl, const std::vector<circum_asset_mark>& ma
 /// The mark under @p mouse, or −1. Nearest centre wins; then the lower index.
 int hit_circum_asset(const std::vector<circum_asset_mark>& marks, ImVec2 mouse);
 
-/// "Observation satellite", "Station". Empty for an id that is neither.
+/// "Satellite", "Station". Empty for an id that is neither.
 std::string space_asset_title(const world& w, entity_id id);
 
 /// THE SHARED CONTENT BUILDER for a satellite or station (SELECTION.md § the

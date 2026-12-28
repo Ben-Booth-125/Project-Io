@@ -258,6 +258,10 @@ constexpr float k_plot_fit[13][3] = { { 0.0f, 0.0f, 0.0f }, { -0.12f, 0.0f, -1.5
     { -0.09f, 0.1559f, 3.6652f }, { 0.0f, 0.18f, 3.1416f }, { -0.09f, 0.1559f, 3.6652f }, { 0.0f, 0.18f, 3.1416f },
     { 0.16f, 0.2771f, 2.618f }, { 0.0f, 0.18f, 3.1416f }, { 0.16f, 0.2771f, 2.618f }, { 0.16f, 0.2771f, 2.618f },
     { 0.16f, 0.2771f, 2.618f }, { 0.3984f, 0.23f, 2.0944f } };
+// ...and where its arms meet, moved off the plot (fitPlot's j).
+constexpr float k_plot_join[13][2] = { { 0.0f, 0.0f }, { 0.0f, 0.0f }, { 0.34641f, -0.2f }, { 0.2f, -0.34641f }, { 0.0f, -0.4f },
+    { 0.2f, -0.34641f }, { 0.0f, -0.4f }, { -0.135f, -0.23383f }, { 0.0f, -0.4f }, { -0.135f, -0.23383f }, { -0.135f, -0.23383f },
+    { -0.135f, -0.23383f }, { -0.12124f, -0.07f } };
 constexpr float k_plot_s = 0.45f; // layouts.js PLOT_S: hex units a plot unit
 constexpr float k_pi3 = 1.04719755f;
 
@@ -374,6 +378,8 @@ bool plan_drawing(const std::uint8_t (&tiers)[6], std::uint8_t rivers, std::uint
         const float c = std::cos(d.g_rot), s = std::sin(d.g_rot), y = flip ? -f[1] : f[1];
         d.plot = true;
         d.bx = f[0] * c - y * s; d.by = f[0] * s + y * c;
+        const float jy = flip ? -k_plot_join[L][1] : k_plot_join[L][1];
+        d.jx = k_plot_join[L][0] * c - jy * s; d.jy = k_plot_join[L][0] * s + jy * c;
         float fx = -std::sin(f[2]), fy = std::cos(f[2]);
         if (flip) fy = -fy;
         const float gx = fx * c - fy * s, gy = fx * s + fy * c;
@@ -426,8 +432,8 @@ bool plan_drawing(const std::uint8_t (&tiers)[6], std::uint8_t rivers, std::uint
 
 namespace
 {
-/// Whether the river layer @p a, laid turned @p rot and mirrored @p flip, holds water at (x, y).
-bool water_at(const asset& a, float rot, bool flip, float x, float y)
+/// The pixel of layer @p a, laid turned @p rot and mirrored @p flip, at (x, y); null outside it.
+const std::uint8_t* pixel_at(const asset& a, float rot, bool flip, float x, float y)
 {
     const float c = std::cos(rot), s = std::sin(rot);
     float u = x * c + y * s, w = -x * s + y * c; // undo the turn
@@ -436,8 +442,23 @@ bool water_at(const asset& a, float rot, bool flip, float x, float y)
     const image& im = a.yard;
     const int ix = static_cast<int>((u + 1.0f) * 0.5f * im.w), iy = static_cast<int>((w + 1.0f) * 0.5f * im.h);
     if (ix < 0 || iy < 0 || ix >= im.w || iy >= im.h)
+        return nullptr;
+    return im.rgba.data() + (static_cast<std::size_t>(iy) * im.w + ix) * 4;
+}
+
+/// Whether the layer paints over (x, y).
+bool covers(const asset& a, float rot, bool flip, float x, float y)
+{
+    const std::uint8_t* q = pixel_at(a, rot, flip, x, y);
+    return q && q[3] > 64;
+}
+
+/// Whether the river layer holds water at (x, y).
+bool water_at(const asset& a, float rot, bool flip, float x, float y)
+{
+    const std::uint8_t* q = pixel_at(a, rot, flip, x, y);
+    if (!q)
         return false;
-    const std::uint8_t* q = im.rgba.data() + (static_cast<std::size_t>(iy) * im.w + ix) * 4;
     // The exporter writes water opaque in one colour (tools/art/road_mocks/bexport.js).
     return q[3] > 200 && std::abs(q[0] - 38) < 14 && std::abs(q[1] - 66) < 14 && std::abs(q[2] - 74) < 14;
 }
@@ -507,12 +528,175 @@ void bridges(towns::plan& p, const drawing& d)
 
 void lay(towns::plan& p, const drawing& d)
 {
+    const std::size_t first = p.solids.size();
     lay_one(p, d.ground, d.g_rot, d.g_flip);
+    // The ground's trees give way to what is laid over them: a river, a heavier road, a settlement.
+    p.solids.erase(std::remove_if(p.solids.begin() + static_cast<std::ptrdiff_t>(first), p.solids.end(), [&d](const structure_solid& q) {
+        if (q.kind != structure_solid::tree && !(q.kind == structure_solid::beam && q.cap == 1)) // cap 1: a burnt trunk
+            return false;
+        if ((d.river && covers(*d.river, d.r_rot, d.r_flip, q.x, q.y)) || (d.town && covers(*d.town, d.t_rot, d.t_flip, q.x, q.y)))
+            return true;
+        for (int k = 0; k < d.n_over; ++k)
+            if (covers(*d.over[k], d.o_rot[k], d.o_flip[k], q.x, q.y))
+                return true;
+        return false;
+    }), p.solids.end());
     lay_one(p, d.river, d.r_rot, d.r_flip);
     for (int k = 0; k < d.n_over; ++k)
         lay_one(p, d.over[k], d.o_rot[k], d.o_flip[k]);
     lay_one(p, d.town, d.t_rot, d.t_flip);
     bridges(p, d);
+}
+
+namespace
+{
+/// The arms of the layout @p sides draws with, at @p tier (presets.js arms): one stops short of the
+/// middle, two run through as one curve, more meet at the join. @p plot: the plot form's, bent round it.
+void arms_of(std::uint8_t sides, std::uint8_t tier, bool plot, std::vector<road_path>& out)
+{
+    int L = 0, turn = 0;
+    bool flip = false;
+    if (!sides || !match(sides, L, turn, flip))
+        return;
+    using pt = std::array<float, 2>;
+    constexpr float k_ap = 0.8660254f;
+    const pt j = plot ? pt{ k_plot_join[L][0], k_plot_join[L][1] } : pt{ 0.0f, 0.0f };
+    const auto push = [&](pt p) -> pt {
+        if (!plot)
+            return p;
+        const float dx = p[0] - k_plot_fit[L][0], dy = p[1] - k_plot_fit[L][1], d = std::hypot(dx, dy), r = k_plot_s + 0.04f + 0.12f;
+        return d >= r || d < 1e-6f ? p : pt{ k_plot_fit[L][0] + dx / d * r, k_plot_fit[L][1] + dy / d * r };
+    };
+    std::vector<pt> e;
+    for (int k = 0; k < 6; ++k)
+        if (k_layouts[L] >> k & 1)
+            e.push_back({ k_ap * std::cos(towns::kit::heading(k)), k_ap * std::sin(towns::kit::heading(k)) });
+    const auto far_of = [](pt p) { return pt{ p[0] * 1.9f, p[1] * 1.9f }; };
+    const auto mid = [](pt a, pt b) { return pt{ (a[0] + b[0]) * 0.5f, (a[1] + b[1]) * 0.5f }; };
+    // The control points, the first (and a through curve's last) outside the tile: they shape the curve
+    // at the side, and the path is kept from side to side.
+    std::vector<std::vector<pt>> arms;
+    if (e.size() == 1)
+        arms.push_back({ far_of(e[0]), e[0], { e[0][0] * 0.55f, e[0][1] * 0.55f }, { e[0][0] * 0.25f + j[0], e[0][1] * 0.25f + j[1] } });
+    else if (e.size() == 2)
+    {
+        const pt c = { (e[0][0] + e[1][0]) * 0.28f + j[0], (e[0][1] + e[1][1]) * 0.28f + j[1] };
+        arms.push_back({ far_of(e[0]), e[0], mid(e[0], c), c, mid(e[1], c), e[1], far_of(e[1]) });
+    }
+    else
+        for (const pt& s : e)
+        {
+            const pt a = push(mid(s, j));
+            arms.push_back({ far_of(s), s, a, push(mid(a, j)), j });
+        }
+    const float rot = -turn * k_pi3, cr = std::cos(rot), sr = std::sin(rot);
+    for (const std::vector<pt>& q : arms)
+    {
+        road_path r;
+        r.tier = tier;
+        r.ends_inside = e.size() != 2;
+        const auto put = [&](float x, float y) {
+            if (flip)
+                y = -y;
+            r.x.push_back(x * cr - y * sr);
+            r.y.push_back(x * sr + y * cr);
+        };
+        // kit.js smooth: a Catmull-Rom curve through the control points.
+        const std::size_t last = r.ends_inside ? q.size() - 1 : q.size() - 2;
+        constexpr int k_steps = 5;
+        for (std::size_t i = 1; i < last; ++i)
+        {
+            const pt &a = q[i - 1], &b = q[i], &c = q[i + 1], &d = q[std::min(q.size() - 1, i + 2)];
+            for (int n = 0; n < k_steps; ++n)
+            {
+                const float t = static_cast<float>(n) / k_steps;
+                float v[2];
+                for (int k = 0; k < 2; ++k)
+                    v[k] = 0.5f * (2.0f * b[k] + (c[k] - a[k]) * t + (2.0f * a[k] - 5.0f * b[k] + 4.0f * c[k] - d[k]) * t * t
+                                   + (3.0f * b[k] - a[k] - 3.0f * c[k] + d[k]) * t * t * t);
+                put(v[0], v[1]);
+            }
+        }
+        put(q[last][0], q[last][1]);
+        out.push_back(std::move(r));
+    }
+}
+} // namespace
+
+void road_paths(const drawing& d, std::vector<road_path>& out)
+{
+    std::uint8_t all = 0, lo = 0, hi = 0;
+    for (int k = 0; k < 6; ++k)
+        if (const std::uint8_t t = d.tiers[k]; t >= 1 && t <= 4)
+        {
+            all |= static_cast<std::uint8_t>(1u << k);
+            lo = lo ? std::min(lo, t) : t;
+            hi = std::max(hi, t);
+        }
+    // As plan_drawing lays them: the plot form at the heaviest tier, or every side at the lightest with
+    // each heavier tier's own sides over it.
+    if (d.plot)
+        return arms_of(all, hi, true, out);
+    arms_of(all, lo, false, out);
+    for (int t = lo + 1; t <= hi; ++t)
+    {
+        std::uint8_t m = 0;
+        for (int k = 0; k < 6; ++k)
+            if (d.tiers[k] == t)
+                m |= static_cast<std::uint8_t>(1u << k);
+        arms_of(m, static_cast<std::uint8_t>(t), false, out);
+    }
+}
+
+bool grows(std::uint8_t set)
+{
+    return set == sets::k_oldwood || set == sets::k_jungle || set == sets::k_gullies || set == sets::k_snow || set == sets::k_crags;
+}
+
+bool ground_open(const drawing& d, const std::vector<road_path>& roads, float x, float y)
+{
+    constexpr float k_crown = 0.035f;
+    const auto off = [&](float ax, float ay, float bx, float by) { // the distance to a segment, squared
+        const float ux = bx - ax, uy = by - ay, l = ux * ux + uy * uy;
+        const float t = l > 0.0f ? std::clamp(((x - ax) * ux + (y - ay) * uy) / l, 0.0f, 1.0f) : 0.0f;
+        const float ex = x - ax - t * ux, ey = y - ay - t * uy;
+        return ex * ex + ey * ey;
+    };
+    // Each tier's half-width with its verge, walls or poles (presets.js TIERS), and a highway's hub.
+    constexpr float k_half[5] = { 0.0f, 0.05f, 0.115f, 0.115f, 0.09f };
+    for (const road_path& r : roads)
+    {
+        const float h = k_half[std::min<int>(r.tier, 4)] + k_crown, h2 = h * h;
+        for (std::size_t k = 1; k < r.x.size(); ++k)
+            if (off(r.x[k - 1], r.y[k - 1], r.x[k], r.y[k]) < h2)
+                return false;
+        if (r.ends_inside && r.tier == 3 && !r.x.empty())
+        {
+            const float ex = x - r.x.back(), ey = y - r.y.back();
+            if (ex * ex + ey * ey < 0.20f * 0.20f)
+                return false;
+        }
+    }
+    if (d.plot)
+    {
+        const float c = std::cos(d.brot), s = std::sin(d.brot), dx = x - d.bx, dy = y - d.by;
+        const float u = dx * c + dy * s, v = -dx * s + dy * c, edge = 0.03f + k_crown;
+        if (std::fabs(u) < 0.74f * k_plot_s + edge && std::fabs(v) < 0.66f * k_plot_s + edge)
+            return false;
+        if (const float h = 0.03f + k_crown; off(d.bx, d.by, d.jx, d.jy) < h * h)
+            return false;
+    }
+    if (d.river || d.town || d.n_over)
+        for (const auto& o : { std::array<float, 2>{ 0.0f, 0.0f }, { k_crown, 0.0f }, { -k_crown, 0.0f }, { 0.0f, k_crown }, { 0.0f, -k_crown } })
+        {
+            const float px = x + o[0], py = y + o[1];
+            if ((d.river && covers(*d.river, d.r_rot, d.r_flip, px, py)) || (d.town && covers(*d.town, d.t_rot, d.t_flip, px, py)))
+                return false;
+            for (int k = 0; k < d.n_over; ++k)
+                if (covers(*d.over[k], d.o_rot[k], d.o_flip[k], px, py))
+                    return false;
+        }
+    return true;
 }
 
 bool raise_on_plot(towns::plan& p, const towns::country& land, towns::work w, std::uint32_t seed, const drawing& d)

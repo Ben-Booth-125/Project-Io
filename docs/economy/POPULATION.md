@@ -389,18 +389,28 @@ substituted away. Industrial band:
 
 | Stratum | Adds |
 |---|---|
-| 1 | Staples — food rations, agricultural produce, water |
-| 2 | Clean water, medical supplies |
-| 3 | Consumer goods |
-| 4 | Refined fuel, automobiles (Ben, 2026-12-11) |
-| 5 | — (computers join at rung 3 once the Internet is held: below) |
+| 1 | Staples — food rations, agricultural produce, water; automobiles (Ben, 2026-12-28) |
+| 2 | Clean water, medical supplies; tobacco, spices, coffee (Ben, 2026-12-24) |
+| 3 | Consumer goods; furs (Ben, 2026-12-24) |
+| 4 | Refined fuel (Ben, 2026-12-11) |
+| 5 | — (computers join at rung 2 once the Internet is held: below) |
 
 **Computers join the rungs with the Internet (Ben, 2026-12-12).** No household buys computers until
 its nation holds the Internet (Packet Networks, `tech/DIGITISATION_TREE.md`). From then they join
-**rung 3**, so every centre of stratum 3 and up buys them, and the cumulative rungs carry them to 4
-and 5. Ben: *"Internet consumer demand should affect cities below stratum 5 also."* The basket row
+**rung 2** (Ben, 2026-12-28), so every centre of stratum 2 and up buys them, and the cumulative rungs
+carry them up. Ben: *"Internet consumer demand should affect cities below stratum 5 also."* The basket row
 names the key it waits on (`mechanic`) and the least centre scale it reaches (`min_scale`); a
 centre of a nation without the key bids nothing for that row.
+
+**Every settlement buys cars (Ben, 2026-12-28).** Most of a nation's settlements are villages, so a good
+that waits for a town has almost no buyer. Automobiles join at rung 1 from the start of the campaign, by
+headcount, enough that one Automobile Works selling at home pays back in about six years. They are a
+gated row and never count toward a centre's growth.
+
+**Luxuries are an everyday want (Ben, 2026-12-24).** Tobacco, spices, coffee and furs join the rungs by
+headcount, beside the wealth-scaled craving (`MARKETS.md` § Demand channels, *Endemic trade*). Each grows
+in one region only, so they are gated rows and never count toward a centre's growth: a town far from
+where tobacco grows is not held back for want of it.
 
 Rung volumes are measured against the recipe-margin anchor, not authored to taste. The ancient
 band composes the same way over its own terminal goods (PROPOSED: charcoal and timber at 2, cloth

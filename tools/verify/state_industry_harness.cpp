@@ -666,7 +666,8 @@ void run_seed(lua_state& lua, std::uint32_t seed)
                                                          /*spectating=*/false);
             const world::state_tick_ledger& L = c.state_ledger.at(victim);
             bool all_idle = true, none_ran = true, free_runs = true, bases_run = true, earners_make = true;
-            int  n_free = 0, n_bases = 0, n_earners = 0, n_floor = 0;
+            int  n_free = 0, n_bases = 0, n_earners = 0, n_floor = 0, n_sites = 0;
+            bool sites_run = true; // a site never waits on money (Ben, 2026-12-28)
             std::set<entity_id> sa(c.nations.at(victim).state_assets.begin(),
                                    c.nations.at(victim).state_assets.end());
             std::set<entity_id> earners; // BL-1482: running at a zero treasury on their own earnings
@@ -685,6 +686,11 @@ void run_seed(lua_state& lua, std::uint32_t seed)
                 {
                     ++n_free;
                     if (c.buildings.at(bid).state_idle) free_runs = false;
+                }
+                else if (c.buildings.at(bid).ticks_remaining > 0)
+                {
+                    ++n_sites;
+                    if (c.buildings.at(bid).state_idle) sites_run = false;
                 }
                 else if (t == building_type::military_base || t == building_type::airbase)
                 {
@@ -742,13 +748,13 @@ void run_seed(lua_state& lua, std::uint32_t seed)
             std::printf("  [info] S4: the gate found treasury %.4f; %d decommissioned building(s) funded at their idle floor\n",
                         static_cast<double>(L.treasury_open), n_floor);
             // A floor is funded only from a treasury that covers it: at zero, none is.
-            check(all_idle && bases_run && L.funded == n_free + n_bases + n_earners + n_floor
-                      && L.idled == static_cast<int>(sa.size()) - n_free - n_bases - n_earners - n_floor
+            check(all_idle && bases_run && sites_run && L.funded == n_free + n_bases + n_earners + n_floor + n_sites
+                      && L.idled == static_cast<int>(sa.size()) - n_free - n_bases - n_earners - n_floor - n_sites
                       && (L.treasury_open > 0.0f || n_floor == 0),
                   "S4", fmt("a zero treasury idles every one of nation %u's %zu state buildings "
-                            "except the capital's source (%d free), its %d upkeep-free base(s) and the "
+                            "except the capital's source (%d free), its %d upkeep-free base(s), its %d site(s) and the "
                             "%d goods-maker(s) that earn their bill (BL-1482)",
-                            static_cast<unsigned>(victim), sa.size(), n_free, n_bases, n_earners));
+                            static_cast<unsigned>(victim), sa.size(), n_free, n_bases, n_sites, n_earners));
             check(earners_make, "S4",
                   fmt("every earner the empty treasury runs makes goods this tick (%d)", n_earners));
             check(n_free == 1 && free_runs, "S4",

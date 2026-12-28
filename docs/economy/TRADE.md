@@ -1,6 +1,6 @@
 # Project Io — Trade
 
-> **Settles:** how goods move from one market to another · the Planetary Marketplace and the
+> **Settles:** how goods move from one market to another · the Marketplace and the
 > trade points it makes · trade capacity per resource · what a trade is, who sets it, and what it
 > earns · auto and reserved trade · trade between bodies by rocket.
 > **Not here:** the shelf a trade buys from and sells onto, and its prices (MARKETS) · the
@@ -17,11 +17,12 @@ travels as a convoy (`SUPPLY.md`).
 
 ---
 
-## The Planetary Marketplace
+## The Marketplace
 
-A **Planetary Marketplace** is a building a nation owns, on its own ground. It makes **trade points** for its
+A **Marketplace** is a building a nation owns, on its own ground. It makes **trade points** for its
 owner each tick, at its staffed rate, as a processor makes goods. Trade points are a **rate**,
 not a stock: made and spent within the tick, never banked.
+A Marketplace makes **2 a month** at its resting staffing (Ben, 2026-12-24).
 
 **A building on a market centre makes trade points and pull (Ben, 2026-10-16).** A building family
 unlocked from the tech tree stands **on a market centre** and does two things at once: it makes
@@ -41,7 +42,7 @@ nowhere else.
 **A blockaded Port makes no trade points (Ben, 2026-11-05).** While a hostile fleet holds the sea province
 at its mouth, it loads and unloads no sea leg and makes no points (`../military/MILITARY.md` § Sea).
 
-**Trade buildings have upkeep (Ben, 2026-10-10).** A Planetary Marketplace and a Port each draw an
+**Trade buildings have upkeep (Ben, 2026-10-10).** A Marketplace and a Port each draw an
 upkeep of **fuel and building materials** every tick, bought from their own market's shelf like
 any other upkeep (`PRODUCTION.md`); the goods and amounts are authored in data. A trade building
 whose upkeep goes unmet makes no trade points that tick.
@@ -81,6 +82,11 @@ with P trade points*. Each tick it ships up to `P × capacity(R)` units:
 A's price, less the haul. A trade that loses money still runs until its owner changes it; auto
 trade (below) does not choose one.
 
+**A trade's haul costs a hundred times a building's (Ben, 2026-12-28).** Trade should usually pay, a
+little better than a typical building, until the good routes are used; past that, another Marketplace
+adds nothing. The haul is what sets that: nearby pairs with a wide price gap pay, and far or bulky
+cargo does not (`LOGISTICS.md` § Logistic Points).
+
 **Between bodies** goods move by rocket, not by trade points (§ Trade between bodies: rockets).
 
 ### The trade value record
@@ -116,21 +122,22 @@ priced, listed, traded within a body and spoiled like any good. It is never desi
 space unit.
 
 **A Launchpad stores rockets and asks for more.** Each pad holds rockets up to a storage cap (data)
-and bids on its own market's shelf for the room it has left. That standing want is what calls Rocket
-Works forth. A pad with no room, no staff or no Rocketry bids for none.
+and bids on its own market's shelf for the room it has left, at most one rocket a month (Ben,
+2026-12-25; data). That standing want is what calls Rocket
+Works forth. A pad with no room, no staff or no Rocketry bids for none. It pays from the whole
+treasury, holding nothing back for the nation's buildings, even when that takes the month's net below
+zero (Ben, 2026-12-25).
 
 **A share of the rocket wears out each flight.** A rocket leaves the pad whole and comes back as one
 rocket less its wear, so regular trade keeps buying them. A pad needs one whole rocket to launch.
 Technology lowers the wear.
 
-**Every other launch uses one rocket up.** A satellite, rover, station module or core, crewed mission,
+**Every other launch uses one rocket up.** A satellite, rover, station module or core,
 Lander, or a space unit raised at a pad takes one whole rocket from that pad, beside its boost, and
 does not bring it back.
 
-**A nation tops its rocket makers up to break even, automatically.** In a month a Rocket Works runs
-at a loss while its nation's pads on that body still have room for rockets, the nation pays it the loss and no
-more: never a profit, and nothing once the pads are full. The building's card shows it as a row, and
-every forecast of a Rocket Works counts it. It is not a setting.
+**A Rocket Works earns like any other building (Ben, 2026-12-25).** It lives on the rockets it sells,
+and its nation covers none of its losses.
 
 ### Weight
 
@@ -241,7 +248,7 @@ campaign opens with (Ben, 2026-10-10).**
   network, and they replace the Exploration age's trade flows (`../generation/EXPLORATION.md`).
   The history's points are a nation's, as every trade point is.
 - **After Industrialisation, the record is spent.** The trade points a history accumulated are
-  consumed to **retrofit Planetary Marketplaces** where trade most likely took place: on the
+  consumed to **retrofit Marketplaces** where trade most likely took place: on the
   markets whose trade the history carried, owned by the nation whose ground each stands on. A route
   the history never traded gets no Marketplace for its sake.
 - **How the record is read (approved by Ben, 2026-10-10).** Each round, a nation's trade flows
@@ -263,9 +270,12 @@ Each resource's trade capacity is authored in data. The first table is proposed 
 values set, read on the market-viability gate across the curated seeds, and put to Ben for
 approval (Ben, 2026-10-10). No value is final until he has approved it.
 
-**Steel moves six a point (Ben, 2026-11-07).** Steel's trade capacity is six units a point. The
+**A point moves half what it did (Ben, 2026-12-22):** *"we should reduce the amount moved per trade
+point"*, because trade emptied shelves faster than they filled. Every value in the table is halved.
+
+**Steel moves three a point (Ben, 2026-11-07; halved with the table 2026-12-22).** The
 table otherwise holds roughly one value per point (a point of coal and a point of steel each moved
-about forty credits of base value), and steel is set above that line on purpose: it is the good
+about twenty credits of base value), and steel is set above that line on purpose: it is the good
 construction buys most, a market without a mill wants it by the hundred a month, and at the
 table's own line a whole Marketplace's points moved only a fraction of that.
 

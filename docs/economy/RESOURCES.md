@@ -256,6 +256,19 @@ dearer for being endemic), refined goods at what their cheapest route needs unde
 
 ---
 
+## Retired goods
+
+**A good nothing in the campaign's band can make is not in the game (Ben, 2026-12-24).** Charcoal, iron
+blooms, trade goods (misc), ceramics, dressed stone, planks, tools, leather, cloth and rigging are made
+only by ancient-band recipes, and every nation opens on the industrial band (`PRODUCTION.md` § The era
+band). They join construction capacity as **retired**: no goods list names one, and no market prices,
+imports or trades one. The slots stay in the enum, because saves store goods by position and the masked
+ancient recipes still name them; the ancient tables above are that roster's record. A save that priced
+them has them unpriced when it is loaded. Orbital crystals are **not** retired: no recipe makes them, but
+a station's Microgravity factory does.
+
+---
+
 ## Mercantile — endemic trade goods
 
 Tier 1 raws like any other, but on a different **value track**: an industrial good is worth
@@ -294,7 +307,7 @@ demand then push around that base exactly as for any other resource. The constan
 base_price = 1.5 x (1 + 7.0 x normalised_distance_to_nearest_source)
 ```
 
-Measured on a generated world: tobacco 2.45 → 8.19 (×3.34), spices 3.72 → 7.56 (×2.03), coffee
+Measured on a generated world, before every price was cut to about 0.35 (Ben, 2026-12-24): tobacco 2.45 → 8.19 (×3.34), spices 3.72 → 7.56 (×2.03), coffee
 1.84 → 8.59 (**×4.67**). At the far end these beat planks (7.6) and clean water (7.7) — a distant
 market pays more for coffee than for worked timber, which is the point.
 
@@ -336,12 +349,12 @@ Refined goods are the primary goods in inter-body trade during the early game.
 
 | Resource | Primary inputs | Processing building | Base price |
 |----------|---------------|---------------------|-----------|
-| Steel | Iron ore or iron-nickel ore (+ coal as reagent) | Smelter; also the **Bloomery Furnace** on the ancient roster | 5.37 |
-| Refined fuel | Petroleum | Refinery | 5.20 |
-| Silicon | Silica | Refinery | 3.20 |
-| Refined copper | Copper ore | Smelter | 4.53 |
-| REE alloy | Rare earth ore | Refinery | 8.53 |
-| Food rations | Agricultural produce | Food Processor | 4.53 |
+| Steel | Iron ore or iron-nickel ore (+ coal as reagent) | Smelter; also the **Bloomery Furnace** on the ancient roster | 1.93 |
+| Refined fuel | Petroleum | Refinery | 1.72 |
+| Silicon | Silica | Refinery | 1.11 |
+| Refined copper | Copper ore | Smelter | 1.57 |
+| REE alloy | Rare earth ore | Refinery | 2.41 |
+| Food rations | Agricultural produce | Food Processor | 1.57 |
 
 **Liquid oxygen has no enum value of its own.** It is folded into the Chemical Plant's two
 propellant recipes — separated cryogenically from the local air on the Era 1 route, electrolysed
@@ -356,27 +369,27 @@ Products are the highest-value goods and the primary driver of market price dive
 
 | Resource | Primary inputs | Processing building | Base price |
 |----------|---------------|---------------------|-----------|
-| Machinery | Steel + refined copper | Fabricator | 17.7 |
-| Computers | Silicon + refined copper + REE alloy | Computer Works | 13.9 |
-| Propellant | Refined fuel + liquid oxygen | Chemical Plant | 18.2 |
-| Alloys | Steel + REE alloy | Fabricator | 21.7 |
-| Spacecraft components | Alloys + computers | Assembly Plant | 52.9 |
-| Rockets | Spacecraft components + alloys + machinery + computers | Rocket Works | 1,941.7 |
-| **Ordnance** | **Steel + machinery** | **Fabricator**; also the **Smithy** on the ancient roster | 29.8 |
-| Small arms | Steel + machinery | Arms Works | 20.9 |
-| Armoured vehicles | Steel + machinery + alloys | Arms Works | 56.9 |
-| Artillery pieces | Steel + machinery | Arms Works | 35.1 |
-| Guided weapons | Computers + ordnance | Arms Works | 35.4 |
-| Drones | Computers + alloys | Arms Works | 31.4 |
-| Airframes | Alloys + machinery + computers | Arms Works | 44.2 |
-| Ship hulls | Steel + alloys + machinery | Arms Works | 31.8 |
-| **Engines** | **Steel + machinery + refined copper** | **Engine Works** | 35.5 |
-| **Automobiles** | **Engines + steel + computers** | **Automobile Works** | 55.6 |
+| Machinery | Steel + refined copper | Fabricator | 6.74 |
+| Computers | Silicon + refined copper + REE alloy | Computer Works | 5.31 |
+| Propellant | Refined fuel + liquid oxygen | Chemical Plant | 6.68 |
+| Alloys | Steel + REE alloy | Fabricator | 7.58 |
+| Spacecraft components | Alloys + computers | Assembly Plant | 20.0 |
+| Rockets | Spacecraft components + alloys + machinery + computers | Rocket Works | 184.6 |
+| **Ordnance** | **Steel + machinery** | **Fabricator**; also the **Smithy** on the ancient roster | 21.9 |
+| Small arms | Steel + machinery | Arms Works | 18.6 |
+| Armoured vehicles | Steel + machinery + alloys | Arms Works | 31.4 |
+| Artillery pieces | Steel + machinery | Arms Works | 23.8 |
+| Guided weapons | Computers + ordnance | Arms Works | 29.5 |
+| Drones | Computers + alloys | Arms Works | 22.4 |
+| Airframes | Alloys + machinery + computers | Arms Works | 26.9 |
+| Ship hulls | Steel + alloys + machinery | Arms Works | 22.3 |
+| **Engines** | **Steel + machinery + refined copper** | **Engine Works** | 13.5 |
+| **Automobiles** | **Engines + steel + computers** | **Automobile Works** | 21.3 |
 
 **Engines and automobiles (Ben, 2026-12-11).** An engine is the industrial band's machine good: the
 Mechanised extraction method draws it (`PRODUCTION.md` § Extraction methods) and the Automobile
-Works builds it into a car. Automobiles are a household good, bought at stratum 4 beside the refined
-fuel they burn (`POPULATION.md` § The stratum ladder). Both base prices come from the recipe margin
+Works builds it into a car. Automobiles are a household good, bought from stratum 2 up (Ben, 2026-12-28;
+`POPULATION.md` § The stratum ladder). Both base prices come from the recipe margin
 anchor, as every manufactured good's does (`PRODUCTION.md` § The recipe margin anchor).
 
 The margin ladder widens up the tiers — spacecraft components sits about 69× iron ore — which is the

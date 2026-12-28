@@ -864,7 +864,7 @@ int main()
         // (4,1) marches to (9,1); the strait is the only crossing. Whoever owns the water,
         // a land class may not cross it; only a road does. Ownership is not read at all.
         enum class strait { own_coast, foreign_coast, own_ocean, foreign_bridge };
-        const auto strait_case = [&](strait kind, std::size_t& wet_out) {
+        const auto strait_case = [&](strait kind, std::size_t& wet_out, bool hostile_bridge = false) {
             fixture f; build(f);
             for (int y = 0; y < H; ++y)
                 f.w.tiles.at(f.at(0, y)).substrate = terrain_substrate::ocean;
@@ -876,6 +876,8 @@ int main()
                 t.substrate = (kind == strait::own_ocean) ? terrain_substrate::ocean : terrain_substrate::coast;
                 if (kind == strait::foreign_coast || kind == strait::foreign_bridge)
                     f.w.set_tile_nation(f.at(6, y), f.C);
+                if (kind == strait::foreign_bridge && hostile_bridge)
+                    (void)declare_hostile(f.w, f.A, f.C);
                 if (kind == strait::foreign_bridge)
                     t.road_edges = road_edges_on_every_side(1);
             }
@@ -900,10 +902,45 @@ int main()
         const corp_command_result ocean = strait_case(strait::own_ocean, wet);
         check(ocean == corp_command_result::rejected_invalid,
               "F9m a march across open ocean is refused, whoever's tiles they are");
-        const corp_command_result bridge = strait_case(strait::foreign_bridge, wet);
+        // The bridge is C's: open to an enemy, shut to a stranger (Ben, 2026-12-22).
+        check(strait_case(strait::foreign_bridge, wet) == corp_command_result::rejected_border,
+              "F9o the only way is a stranger's bridge: the march is refused rejected_border");
+        const corp_command_result bridge = strait_case(strait::foreign_bridge, wet, true);
         std::printf("  [info] F9n bridged foreign strait: march_check %d, %zu water tile(s) on the path\n", static_cast<int>(bridge), wet);
         check(bridge == corp_command_result::applied && wet > 0,
               "F9n a roaded crossing (a bridge is a road) over another nation's coastal water is crossed as land");
+    }
+    {
+        // F9p-F9r (MILITARY.md § Marching; Ben, 2026-12-22): A MARCH GOES ROUND ANOTHER
+        // NATION'S LAND. Column 0 is ocean; C holds (6,0)-(6,1), so A's way from (4,0) to
+        // (9,0) is round through (6,2). With C holding (6,2) too, only B's ground is left.
+        const auto run = [&](int c_rows, int stance, bool onto_c, std::size_t& strange, int& len) {
+            fixture f; build(f);
+            for (int y = 0; y < H; ++y)
+                f.w.tiles.at(f.at(0, y)).substrate = terrain_substrate::ocean;
+            for (int y = 0; y < c_rows; ++y)
+                f.w.set_tile_nation(f.at(6, y), f.C);
+            if (stance == 1) (void)declare_hostile(f.w, f.A, f.C);
+            const entity_id u = add_unit(f, f.A, f.at(4, 0));
+            std::vector<entity_id> path;
+            const corp_command_result r = march_check(f.w, f.A, u, onto_c ? f.at(6, 0) : f.at(9, 0),
+                                                      null_entity, &path, &reg.military());
+            strange = 0;
+            for (const entity_id t : path) strange += f.w.tile_controller(t) != f.A ? 1 : 0;
+            len = static_cast<int>(path.size());
+            return r;
+        };
+        std::size_t strange = 0; int len = 0;
+        const corp_command_result round = run(2, 0, false, strange, len);
+        check(round == corp_command_result::applied && strange == 0,
+              "F9p a march goes round a stranger's land, on its own ground all the way");
+        check(run(3, 0, false, strange, len) == corp_command_result::rejected_border && len == 0,
+              "F9q with no way round, the march is refused rejected_border");
+        const corp_command_result war = run(3, 1, false, strange, len);
+        check(war == corp_command_result::applied && strange > 0,
+              "F9r a nation it is hostile to is marched through");
+        check(run(3, 0, true, strange, len) == corp_command_result::applied,
+              "F9s a march ordered onto a stranger's own ground is still taken");
     }
     {
         // SAME LANDMASS, A RINGED SLOT: every neighbour of slot 2 holds a stack of C's

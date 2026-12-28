@@ -23,12 +23,7 @@ struct research_params;
 // lasting a day is seen the day it happens:
 //
 //   satellite     a satellite asset in place (active or decaying)
-//   crew_in_orbit a crewed asset in place at an orbital node (a crewed mission
-//                 to an orbit, a station core or module with crew aboard), or a
-//                 space unit with crew aboard at an orbital node, not in transit
 //   station_core  a station core asset in place
-//   crew_on_moon  a crewed mission in place on a moon's surface, or a space unit
-//                 with crew aboard landed on a moon
 //   offworld_base an off-world base whose tile the nation holds
 //   space_convoy  a rocket that has landed cargo at a market on another body
 //                 (the cargo stands there as an arrived space convoy)
@@ -53,9 +48,9 @@ struct research_params;
 enum class space_first_kind : uint8_t
 {
     satellite     = 0,
-    crew_in_orbit = 1,
+    crew_in_orbit = 1, ///< RETIRED (Ben, 2026-12-28): never taken; the value stays for old saves.
     station_core  = 2,
-    crew_on_moon  = 3,
+    crew_on_moon  = 3, ///< RETIRED with it.
     offworld_base = 4,
     space_convoy  = 5,
 };

@@ -87,7 +87,7 @@ uint16_t item(const char* id)
 }
 
 constexpr resource_type k_shelf_goods[] = {
-    resource_type::steel, resource_type::coal, resource_type::machinery,
+    resource_type::steel, resource_type::coal, resource_type::refined_fuel, resource_type::machinery,
     resource_type::alloys, resource_type::computers, resource_type::ordnance,
     // BL-1422: the kit goods by kind, which the kit catalogue's items now name.
     resource_type::small_arms, resource_type::armoured_vehicles, resource_type::artillery_pieces,
@@ -209,6 +209,7 @@ const uint32_t INF = static_cast<uint32_t>(land_class::infantry);
 
 int main()
 {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     std::printf("=== unit designs (BL-1434) ===\n");
     const recipe_registry reg{};
     const std::vector<kit_item>& cat = kit_catalogue();

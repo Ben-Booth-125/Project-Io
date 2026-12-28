@@ -156,6 +156,9 @@ struct input_reach
     /// route (CORPORATION_GENERATION.md: the recipe bends nearest its feed --
     /// own market, then reach). Never set by the play-time scorer.
     bool same_market_only = false;
+    /// Set before the index is built: a processor still under construction draws nothing
+    /// (site_quote.hpp, a running building's next month). Never set by the scorer.
+    bool standing_only = false;
     bool index_built = false;
     /// Per resource: every producer, sorted by (market, building).
     std::array<std::vector<producer>, resource_count>                      producers;

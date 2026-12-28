@@ -625,7 +625,8 @@ owner, and the occupying units withdraw the same way.
 ground, and the tile passes to the occupier through the same transfer a cession uses
 (`../military/MILITARY.md` § Occupation), with its rightful owner remembered. At peace, a ceded
 province keeps its new owner and every other occupied tile goes home, buildings and all. The war score
-reads the province holder, never the tile, so occupying ground does not change the score's rules.
+reads the province holder, never the tile. Occupying most of a province with no enemy unit left in it
+makes the occupier its holder (Ben, 2026-12-23), so an undefended goal scores as a fought-for one does.
 
 **Who scores a war.** The player declares, answers and makes peace through the Diplomacy ledger. A
 rival declares, answers and makes peace under the stance grant (§ 1), on its standing terms. "Only

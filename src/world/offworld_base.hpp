@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <string_view>
 #include <vector>
 
 struct world;
@@ -154,7 +155,7 @@ enum class offworld_base_result : uint8_t
     ok = 0,
     rejected_invalid,        ///< Unknown tile, the star, no grid, water, or the home body.
     rejected_unknown_nation,
-    rejected_tech_locked,    ///< `base_founding` is not held.
+    rejected_tech_locked,    ///< `base_founding` is not held, or the body is not the home world's moon.
     rejected_unmapped,       ///< The nation has not mapped the tile.
     rejected_claimed,        ///< The tile or its province is held, or a centre or building stands on it.
     rejected_no_colonists,   ///< RETIRED with the landed colonists (BL-1924); never returned.
@@ -214,6 +215,14 @@ struct offworld_base_site
     float     hab = 0.0f;
 };
 std::vector<offworld_base_site> offworld_base_candidates(const world& w, entity_id nation, entity_id body);
+
+/// Is @p body a moon of @p nation's home world? Off-World Bases opens those alone; every
+/// other body waits for a later age (Ben, 2026-12-28; NATIONS.md § Off-world bases).
+bool offworld_base_home_moon(const world& w, entity_id nation, entity_id body);
+
+/// Is it one, and does @p nation hold `base_founding`? A base already standing, or a
+/// Lander in flight, is unaffected.
+bool offworld_base_body_open(const world& w, entity_id nation, entity_id body);
 
 /// BL-1817 (NATIONS.md § Off-world bases): the bases @p nation holds in all - every
 /// `world::offworld_bases` record whose tile @p nation owns and whose centre is not

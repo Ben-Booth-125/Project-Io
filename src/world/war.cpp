@@ -29,6 +29,20 @@
 #include <unordered_map>
 #include <type_traits>
 
+/// `world::nation_touch_slot`: each nation's touching owners, and what they were read at.
+struct nation_touch_cache
+{
+    struct entry
+    {
+        bool                   read  = false;
+        std::size_t            tiles = 0; ///< the nation's tile count then
+        std::vector<entity_id> owners;
+    };
+    std::uint64_t              territory = 0; ///< world::territory_generation
+    std::size_t                owned     = 0; ///< tiles with an owner
+    std::map<entity_id, entry> of;
+};
+
 namespace
 {
 
@@ -99,62 +113,87 @@ bool valid_goal_list(const world& w, const std::vector<uint32_t>& goals, entity_
     return true;
 }
 
-/// Every nation sharing at least one tile edge with @p a or @p b, ascending, the
-/// pair themselves excluded. The raster is written cell by cell (each tile writes
-/// only its own cell), so the unordered walk over `w.tiles` cannot reach the result.
-std::set<entity_id> nations_bordering(const world& w, entity_id a, entity_id b)
+/// The owners of every tile edge to edge with a tile of @p nation, ascending, itself among
+/// them wherever it holds two tiles together. HELD (world::nation_touch_slot) until any tile
+/// changes hands: a declaration's price asks it of each target at each goal count, every
+/// day, and a pass over the planet's tiles for each was nearly the whole of a day.
+const std::vector<entity_id>& nations_touching(const world& w, entity_id nation)
 {
-    struct key_hash
+    static const std::vector<entity_id> none;
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end())
+        return none;
+    std::shared_ptr<nation_touch_cache>& cache = w.nation_touch_slot.p;
+    if (cache == nullptr)
+        cache = std::make_shared<nation_touch_cache>();
+    if (cache->territory != w.territory_generation || cache->owned != w.tile_to_nation.size())
     {
-        std::size_t operator()(const std::tuple<entity_id, int, int>& k) const
-        {
-            const uint64_t x = (static_cast<uint64_t>(std::get<0>(k)) * 0x9E3779B97F4A7C15ull)
-                             ^ (static_cast<uint64_t>(static_cast<uint32_t>(std::get<1>(k))) << 20)
-                             ^ static_cast<uint64_t>(static_cast<uint32_t>(std::get<2>(k)));
-            return static_cast<std::size_t>(x);
-        }
-    };
-    std::unordered_map<std::tuple<entity_id, int, int>, entity_id, key_hash> grid;
-    grid.reserve(w.tiles.size());
-    for (const auto& [tid, tc] : w.tiles)
-        grid.emplace(std::make_tuple(tc.body, tc.grid_x, tc.grid_y), tid);
+        cache->of.clear();
+        cache->territory = w.territory_generation;
+        cache->owned     = w.tile_to_nation.size();
+    }
+    nation_touch_cache::entry& e = cache->of[nation];
+    if (e.read && e.tiles == nit->second.tiles.size())
+        return e.owners;
 
     std::set<entity_id> out;
-    for (const entity_id party : {a, b})
-    {
-        const auto nit = w.nations.find(party);
-        if (nit == w.nations.end())
-            continue;
-        for (const entity_id tile : nit->second.tiles)
+    std::map<entity_id, std::vector<entity_id>> built; // a raster nobody has warmed
+    const auto raster = [&](entity_id body, int gw, int gh) -> const std::vector<entity_id>& {
+        if (const auto it = w.body_tile_index.find(body); it != w.body_tile_index.end())
+            return it->second;
+        auto [it, fresh] = built.try_emplace(body);
+        if (fresh)
         {
-            const auto tit = w.tiles.find(tile);
-            if (tit == w.tiles.end())
+            // Each tile writes only its own cell, so the unordered walk cannot reach the result.
+            it->second.assign(static_cast<std::size_t>(gw) * static_cast<std::size_t>(gh), null_entity);
+            for (const auto& [tid, tc] : w.tiles)
+                if (tc.body == body && tc.grid_x >= 0 && tc.grid_x < gw && tc.grid_y >= 0 && tc.grid_y < gh)
+                    it->second[static_cast<std::size_t>(tc.grid_y * gw + tc.grid_x)] = tid;
+        }
+        return it->second;
+    };
+    for (const entity_id tile : nit->second.tiles)
+    {
+        const auto tit = w.tiles.find(tile);
+        if (tit == w.tiles.end())
+            continue;
+        const auto bit = w.bodies.find(tit->second.body);
+        if (bit == w.bodies.end() || bit->second.grid_width <= 0)
+            continue;
+        const int gw = bit->second.grid_width;
+        const int gh = bit->second.grid_height;
+        const std::vector<entity_id>& grid = raster(tit->second.body, gw, gh);
+        for (int side = 0; side < 6; ++side)
+        {
+            const hex_neighbors::coord c =
+                hex_neighbors::neighbour(tit->second.grid_x, tit->second.grid_y, side);
+            if (c.gy < 0 || c.gy >= gh)
                 continue;
-            const auto bit = w.bodies.find(tit->second.body);
-            if (bit == w.bodies.end() || bit->second.grid_width <= 0)
+            int nx = c.gx % gw;
+            if (nx < 0)
+                nx += gw;
+            const std::size_t cell = static_cast<std::size_t>(c.gy * gw + nx);
+            if (cell >= grid.size() || grid[cell] == null_entity)
                 continue;
-            const int gw = bit->second.grid_width;
-            const int gh = bit->second.grid_height;
-            for (int side = 0; side < 6; ++side)
-            {
-                const hex_neighbors::coord c =
-                    hex_neighbors::neighbour(tit->second.grid_x, tit->second.grid_y, side);
-                if (c.gy < 0 || c.gy >= gh)
-                    continue;
-                int nx = c.gx % gw;
-                if (nx < 0)
-                    nx += gw;
-                const auto git = grid.find(std::make_tuple(tit->second.body, nx, c.gy));
-                if (git == grid.end())
-                    continue;
-                const auto oit = w.tile_to_nation.find(git->second);
-                if (oit == w.tile_to_nation.end())
-                    continue;
-                if (oit->second != a && oit->second != b)
-                    out.insert(oit->second);
-            }
+            if (const auto oit = w.tile_to_nation.find(grid[cell]); oit != w.tile_to_nation.end())
+                out.insert(oit->second);
         }
     }
+    e.owners.assign(out.begin(), out.end());
+    e.tiles = nit->second.tiles.size();
+    e.read  = true;
+    return e.owners;
+}
+
+/// Every nation sharing at least one tile edge with @p a or @p b, ascending, the
+/// pair themselves excluded.
+std::set<entity_id> nations_bordering(const world& w, entity_id a, entity_id b)
+{
+    std::set<entity_id> out;
+    for (const entity_id party : {a, b})
+        for (const entity_id n : nations_touching(w, party))
+            if (n != a && n != b)
+                out.insert(n);
     return out;
 }
 
@@ -684,6 +723,50 @@ int war_score(const world& w, const war_record& war)
     return static_cast<int>(std::clamp<long long>(s, -100, 100));
 }
 
+bool settle_province_holder(world& w, uint32_t pid, bool to_rightful)
+{
+    const province* pr = w.provinces.find(pid);
+    if (pr == nullptr)
+        return false;
+    const std::size_t idx = static_cast<std::size_t>(pr - w.provinces.provinces.data());
+    if (idx >= w.province_holder.size() || w.province_holder[idx] == null_entity)
+        return false;
+    std::map<entity_id, int> tally; // ordered: the lowest id keeps a tie
+    int land = 0;
+    for (const entity_id tile : pr->tiles)
+    {
+        const auto tit = w.tiles.find(tile);
+        const entity_id c = w.tile_controller(tile);
+        if (tit == w.tiles.end() || is_water(tit->second.substrate) || c == null_entity)
+            continue; // water is not taken, so it is not counted
+        ++land;
+        ++tally[c];
+    }
+    entity_id by = null_entity;
+    for (const auto& [n, c] : tally)
+        if (2 * c > land)
+            by = n;
+    if (by == null_entity || by == w.province_holder[idx] || (by == province_owner(w, pid)) != to_rightful)
+        return false;
+    for (const auto& [uid, u] : w.units) // a pure any-of: walk order cannot reach it
+        if (u.count > 0 && u.owner != by && w.provinces.province_of(u.position) == pid && at_war(w, by, u.owner))
+            return false;
+    w.province_holder[idx] = by;
+    return true;
+}
+
+void settle_occupied_holders(world& w)
+{
+    if (w.wars.empty() || w.tile_rightful_owner.empty())
+        return;
+    std::set<uint32_t> taken;
+    for (const auto& [tile, rightful] : w.tile_rightful_owner)
+        if (const uint32_t p = w.provinces.province_of(tile); p != 0)
+            taken.insert(p);
+    for (const uint32_t p : taken)
+        settle_province_holder(w, p, /*to_rightful=*/false);
+}
+
 float nation_war_exhaustion(const world& w, entity_id nation)
 {
     float e = 0.0f;
@@ -1006,6 +1089,22 @@ void set_holder(world& w, uint32_t pid, entity_id holder)
         w.province_holder[i] = holder;
 }
 
+/// At a peace: every province a nation of @p a holds against its owner in @p b, or the reverse,
+/// goes back to that owner, a named goal or not (occupation takes whole provinces too).
+void return_held(world& w, const std::vector<entity_id>& a, const std::vector<entity_id>& b)
+{
+    for (std::size_t i = 0; i < w.provinces.provinces.size() && i < w.province_holder.size(); ++i)
+    {
+        const entity_id holder = w.province_holder[i];
+        const bool ha = contains(a, holder), hb = contains(b, holder);
+        if (!ha && !hb)
+            continue;
+        const entity_id owner = province_owner(w, w.provinces.provinces[i].id);
+        if ((ha && contains(b, owner)) || (hb && contains(a, owner)))
+            w.province_holder[i] = owner;
+    }
+}
+
 /// BL-1706: what a leader's capitulation closes the war with (RELATIONS.md § 7).
 struct capitulation_info
 {
@@ -1131,22 +1230,13 @@ void conclude_peace(world& w, const sentiment_params& p, war_key_t key, const pe
     else
         h.end = imposed ? war_end::imposed_white : war_end::white_peace;
 
-    // AT ANY PEACE (BL-1460 fix round): every goal of THIS war that a member holds
+    // AT ANY PEACE (BL-1460 fix round; Ben, 2026-12-23: every province) every province a member holds
     // against a member across and that was not ceded goes back to its owner — so at
     // peace no province stays held against its owner by a former enemy in the war. A
     // third nation's occupation, from its own war, is untouched. A ceded goal is its
     // holder's now (owner == holder), skipped by the test.
     {
-        for (const entity_id m : members)
-            if (const std::vector<uint32_t>* goals = war_member_goals(war, m))
-                for (const uint32_t g : *goals)
-                {
-                    const entity_id owner  = province_owner(w, g);
-                    const entity_id holder = province_holder_for(w, g);
-                    const int so = side_of(owner), sh = side_of(holder);
-                    if (owner != holder && so >= 0 && sh >= 0 && so != sh)
-                        set_holder(w, g, owner);
-                }
+        return_held(w, side0, side1);
         // BL-1502: occupation reaches past the goals, so the walk does too. Every land unit
         // of a member left on the ground of a member across leaves it.
         for (const entity_id m : members)
@@ -1257,11 +1347,6 @@ void remove_member(world& w, const war_key_t& key, entity_id nation, bool ended,
     war_record& war = w.wars.at(key);
     const int s = war_side(war, nation);
     const std::vector<entity_id> across = war_side_members(war, 1 - s);
-    std::vector<uint32_t> goals_all = war_side_goals(war, 0); // before the prune
-    {
-        const std::vector<uint32_t> g1 = war_side_goals(war, 1);
-        goals_all.insert(goals_all.end(), g1.begin(), g1.end());
-    }
     for (auto it = war.joiners.begin(); it != war.joiners.end(); ++it)
         if (it->nation == nation)
         {
@@ -1276,13 +1361,7 @@ void remove_member(world& w, const war_key_t& key, entity_id nation, bool ended,
         }
     prune_goals(w, war);
 
-    for (const uint32_t g : goals_all)
-    {
-        const entity_id owner  = province_owner(w, g);
-        const entity_id holder = province_holder_for(w, g);
-        if ((owner == nation && contains(across, holder)) || (holder == nation && contains(across, owner)))
-            set_holder(w, g, owner);
-    }
+    return_held(w, { nation }, across);
     withdraw_from(w, nation, across);
     for (const entity_id x : across)
         withdraw_from(w, x, { nation });

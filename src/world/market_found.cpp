@@ -44,6 +44,55 @@ bool price_market_like_carve(const world& w, market_component& mc)
     return true;
 }
 
+void unprice_retired_goods(world& w)
+{
+    for (std::size_t r = 0; r < resource_count; ++r)
+    {
+        if (!is_retired_good(r))
+            continue;
+        w.carve_pricing.base_price[r] = 0.0f;
+        for (auto& [mid, mc] : w.markets)
+        {
+            (void)mid;
+            mc.base_price[r] = 0.0f;
+            mc.price[r]      = 0.0f;
+        }
+    }
+}
+
+void reprice_old_rockets(world& w)
+{
+    constexpr std::size_t r = static_cast<std::size_t>(resource_type::rockets);
+    constexpr float k_old_base = 738.2072f, k_cut = 0.25f;
+    if (!(w.carve_pricing.base_price[r] > 0.5f * k_old_base))
+        return;
+    w.carve_pricing.base_price[r] *= k_cut;
+    for (auto& [mid, mc] : w.markets)
+    {
+        (void)mid;
+        mc.base_price[r] *= k_cut;
+        mc.price[r]      *= k_cut;
+    }
+}
+
+void adopt_authored_prices(world& w, const std::array<float, resource_count>& authored)
+{
+    for (std::size_t r = 0; r < resource_count; ++r)
+    {
+        const float was = w.carve_pricing.base_price[r], now = authored[r];
+        if (is_retired_good(r) || !(was > 0.0f) || !(now > 0.0f) || was == now)
+            continue;
+        const float k = now / was;
+        w.carve_pricing.base_price[r] = now;
+        for (auto& [mid, mc] : w.markets)
+        {
+            (void)mid;
+            mc.base_price[r] *= k;
+            mc.price[r]      *= k;
+        }
+    }
+}
+
 bool is_major_capital_market(const world& w, entity_id market)
 {
     const auto mit = w.markets.find(market);

@@ -16,7 +16,7 @@
 //   T1  a tie (two nations meeting one first in the same pass) goes to the lowest
 //       nation id, whatever the store order.
 //   G1  the grant is the Lua dial: a zero grant records and logs, adds nothing.
-//   H1  the hook: a crewed unit idle in orbit is taken on the space day
+//   H1  the hook: an active satellite is taken on the space day
 //       (`advance_quarter_to`'s day path), not only by a direct call.
 //   S1  save round-trip: equal hash, byte-identical, the records equal; the section
 //       is the tail; the v90 prefix reads as no first taken.
@@ -169,8 +169,6 @@ entity_id stage_asset(world& w, entity_id owner, space_asset_class cls, orbital_
     a.dest.slot = n.kind == orbital_node_kind::surface ? space_slot::surface : space_slot::orbit;
     a.state = st;
     a.crew = crew;
-    if (cls == space_asset_class::satellite)
-        a.role = space_satellite_role::comms;
     w.space_assets.emplace(id, a);
     return id;
 }
@@ -275,6 +273,13 @@ const char* kind_name(std::size_t k)
     return k < space_first_kind_count ? n[k] : "?";
 }
 
+/// The two crew firsts are retired with crewed missions (Ben, 2026-12-28): nothing takes them.
+bool retired_first(std::size_t k)
+{
+    const auto kind = static_cast<space_first_kind>(k);
+    return kind == space_first_kind::crew_in_orbit || kind == space_first_kind::crew_on_moon;
+}
+
 void rows_take()
 {
     research_params p;
@@ -289,6 +294,16 @@ void rows_take()
         stage_deed(f, kind, f.b);
         space_firsts_report r;
         run_space_firsts(f.w, p, &r);
+        if (retired_first(k))
+        {
+            if (r.taken != 0 || !f.w.space_firsts.empty() || pool(f.w, f.b) != 0)
+            {
+                k1 = false;
+                why += " ";
+                why += kind_name(k);
+            }
+            continue;
+        }
         const auto it = f.w.space_firsts.find(static_cast<uint8_t>(k));
         const bool ok = r.taken == 1 && f.w.space_firsts.size() == 1 && it != f.w.space_firsts.end()
                      && it->second.nation == f.b && it->second.day_tick == 100 && pool(f.w, f.b) == grant
@@ -354,12 +369,12 @@ void rows_tie()
         stage_deed(f, static_cast<space_first_kind>(k), f.b);
     space_firsts_report r;
     run_space_firsts(f.w, research_params{}, &r);
-    bool all = r.taken == 6;
+    bool all = r.taken == 4;
     for (const auto& [k, rec] : f.w.space_firsts)
         all = all && rec.nation == f.b;
     const std::int64_t grant = static_cast<std::int64_t>(research_params{}.space_first_grant_rp) * k_milli_per_rp;
-    check(all && f.w.space_firsts.size() == 6 && pool(f.w, f.c) == 0 && pool(f.w, f.b) == 6 * grant
-              && count_entries(f.w, f.b) == 6 && count_entries(f.w, f.c) == 0,
+    check(all && f.w.space_firsts.size() == 4 && pool(f.w, f.c) == 0 && pool(f.w, f.b) == 4 * grant
+              && count_entries(f.w, f.b) == 4 && count_entries(f.w, f.c) == 0,
           "T1", fmt("a same-pass tie goes to the lowest nation id: Beta takes all %d, Gamma none", r.taken));
 }
 
@@ -379,11 +394,11 @@ void rows_hook()
 {
     fixture f;
     build(f);
-    stage_deed(f, space_first_kind::crew_in_orbit, f.c);
+    stage_deed(f, space_first_kind::satellite, f.c);
     recipe_registry reg;
     f.w.construction_quarter_day = 0;
     (void)advance_quarter_to(f.w, reg, 1, 0);
-    const auto it = f.w.space_firsts.find(static_cast<uint8_t>(space_first_kind::crew_in_orbit));
+    const auto it = f.w.space_firsts.find(static_cast<uint8_t>(space_first_kind::satellite));
     check(it != f.w.space_firsts.end() && it->second.nation == f.c && count_entries(f.w, f.c) == 1,
           "H1", fmt("the space day takes the first (firsts %zu)", f.w.space_firsts.size()));
 }

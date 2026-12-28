@@ -22,11 +22,11 @@
 
 namespace {
 
-/// An ACTIVE satellite of @p nation in @p role that no solar storm darkens at
+/// An ACTIVE satellite of @p nation that no solar storm darkens at
 /// the world's current econ tick (BL-1605, solar_storm.hpp).
-bool is_active_sat(const world& w, const space_asset& a, entity_id nation, space_satellite_role role)
+bool is_active_sat(const world& w, const space_asset& a, entity_id nation)
 {
-    return a.owner == nation && a.cls == space_asset_class::satellite && a.role == role
+    return a.owner == nation && a.cls == space_asset_class::satellite
         && a.state == space_asset_state::active
         && !solar_storm_satellite_dark(w, a, w.current_econ_tick);
 }
@@ -112,7 +112,7 @@ space_prospect_rate_info prospect_rate_at(const world& w, entity_id nation, enti
             continue;
         if (a.cls == space_asset_class::rover && a.node.kind == orbital_node_kind::surface && a.node.body == body)
             ++r.rovers;
-        else if (a.cls == space_asset_class::satellite && a.role == space_satellite_role::survey
+        else if (a.cls == space_asset_class::satellite
                  && space_served_body(a.node) == body && !solar_storm_satellite_dark(w, a, tick))
             ++r.satellites;
     }
@@ -157,7 +157,7 @@ float space_navigation_factor(const world& w, entity_id nation, entity_id body,
     for (const auto& [id, a] : w.space_assets)
     {
         (void)id;
-        if (is_active_sat(w, a, nation, space_satellite_role::navigation)
+        if (is_active_sat(w, a, nation)
             && space_served_body(a.node) == body)
         {
             const float f = p.navigation_logistics_factor;
@@ -175,7 +175,7 @@ bool space_observation_lifts_vision(const world& w, entity_id nation, entity_id 
     for (const auto& [id, a] : w.space_assets)
     {
         (void)id;
-        if (is_active_sat(w, a, nation, space_satellite_role::observation)
+        if (is_active_sat(w, a, nation)
             && space_served_body(a.node) == body)
             return true;
     }
@@ -186,17 +186,13 @@ bool space_comms_lifts_activity_fog(const world& w, entity_id nation)
 {
     if (w.space_assets.empty() || nation == null_entity)
         return false;
-    bool sat = false;
     for (const auto& [id, a] : w.space_assets)
     {
         (void)id;
-        if (is_active_sat(w, a, nation, space_satellite_role::comms))
-        {
-            sat = true;
-            break;
-        }
+        if (is_active_sat(w, a, nation))
+            return true;
     }
-    return sat && nation_has_mechanic(w, nation, space_keys::role_comms);
+    return false;
 }
 
 void run_space_effects(world& w, const space_effects_params& p, const station_params& stp,
@@ -324,17 +320,17 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
         }
     }
 
-    // ---- Survey satellites (4). --------------------------------------------
+    // ---- Satellites map their body (4). ---------------------------------------
     {
         struct sat_map { entity_id owner; orbital_node node; };
         std::vector<sat_map> sats;
         for (const auto& [id, a] : w.space_assets) // ascending id
         {
             (void)id;
-            if (a.cls == space_asset_class::satellite && a.role == space_satellite_role::survey
-                && a.state == space_asset_state::active
-                && !solar_storm_satellite_dark(w, a, econ_tick)) // BL-1605: dark in a storm
-                sats.push_back({a.owner, a.node});
+            if (a.cls != space_asset_class::satellite || a.state != space_asset_state::active
+                || solar_storm_satellite_dark(w, a, econ_tick)) // BL-1605: dark in a storm
+                continue;
+            sats.push_back({a.owner, a.node});
         }
         for (const sat_map& s : sats) // NR-1284: no coverage gate
             rep.survey_regions += survey_map_regions(w, s.owner, space_served_body(s.node),
@@ -352,7 +348,7 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
     // ---- Prospecting (6). ---------------------------------------------------
     // BL-1820 (prospecting pace; DISCOVERY.md § Mapping, then prospecting): per
     // (owner, body) with a prospector on the ground, ascending, the month's rate
-    // (`prospect_rate_at`: prospectors plus Survey satellites) of seeded draws among
+    // (`prospect_rate_at`: prospectors plus satellites) of seeded draws among
     // the owner's wholly mapped, unprospected provinces. Never ahead of mapping. A
     // refusal for want of mapped ground counts each prospector there as refused.
     {

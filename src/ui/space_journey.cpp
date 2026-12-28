@@ -10,6 +10,21 @@
 
 namespace ui {
 
+namespace {
+const char* journey_name(space_asset_class c)
+{
+    switch (c)
+    {
+        case space_asset_class::satellite:      return "Satellite";
+        case space_asset_class::rover:          return "Rover";
+        case space_asset_class::crewed_mission: return "Crewed mission";
+        case space_asset_class::station_core:   return "Station core";
+        case space_asset_class::station_module: return "Station module";
+    }
+    return "Space asset";
+}
+} // namespace
+
 space_journey_clock space_journey_progress(int depart_tick, int arrival_tick, int econ_tick, int day_in_tick)
 {
     constexpr int k_days = k_econ_tick_days;
@@ -26,7 +41,26 @@ space_journey_clock space_journey_progress(int depart_tick, int arrival_tick, in
     return c;
 }
 
-std::vector<space_journey_row> space_asset_journeys(const world& w, entity_id owner, space_asset_class cls)
+space_journey_clock space_asset_clock(const world& w, const space_asset& a)
+{
+    // A save from before the transit origin drew no origin; the launch is still a
+    // journey, from the launch tick.
+    const int depart = space_asset_has_transit_origin(a) ? a.depart_tick : a.launch_tick;
+    return space_journey_progress(depart, a.arrival_tick, w.current_econ_tick, w.construction_quarter_day);
+}
+
+std::string space_journey_overlay(float share, int days_left)
+{
+    char buf[48];
+    if (days_left <= 0)
+        std::snprintf(buf, sizeof buf, "%.0f%%  lands today", static_cast<double>(share) * 100.0);
+    else
+        std::snprintf(buf, sizeof buf, "%.0f%%  %d %s", static_cast<double>(share) * 100.0, days_left,
+                      days_left == 1 ? "day" : "days");
+    return buf;
+}
+
+std::vector<space_journey_row> space_asset_journeys(const world& w, entity_id owner)
 {
     std::vector<space_journey_row> out;
     if (owner == null_entity)
@@ -37,17 +71,13 @@ std::vector<space_journey_row> space_asset_journeys(const world& w, entity_id ow
     };
     for (const auto& [id, a] : w.space_assets) // std::map: ascending id
     {
-        if (a.owner != owner || a.cls != cls || a.state != space_asset_state::in_transit)
+        if (a.owner != owner || a.state != space_asset_state::in_transit)
             continue;
-        // A save from before the transit origin drew no origin; the launch is still a
-        // journey, from the launch tick, with its origin unnamed.
-        const bool has_from = space_asset_has_transit_origin(a);
-        const int  depart   = has_from ? a.depart_tick : a.launch_tick;
-        const space_journey_clock clk =
-            space_journey_progress(depart, a.arrival_tick, w.current_econ_tick, w.construction_quarter_day);
+        const bool                has_from = space_asset_has_transit_origin(a); // else its origin is unnamed
+        const space_journey_clock clk      = space_asset_clock(w, a);
         space_journey_row r;
         r.id        = id;
-        r.what      = cls == space_asset_class::rover ? "Rover" : "Space asset";
+        r.what      = journey_name(a.cls);
         r.from      = has_from ? body_name(a.transit_from.body) : std::string("?");
         r.to        = body_name(a.node.body);
         r.share     = clk.share;
@@ -74,15 +104,8 @@ void draw_space_journey_row(const space_journey_row& r, float avail, std::string
     ui::wrap_text(ui::text_box::foldout_column, "convoys.journey_route", route, avail);
     ImGui::PopStyleColor();
 
-    char overlay[48];
-    if (!r.wait.empty())
-        std::snprintf(overlay, sizeof overlay, "waiting");
-    else if (r.days_left <= 0)
-        std::snprintf(overlay, sizeof overlay, "%.0f%%  lands today", static_cast<double>(r.share) * 100.0);
-    else
-        std::snprintf(overlay, sizeof overlay, "%.0f%%  %d %s", static_cast<double>(r.share) * 100.0,
-                      r.days_left, r.days_left == 1 ? "day" : "days");
-    ImGui::ProgressBar(r.share, ImVec2{-1.0f, 0.0f}, overlay);
+    const std::string overlay = r.wait.empty() ? space_journey_overlay(r.share, r.days_left) : std::string("waiting");
+    ImGui::ProgressBar(r.share, ImVec2{-1.0f, 0.0f}, overlay.c_str());
     if (overlay_out != nullptr)
         *overlay_out = overlay;
 
@@ -94,7 +117,7 @@ void draw_space_journey_row(const space_journey_row& r, float avail, std::string
     }
     else if (!r.lands.empty())
         ImGui::TextDisabled("%s", r.lands.c_str());
-    if (r.cost_paid >= 0.0f)
+    if (r.cost_paid > 0.0f) // a launch may charge no credits
         ImGui::TextDisabled("Launch cost paid: %.2f", static_cast<double>(r.cost_paid));
 }
 

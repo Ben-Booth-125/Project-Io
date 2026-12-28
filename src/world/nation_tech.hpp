@@ -331,6 +331,16 @@ bool modifier_subject_read(modifier_subject subject);
 /// "all", op add), folded in node-index order.
 float research_multiplier(const world& w, entity_id nation);
 
+/// The research points a month one running building of @p type makes @p nation: its authored
+/// rate, the University factor and the national multiplier (RESEARCH.md § Research points).
+/// 0 for a type that makes none. The accrual's own terms, so a card cannot disagree with it.
+float research_points_per_building(const world& w, const research_params& p, entity_id nation,
+                                   building_type type);
+
+/// What building @p bid adds a month as it stands: the rate above at its condition, 0 while it
+/// does not run (a site, mothballed, idled, or unstaffed) - the accrual's own test.
+float building_research_points(const world& w, const research_params& p, entity_id bid);
+
 /// A nation's held-node modifiers on @p subject whose scope matches @p target,
 /// applied to @p base in node-index order. The hook the economy calls where a
 /// node moves a scalar. A nation holding nothing returns @p base untouched —
@@ -460,7 +470,7 @@ float early_space_node_scalar_at(int es_node, modifier_subject subject, const ef
 /// (the Nuclear Plant and the Container Port are unread), so every type is
 /// open to every nation. `null_entity` = open. BL-1582: the one exception is
 /// the Astronaut Training Centre, which opens with the `astronaut_training`
-/// mechanic key (Mass Higher Education; `nation_has_mechanic`).
+/// mechanic key (Rocketry; `nation_has_mechanic`).
 bool structure_unlocked(const world& w, entity_id corp, building_type type);
 
 /// The recipes a read `unlock_recipe` effect names, in tree order. They are the ones
@@ -480,8 +490,8 @@ std::vector<std::string> research_opened_recipes();
 /// unlocked yet"). A good is known once any of these holds: a recipe offered to the viewer makes
 /// it, and the viewer's home nation holds that recipe's mechanic key, if it names one; it is a
 /// good the ground yields (`placement_rules::k_extractable`); or some market holds it on its
-/// shelf - a good a rival makes and sells is one the viewer can see and buy. A retired slot
-/// (`construction_capacity`) never is. A null viewer (a spectator) knows every live good.
+/// shelf - a good a rival makes and sells is one the viewer can see and buy. A retired good
+/// (`is_retired_good`) never is. A null viewer (a spectator) knows every live good.
 /// Pure: one pass over the recipes and the markets.
 std::bitset<resource_count> goods_known_to(const world& w, const recipe_registry& reg, entity_id viewer);
 

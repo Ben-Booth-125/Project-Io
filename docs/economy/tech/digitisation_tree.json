@@ -35,29 +35,34 @@
   {
    "key": "NE",
    "name": "Network",
-   "thesis": "how far and fast the nation moves goods and word",
+   "thesis": "how the nation moves goods and word, and keeps its people and neighbours calm",
    "branches": [
     {
-     "key": "NE-SO",
-     "name": "Signal & Orbit",
-     "travel_theme": "+1% national research"
-    },
-    {
      "key": "NE-MK",
-     "name": "Markets",
+     "name": "Markets & Orbit",
      "travel_theme": "+1% trade capacity at every Marketplace"
     },
     {
      "key": "NE-FR",
      "name": "Freight",
      "travel_theme": "-1% logistics cost"
+    },
+    {
+     "key": "NE-AC",
+     "name": "Accord",
+     "travel_theme": "-1% Alarm toward you"
+    },
+    {
+     "key": "NE-OR",
+     "name": "Order",
+     "travel_theme": "-1% unrest in every province"
     }
    ]
   },
   {
    "key": "ST",
-   "name": "State",
-   "thesis": "what the nation can field, hold and keep calm",
+   "name": "Military",
+   "thesis": "what the nation can field, on land, in the air and at sea",
    "branches": [
     {
      "key": "ST-FO",
@@ -65,19 +70,14 @@
      "travel_theme": "+1% strength for every unit"
     },
     {
+     "key": "ST-AS",
+     "name": "Air & Signals",
+     "travel_theme": "+1% throughput at every Airframe Works and Drone Works"
+    },
+    {
      "key": "ST-NV",
      "name": "Naval",
      "travel_theme": "+1% strength for every ship"
-    },
-    {
-     "key": "ST-OR",
-     "name": "Order",
-     "travel_theme": "-1% unrest in every province"
-    },
-    {
-     "key": "ST-AC",
-     "name": "Accord",
-     "travel_theme": "-1% Alarm toward you"
     }
    ]
   }
@@ -91,21 +91,21 @@
    "tree": "PR",
    "branch": "PR-EX",
    "requires": [],
-   "advantage": "+2% extraction rate at every extraction building",
+   "advantage": "+1% throughput at every extraction building",
    "effects": [
     {
      "kind": "modifier",
      "subject": "extraction_rate",
      "scope": "all",
      "op": "multiply",
-     "value": 1.02
+     "value": 1.01
     }
    ],
    "cost_units": 1
   },
   {
    "id": "DG-PR-EX-A1",
-   "name": "Seismic Survey",
+   "name": "Well Logging",
    "tier": "minor",
    "ring": 1,
    "tree": "PR",
@@ -115,17 +115,22 @@
      "DG-PR-EX-T1"
     ]
    ],
-   "advantage": "deposits in your provinces reveal 1 province further; Survey satellites may be launched",
+   "advantage": "Mines and Oil Platforms +3% throughput",
    "effects": [
     {
-     "kind": "unread",
-     "what": "deposits in your provinces reveal 1 province further",
-     "waits_on": "survey reach"
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_role_survey",
-     "what": "Survey satellites may be launched"
+     "kind": "modifier",
+     "subject": "extraction_rate",
+     "scope": [
+      "resource:iron_ore",
+      "resource:coal",
+      "resource:silica",
+      "resource:copper_ore",
+      "resource:rare_earth_ore",
+      "resource:peat",
+      "resource:petroleum"
+     ],
+     "op": "multiply",
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -142,7 +147,7 @@
      "DG-PR-EX-A1"
     ]
    ],
-   "advantage": "Extraction sites may run the Mechanised method; Oil Platforms may be placed on shelf sea; Oil Platforms +25% extraction rate",
+   "advantage": "Extraction sites may run the Mechanised method; Oil Platforms may be placed on shelf sea; Oil Platforms +10% throughput",
    "effects": [
     {
      "kind": "mechanic",
@@ -158,7 +163,7 @@
      "subject": "extraction_rate",
      "scope": "resource:petroleum",
      "op": "multiply",
-     "value": 1.25
+     "value": 1.1
     }
    ],
    "cost_units": 6
@@ -175,14 +180,14 @@
      "DG-PR-EX-A"
     ]
    ],
-   "advantage": "+2% extraction rate at every extraction building",
+   "advantage": "+1% throughput at every extraction building",
    "effects": [
     {
      "kind": "modifier",
      "subject": "extraction_rate",
      "scope": "all",
      "op": "multiply",
-     "value": 1.02
+     "value": 1.01
     }
    ],
    "cost_units": 1
@@ -199,14 +204,14 @@
      "DG-PR-EX-A"
     ]
    ],
-   "advantage": "+2% extraction rate at every extraction building",
+   "advantage": "+1% throughput at every extraction building",
    "effects": [
     {
      "kind": "modifier",
      "subject": "extraction_rate",
      "scope": "all",
      "op": "multiply",
-     "value": 1.02
+     "value": 1.01
     }
    ],
    "cost_units": 1
@@ -245,7 +250,7 @@
      "DG-PR-EX-B2"
     ]
    ],
-   "advantage": "province building ceiling +50%; Mines +10% extraction rate",
+   "advantage": "province building ceiling +50%; Mines +5% throughput",
    "effects": [
     {
      "kind": "modifier",
@@ -268,7 +273,7 @@
       "resource:peat"
      ],
      "op": "multiply",
-     "value": 1.1
+     "value": 1.05
     }
    ],
    "cost_units": 6
@@ -285,7 +290,7 @@
      "DG-PR-EX-T5"
     ]
    ],
-   "advantage": "coastal Water extraction sites; Water extraction +10%; station Life support modules may be fitted",
+   "advantage": "coastal Water extraction sites; Water extraction throughput +5%",
    "effects": [
     {
      "kind": "unread",
@@ -297,12 +302,7 @@
      "subject": "extraction_rate",
      "scope": "resource:water",
      "op": "multiply",
-     "value": 1.1
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_module_life_support",
-     "what": "Life support modules may be fitted"
+     "value": 1.05
     }
    ],
    "cost_units": 2
@@ -319,14 +319,14 @@
      "DG-PR-EX-C2"
     ]
    ],
-   "advantage": "Farms +25% output; Chemical Plants unlock the fertiliser recipe",
+   "advantage": "Farms +10% throughput; Chemical Plants unlock the fertiliser recipe",
    "effects": [
     {
      "kind": "modifier",
      "subject": "extraction_rate",
      "scope": "site:farm",
      "op": "multiply",
-     "value": 1.25
+     "value": 1.1
     },
     {
      "kind": "unread",
@@ -352,14 +352,14 @@
      "DG-PR-EX-C"
     ]
    ],
-   "advantage": "+3% extraction rate at every extraction building",
+   "advantage": "+2% throughput at every extraction building",
    "effects": [
     {
      "kind": "modifier",
      "subject": "extraction_rate",
      "scope": "all",
      "op": "multiply",
-     "value": 1.03
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -381,7 +381,7 @@
     "kind": "unread",
     "waits_on": "national stock and demand ledger"
    },
-   "advantage": "Mines and Oil Platforms +5% extraction rate",
+   "advantage": "Mines and Oil Platforms +3% throughput",
    "effects": [
     {
      "kind": "modifier",
@@ -396,7 +396,7 @@
       "resource:petroleum"
      ],
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     }
    ],
    "keys_next_branch": "Asteroid Prospecting",
@@ -410,14 +410,14 @@
    "tree": "PR",
    "branch": "PR-PC",
    "requires": [],
-   "advantage": "+2% output per batch at every processing building",
+   "advantage": "+1% throughput at every processing building",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "all",
      "op": "multiply",
-     "value": 1.02
+     "value": 1.01
     }
    ],
    "cost_units": 1
@@ -434,17 +434,19 @@
      "DG-PR-PC-T1"
     ]
    ],
-   "advantage": "plastics recipe inputs -10%; station Habitation modules may be fitted",
+   "advantage": "plastics recipe throughput +5%; Consumer Goods Factories +3% throughput",
    "effects": [
     {
      "kind": "unread",
-     "what": "plastics recipe inputs -10%",
+     "what": "plastics recipe throughput +5%",
      "waits_on": "plastics recipe"
     },
     {
-     "kind": "mechanic",
-     "key": "space_module_habitation",
-     "what": "Habitation modules may be fitted"
+     "kind": "modifier",
+     "subject": "processing_rate",
+     "scope": "group:Consumer Goods Factory",
+     "op": "multiply",
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -461,7 +463,7 @@
      "DG-PR-PC-A2"
     ]
    ],
-   "advantage": "Chemical Plants unlock the plastics recipe; Fuel Refineries +20% output per batch",
+   "advantage": "Chemical Plants unlock the plastics recipe; Fuel Refineries +10% throughput",
    "effects": [
     {
      "kind": "unread",
@@ -470,10 +472,10 @@
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Fuel Refinery",
      "op": "multiply",
-     "value": 1.2
+     "value": 1.1
     }
    ],
    "cost_units": 6
@@ -490,14 +492,14 @@
      "DG-PR-PC-A"
     ]
    ],
-   "advantage": "+2% output per batch at every processing building",
+   "advantage": "+1% throughput at every processing building",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "all",
      "op": "multiply",
-     "value": 1.02
+     "value": 1.01
     }
    ],
    "cost_units": 1
@@ -514,14 +516,14 @@
      "DG-PR-PC-A"
     ]
    ],
-   "advantage": "+2% output per batch at every processing building",
+   "advantage": "+1% throughput at every processing building",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "all",
      "op": "multiply",
-     "value": 1.02
+     "value": 1.01
     }
    ],
    "cost_units": 1
@@ -535,36 +537,31 @@
    "branch": "PR-PC",
    "requires": [
     [
-     "DG-PR-PC-D"
+     "DG-PR-PC-T3"
     ]
    ],
-   "advantage": "Silicon Works +5%, Rare Earth Refineries +5% and Computer Works +5% output per batch; station Power modules may be fitted",
+   "advantage": "Silicon Works +3%, Rare Earth Refineries +3% and Computer Works +3% throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Silicon Works",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Rare Earth Refinery",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Computer Works",
      "op": "multiply",
-     "value": 1.05
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_module_power",
-     "what": "Power modules may be fitted"
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -581,7 +578,7 @@
      "DG-PR-PC-B2"
     ]
    ],
-   "advantage": "Computer Works unlock the microchip recipe; Silicon Works +10%, Rare Earth Refineries +10% and Computer Works +10% output per batch",
+   "advantage": "Computer Works unlock the microchip recipe; Silicon Works +5%, Rare Earth Refineries +5% and Computer Works +5% throughput",
    "effects": [
     {
      "kind": "unread",
@@ -590,24 +587,24 @@
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Silicon Works",
      "op": "multiply",
-     "value": 1.1
+     "value": 1.05
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Rare Earth Refinery",
      "op": "multiply",
-     "value": 1.1
+     "value": 1.05
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Computer Works",
      "op": "multiply",
-     "value": 1.1
+     "value": 1.05
     }
    ],
    "cost_units": 6
@@ -621,49 +618,44 @@
    "branch": "PR-PC",
    "requires": [
     [
-     "DG-PR-PC-E"
+     "DG-PR-PC-T5"
     ]
    ],
-   "advantage": "Machine Works +5%, Alloy Works +5%, Ordnance Works +5% and Spacecraft Assembly Plants +5% output per batch; opens lightweight composite tracks (armour); station grids may be upgraded to 7 x 5",
+   "advantage": "Machine Works +3%, Alloy Works +3%, Ordnance Works +3% and Spacecraft Assembly Plants +3% throughput; opens lightweight composite tracks (armour)",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Machine Works",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Alloy Works",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Ordnance Works",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Spacecraft Assembly Plant",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     },
     {
      "kind": "unlock_kit",
      "items": [
       "arm.tracks.composite_tracks"
      ]
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_grid_7x5",
-     "what": "a station grid may be upgraded from 5 x 3 to 7 x 5"
     }
    ],
    "cost_units": 2
@@ -680,24 +672,19 @@
      "DG-PR-PC-C1"
     ]
    ],
-   "advantage": "every processing building +20% output per batch and wages -10%; station Microgravity factory modules may be fitted, and Computer Works may run Crystal-Wafer computers on the crystals they grow",
+   "advantage": "every processing building +5% throughput and wages -10%; Computer Works may run Crystal-Wafer computers on the crystals they grow",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "all",
      "op": "multiply",
-     "value": 1.2
+     "value": 1.05
     },
     {
      "kind": "unread",
      "what": "wages in processing buildings -10%",
      "waits_on": "wage_floor"
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_module_microgravity_factory",
-     "what": "Microgravity factory modules may be fitted"
     },
     {
      "kind": "unlock_recipe",
@@ -722,14 +709,14 @@
      "DG-PR-PC-C"
     ]
    ],
-   "advantage": "+3% output per batch at every processing building",
+   "advantage": "+2% throughput at every processing building",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "all",
      "op": "multiply",
-     "value": 1.03
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -751,28 +738,28 @@
     "kind": "unread",
     "waits_on": "microchip recipe"
    },
-   "advantage": "Silicon Works +10%, Rare Earth Refineries +10% and Computer Works +10% output per batch",
+   "advantage": "Silicon Works +5%, Rare Earth Refineries +5% and Computer Works +5% throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Silicon Works",
      "op": "multiply",
-     "value": 1.1
+     "value": 1.05
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Rare Earth Refinery",
      "op": "multiply",
-     "value": 1.1
+     "value": 1.05
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Computer Works",
      "op": "multiply",
-     "value": 1.1
+     "value": 1.05
     }
    ],
    "keys_next_branch": "Orbital Assembly",
@@ -836,14 +823,14 @@
      "DG-PR-EN-A1"
     ]
    ],
-   "advantage": "Refineries +20% refined fuel per batch",
+   "advantage": "Fuel Refineries +10% throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:refined_fuel",
      "op": "multiply",
-     "value": 1.2
+     "value": 1.1
     }
    ],
    "cost_units": 6
@@ -926,11 +913,11 @@
      "DG-PR-EN-T3"
     ]
    ],
-   "advantage": "Nuclear Plant output +25%",
+   "advantage": "Nuclear Plant throughput +25%",
    "effects": [
     {
      "kind": "unread",
-     "what": "Nuclear Plant output +25%",
+     "what": "Nuclear Plant throughput +25%",
      "waits_on": "Nuclear Plant"
     }
    ],
@@ -978,7 +965,7 @@
      "DG-PR-EN-T5"
     ]
    ],
-   "advantage": "propellant holding losses -50%; station Fuel depot modules may be fitted",
+   "advantage": "propellant holding losses -50%; Propellant Plants +3% throughput",
    "effects": [
     {
      "kind": "unread",
@@ -986,9 +973,11 @@
      "waits_on": "holding losses by nation"
     },
     {
-     "kind": "mechanic",
-     "key": "space_module_fuel_depot",
-     "what": "Fuel depot modules may be fitted"
+     "kind": "modifier",
+     "subject": "processing_rate",
+     "scope": "group:Propellant Plant",
+     "op": "multiply",
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -1005,14 +994,14 @@
      "DG-PR-EN-C1"
     ]
    ],
-   "advantage": "propellant recipes +20% yield",
+   "advantage": "propellant throughput +10%",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:propellant",
      "op": "multiply",
-     "value": 1.2
+     "value": 1.1
     }
    ],
    "cost_units": 6
@@ -1068,155 +1057,29 @@
     "kind": "unread",
     "waits_on": "deed history"
    },
-   "advantage": "propellant output +15%",
+   "advantage": "propellant throughput +5%",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:propellant",
      "op": "multiply",
-     "value": 1.15
+     "value": 1.05
     }
    ],
    "keys_next_branch": "In-Situ Propellant",
    "cost_units": 3
   },
   {
-   "id": "DG-NE-SO-T1",
-   "name": "Research Grant I",
-   "tier": "travel",
-   "ring": 1,
-   "tree": "NE",
-   "branch": "NE-SO",
-   "requires": [],
-   "advantage": "+2% national research",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "national_research",
-     "scope": "all",
-     "op": "add",
-     "value": 0.02
-    }
-   ],
-   "cost_units": 1
-  },
-  {
-   "id": "DG-NE-SO-A2",
-   "name": "Mass Higher Education",
-   "tier": "minor",
-   "ring": 1,
-   "tree": "NE",
-   "branch": "NE-SO",
-   "requires": [
-    [
-     "DG-NE-SO-T1"
-    ]
-   ],
-   "advantage": "universities +20% research; the Astronaut Training Centre may be built",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "national_research",
-     "scope": "building:university",
-     "op": "multiply",
-     "value": 1.2
-    },
-    {
-     "kind": "mechanic",
-     "key": "astronaut_training",
-     "what": "the Astronaut Training Centre may be built"
-    }
-   ],
-   "cost_units": 2
-  },
-  {
-   "id": "DG-NE-SO-A",
-   "name": "Mainframe Computing",
-   "tier": "major",
-   "ring": 2,
-   "tree": "NE",
-   "branch": "NE-SO",
-   "requires": [
-    [
-     "DG-NE-SO-A2"
-    ]
-   ],
-   "advantage": "national research +15%; rivals’ prices and stocks seen 3 months fresher",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "national_research",
-     "scope": "all",
-     "op": "add",
-     "value": 0.15
-    },
-    {
-     "kind": "unread",
-     "what": "rivals’ prices and stocks seen 3 months fresher",
-     "waits_on": "activity fog"
-    }
-   ],
-   "cost_units": 6
-  },
-  {
-   "id": "DG-NE-SO-T3",
-   "name": "Research Grant II",
-   "tier": "travel",
-   "ring": 2,
-   "tree": "NE",
-   "branch": "NE-SO",
-   "requires": [
-    [
-     "DG-NE-SO-A"
-    ]
-   ],
-   "advantage": "+2% national research",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "national_research",
-     "scope": "all",
-     "op": "add",
-     "value": 0.02
-    }
-   ],
-   "cost_units": 1
-  },
-  {
-   "id": "DG-NE-SO-T5",
-   "name": "Research Grant III",
-   "tier": "travel",
-   "ring": 2,
-   "tree": "NE",
-   "branch": "NE-SO",
-   "requires": [
-    [
-     "DG-NE-SO-A"
-    ]
-   ],
-   "advantage": "+2% national research",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "national_research",
-     "scope": "all",
-     "op": "add",
-     "value": 0.02
-    }
-   ],
-   "cost_units": 1
-  },
-  {
-   "id": "DG-NE-SO-B1",
+   "id": "DG-NE-MK-D1",
    "name": "Pad Ground Support",
    "tier": "minor",
    "ring": 3,
    "tree": "NE",
-   "branch": "NE-SO",
+   "branch": "NE-MK",
    "requires": [
     [
-     "DG-NE-SO-D"
+     "DG-NE-MK-T5"
     ]
    ],
    "advantage": "Launchpad build cost -25%",
@@ -1230,77 +1093,47 @@
    "cost_units": 2
   },
   {
-   "id": "DG-NE-SO-B",
+   "id": "DG-NE-MK-D",
    "name": "Rocketry",
    "tier": "major",
-   "ring": 4,
+   "ring": 3,
    "tree": "NE",
-   "branch": "NE-SO",
+   "branch": "NE-MK",
    "requires": [
     [
-     "DG-NE-SO-B1"
+     "DG-NE-MK-D1"
     ]
    ],
-   "advantage": "the Launchpad may operate (with the staffed pad and propellant reserve); convoys may dispatch to other bodies; station cores may be launched",
+   "advantage": "the Launchpad may operate (with the staffed pad and propellant reserve); convoys may dispatch to other bodies; satellites and station cores may be launched; the Astronaut Training Centre may be built",
    "effects": [
     {
      "kind": "mechanic",
      "key": "space_dispatch",
-     "what": "the Launchpad may operate; convoys may dispatch to other bodies"
+     "what": "the Launchpad may operate; satellites may be launched; convoys may dispatch to other bodies"
     },
     {
      "kind": "mechanic",
      "key": "space_station_core",
      "what": "station cores may be launched"
+    },
+    {
+     "kind": "mechanic",
+     "key": "astronaut_training",
+     "what": "the Astronaut Training Centre may be built"
     }
    ],
    "cost_units": 6
   },
   {
-   "id": "DG-NE-SO-M",
-   "name": "Research Culture",
-   "tier": "travel",
-   "mastery": true,
-   "ring": 4,
-   "tree": "NE",
-   "branch": "NE-SO",
-   "requires": [
-    [
-     "DG-NE-SO-B"
-    ]
-   ],
-   "advantage": "+3% national research; Research modules may be fitted",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "national_research",
-     "scope": "all",
-     "op": "add",
-     "value": 0.03
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_module_research",
-     "what": "Research modules may be fitted"
-    }
-   ],
-   "pending_requires": [
-    [
-     "DG-NE-SO-C"
-    ]
-   ],
-   "cost_units": 1
-  },
-  {
-   "id": "DG-NE-SO-Q",
+   "id": "DG-NE-MK-Q2",
    "name": "First Cargo to Orbit",
    "tier": "quest",
    "ring": 4,
    "tree": "NE",
-   "branch": "NE-SO",
+   "branch": "NE-MK",
    "requires": [
     [
-     "DG-NE-SO-B"
+     "DG-NE-MK-D"
     ]
    ],
    "deed": "one convoy completed to another body",
@@ -1371,7 +1204,7 @@
      "DG-NE-MK-A2"
     ]
    ],
-   "advantage": "trades settle the tick they clear; Ports earn +25% trade points; station Market modules may be fitted",
+   "advantage": "trades settle the tick they clear; Ports earn +25% trade points; your markets pull +5% harder",
    "effects": [
     {
      "kind": "unread",
@@ -1384,9 +1217,11 @@
      "waits_on": "trade points"
     },
     {
-     "kind": "mechanic",
-     "key": "space_module_market",
-     "what": "Market modules may be fitted"
+     "kind": "modifier",
+     "subject": "market_pull",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.05
     }
    ],
    "cost_units": 6
@@ -1437,7 +1272,7 @@
   },
   {
    "id": "DG-NE-MK-B1",
-   "name": "Communication Satellites",
+   "name": "Trunk Dialling",
    "tier": "minor",
    "ring": 3,
    "tree": "NE",
@@ -1447,12 +1282,14 @@
      "DG-NE-MK-T3"
     ]
    ],
-   "advantage": "activity fog lifts on every market you trade with; Comms satellites may be launched",
+   "advantage": "your markets pull +5% harder: they win ground at the edges",
    "effects": [
     {
-     "kind": "mechanic",
-     "key": "space_role_comms",
-     "what": "Comms satellites may be launched; while one is active, the activity fog lifts on every market you trade with"
+     "kind": "modifier",
+     "subject": "market_pull",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.05
     }
    ],
    "cost_units": 2
@@ -1469,7 +1306,7 @@
      "DG-NE-MK-B1"
     ]
    ],
-   "advantage": "trade capacity +30% at every Marketplace; national research +10%; station Comms relay modules may be fitted; stock holding cost and spoilage -20%; the Internet: households of stratum 3 and up buy computers, and six buildings may run a computer-using method",
+   "advantage": "trade capacity +30% at every Marketplace; national research +10%; stock holding cost and spoilage -20%; the Internet: households of stratum 2 and up buy computers, and six buildings may run a computer-using method",
    "effects": [
     {
      "kind": "unread",
@@ -1484,11 +1321,6 @@
      "value": 0.1
     },
     {
-     "kind": "mechanic",
-     "key": "space_module_comms_relay",
-     "what": "Comms relay modules may be fitted"
-    },
-    {
      "kind": "unread",
      "what": "stock holding cost and spoilage -20%",
      "waits_on": "holding losses by nation"
@@ -1496,7 +1328,7 @@
     {
      "kind": "mechanic",
      "key": "internet",
-     "what": "households of stratum 3 and up buy computers"
+     "what": "households of stratum 2 and up buy computers"
     },
     {
      "kind": "unlock_recipe",
@@ -1545,11 +1377,6 @@
      "what": "+3% trade capacity at every Marketplace",
      "waits_on": "Marketplace trade capacity"
     }
-   ],
-   "pending_requires": [
-    [
-     "DG-NE-MK-C"
-    ]
    ],
    "cost_units": 1
   },
@@ -1613,7 +1440,7 @@
      "DG-NE-FR-T1"
     ]
    ],
-   "advantage": "Port throughput +10%; station Dock modules may be fitted",
+   "advantage": "Port throughput +10%; -2% logistics cost",
    "effects": [
     {
      "kind": "unread",
@@ -1621,9 +1448,11 @@
      "waits_on": "Port throughput"
     },
     {
-     "kind": "mechanic",
-     "key": "space_module_dock",
-     "what": "Dock modules may be fitted"
+     "kind": "modifier",
+     "subject": "logistics_cost",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.98
     }
    ],
    "cost_units": 2
@@ -1640,7 +1469,7 @@
      "DG-NE-FR-A2"
     ]
    ],
-   "advantage": "convoys carry +50% cargo per dispatch; Ports upgrade to Container Ports; station Cargo hold modules may be fitted",
+   "advantage": "convoys carry +50% cargo per dispatch; Ports upgrade to Container Ports; -5% logistics cost",
    "effects": [
     {
      "kind": "unread",
@@ -1653,9 +1482,11 @@
      "waits_on": "Container Port"
     },
     {
-     "kind": "mechanic",
-     "key": "space_module_cargo_hold",
-     "what": "Cargo hold modules may be fitted"
+     "kind": "modifier",
+     "subject": "logistics_cost",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.95
     }
    ],
    "cost_units": 6
@@ -1763,7 +1594,7 @@
   },
   {
    "id": "DG-NE-FR-C2",
-   "name": "Satellite Navigation",
+   "name": "Air Traffic Control",
    "tier": "minor",
    "ring": 3,
    "tree": "NE",
@@ -1773,17 +1604,14 @@
      "DG-NE-FR-T5"
     ]
    ],
-   "advantage": "travel time -5% everywhere; Navigation satellites may be launched",
+   "advantage": "-4% logistics cost",
    "effects": [
     {
-     "kind": "unread",
-     "what": "travel time -5% everywhere",
-     "waits_on": "travel time by nation"
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_role_navigation",
-     "what": "Navigation satellites may be launched"
+     "kind": "modifier",
+     "subject": "logistics_cost",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.96
     }
    ],
    "cost_units": 2
@@ -2147,12 +1975,12 @@
    "cost_units": 3
   },
   {
-   "id": "DG-ST-OR-T1",
+   "id": "DG-NE-OR-T1",
    "name": "Civil Service I",
    "tier": "travel",
    "ring": 1,
-   "tree": "ST",
-   "branch": "ST-OR",
+   "tree": "NE",
+   "branch": "NE-OR",
    "requires": [],
    "advantage": "-2% unrest in every province",
    "effects": [
@@ -2165,15 +1993,15 @@
    "cost_units": 1
   },
   {
-   "id": "DG-ST-OR-A2",
+   "id": "DG-NE-OR-A2",
    "name": "Social Insurance",
    "tier": "minor",
    "ring": 1,
-   "tree": "ST",
-   "branch": "ST-OR",
+   "tree": "NE",
+   "branch": "NE-OR",
    "requires": [
     [
-     "DG-ST-OR-T1"
+     "DG-NE-OR-T1"
     ]
    ],
    "advantage": "tax yield +3%",
@@ -2187,15 +2015,15 @@
    "cost_units": 2
   },
   {
-   "id": "DG-ST-OR-A",
+   "id": "DG-NE-OR-A",
    "name": "Welfare State",
    "tier": "major",
    "ring": 2,
-   "tree": "ST",
-   "branch": "ST-OR",
+   "tree": "NE",
+   "branch": "NE-OR",
    "requires": [
     [
-     "DG-ST-OR-A2"
+     "DG-NE-OR-A2"
     ]
    ],
    "advantage": "unrest -10% in every province; wage floor +5% (a cost)",
@@ -2214,15 +2042,15 @@
    "cost_units": 6
   },
   {
-   "id": "DG-ST-OR-T3",
+   "id": "DG-NE-OR-T3",
    "name": "Civil Service II",
    "tier": "travel",
    "ring": 2,
-   "tree": "ST",
-   "branch": "ST-OR",
+   "tree": "NE",
+   "branch": "NE-OR",
    "requires": [
     [
-     "DG-ST-OR-A"
+     "DG-NE-OR-A"
     ]
    ],
    "advantage": "-2% unrest in every province",
@@ -2236,15 +2064,15 @@
    "cost_units": 1
   },
   {
-   "id": "DG-ST-OR-T5",
+   "id": "DG-NE-OR-T5",
    "name": "Civil Service III",
    "tier": "travel",
    "ring": 2,
-   "tree": "ST",
-   "branch": "ST-OR",
+   "tree": "NE",
+   "branch": "NE-OR",
    "requires": [
     [
-     "DG-ST-OR-A"
+     "DG-NE-OR-A"
     ]
    ],
    "advantage": "-2% unrest in every province",
@@ -2258,15 +2086,15 @@
    "cost_units": 1
   },
   {
-   "id": "DG-ST-OR-B1",
+   "id": "DG-NE-OR-B1",
    "name": "Opinion Polling",
    "tier": "minor",
    "ring": 3,
-   "tree": "ST",
-   "branch": "ST-OR",
+   "tree": "NE",
+   "branch": "NE-OR",
    "requires": [
     [
-     "DG-ST-OR-T3"
+     "DG-NE-OR-T3"
     ]
    ],
    "advantage": "unrest forecast 6 months ahead",
@@ -2280,15 +2108,15 @@
    "cost_units": 2
   },
   {
-   "id": "DG-ST-OR-Ba",
+   "id": "DG-NE-OR-Ba",
    "name": "Mass Television",
    "tier": "major",
    "ring": 4,
-   "tree": "ST",
-   "branch": "ST-OR",
+   "tree": "NE",
+   "branch": "NE-OR",
    "requires": [
     [
-     "DG-ST-OR-B1"
+     "DG-NE-OR-B1"
     ]
    ],
    "advantage": "tax yield +10%; unrest -15%; assimilation +20%",
@@ -2310,18 +2138,18 @@
     }
    ],
    "cost_units": 6,
-   "excludes": "DG-ST-OR-Bb"
+   "excludes": "DG-NE-OR-Bb"
   },
   {
-   "id": "DG-ST-OR-Bb",
+   "id": "DG-NE-OR-Bb",
    "name": "Mass Surveillance",
    "tier": "major",
    "ring": 4,
-   "tree": "ST",
-   "branch": "ST-OR",
+   "tree": "NE",
+   "branch": "NE-OR",
    "requires": [
     [
-     "DG-ST-OR-B1"
+     "DG-NE-OR-B1"
     ]
    ],
    "advantage": "unrest -30% now, but the unrest floor rises 5 points a year. Destabiliser",
@@ -2333,20 +2161,20 @@
     }
    ],
    "cost_units": 6,
-   "excludes": "DG-ST-OR-Ba"
+   "excludes": "DG-NE-OR-Ba"
   },
   {
-   "id": "DG-ST-OR-M",
+   "id": "DG-NE-OR-M",
    "name": "Civic Trust",
    "tier": "travel",
    "mastery": true,
    "ring": 4,
-   "tree": "ST",
-   "branch": "ST-OR",
+   "tree": "NE",
+   "branch": "NE-OR",
    "requires": [
     [
-     "DG-ST-OR-Ba",
-     "DG-ST-OR-Bb"
+     "DG-NE-OR-Ba",
+     "DG-NE-OR-Bb"
     ]
    ],
    "advantage": "-3% unrest in every province",
@@ -2365,16 +2193,16 @@
    "cost_units": 1
   },
   {
-   "id": "DG-ST-OR-Q",
+   "id": "DG-NE-OR-Q",
    "name": "Broad Consensus",
    "tier": "quest",
    "ring": 4,
-   "tree": "ST",
-   "branch": "ST-OR",
+   "tree": "NE",
+   "branch": "NE-OR",
    "requires": [
     [
-     "DG-ST-OR-Ba",
-     "DG-ST-OR-Bb"
+     "DG-NE-OR-Ba",
+     "DG-NE-OR-Bb"
     ]
    ],
    "deed": "unrest below the floor in every province for 24 months",
@@ -2394,12 +2222,12 @@
    "cost_units": 3
   },
   {
-   "id": "DG-ST-AC-T1",
+   "id": "DG-NE-AC-T1",
    "name": "Diplomatic Corps I",
    "tier": "travel",
    "ring": 1,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [],
    "advantage": "-2% Alarm toward you",
    "effects": [
@@ -2414,15 +2242,15 @@
    "cost_units": 1
   },
   {
-   "id": "DG-ST-AC-A1",
+   "id": "DG-NE-AC-A1",
    "name": "Trade Missions",
    "tier": "minor",
    "ring": 1,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-T1"
+     "DG-NE-AC-T1"
     ]
    ],
    "advantage": "sentiment +5 with every nation you trade with",
@@ -2436,15 +2264,15 @@
    "cost_units": 2
   },
   {
-   "id": "DG-ST-AC-Aa",
+   "id": "DG-NE-AC-Aa",
    "name": "Free-Trade Accords",
    "tier": "major",
    "ring": 2,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-A1"
+     "DG-NE-AC-A1"
     ]
    ],
    "advantage": "tariffs with accord partners fall to 0; their Alarm toward you -10",
@@ -2461,21 +2289,21 @@
     }
    ],
    "cost_units": 6,
-   "excludes": "DG-ST-AC-Ab"
+   "excludes": "DG-NE-AC-Ab"
   },
   {
-   "id": "DG-ST-AC-Ab",
+   "id": "DG-NE-AC-Ab",
    "name": "Import Substitution",
    "tier": "major",
    "ring": 2,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-A1"
+     "DG-NE-AC-A1"
     ]
    ],
-   "advantage": "tariffs +20%; domestic processing +10%. Severer: rivals’ Alarm +5, export routes thin",
+   "advantage": "tariffs +20%; processing throughput +5%. Severer: rivals’ Alarm +5, export routes thin",
    "effects": [
     {
      "kind": "unread",
@@ -2484,10 +2312,10 @@
     },
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "all",
      "op": "multiply",
-     "value": 1.1
+     "value": 1.05
     },
     {
      "kind": "modifier",
@@ -2503,19 +2331,19 @@
     }
    ],
    "cost_units": 6,
-   "excludes": "DG-ST-AC-Aa"
+   "excludes": "DG-NE-AC-Aa"
   },
   {
-   "id": "DG-ST-AC-T3",
+   "id": "DG-NE-AC-T3",
    "name": "Diplomatic Corps II",
    "tier": "travel",
    "ring": 2,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-Aa",
-     "DG-ST-AC-Ab"
+     "DG-NE-AC-Aa",
+     "DG-NE-AC-Ab"
     ]
    ],
    "advantage": "-2% Alarm toward you",
@@ -2531,16 +2359,16 @@
    "cost_units": 1
   },
   {
-   "id": "DG-ST-AC-T5",
+   "id": "DG-NE-AC-T5",
    "name": "Diplomatic Corps III",
    "tier": "travel",
    "ring": 2,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-Aa",
-     "DG-ST-AC-Ab"
+     "DG-NE-AC-Aa",
+     "DG-NE-AC-Ab"
     ]
    ],
    "advantage": "-2% Alarm toward you",
@@ -2556,15 +2384,15 @@
    "cost_units": 1
   },
   {
-   "id": "DG-ST-AC-B1",
+   "id": "DG-NE-AC-B1",
    "name": "Hotline",
    "tier": "minor",
    "ring": 3,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-T3"
+     "DG-NE-AC-T3"
     ]
    ],
    "advantage": "Alarm spikes decay 20% faster",
@@ -2578,15 +2406,15 @@
    "cost_units": 2
   },
   {
-   "id": "DG-ST-AC-Ba",
+   "id": "DG-NE-AC-Ba",
    "name": "Strategic Deterrent",
    "tier": "major",
    "ring": 4,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-B1"
+     "DG-NE-AC-B1"
     ]
    ],
    "advantage": "attackers’ odds -50% on your home provinces. Escalator: every rival’s Alarm toward you +10",
@@ -2605,18 +2433,18 @@
     }
    ],
    "cost_units": 6,
-   "excludes": "DG-ST-AC-Bb"
+   "excludes": "DG-NE-AC-Bb"
   },
   {
-   "id": "DG-ST-AC-Bb",
+   "id": "DG-NE-AC-Bb",
    "name": "Survivable Forces",
    "tier": "major",
    "ring": 4,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-B1"
+     "DG-NE-AC-B1"
     ]
    ],
    "advantage": "units +25% defence; Alarm toward you drifts -5% a year. Looks aggressive, stabilises",
@@ -2633,18 +2461,18 @@
     }
    ],
    "cost_units": 6,
-   "excludes": "DG-ST-AC-Ba"
+   "excludes": "DG-NE-AC-Ba"
   },
   {
-   "id": "DG-ST-AC-C2",
+   "id": "DG-NE-AC-C2",
    "name": "Confidence Measures",
    "tier": "minor",
    "ring": 3,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-T5"
+     "DG-NE-AC-T5"
     ]
    ],
    "advantage": "Alarm toward you -5%",
@@ -2660,15 +2488,15 @@
    "cost_units": 2
   },
   {
-   "id": "DG-ST-AC-C",
+   "id": "DG-NE-AC-C",
    "name": "Arms Control Verification",
    "tier": "major",
    "ring": 4,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-C2"
+     "DG-NE-AC-C2"
     ]
    ],
    "advantage": "every nation’s Alarm toward you -25%; every nation’s Alarm toward every other decays 10% faster",
@@ -2689,20 +2517,20 @@
    "cost_units": 6
   },
   {
-   "id": "DG-ST-AC-M",
+   "id": "DG-NE-AC-M",
    "name": "Diplomatic Standing",
    "tier": "travel",
    "mastery": true,
    "ring": 4,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-Ba",
-     "DG-ST-AC-Bb"
+     "DG-NE-AC-Ba",
+     "DG-NE-AC-Bb"
     ],
     [
-     "DG-ST-AC-C"
+     "DG-NE-AC-C"
     ]
    ],
    "advantage": "-3% Alarm toward you",
@@ -2718,16 +2546,16 @@
    "cost_units": 1
   },
   {
-   "id": "DG-ST-AC-Q",
+   "id": "DG-NE-AC-Q",
    "name": "Quiet Borders",
    "tier": "quest",
    "ring": 2,
-   "tree": "ST",
-   "branch": "ST-AC",
+   "tree": "NE",
+   "branch": "NE-AC",
    "requires": [
     [
-     "DG-ST-AC-Aa",
-     "DG-ST-AC-Ab"
+     "DG-NE-AC-Aa",
+     "DG-NE-AC-Ab"
     ]
    ],
    "deed": "no nation’s Alarm toward you rises for 24 months",
@@ -2862,12 +2690,12 @@
    "id": "DG-ST-FO-G1",
    "name": "Modern Gun Barrels",
    "tier": "minor",
-   "ring": 2,
+   "ring": 3,
    "tree": "ST",
    "branch": "ST-FO",
    "requires": [
     [
-     "DG-ST-FO-T5"
+     "DG-ST-FO-P"
     ]
    ],
    "advantage": "opens the smoothbore tank gun and the long-barrel howitzer; opens the light mortar (infantry weapon)",
@@ -2889,7 +2717,7 @@
    "cost_units": 2
   },
   {
-   "id": "DG-ST-FO-G2",
+   "id": "DG-ST-FO-P2",
    "name": "Tracked Chassis",
    "tier": "minor",
    "ring": 2,
@@ -2924,9 +2752,6 @@
    "requires": [
     [
      "DG-ST-FO-G1"
-    ],
-    [
-     "DG-ST-FO-G2"
     ]
    ],
    "advantage": "opens the multiple rocket launcher (artillery gun)",
@@ -2941,15 +2766,15 @@
    "cost_units": 6
   },
   {
-   "id": "DG-ST-FO-F1",
+   "id": "DG-ST-AS-F1",
    "name": "Medium-Range Missiles",
    "tier": "minor",
    "ring": 3,
    "tree": "ST",
-   "branch": "ST-FO",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-ST-FO-G"
+     "DG-ST-AS-B"
     ]
    ],
    "advantage": "opens medium-range missiles (air defence launcher, fighter beyond-visual-range armament)",
@@ -2965,15 +2790,15 @@
    "cost_units": 2
   },
   {
-   "id": "DG-ST-FO-F",
+   "id": "DG-ST-AS-F",
    "name": "Long-Range Precision Strike",
    "tier": "major",
    "ring": 4,
    "tree": "ST",
-   "branch": "ST-FO",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-ST-FO-F1"
+     "DG-ST-AS-F1"
     ]
    ],
    "advantage": "opens guided long-range rockets, precision stand-off weapons and air-launched cruise missiles; opens anti-armour submunitions (artillery munitions)",
@@ -3004,7 +2829,7 @@
    "branch": "ST-FO",
    "requires": [
     [
-     "DG-ST-FO-F"
+     "DG-ST-FO-G"
     ]
    ],
    "advantage": "opens wheeled carriers (motorised vehicle, the run-flat six-wheeler)",
@@ -3050,15 +2875,15 @@
    "cost_units": 6
   },
   {
-   "id": "DG-PR-PC-D1",
+   "id": "DG-ST-FO-P1",
    "name": "Composite Armour",
    "tier": "minor",
    "ring": 2,
-   "tree": "PR",
-   "branch": "PR-PC",
+   "tree": "ST",
+   "branch": "ST-FO",
    "requires": [
     [
-     "DG-PR-PC-T3"
+     "DG-ST-FO-T5"
     ]
    ],
    "advantage": "opens composite armour (armour, the light-armour applique); opens the ceramic plate carrier (infantry, motorised and mechanised armour)",
@@ -3082,15 +2907,18 @@
    "cost_units": 2
   },
   {
-   "id": "DG-PR-PC-D",
+   "id": "DG-ST-FO-P",
    "name": "Reactive Armour",
    "tier": "major",
    "ring": 3,
-   "tree": "PR",
-   "branch": "PR-PC",
+   "tree": "ST",
+   "branch": "ST-FO",
    "requires": [
     [
-     "DG-PR-PC-D1"
+     "DG-ST-FO-P1"
+    ],
+    [
+     "DG-ST-FO-P2"
     ]
    ],
    "advantage": "opens reactive armour (armour)",
@@ -3105,15 +2933,15 @@
    "cost_units": 6
   },
   {
-   "id": "DG-PR-PC-E1",
+   "id": "DG-ST-AS-B1",
    "name": "Jet Airframes",
    "tier": "minor",
-   "ring": 2,
-   "tree": "PR",
-   "branch": "PR-PC",
+   "ring": 3,
+   "tree": "ST",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-PR-PC-T5"
+     "DG-ST-AS-T3"
     ]
    ],
    "advantage": "opens jet airframes (the twin-engine fighter, the multirole, the supersonic bomber, the high-altitude recon aircraft); opens the armoured tandem-seat helicopter (helicopter airframe)",
@@ -3137,15 +2965,15 @@
    "cost_units": 2
   },
   {
-   "id": "DG-PR-PC-E",
+   "id": "DG-ST-AS-B",
    "name": "Low-Observable Airframes",
    "tier": "major",
    "ring": 3,
-   "tree": "PR",
-   "branch": "PR-PC",
+   "tree": "ST",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-PR-PC-E1"
+     "DG-ST-AS-B1"
     ]
    ],
    "advantage": "opens low-observable airframes (fighter, strike, bomber)",
@@ -3162,15 +2990,15 @@
    "cost_units": 6
   },
   {
-   "id": "DG-NE-SO-D1",
+   "id": "DG-ST-AS-A1",
    "name": "Airborne Radar",
    "tier": "minor",
-   "ring": 2,
-   "tree": "NE",
-   "branch": "NE-SO",
+   "ring": 1,
+   "tree": "ST",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-NE-SO-T3"
+     "DG-ST-AS-T1"
     ]
    ],
    "advantage": "opens airborne radar (pulse-doppler, terrain-following, side-looking)",
@@ -3187,15 +3015,15 @@
    "cost_units": 2
   },
   {
-   "id": "DG-NE-SO-D2",
+   "id": "DG-ST-AS-A2",
    "name": "Long-Endurance Drones",
    "tier": "minor",
-   "ring": 2,
-   "tree": "NE",
-   "branch": "NE-SO",
+   "ring": 1,
+   "tree": "ST",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-NE-SO-T3"
+     "DG-ST-AS-T1"
     ]
    ],
    "advantage": "opens the long-endurance drone and its satellite datalink",
@@ -3211,21 +3039,21 @@
    "cost_units": 2
   },
   {
-   "id": "DG-NE-SO-D",
+   "id": "DG-ST-AS-A",
    "name": "Thermal Imaging",
    "tier": "major",
-   "ring": 3,
-   "tree": "NE",
-   "branch": "NE-SO",
+   "ring": 2,
+   "tree": "ST",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-NE-SO-D1"
+     "DG-ST-AS-A1"
     ],
     [
-     "DG-NE-SO-D2"
+     "DG-ST-AS-A2"
     ]
    ],
-   "advantage": "opens thermal sights (armour and light-armour armament, helicopter night vision, the targeting pod); Observation satellites may be launched",
+   "advantage": "opens thermal sights (armour and light-armour armament, helicopter night vision, the targeting pod)",
    "effects": [
     {
      "kind": "unlock_kit",
@@ -3235,28 +3063,23 @@
       "hel.avionics.night_vision",
       "mr.avionics.targeting_pod"
      ]
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_role_observation",
-     "what": "Observation satellites may be launched"
     }
    ],
    "cost_units": 6
   },
   {
-   "id": "DG-NE-SO-E1",
+   "id": "DG-ST-AS-C1",
    "name": "Scanned-Array Radar",
    "tier": "minor",
    "ring": 2,
-   "tree": "NE",
-   "branch": "NE-SO",
+   "tree": "ST",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-NE-SO-T5"
+     "DG-ST-AS-T5"
     ]
    ],
-   "advantage": "opens scanned-array radar (fighter, multirole sensor fusion, helicopter mast radar); station Observatory modules may be fitted",
+   "advantage": "opens scanned-array radar (fighter, multirole sensor fusion, helicopter mast radar)",
    "effects": [
     {
      "kind": "unlock_kit",
@@ -3265,28 +3088,23 @@
       "mr.avionics.sensor_fusion",
       "hel.avionics.mast_radar"
      ]
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_module_observatory",
-     "what": "Observatory modules may be fitted"
     }
    ],
    "cost_units": 2
   },
   {
-   "id": "DG-NE-SO-E",
+   "id": "DG-ST-AS-C",
    "name": "Integrated Air Defence",
    "tier": "major",
    "ring": 3,
-   "tree": "NE",
-   "branch": "NE-SO",
+   "tree": "ST",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-NE-SO-E1"
+     "DG-ST-AS-C1"
     ]
    ],
-   "advantage": "opens the integrated air-defence network and the airborne early-warning aircraft; station Defence modules may be fitted; opens the jet-powered combat drone (drone airframe)",
+   "advantage": "opens the integrated air-defence network and the airborne early-warning aircraft; opens the jet-powered combat drone (drone airframe)",
    "effects": [
     {
      "kind": "unlock_kit",
@@ -3294,11 +3112,6 @@
       "ad.fire_control.integrated",
       "rcn.airframe.early_warning"
      ]
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_module_defence",
-     "what": "Defence modules may be fitted"
     },
     {
      "kind": "unlock_kit",
@@ -3310,15 +3123,15 @@
    "cost_units": 6
   },
   {
-   "id": "DG-NE-SO-G2",
+   "id": "DG-ST-AS-D1",
    "name": "Electronic Warfare",
    "tier": "minor",
    "ring": 3,
-   "tree": "NE",
-   "branch": "NE-SO",
+   "tree": "ST",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-NE-SO-E"
+     "DG-ST-AS-C"
     ]
    ],
    "advantage": "opens electronic warfare (air-defence fire control, bomber countermeasures, towed decoys, the signals-intelligence suite)",
@@ -3336,15 +3149,15 @@
    "cost_units": 2
   },
   {
-   "id": "DG-NE-SO-G",
+   "id": "DG-ST-AS-D",
    "name": "Networked Warfare",
    "tier": "major",
    "ring": 4,
-   "tree": "NE",
-   "branch": "NE-SO",
+   "tree": "ST",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-NE-SO-G2"
+     "DG-ST-AS-D1"
     ]
    ],
    "advantage": "opens networked soldier kit and gun-launched missiles with networked fire control; opens autonomous targeting (drone avionics)",
@@ -3366,15 +3179,15 @@
    "cost_units": 6
   },
   {
-   "id": "DG-NE-SO-F1",
+   "id": "DG-ST-AS-E1",
    "name": "FPV Drones",
    "tier": "minor",
    "ring": 4,
-   "tree": "NE",
-   "branch": "NE-SO",
+   "tree": "ST",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-NE-SO-G"
+     "DG-ST-AS-D"
     ]
    ],
    "advantage": "opens FPV attack drones (motorised and mechanised weapon)",
@@ -3390,15 +3203,15 @@
    "cost_units": 2
   },
   {
-   "id": "DG-NE-SO-F",
+   "id": "DG-ST-AS-E",
    "name": "Loitering Munitions",
    "tier": "major",
    "ring": 4,
-   "tree": "NE",
-   "branch": "NE-SO",
+   "tree": "ST",
+   "branch": "ST-AS",
    "requires": [
     [
-     "DG-NE-SO-F1"
+     "DG-ST-AS-E1"
     ]
    ],
    "advantage": "opens loitering drones (artillery munitions, drone armament); opens layered defence with counter-drone (air defence launcher)",
@@ -3734,6 +3547,239 @@
     }
    ],
    "keys_next_branch": "Orbital Fleet",
+   "cost_units": 3
+  },
+  {
+   "id": "DG-NE-MK-E",
+   "name": "Orbital Stations",
+   "tier": "major",
+   "ring": 4,
+   "tree": "NE",
+   "branch": "NE-MK",
+   "requires": [
+    [
+     "DG-NE-MK-D"
+    ]
+   ],
+   "advantage": "station modules may be fitted: Power, Habitation, Life support, Research, Observatory, Comms relay, Dock, Fuel depot, Microgravity factory and Defence; station grids may be upgraded to 7 x 5",
+   "effects": [
+    {
+     "kind": "mechanic",
+     "key": "space_module_power",
+     "what": "Power modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_module_habitation",
+     "what": "Habitation modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_module_life_support",
+     "what": "Life support modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_module_research",
+     "what": "Research modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_module_observatory",
+     "what": "Observatory modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_module_comms_relay",
+     "what": "Comms relay modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_module_dock",
+     "what": "Dock modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_module_cargo_hold",
+     "what": "Cargo hold modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_module_fuel_depot",
+     "what": "Fuel depot modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_module_market",
+     "what": "Market modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_module_microgravity_factory",
+     "what": "Microgravity factory modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_module_defence",
+     "what": "Defence modules may be fitted"
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_grid_7x5",
+     "what": "a station grid may be upgraded from 5 x 3 to 7 x 5"
+    }
+   ],
+   "cost_units": 6
+  },
+  {
+   "id": "DG-ST-AS-T1",
+   "name": "Flight Hours I",
+   "tier": "travel",
+   "ring": 1,
+   "tree": "ST",
+   "branch": "ST-AS",
+   "requires": [],
+   "advantage": "Airframe Works +1% and Drone Works +1% throughput",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_rate",
+     "scope": "group:Airframe Works",
+     "op": "multiply",
+     "value": 1.01
+    },
+    {
+     "kind": "modifier",
+     "subject": "processing_rate",
+     "scope": "group:Drone Works",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "DG-ST-AS-T3",
+   "name": "Flight Hours II",
+   "tier": "travel",
+   "ring": 2,
+   "tree": "ST",
+   "branch": "ST-AS",
+   "requires": [
+    [
+     "DG-ST-AS-A"
+    ]
+   ],
+   "advantage": "Airframe Works +1% and Drone Works +1% throughput",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_rate",
+     "scope": "group:Airframe Works",
+     "op": "multiply",
+     "value": 1.01
+    },
+    {
+     "kind": "modifier",
+     "subject": "processing_rate",
+     "scope": "group:Drone Works",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "DG-ST-AS-T5",
+   "name": "Flight Hours III",
+   "tier": "travel",
+   "ring": 2,
+   "tree": "ST",
+   "branch": "ST-AS",
+   "requires": [
+    [
+     "DG-ST-AS-A"
+    ]
+   ],
+   "advantage": "Airframe Works +1% and Drone Works +1% throughput",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_rate",
+     "scope": "group:Airframe Works",
+     "op": "multiply",
+     "value": 1.01
+    },
+    {
+     "kind": "modifier",
+     "subject": "processing_rate",
+     "scope": "group:Drone Works",
+     "op": "multiply",
+     "value": 1.01
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "DG-ST-AS-M",
+   "name": "Air Power",
+   "tier": "travel",
+   "mastery": true,
+   "ring": 4,
+   "tree": "ST",
+   "branch": "ST-AS",
+   "requires": [
+    [
+     "DG-ST-AS-F"
+    ]
+   ],
+   "advantage": "Airframe Works +2% and Drone Works +2% throughput",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_rate",
+     "scope": "group:Airframe Works",
+     "op": "multiply",
+     "value": 1.02
+    },
+    {
+     "kind": "modifier",
+     "subject": "processing_rate",
+     "scope": "group:Drone Works",
+     "op": "multiply",
+     "value": 1.02
+    }
+   ],
+   "cost_units": 1
+  },
+  {
+   "id": "DG-ST-AS-Q",
+   "name": "Command of the Air",
+   "tier": "quest",
+   "ring": 2,
+   "tree": "ST",
+   "branch": "ST-AS",
+   "requires": [
+    [
+     "DG-ST-AS-A"
+    ]
+   ],
+   "deed": "an enemy air wing destroyed in a war",
+   "deed_effect": {
+    "kind": "unread",
+    "waits_on": "war outcomes"
+   },
+   "keys_next_branch": "Orbital Reconnaissance",
+   "advantage": "Airframe Works +3% throughput",
+   "effects": [
+    {
+     "kind": "modifier",
+     "subject": "processing_rate",
+     "scope": "group:Airframe Works",
+     "op": "multiply",
+     "value": 1.03
+    }
+   ],
    "cost_units": 3
   }
  ]

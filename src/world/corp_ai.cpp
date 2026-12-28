@@ -464,8 +464,7 @@ float idle_maintenance(const world& w, const recipe_registry& reg, const buildin
     probe.decommissioned     = true;
     const entity_id body     = tile_body(w, b.tile);
     const float     hab      = (body != null_entity) ? body_mean_habitability(w, body) : 1.0f;
-    return compute_building_opex(probe, reg.economics(b.type), 1.0f, hab,
-                                 reg.idle_maintenance_floor()).maintenance;
+    return compute_building_opex(probe, reg, 1.0f, hab).maintenance;
 }
 
 } // namespace
@@ -3709,8 +3708,8 @@ void score_nation_promotion(world& w, const recipe_registry& reg, entity_id nati
 //   ROCKET WORKS (BL-1927; "Rivals trade and settle by rocket", Ben 2026-12-15). Once its
 //   running pad on its home body has room for rockets, it owns no Rocket Works, and none -
 //   anybody's, running or building - stands in that pad's market. The general build scorer
-//   asks a positive net, and a works is topped up to exactly nothing (TRADE.md § The rocket
-//   is a good), so it never builds one; the step stands here, with the pad it feeds.
+//   asks a positive net, which a works need not show (TRADE.md § The rocket is a good); the
+//   step stands here, with the pad it feeds.
 //   Where: in the pad's market. Its score is the rockets the pad has room for.
 //   CENTRE. Once it holds `space_keys::astronaut_training`, has a COMPLETED pad of its
 //   own on its home body, and no Astronaut Training Centre of its own.
@@ -5372,6 +5371,23 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
     };
 
     std::optional<std::map<entity_id, std::set<entity_id>>> force_borders; // BL-1552: built once a step, if any nation is due
+    // `roads_together`: the roads chosen this pass, laid after its last actor (below).
+    const bool roads_together = p.roads_together && !p.spectating;
+    std::vector<corp_command> chosen_roads;
+    // Every body's supply reach, worked out before the first actor. Some readers take a field
+    // that is not there as "not asked" (`tile_reach_cost` -1), so whether it stood would decide
+    // for them: a game just loaded holds none. Laying as it goes, the first road of the pass
+    // drops them all and hides it.
+    if (roads_together)
+    {
+        std::vector<entity_id> bodies;
+        for (const auto& kv : w.bodies)
+            bodies.push_back(kv.first);
+        std::sort(bodies.begin(), bodies.end());
+        for (const entity_id b : bodies)
+            body_reach_field(w, b);
+    }
+
     for (std::size_t index = 0; index < corp_ids.size(); ++index)
     {
         const entity_id corp = corp_ids[index];
@@ -5793,7 +5809,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 const float terrain       = terrain_bonus::extraction_scalar(tc, s.target, placement_rules::is_depositless_site(w, s.tile, s.target));
                 const float revenue       = ex.base_rate * rich * wf * (1.0f - tc.hazard_level)
                                           * stack_scalar * joined_scalar * terrain * price;
-                const float net           = revenue - joined_cost - ex.maintenance - ex.base_wage * wf;
+                const float net           = revenue - joined_cost
+                                          - reg.building_maintenance(building_type::extraction_site, s.target, 0) - ex.base_wage * wf;
                 if (net <= 0.0f)
                 {
                     trace(extraction_trace_outcome::net_le0, net, 0.0f);
@@ -6794,7 +6811,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     const float price   = local_price(w, s.tile, ri);
                     const float revenue = ex.base_rate * rich * wf * (1.0f - tc.hazard_level) * stack
                                         * terrain_bonus::extraction_scalar(tc, s.target, placement_rules::is_depositless_site(w, s.tile, s.target)) * price;
-                    const float net     = revenue - ex.maintenance - ex.base_wage * wf;
+                    const float net     = revenue - ex.base_wage * wf
+                                        - reg.building_maintenance(building_type::extraction_site, s.target, 0);
                     if (net <= best_net)
                     { if (rt != nullptr) ++rt->net; continue; } // never extend toward a loss, and keep only the single best
 
@@ -7515,8 +7533,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             }
         }
 
-        // ---- Planetary Marketplace build candidate (Ben, 2026-10-10, NR-1013;
-        // AI_OPPONENT.md § 11, "a rival may build a Planetary Marketplace") ---
+        // ---- Marketplace build candidate (Ben, 2026-10-10, NR-1013;
+        // AI_OPPONENT.md § 11, "a rival may build a Marketplace") ---
         // A Marketplace makes trade points for the market it stands in
         // (TRADE.md; NR-1018), so a rival weighs one in each market where it
         // holds ground and has no trade building yet. It is scored as every
@@ -8234,8 +8252,12 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             const entity_id log_body = resolve_command_body(w, c.cmd);
 
             entity_id built = null_entity;
-            const corp_command_result applied_as = apply_corp_command(w, reg, c.cmd, &built);
-            if (bt != nullptr && c.cmd.verb == corp_verb::place_road) // BL-1837: observability only
+            const bool laid_later = roads_together && is_road;
+            if (laid_later)
+                chosen_roads.push_back(c.cmd);
+            const corp_command_result applied_as = laid_later ? corp_command_result::applied
+                                                              : apply_corp_command(w, reg, c.cmd, &built);
+            if (bt != nullptr && is_road && !laid_later) // BL-1837: observability only
             {
                 if (applied_as == corp_command_result::applied) { ++bt->road.applied; ++bt->road.applied_by_body[tile_body(w, c.cmd.tile)]; }
                 else { ++bt->road.refused; ++bt->road.refused_by[static_cast<int>(applied_as)]; }
@@ -8501,6 +8523,21 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             log_entry.corp      = corp;
             log_entry.event     = narrate_corp_decision(pd.d);
             w.history_log.push_back(std::move(log_entry));
+        }
+    }
+
+    // `roads_together`: the month's roads, in the order chosen, through the same verb.
+    if (!chosen_roads.empty())
+    {
+        const road_lay_batch batch(w); // one rebuild of the paths, after the last
+        for (const corp_command& cmd : chosen_roads)
+        {
+            const corp_command_result r = apply_corp_command(w, reg, cmd);
+            if (w.nations.count(cmd.corp) == 0)
+                continue;
+            auto& tally = nation_build_tally_log()[cmd.corp].road; // BL-1837: observability only
+            if (r == corp_command_result::applied) { ++tally.applied; ++tally.applied_by_body[tile_body(w, cmd.tile)]; }
+            else { ++tally.refused; ++tally.refused_by[static_cast<int>(r)]; }
         }
     }
 }

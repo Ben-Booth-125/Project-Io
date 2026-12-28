@@ -484,7 +484,7 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
                                                 "crew_short", "reserve", "refused", "nothing_wanted"};
     struct space_census
     {
-        int   sats[space_satellite_role_count] = {};
+        int   sats = 0;
         int   stations = 0, modules = 0, launches = 0, lost = 0;
         float launch_spend = 0.0f, upkeep_q = 0.0f;
         bool  rocketry = false, pad = false;
@@ -495,7 +495,7 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
         int   to_rocketry = -1; ///< Nodes on the queue's route to Rocketry; 0 held; -1 none.
         int   rocketry_units = 0; ///< Their cost units.
     };
-    static const int k_rocketry = io::dg::find_node("DG-NE-SO-B");
+    static const int k_rocketry = io::dg::find_node("DG-NE-MK-D");
     const auto census_of = [&](entity_id n) {
         space_census c;
         for (const auto& [id, a] : w.space_assets) // ascending id
@@ -506,7 +506,7 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
             if (a.state == space_asset_state::lost) { ++c.lost; continue; }
             c.upkeep_q += a.upkeep;
             if (a.cls == space_asset_class::satellite)
-                ++c.sats[static_cast<std::size_t>(a.role)];
+                ++c.sats;
             else if (a.cls == space_asset_class::station_module
                      && a.module != static_cast<uint8_t>(station_module_kind::truss))
                 ++c.modules;
@@ -569,11 +569,11 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
             pads     += c.pad ? 1 : 0;
             launches += c.launches;
             if (!all && !c.rocketry && c.launches == 0) continue;
-            std::printf("[space] %d id=%u name=%s rocketry=%d pad=%d pad_sites=%d pad_days=%d pad_rate=%d centres=%d sats(comms/nav/obs/survey)=%d/%d/%d/%d "
+            std::printf("[space] %d id=%u name=%s rocketry=%d pad=%d pad_sites=%d pad_days=%d pad_rate=%d centres=%d sats=%d "
                         "stations=%d modules=%d astronauts=%d launches=%d lost=%d launch_spend=%.0f upkeep_q=%.0f "
                         "treasury=%.0f to_rocketry=%d/%du block=%s quote=%d ground=%d ground_cost=%.0f\n",
                         year, static_cast<unsigned>(n), w.nations.at(n).name.c_str(), c.rocketry ? 1 : 0,
-                        c.pad ? 1 : 0, c.pad_sites, c.pad_days, c.pad_rate, c.centres, c.sats[1], c.sats[2], c.sats[3], c.sats[4], c.stations, c.modules,
+                        c.pad ? 1 : 0, c.pad_sites, c.pad_days, c.pad_rate, c.centres, c.sats, c.stations, c.modules,
                         c.astronauts, c.launches, c.lost, c.launch_spend, c.upkeep_q, w.nations.at(n).treasury,
                         c.to_rocketry, c.rocketry_units, block_name(n),
                         space_quote.count(n) != 0 ? space_quote.at(n) : 0, c.ground, c.ground_cost);
@@ -686,8 +686,7 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
                 const space_census c = census_of(n);
                 years << ", \"space\": {\"rocketry\": " << (c.rocketry ? "true" : "false")
                       << ", \"pad\": " << (c.pad ? "true" : "false")
-                      << ", \"sats_comms\": " << c.sats[1] << ", \"sats_navigation\": " << c.sats[2]
-                      << ", \"sats_observation\": " << c.sats[3] << ", \"sats_survey\": " << c.sats[4]
+                      << ", \"satellites\": " << c.sats
                       << ", \"stations\": " << c.stations << ", \"modules\": " << c.modules
                       << ", \"astronauts\": " << c.astronauts << ", \"launches\": " << c.launches
                       << ", \"lost\": " << c.lost << ", \"launch_spend\": " << json_num(c.launch_spend)

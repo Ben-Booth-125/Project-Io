@@ -81,7 +81,7 @@ struct fixture
 };
 
 /// One body, two land tiles: `home` the nation's (with a completed military base),
-/// `abroad` the other nation's. A market on `home` holds @p shelf of steel and coal.
+/// `abroad` the other nation's. A market on `home` holds @p shelf of steel and refined fuel.
 void build(fixture& f, float treasury = 100000.0f, float shelf = 0.0f)
 {
     world& w = f.w;
@@ -123,7 +123,7 @@ void build(fixture& f, float treasury = 100000.0f, float shelf = 0.0f)
         f.market = w.create_entity();
         market_component mc{};
         mc.body = f.body; mc.centre_tile = f.home;
-        for (const resource_type r : { resource_type::steel, resource_type::coal })
+        for (const resource_type r : { resource_type::steel, resource_type::refined_fuel })
         {
             const std::size_t i = static_cast<std::size_t>(r);
             mc.base_price[i] = 10.0f; mc.price[i] = 10.0f; mc.inventory[i] = shelf;
@@ -235,10 +235,10 @@ int main()
         const float credits = per_power * static_cast<float>(t[gun].power_mod - t[breech].power_mod);
         const market_component& mc = f.w.markets.at(f.market);
         const float steel = mc.inventory[static_cast<std::size_t>(resource_type::steel)];
-        const float coal  = mc.inventory[static_cast<std::size_t>(resource_type::coal)];
+        const float fuel  = mc.inventory[static_cast<std::size_t>(resource_type::refined_fuel)];
         check(r == corp_command_result::applied, "R1e the gated refit applies");
-        check(near(steel, 50.0f - hire_axis_cost) && near(coal, 50.0f - hire_axis_cost),
-              "R1f it buys the target's goods off the shelf (5 steel, 5 coal)");
+        check(near(steel, 50.0f - hire_axis_cost) && near(fuel, 50.0f - hire_axis_cost),
+              "R1f it buys the target's goods off the shelf (5 steel, 5 refined fuel)");
         check(near(paid, credits + 2.0f * hire_axis_cost * 10.0f),
               "R1g and pays the difference plus the goods (" + std::to_string(paid) + " cr)");
         check(f.w.units.at(u).refit_days == 135, "R1h artillery refits in 135 days");

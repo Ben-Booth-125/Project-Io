@@ -65,7 +65,7 @@ The player's view of a body, `body_component::survey`, reads one of three phases
 revealed at prospecting as a **band** (rich / moderate / sparse); exact amounts confirm once an
 extraction site is placed.
 
-The exploration loop: spot a promising body by orbital position and type → put a Survey satellite
+The exploration loop: spot a promising body by orbital position and type → put a satellite
 over it, or bring it into an Observatory's coverage, to map it → land a rover to
 prospect it → decide whether the deposit profile justifies founding a base and building.
 
@@ -75,7 +75,7 @@ prospect it → decide whether the deposit profile justifies founding a base and
 — its tiles and terrain become readable — and only then **prospected** — its deposit bands become
 readable.
 
-- **Mapping is done from orbit**: by a Survey satellite at one of the body's nodes, or by a station
+- **Mapping is done from orbit**: by a satellite at one of the body's nodes, or by a station
   Observatory with the body in its owner's comms coverage (`../economy/SPACE_ASSETS.md` § Satellites,
   § Comms coverage). It runs region by region, in raster order.
 - **Prospecting is done on the ground**: by a **rover** at the body's surface
@@ -98,9 +98,9 @@ surveyed, as before.
 - **Knowledge is the nation's own.** Mapping and prospecting are recorded per nation and per body:
   what one nation's satellite maps, or its rover prospects, reveals nothing to another. The home
   world is surveyed for every nation; the star is never surveyed.
-- **Rates.** A Survey satellite maps **four regions every three months**; a working Observatory maps **two
+- **Rates.** A satellite maps **four regions every three months**; a working Observatory maps **two
   regions a month** on each body in its owner's coverage. **A rover prospects one
-  province a month**, and **each Survey satellite a nation holds at the body adds one province a
+  province a month**, and **each satellite a nation holds at the body adds one province a
   month** to that nation's rate there (Ben, 2026-12-03; BL-1820 (prospecting pace)). The satellites
   quicken prospecting; they do not replace it: with no rover on the ground the rate is
   nothing. Mapping comes first in the month, so ground

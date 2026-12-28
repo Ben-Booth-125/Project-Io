@@ -998,7 +998,7 @@ painted roads, rail beds and lane wakes stay on the ground under this lens. Each
 the player's nation is stroked **on top of its own paint, along the same path** — the crossing
 points, the bows round hills and clusters, the spurs to a forecourt — because the stroke reads the
 route pieces the bake painted (RENDERING.md § Roads and sea lanes, "The Logistics lens paints on the
-painted road", owns the mechanism). One path source, so no road is seen twice and arming the lens
+painted road", owns the mechanism) - on a tile laid from a drawing, the drawing's own road arms. One path source, so no road is seen twice and arming the lens
 re-bakes nothing. A road, line or lane the lens does not colour shows its paint only.
 
 **Colour.**

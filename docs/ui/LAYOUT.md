@@ -130,7 +130,7 @@ This is a static identity readout in the prototype — no interaction beyond, ev
 
 A strip across the top of the canvas area, between the identity tile and the time column. Its left edge is the shell column's right edge (`x = W`). It stands the **full identity-tile height** (`profile_panel_height`, ~92 px) and top-aligns at `y = 0`, so the header and the identity tile read as **one level top band**; its content row is vertically centred within that strip. It is the player's persistent financial dashboard, wired to the live economy:
 
-- **Treasury** — the player nation's treasury (a nation never runs into debt, so it has no negative state).
+- **Treasury** — the player nation's treasury (below zero it reads negative: `../economy/FINANCE.md` § The money loop).
 - **Net, in brackets beside the treasury** — the last economy tick's operating net as a coloured per-month figure, `TREASURY 1.2M (+34/mo)`. Hovering a money figure shows the graph of recent treasury values (Ben, 2026-11-05).
 - **Cargo valuation** — an estimated value of the goods the player owns: its trades' cargo in transit, at each destination market's current price (`HEADER.md`). A single money figure, not a per-resource inventory.
 
@@ -168,6 +168,9 @@ attention, and **each alert clicks through** to the surface that answers it. It 
 - **Units low on supplies** (Ben, 2026-12-10) — the player's standing units whose food, or fuel
   where the unit carries it, is under 667 per mille: the break-even cover, so the stock is
   draining (`../military/MILITARY.md` § Carried supplies). Opens the Military ledger.
+- **Buildings can upgrade** (Ben, 2026-12-28) — the player's buildings with a next tier open, the same count
+  as the Buildings tab's Upgradeable list, shown while the treasury can pay for at least one. Last on
+  the strip. Opens that list.
 - **Rocket lost** — one of the player's cargo rockets destroyed on its way. Opens the Convoys
   ledger, whose **Lost** heading says where. It is an event, not a standing condition, so it leaves
   once that ledger has shown it.

@@ -58,7 +58,7 @@ struct carried_supply_params
     /// Wear on the march and in camp, per-mille of a full stock A MONTH (Ben, 2026-11-18:
     /// "5% of a unit's kit per month"); the day drains 1/30 of it, in thousandths of a
     /// per-mille (`equipment_attrition_milli_per_day`).
-    int equipment_attrition_per_month = 50;
+    int equipment_attrition_per_month = 100;
     int equipment_per_battle_day    = 10; ///< Lost to battle, per day fighting.
     /// BL-1678 (Ben, 2026-11-19): THE FUEL STOCK, carried only by a class its roster row
     /// gates on energy (`unit_carries_fuel`). Drained every day in camp, more on a day on
@@ -75,9 +75,9 @@ struct carried_supply_params
     /// bought off the shelf the unit's supply is paid at. Food takes rations, ammunition
     /// ordnance, fuel refined fuel; equipment takes the man's kit (`refill_goods_per_man`,
     /// the goods a refill brings him), so it is not authored here. Finite, >= 0.
-    float food_fill_rations_per_head      = 0.00208333f; ///< One month's ration (goods_per_head).
-    float ammo_fill_ordnance_per_head     = 0.0035f;     ///< Twelve months of the old training fire.
-    float fuel_fill_refined_fuel_per_head = 0.1f;        ///< The energy axis's hire cost per man.
+    float food_fill_rations_per_head      = 0.00416666f; ///< One month's ration (goods_per_head).
+    float ammo_fill_ordnance_per_head     = 0.007f;     ///< Twelve months of the old training fire.
+    float fuel_fill_refined_fuel_per_head = 0.2f;        ///< The energy axis's hire cost per man.
 };
 
 /// The day's equipment wear in thousandths of a per-mille: the month's rate over the

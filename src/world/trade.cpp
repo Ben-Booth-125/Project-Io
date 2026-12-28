@@ -3,6 +3,7 @@
 #include "embargo.hpp"         // BL-1418: embargo_refuses (ranking and dispatch skip a closed border)
 #include "market_clearing.hpp" // market_for_tile, shelf_admits, posted_price
 #include "rocket_flights.hpp"  // BL-1923: trade between bodies
+#include "lp_bill.hpp"         // lp_trade_haul_mult
 #include "supply_system.hpp"   // price_trade_leg, commit_trade_shipment, trade_room
 
 #include <algorithm>
@@ -192,9 +193,13 @@ float trade_haul_per_unit(world& w, const recipe_registry& reg, const logistics_
     // only whether the pair can be run. A trader at war has its enemies' hubs refused; at
     // peace no hub is refused.
     const float hw = lp_haul_weight(static_cast<resource_type>(ri));
-    const auto bill_per_weight = [&](entity_id owner) {
+    bool by_rail = false;
+    const auto pair_rate = [&](entity_id owner) {
+        if (!market_pair_routes(w, reg, nodes, a, b, owner, by_rail))
+            return std::nanf("");
         const lp_haul_quote q = lp_quote_trade(w, trade_lp_routes(w, reg, memo), owner, a, b);
-        return q.reachable ? q.per_weight : std::nanf("");
+        return q.reachable && std::isfinite(q.per_weight) && q.per_weight >= 0.0f ? q.per_weight * lp_trade_haul_mult
+                                                                                 : std::nanf("");
     };
     if (ma.body != mb.body)
         return std::nanf(""); // BL-1923: rockets carry that
@@ -204,18 +209,20 @@ float trade_haul_per_unit(world& w, const recipe_registry& reg, const logistics_
         const auto key = std::make_tuple(party, a, b);
         auto it = memo.at_war.find(key);
         if (it == memo.at_war.end())
-        {
-            const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, party, &trade_lp_routes(w, reg, memo));
-            it = memo.at_war.emplace(key, leg.viable ? bill_per_weight(party) : std::nanf("")).first;
-        }
+            it = memo.at_war.emplace(key, pair_rate(party)).first;
         return it->second * hw;
     }
     const auto key = std::make_pair(a, b);
     auto it = memo.intra.find(key);
     if (it == memo.intra.end())
     {
-        const convoy_leg leg = price_market_leg(w, reg, nodes, a, b, 1.0f, null_entity, &trade_lp_routes(w, reg, memo));
-        it = memo.intra.emplace(key, leg.viable ? bill_per_weight(null_entity) : std::nanf("")).first;
+        // One rate for every trader at peace, kept on the tick's shared route cache.
+        lp_route_cache& c = trade_lp_routes(w, reg, memo);
+        const auto known = c.trade_pairs.find(key);
+        const float rate = known != c.trade_pairs.end() ? known->second : pair_rate(null_entity);
+        if (known == c.trade_pairs.end() && !by_rail)
+            c.trade_pairs.emplace(key, rate);
+        it = memo.intra.emplace(key, rate).first;
     }
     return it->second * hw;
 }

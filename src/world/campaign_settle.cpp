@@ -245,6 +245,15 @@ settle_tick_result run_settle_tick(world& w, const recipe_registry& live_reg, in
         w.settle_build_gate = false;
         w.settle_chest.clear();
         w.settle_wage.clear();
+        // THE SHELVES OPEN DEEP (Ben, 2026-12-22; MARKETS.md § The shelf economy). Here, not at
+        // generation: the settle eats a deeper stock laid before it.
+        for (auto& [mid, m] : w.markets) // each shelf on its own: the walk order cannot matter
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                const float cap = reg.grid_goods().ceiling(r);
+                const float deep = m.inventory[r] * reg.price_band().handoff_shelf_mult;
+                m.inventory[r] = cap > 0.0f ? std::max(m.inventory[r], std::min(deep, cap)) : deep;
+            }
     }
     lap_done(5); // standings + exits (+ the handoff's garrison posts)
 

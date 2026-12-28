@@ -702,6 +702,14 @@ struct space_fleet_ui_state
     // BL-1926: Launch Lander on the body element (lander_panel.hpp). The pick belongs to
     // one selected body, and leaves with its selection.
     entity_id found_body    = null_entity; ///< The body the pick is for.
+    /// The pick was opened in the Space ledger's Launch view (Ben, 2026-12-28), which keeps it
+    /// while that view shows Landers, whatever is selected.
+    bool      found_in_ledger = false;
+    /// Launch Satellite on the body element (Ben, 2026-12-28): lit, its node list shows (a
+    /// toggle). It belongs to one selected body, and leaves with its selection.
+    bool      sat_armed     = false;
+    entity_id sat_body      = null_entity;
+    int       sat_kind      = -1;          ///< The node chosen (orbital_node_kind), -1 none.
     entity_id lander_pad    = null_entity; ///< The Launchpad chosen to launch from.
     entity_id lander_row_tile = null_entity; ///< The site the list last scrolled to.
     // BL-1813 (SPACE_RIGHT_CLICK_MOVE): a right-click on a space canvas. The last
@@ -797,11 +805,9 @@ struct space_ledger_state
     int view = 0;
 
     // ── Launch ───────────────────────────────────────────────────────────────
-    /// The class picker: 0 satellite, 1 station core, 2 crewed mission, 3 rover.
+    /// The class picker: 0 satellite, 1 station core, 2 rover, 3 Lander.
     /// A SELECTOR (exempt from the toggle rule): it switches the launch's subject.
     int       launch_class = 0;
-    /// The satellite's role (a space_satellite_role, 1..4). A selector too.
-    int       launch_role  = 1;
     /// The destination node; `launch_node_set` false = none chosen.
     entity_id launch_body = null_entity;
     int       launch_kind = 1;
@@ -878,7 +884,6 @@ struct space_ledger_state
     int   prospect_map_prospected = 0, prospect_map_provinces = 0;
     struct drawn_press { float x = -1.0f, y = -1.0f; bool enabled = false; std::string reason; int id = 0; };
     std::vector<drawn_press> class_presses;  ///< id = class index.
-    std::vector<drawn_press> role_presses;   ///< id = role.
     struct drawn_node
     {
         entity_id body = null_entity;
@@ -906,12 +911,11 @@ struct space_ledger_state
     struct drawn_asset
     {
         entity_id id = null_entity;
-        int   cls = 0, role = 0, state = 0;
+        int   cls = 0, state = 0;
         bool  covered = false;
         float x = -1.0f, y = -1.0f;
     };
     std::vector<drawn_asset> asset_rows;
-    std::vector<drawn_press> retask_presses; ///< id = role (the expanded satellite's).
     std::vector<drawn_press> station_rows;   ///< id = station id; a press selects it.
     /// The station element as the Selection band drew it this frame: the station or
     /// satellite it shows (null = not drawn), whether it is a rival's incognito frame
@@ -1471,6 +1475,8 @@ struct construction_controls
     /// Buildings view, this frame: the Idle section's rows and the provinces the
     /// open type spans (Ben, 2026-11-19). For a check.
     int         idle_rows = 0;
+    int         upgrade_rows = 0;          ///< Buildings the Upgradeable section counts.
+    bool        aim_upgrades = false;      ///< The upgrade alert was pressed: open that section, scrolled to.
     int         location_headers = 0;      ///< Provinces the open type spans (no headers are drawn).
     std::string first_idle_cause;
 };
@@ -1938,7 +1944,7 @@ struct ui_state
         struct
         {
             entity_id    pad = null_entity; ///< null: no Launchpad card of the player's drew.
-            std::string  rockets, boost;
+            std::string  rockets, boost, bought;
             rocket_press door, method;
             rocket_press arrivals[2];       ///< Round trip only, One way trip.
             std::vector<rocket_press> methods; ///< The open picker's rows.
@@ -2564,7 +2570,6 @@ struct ui_state
         int         population = 0;         ///< The province card's header figure, thousands.
         float       province_scroll_max = 0.0f; ///< The province card's OWN window scroll range (must be 0).
         std::string status;                 ///< The expanded card's status line, "" when none.
-        std::string topup;                  ///< BL-1925: a Rocket Works' top-up as drawn, "" when no row drew.
         std::string haul;                   ///< BL-1843: the expanded card's haul-bill line and route, "" when none.
         bool        recipe_drawn    = false; ///< The recipe rows drew (the player's own, with a recipe or a target).
         bool        recipe_reported = false; ///< They read a quarter's report.

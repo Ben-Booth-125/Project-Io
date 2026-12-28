@@ -1,6 +1,6 @@
 #include "world.hpp"
 
-#include "solar_storm.hpp" // BL-1605: the activity-fog twin darkens a struck Comms satellite
+#include "solar_storm.hpp" // BL-1605: the activity-fog twin darkens a struck satellite
 #include "survey_system.hpp" // BL-1882: survey_region_count, the per-seat fog default
 
 #include <algorithm>
@@ -1256,10 +1256,9 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_f32(h, a.upkeep);
                 fnv1a_i32(h, a.unpaid_quarters);
                 fnv1a_f32(h, a.launch_cost);
-                // BL-1581 / BL-1586: the node it sits at and a satellite's role.
+                // BL-1581: the node it sits at.
                 fnv1a_u32(h, a.node.body);
                 fnv1a_u32(h, static_cast<uint32_t>(a.node.kind));
-                fnv1a_u32(h, static_cast<uint32_t>(a.role));
             }
         }
         // BL-1583 / BL-1585: the stations, their templates, the station fields on
@@ -2205,9 +2204,8 @@ namespace {
 
 /// BL-1586: the header-only twin of `space_comms_lifts_activity_fog`
 /// (space_effects.hpp) for the player's nation. world.cpp links alone in several
-/// hand-declared harness targets, so it cannot call into nation_tech.cpp or
-/// space_effects.cpp; this walks the same header data `nation_has_mechanic` does
-/// (a HELD node carrying the `space_role_comms` mechanic) and the asset store.
+/// hand-declared harness targets, so it cannot call into space_effects.cpp; this walks
+/// the same asset store.
 /// space_effects_harness holds the two equal.
 bool player_comms_lift(const world& w, entity_id viewer)
 {
@@ -2216,28 +2214,13 @@ bool player_comms_lift(const world& w, entity_id viewer)
     const entity_id n = viewer_nation_of(w, viewer);
     if (n == null_entity)
         return false;
-    bool sat = false;
     for (const auto& [id, a] : w.space_assets)
     {
         (void)id;
-        if (a.owner == n && a.cls == space_asset_class::satellite
-            && a.role == space_satellite_role::comms && a.state == space_asset_state::active
+        if (a.owner == n && a.cls == space_asset_class::satellite && a.state == space_asset_state::active
             && !solar_storm_satellite_dark(w, a, w.current_econ_tick)) // BL-1605
-        {
-            sat = true;
-            break;
-        }
-    }
-    if (!sat)
-        return false;
-    const auto tit = w.nation_tech.find(n);
-    if (tit == w.nation_tech.end())
-        return false;
-    for (const io::dg::effect& e : io::dg::effects)
-        if (e.kind == io::dg::effect_kind::mechanic && std::strcmp(e.target, "space_role_comms") == 0
-            && e.node >= 0 && e.node < io::dg::node_count
-            && tit->second.held.test(static_cast<std::size_t>(e.node)))
             return true;
+    }
     return false;
 }
 
@@ -2288,8 +2271,8 @@ activity_vis body_activity_visibility_for(const world& w, entity_id viewer, enti
         return activity_vis::unknown;
     }
 
-    // BL-1586 (SPACE_ASSETS.md § Satellites; DG-NE-MK-B1 Communication Satellites):
-    // with the technology and an ACTIVE Comms satellite, the activity fog lifts on
+    // BL-1586 (SPACE_ASSETS.md § Satellites):
+    // with an ACTIVE satellite, the activity fog lifts on
     // every market the player trades with — a body its routes reach reads as the
     // live feed, fresh or cold.
     if (player_comms_lift(w, viewer))

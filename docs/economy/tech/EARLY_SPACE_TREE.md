@@ -13,7 +13,7 @@
 The Early Space tree is the tech tree of the age after Digitisation: far space (`../ERAS.md`
 § Far-space technology). It is cut to the grammar in `../RESEARCH.md` § The shape of an age's tree.
 Its hulls, drives, the propellant loop's buildings, the orbital defence battery and the station's
-last grid upgrade are researched here; the near-space classes, satellite roles, station core,
+last grid upgrade are researched here; the near-space classes, station core,
 modules and first grid upgrade are the Digitisation tree's (`DIGITISATION_TREE.md` § Space unlocks).
 
 The store is `early_space_tree.json`, canonical for every node; this document owns the prose and
@@ -39,7 +39,7 @@ body, propellant on the home shelf. A nation that has not met the gate researche
 
 ## The shape: three trees, five branches
 
-The tree keeps the age's three trees — *Production*, *Network*, *State* — and authors one branch in
+The tree keeps the age's three trees — *Production*, *Network*, *Military* — and authors one branch in
 each that carries far space's load-bearing technology, plus two more in Production that carry the
 age's goods (Ben, 2026-12-12; `../RESOURCES.md` § Era goods). Each is the next-age branch of a
 Digitisation branch, keyed by that branch's quest:
@@ -49,11 +49,12 @@ Digitisation branch, keyed by that branch's quest:
 | **Production** | In-Situ Propellant | *Propellant at Scale* (Energy) | prospecting, the Lander that founds a base, the Ice Extractor, the Electrolysis Plant |
 | **Production** | Orbital Assembly | *Domestic Chips* (Processing) | intelligence: Data Centres, Applied AI; Quantum Computing |
 | **Production** | Asteroid Prospecting | *Strategic Reserve* (Extraction) | Superconductors; Helium-3 and fusion; Carbon Nanotubes and solid-state cells |
-| **Network** | Interplanetary Convoys | *First Cargo to Orbit* (Signal & Orbit) | what the nation's rockets can do: payload, range, wear, boost; the Tug hull; drives, tanks, the debris arm |
-| **State** | Space Force | *Proven Readiness* (Force) | the Frigate and Cruiser hulls; armament, armour, bombardment, the orbital defence battery, the Shipyard module, the 9 × 7 grid |
+| **Network** | Interplanetary Convoys | *First Cargo to Orbit* (Markets & Orbit) | what the nation's rockets can do: payload, range, wear, boost; the Tug hull; drives, tanks, the debris arm |
+| **Military** | Space Force | *Proven Readiness* (Force) | the Frigate and Cruiser hulls; armament, armour, bombardment, the orbital defence battery, the Shipyard module, the 9 × 7 grid |
 
-**The other five keyed branches are reserved**: *Off-World Exchange*, *Orbital Port & Depots*, *Settlement Charters*, *Planetary Accords* and
-*Orbital Fleet* (keyed by the naval quest *Blue Water*). Each
+**The other six keyed branches are reserved**: *Off-World Exchange*, *Orbital Port & Depots*, *Settlement Charters*, *Planetary Accords*,
+*Orbital Fleet* (keyed by the naval quest *Blue Water*) and *Orbital Reconnaissance* (keyed by *Command of the
+Air*). Each
 names a branch of this age that a Digitisation quest keys; it holds no node, so holding its quest
 opens nothing. The store lists them (`reserved_branches`), and the check holds the authored and
 reserved branches together to exactly the Digitisation tree's `keys_next_branch` names.
@@ -82,11 +83,11 @@ the wedge at the rim.
 
 | Branch | Theme |
 |---|---|
-| In-Situ Propellant | +1% propellant output |
+| In-Situ Propellant | +1% propellant throughput |
 | Interplanetary Convoys | −1% flight boost |
 | Space Force | +1% strength for every space unit |
-| Orbital Assembly | +1% intelligence output |
-| Asteroid Prospecting | +1% platinum-group metal extraction |
+| Orbital Assembly | +1% intelligence throughput |
+| Asteroid Prospecting | +1% platinum-group metal extraction throughput |
 
 ## The trap
 
@@ -117,7 +118,7 @@ the system that builds, launches or designs the thing reads the key through the 
 | Key | Node |
 |---|---|
 | `prospecting` | Remote Prospecting |
-| `base_founding` | Off-World Bases |
+| `base_founding` | Off-World Bases (the home world's moon) |
 | `ice_extractor` | Ice Extraction |
 | `electrolysis_plant` | Electrolysis Plants |
 | `space_tanks_standard` | Storable Propellants |
@@ -193,71 +194,71 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 
 | Id | Node | Tier | Ring | Advantage | Requires |
 |---|---|---|---|---|---|
-| `ES-PR-IP-T1` | Cryogenics I | travel | 1 | +1% propellant output | — (open) |
-| `ES-PR-IP-T2` | Cryogenics II | travel | 1 | +1% propellant output | Cryogenics I |
+| `ES-PR-IP-T1` | Cryogenics I | travel | 1 | +1% propellant throughput | — (open) |
+| `ES-PR-IP-T2` | Cryogenics II | travel | 1 | +1% propellant throughput | Cryogenics I |
 | `ES-PR-IP-A1` | Remote Prospecting | minor | 1 | a surveyed body may be prospected for its deposits | Cryogenics II |
 | `ES-PR-IP-A2` | Habitat Shielding | minor | 1 | off-world base upkeep -10% | Cryogenics II |
-| `ES-PR-IP-A` | Off-World Bases | major | 2 | unlocks the Lander: a mission that founds a base on another body; province building ceiling +50% | Remote Prospecting + Habitat Shielding |
-| `ES-PR-IP-T3` | Cryogenics III | travel | 2 | +1% propellant output | Off-World Bases |
-| `ES-PR-IP-T4` | Cryogenics IV | travel | 3 | +1% propellant output | Cryogenics III |
-| `ES-PR-IP-T5` | Cryogenics V | travel | 2 | +1% propellant output | Off-World Bases |
-| `ES-PR-IP-T6` | Cryogenics VI | travel | 3 | +1% propellant output | Cryogenics V |
-| `ES-PR-IP-B1` | Regolith Drilling | minor | 3 | off-world extraction rate +5% | Cryogenics IV |
-| `ES-PR-IP-B2` | Thermal Ice Mining | minor | 3 | Ice Extractor water output +5% | Cryogenics IV |
+| `ES-PR-IP-A` | Off-World Bases | major | 2 | unlocks the Lander: a mission that founds a base on the moon; province building ceiling +50% | Remote Prospecting + Habitat Shielding |
+| `ES-PR-IP-T3` | Cryogenics III | travel | 2 | +1% propellant throughput | Off-World Bases |
+| `ES-PR-IP-T4` | Cryogenics IV | travel | 3 | +1% propellant throughput | Cryogenics III |
+| `ES-PR-IP-T5` | Cryogenics V | travel | 2 | +1% propellant throughput | Off-World Bases |
+| `ES-PR-IP-T6` | Cryogenics VI | travel | 3 | +1% propellant throughput | Cryogenics V |
+| `ES-PR-IP-B1` | Regolith Drilling | minor | 3 | off-world extraction throughput +5% | Cryogenics IV |
+| `ES-PR-IP-B2` | Thermal Ice Mining | minor | 3 | Ice Extractor throughput +5% | Cryogenics IV |
 | `ES-PR-IP-B` | Ice Extraction | major | 4 | unlocks the Ice Extractor: water from an icy body | Regolith Drilling + Thermal Ice Mining |
 | `ES-PR-IP-C1` | Cryogenic Transfer | minor | 3 | off-world propellant holding losses -25% | Cryogenics VI |
 | `ES-PR-IP-C2` | Solar Electrolysis | minor | 3 | Electrolysis Plant power draw -10% | Cryogenics VI |
 | `ES-PR-IP-C` | Electrolysis Plants | major | 4 | unlocks the Electrolysis Plant: water and power into propellant on its body’s market; opens the propellant-only boost method | Cryogenic Transfer + Solar Electrolysis |
-| `ES-PR-IP-M` | Closed Propellant Loop | mastery | 4 | +3% propellant output | Ice Extraction + Electrolysis Plants |
-| `ES-PR-IP-Q` | Refuelled Off-World | quest | 4 | propellant output +10%; off-world base limit +1. **Deed:** a space unit of yours refuels on propellant made off your home world. **Keys next age:** Outer-System Propellant | Electrolysis Plants |
+| `ES-PR-IP-M` | Closed Propellant Loop | mastery | 4 | +2% propellant throughput | Ice Extraction + Electrolysis Plants |
+| `ES-PR-IP-Q` | Refuelled Off-World | quest | 4 | propellant throughput +5%; off-world base limit +1. **Deed:** a space unit of yours refuels on propellant made off your home world. **Keys next age:** Outer-System Propellant | Electrolysis Plants |
 
 #### Orbital Assembly (`PR-OA`) — keyed by *Domestic Chips* (`DG-PR-PC-Q`)
 
 | Id | Node | Tier | Ring | Advantage | Requires |
 |---|---|---|---|---|---|
-| `ES-PR-OA-T1` | Server Farms I | travel | 1 | +1% intelligence output | — (open) |
-| `ES-PR-OA-T2` | Server Farms II | travel | 1 | +1% intelligence output | Server Farms I |
-| `ES-PR-OA-A1` | Machine Learning | minor | 1 | Computer Works +5% output per batch | Server Farms II |
+| `ES-PR-OA-T1` | Server Farms I | travel | 1 | +1% intelligence throughput | — (open) |
+| `ES-PR-OA-T2` | Server Farms II | travel | 1 | +1% intelligence throughput | Server Farms I |
+| `ES-PR-OA-A1` | Machine Learning | minor | 1 | Computer Works +3% throughput | Server Farms II |
 | `ES-PR-OA-A2` | Hyperscale Cooling | minor | 1 | Data Centre power draw -10% | Server Farms II |
 | `ES-PR-OA-A` | Data Centres | major | 2 | the Data Centre may be built: intelligence from computers and grid power | Machine Learning + Hyperscale Cooling |
-| `ES-PR-OA-T3` | Server Farms III | travel | 2 | +1% intelligence output | Data Centres |
-| `ES-PR-OA-T4` | Server Farms IV | travel | 3 | +1% intelligence output | Server Farms III |
-| `ES-PR-OA-T5` | Server Farms V | travel | 2 | +1% intelligence output | Data Centres |
-| `ES-PR-OA-T6` | Server Farms VI | travel | 3 | +1% intelligence output | Server Farms V |
-| `ES-PR-OA-B1` | Neural Networks | minor | 3 | +5% intelligence output | Server Farms IV |
-| `ES-PR-OA-B2` | Robotic Process Automation | minor | 3 | +2% output per batch at every processing building | Server Farms IV |
+| `ES-PR-OA-T3` | Server Farms III | travel | 2 | +1% intelligence throughput | Data Centres |
+| `ES-PR-OA-T4` | Server Farms IV | travel | 3 | +1% intelligence throughput | Server Farms III |
+| `ES-PR-OA-T5` | Server Farms V | travel | 2 | +1% intelligence throughput | Data Centres |
+| `ES-PR-OA-T6` | Server Farms VI | travel | 3 | +1% intelligence throughput | Server Farms V |
+| `ES-PR-OA-B1` | Neural Networks | minor | 3 | +3% intelligence throughput | Server Farms IV |
+| `ES-PR-OA-B2` | Robotic Process Automation | minor | 3 | +1% throughput at every processing building | Server Farms IV |
 | `ES-PR-OA-B` | Applied AI | major | 4 | fifteen buildings may run a method that draws intelligence for more output | Neural Networks + Robotic Process Automation |
-| `ES-PR-OA-C1` | Superconducting Qubits | minor | 3 | +5% quantum processor output | Server Farms VI |
-| `ES-PR-OA-C2` | Error Correction | minor | 3 | Data Centres +5% output per batch | Server Farms VI |
+| `ES-PR-OA-C1` | Superconducting Qubits | minor | 3 | +3% quantum processor throughput | Server Farms VI |
+| `ES-PR-OA-C2` | Error Correction | minor | 3 | Data Centres +3% throughput | Server Farms VI |
 | `ES-PR-OA-C` | Quantum Computing | major | 4 | the Quantum Foundry may be built, and Data Centres may run the Quantum Data Centre method | Superconducting Qubits + Error Correction |
-| `ES-PR-OA-M` | Synthetic Cognition | mastery | 4 | +3% intelligence output | Applied AI + Quantum Computing |
-| `ES-PR-OA-Q` | Thinking Machines | quest | 4 | +10% intelligence output. **Deed:** your intelligence output covers your own intelligence demand for 12 months. **Keys next age:** Artificial Minds | Quantum Computing |
+| `ES-PR-OA-M` | Synthetic Cognition | mastery | 4 | +2% intelligence throughput | Applied AI + Quantum Computing |
+| `ES-PR-OA-Q` | Thinking Machines | quest | 4 | +5% intelligence throughput. **Deed:** your intelligence output covers your own intelligence demand for 12 months. **Keys next age:** Artificial Minds | Quantum Computing |
 
 #### Asteroid Prospecting (`PR-AP`) — keyed by *Strategic Reserve* (`DG-PR-EX-Q`)
 
 | Id | Node | Tier | Ring | Advantage | Requires |
 |---|---|---|---|---|---|
-| `ES-PR-AP-T1` | Belt Survey I | travel | 1 | +1% platinum-group metal extraction | — (open) |
-| `ES-PR-AP-T2` | Belt Survey II | travel | 1 | +1% platinum-group metal extraction | Belt Survey I |
-| `ES-PR-AP-A1` | Spectral Assay | minor | 1 | +5% platinum-group metal extraction | Belt Survey II |
-| `ES-PR-AP-A2` | Rare Earth Separation | minor | 1 | Rare Earth Refineries +5% output per batch | Belt Survey II |
+| `ES-PR-AP-T1` | Belt Survey I | travel | 1 | +1% platinum-group metal extraction throughput | — (open) |
+| `ES-PR-AP-T2` | Belt Survey II | travel | 1 | +1% platinum-group metal extraction throughput | Belt Survey I |
+| `ES-PR-AP-A1` | Spectral Assay | minor | 1 | +3% platinum-group metal extraction throughput | Belt Survey II |
+| `ES-PR-AP-A2` | Rare Earth Separation | minor | 1 | Rare Earth Refineries +3% throughput | Belt Survey II |
 | `ES-PR-AP-A` | Superconductors | major | 2 | the Superconductor Works may be built: superconductors from REE alloy and platinum-group metals | Spectral Assay + Rare Earth Separation |
-| `ES-PR-AP-T3` | Belt Survey III | travel | 2 | +1% platinum-group metal extraction | Superconductors |
-| `ES-PR-AP-T4` | Belt Survey IV | travel | 3 | +1% platinum-group metal extraction | Belt Survey III |
-| `ES-PR-AP-T5` | Belt Survey V | travel | 2 | +1% platinum-group metal extraction | Superconductors |
-| `ES-PR-AP-T6` | Belt Survey VI | travel | 3 | +1% platinum-group metal extraction | Belt Survey V |
+| `ES-PR-AP-T3` | Belt Survey III | travel | 2 | +1% platinum-group metal extraction throughput | Superconductors |
+| `ES-PR-AP-T4` | Belt Survey IV | travel | 3 | +1% platinum-group metal extraction throughput | Belt Survey III |
+| `ES-PR-AP-T5` | Belt Survey V | travel | 2 | +1% platinum-group metal extraction throughput | Superconductors |
+| `ES-PR-AP-T6` | Belt Survey VI | travel | 3 | +1% platinum-group metal extraction throughput | Belt Survey V |
 | `ES-PR-AP-B1` | Regolith Volatiles | minor | 3 | the Helium-3 Plant may be built: helium-3 from regolith, with steel as a by-product | Belt Survey IV |
-| `ES-PR-AP-B2` | Magnetic Confinement | minor | 3 | +5% superconductor output | Belt Survey IV |
+| `ES-PR-AP-B2` | Magnetic Confinement | minor | 3 | +3% superconductor throughput | Belt Survey IV |
 | `ES-PR-AP-B` | Helium-3 Fusion | major | 4 | the Fusion Cell Works and the Fusion Reactor may be built; the fusion drive for a space hull | Regolith Volatiles + Magnetic Confinement |
-| `ES-PR-AP-C1` | Catalytic Growth | minor | 3 | +5% nanomaterial output | Belt Survey VI |
+| `ES-PR-AP-C1` | Catalytic Growth | minor | 3 | +3% nanomaterial throughput | Belt Survey VI |
 | `ES-PR-AP-C2` | Solid-State Electrolytes | minor | 3 | Battery Works may make solid-state cells, and Power Plants may run the Storage Solar Array | Belt Survey VI |
 | `ES-PR-AP-C` | Carbon Nanotubes | major | 4 | the Nanotube Works may be built, and Spacecraft Assembly Plants may run Nanocomposite Assembly | Catalytic Growth + Solid-State Electrolytes |
-| `ES-PR-AP-M` | Belt Industry | mastery | 4 | +3% platinum-group metal extraction | Helium-3 Fusion + Carbon Nanotubes |
-| `ES-PR-AP-Q` | Fusion Economy | quest | 4 | +10% fusion cell output. **Deed:** a Fusion Reactor of yours fully staffed for 12 months. **Keys next age:** Outer-System Industry | Helium-3 Fusion |
+| `ES-PR-AP-M` | Belt Industry | mastery | 4 | +2% platinum-group metal extraction throughput | Helium-3 Fusion + Carbon Nanotubes |
+| `ES-PR-AP-Q` | Fusion Economy | quest | 4 | +5% fusion cell throughput. **Deed:** a Fusion Reactor of yours fully staffed for 12 months. **Keys next age:** Outer-System Industry | Helium-3 Fusion |
 
 ### Network — how far and fast the nation moves goods between bodies
 
-#### Interplanetary Convoys (`NE-IC`) — keyed by *First Cargo to Orbit* (`DG-NE-SO-Q`)
+#### Interplanetary Convoys (`NE-IC`) — keyed by *First Cargo to Orbit* (`DG-NE-MK-Q2`)
 
 | Id | Node | Tier | Ring | Advantage | Requires |
 |---|---|---|---|---|---|
@@ -279,7 +280,7 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 | `ES-NE-IC-M` | Transfer Network | mastery | 4 | -3% flight boost; infrastructure buildings raise the province building ceiling +100%; off-world base limit +1 | Reusable Boosters + Orbital Tugs |
 | `ES-NE-IC-Q` | Interplanetary Trade | quest | 2 | flight boost -5%. **Deed:** a rocket of yours delivers cargo between two bodies, neither your home world. **Keys next age:** Deep-Space Convoys | Cargo Rockets |
 
-### State — what the nation can field and hold in space
+### Military — what the nation can field and hold in space
 
 #### Space Force (`ST-SF`) — keyed by *Proven Readiness* (`DG-ST-FO-Q`)
 

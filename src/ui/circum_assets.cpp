@@ -27,19 +27,6 @@ constexpr float k_station_floor = 17.0f; ///< ...never drawn smaller than this.
 constexpr float k_gap          = 3.0f;  ///< Between neighbouring marks.
 constexpr float k_hit_pad      = 2.0f;
 
-const char* role_name(space_satellite_role r)
-{
-    switch (r)
-    {
-        case space_satellite_role::comms:       return "Comms";
-        case space_satellite_role::navigation:  return "Navigation";
-        case space_satellite_role::observation: return "Observation";
-        case space_satellite_role::survey:      return "Survey";
-        case space_satellite_role::none:        break;
-    }
-    return "";
-}
-
 /// How wide a mark is along its row: a satellite's wings, a station's panels.
 float mark_half_width(const circum_asset_mark& m)
 {
@@ -98,7 +85,6 @@ std::vector<circum_asset_mark> layout_circum_assets(const world& w,
             circum_asset_mark m;
             m.id         = aid;
             m.owner      = a.owner;
-            m.role       = a.role;
             m.in_transit = a.state == space_asset_state::in_transit;
             m.storm      = space_asset_storm_struck(w, a);
             m.node_index = static_cast<int>(ni);
@@ -248,7 +234,7 @@ void draw_circum_assets(ImDrawList* dl, const std::vector<circum_asset_mark>& ma
         if (m.station)
             icons::station_marker(dl, m.pos, m.r, fill, m.in_transit);
         else
-            icons::satellite_marker(dl, m.pos, m.r, m.role, fill, m.in_transit);
+            icons::satellite_marker(dl, m.pos, m.r, fill, m.in_transit);
         const highlight h = resolve_highlight(m.id == selected, m.id == hovered, false);
         draw_body_highlight(dl, m.pos, m.r + 1.0f, h);
         if (m.storm) // BL-1609: the quarter's solar storm darkens it / stops its modules
@@ -281,8 +267,7 @@ std::string space_asset_title(const world& w, entity_id id)
     const space_asset* a = find_asset(w, id);
     if (a == nullptr || a->cls != space_asset_class::satellite)
         return {};
-    const char* role = role_name(a->role);
-    return role[0] != '\0' ? std::string(role) + " satellite" : std::string("Satellite");
+    return "Satellite";
 }
 
 void draw_space_asset_summary(const world& w, entity_id id)
@@ -320,10 +305,6 @@ void draw_space_asset_summary(const world& w, entity_id id)
         // BL-1793 (rival station incognito): a rival's crew is not shown.
         if (a->owner == viewing_nation(w))
             ImGui::Text("Crew: %d", crew);
-    }
-    else
-    {
-        ImGui::Text("Role: %s", role_name(a->role));
     }
 
     const std::string node = node_name_or(w, a->node);

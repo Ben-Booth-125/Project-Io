@@ -741,6 +741,7 @@ void app::reset_verify_transients()
     m_last_econ_tick = 0;
     m_balance_history.clear();
     m_income_history.clear();
+    m_net_history.clear();
     m_expenditure_history.clear();
     m_market_history = {};
     m_building_rank_hist.clear();
@@ -3294,9 +3295,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             out["prospect_map_provinces"] = m.prospect_map_provinces;
         }
         out["launch_class"]  = m.launch_class;
-        out["launch_role"]   = m.launch_role;
         out["class_presses"] = presses_t(m.class_presses);
-        out["role_presses"]  = presses_t(m.role_presses);
         sol::table nodes = st.create_table();
         int k = 0;
         for (const auto& n : m.node_rows)
@@ -3330,12 +3329,11 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         for (const auto& a : m.asset_rows)
         {
             sol::table e = st.create_table();
-            e["id"] = static_cast<unsigned>(a.id); e["cls"] = a.cls; e["role"] = a.role; e["state"] = a.state;
+            e["id"] = static_cast<unsigned>(a.id); e["cls"] = a.cls; e["state"] = a.state;
             e["covered"] = a.covered; e["x"] = a.x; e["y"] = a.y;
             assets[++k] = e;
         }
         out["asset_rows"]     = assets;
-        out["retask_presses"] = presses_t(m.retask_presses);
         out["station_rows"]   = presses_t(m.station_rows);
         out["station"]        = static_cast<unsigned>(m.station);
         out["element"]        = static_cast<unsigned>(m.element);
@@ -3418,6 +3416,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["drawn"]      = p.pad != null_entity;
         out["rockets"]    = p.rockets;
         out["boost"]      = p.boost;
+        out["bought"]     = p.bought;
         out["door"]       = rocket_press(st, p.door);
         out["round_trip"] = rocket_press(st, p.arrivals[0]);
         out["one_way"]    = rocket_press(st, p.arrivals[1]);
@@ -5599,7 +5598,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
 
         int sats = 0, stations = 0;
         auto stage = [&](entity_id owner, space_asset_class cls, orbital_node node,
-                         space_satellite_role role, bool transit) -> entity_id {
+                         bool transit) -> entity_id {
             if (owner == null_entity || !m_world.bodies.count(node.body))
                 return null_entity;
             if (orbital_slots_held(m_world, node) >= orbital_slot_capacity(m_world, node))
@@ -5610,7 +5609,6 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             a.cls   = cls;
             a.node  = node;
             a.dest  = {node.body, space_slot_of(node.kind)};
-            a.role  = role;
             a.state = transit ? space_asset_state::in_transit : space_asset_state::active;
             a.launch_tick  = m_world.current_econ_tick;
             a.arrival_tick = m_world.current_econ_tick + (transit ? 2 : 0);
@@ -5629,12 +5627,11 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         };
         const orbital_node low  {home, orbital_node_kind::low_orbit};
         const orbital_node high {home, orbital_node_kind::high_orbit};
-        if (stage(pn, space_asset_class::satellite, low, space_satellite_role::observation, false)) ++sats;
-        if (stage(pn, space_asset_class::satellite, low, space_satellite_role::comms, false)) ++sats;
+        if (stage(pn, space_asset_class::satellite, low, false)) ++sats;
+        if (stage(pn, space_asset_class::satellite, low, false)) ++sats;
         // A station core with one research module in slot 0.
         auto stage_station = [&](entity_id owner, const orbital_node& node) -> bool {
-            const entity_id core = stage(owner, space_asset_class::station_core, node,
-                                         space_satellite_role::none, false);
+            const entity_id core = stage(owner, space_asset_class::station_core, node, false);
             if (core == null_entity)
                 return false;
             space_station st;
@@ -5657,10 +5654,9 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         };
         if (stage_station(pn, high))
             ++stations;
-        if (stage(rival, space_asset_class::satellite, high, space_satellite_role::navigation, false)) ++sats;
+        if (stage(rival, space_asset_class::satellite, high, false)) ++sats;
         if (moon != null_entity
-            && stage(pn, space_asset_class::satellite, {moon, orbital_node_kind::l4},
-                     space_satellite_role::survey, true))
+            && stage(pn, space_asset_class::satellite, {moon, orbital_node_kind::l4}, true))
             ++sats;
         out["satellites"] = sats;
         out["stations"]   = stations;
@@ -7289,6 +7285,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             case corp_command_result::rejected_era_locked:  return "rejected_era_locked";
             case corp_command_result::rejected_wrong_air:   return "rejected_wrong_air";
             case corp_command_result::rejected_terrain:     return "rejected_terrain"; // BL-1455
+            case corp_command_result::rejected_border:      return "rejected_border";
             case corp_command_result::rejected_no_recruits: return "rejected_no_recruits"; // BL-1463
             case corp_command_result::rejected_cooldown:    return "rejected_cooldown";
             case corp_command_result::rejected_embargo:     return "rejected_embargo";
@@ -8845,7 +8842,6 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["row_h"]             = c.row_h;  // BL-1365: the stack list's grid metric
         out["line_h"]            = c.line_h;
         out["net"]               = c.net;
-        out["topup"]             = c.topup; // BL-1925: a Rocket Works' top-up row, "" when none drew
         out["expenses"]          = c.expenses;
         out["population"]        = c.population;
         out["population_x"]      = c.population_x;
@@ -9209,7 +9205,8 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["nation"]   = r.nation;                       // BL-1406
 
         const ui::balance_columns c = ui::build_balance_columns(r.budget, r.refunds, r.tax_income, r.research,
-                                                                r.space_booked()); // BL-1790: the Space segment
+                                                                r.space_booked(), nullptr, r.military_goods, nullptr,
+                                                                r.launch_goods, r.haul_trades);
         const auto emit = [&st](const ui::charts::stack_segment* segs, std::size_t n) {
             sol::table t = st.create_table();
             for (std::size_t i = 0; i < n; ++i)
@@ -9628,7 +9625,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         return 0;
     });
 
-    // Verify-only: give the PLAYER a completed, staffed Planetary Marketplace in
+    // Verify-only: give the PLAYER a completed, staffed Marketplace in
     // market @p market's catchment, on the free tile nearest its centre that
     // placement allows — the history retrofit's own siting (TRADE.md § Trade in
     // generation), so a script can exercise a manual trade, which must leave a

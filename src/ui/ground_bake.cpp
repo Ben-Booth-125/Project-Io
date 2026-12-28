@@ -952,6 +952,11 @@ bake_source prepare_source(const world& w, entity_id body, bool reveal_all,
     s.jitter.assign(n, 0.0f);
     s.cover.assign(n, static_cast<std::uint8_t>(terrain_cover::none));
     s.density.assign(n, 0);
+    s.treeless.assign(n, 0);
+    // Only the home world shows greenery (Ben, 2026-12-28). A space body can carry a little grass
+    // cover of its own, and is drawn bare all the same.
+    const bool living = body == w.home_body || w.home_body == null_entity;
+    s.lifeless = !living;
     s.set.assign(n, 0);
     s.landform.assign(n, static_cast<std::uint8_t>(terrain_landform::plains));
     s.lf_links.assign(n, 0);
@@ -1026,19 +1031,24 @@ bake_source prepare_source(const world& w, entity_id body, bool reveal_all,
             s.road[i] = k_route_rail;
         // BL-1256: the baked ground's own khaki / olive-grey palette (the
         // identity fill, palette::tile_colour, stays the vector fallback's).
-        s.colour[i] = palette::ground_tile_colour(t.substrate, t.cover, t.cover_density);
+        // A space body's plant cover is drawn as the bare ground under it.
+        const bool plants = t.cover == terrain_cover::grass || t.cover == terrain_cover::scrub
+                         || t.cover == terrain_cover::forest || t.cover == terrain_cover::marsh;
+        const terrain_cover cover = plants && !living ? terrain_cover::none : t.cover;
+        s.colour[i] = palette::ground_tile_colour(t.substrate, cover, t.cover_density);
         s.height[i] = t.height;
         s.relief_bias[i] = palette::relief_amount(t.landform);
         s.roll[i] = landform_roll(static_cast<std::uint8_t>(t.landform)); // flat land renders flat
         s.jitter[i] = hash01(t.grid_x, t.grid_y, 0xB732u) * 2.0f - 1.0f;
-        s.cover[i]   = static_cast<std::uint8_t>(t.cover);
+        s.cover[i]   = static_cast<std::uint8_t>(cover);
         s.density[i] = t.cover_density;
+        s.treeless[i] = t.substrate == terrain_substrate::icy || !living;
         s.landform[i]  = static_cast<std::uint8_t>(t.landform);
         s.river_in[i]  = raw_in[i];
         s.river_out[i] = raw_out[i];
         if (!water)
         {
-            const std::uint8_t fam = variant_family(t.substrate, t.cover);
+            const std::uint8_t fam = variant_family(t.substrate, cover);
             s.family[i] = fam;
             // The world keeps no temperature class; ground that grows grass is temperate.
             // Its edge wanders by column, whole at the wrap, as the climate's own does.
@@ -1046,8 +1056,10 @@ bake_source prepare_source(const world& w, entity_id body, bool reveal_all,
             const float stray = sets::fbm(ring * std::cos(turn) + 40.0f, ring * std::sin(turn) + 40.0f, 0xBA4Du, 3) - 0.5f;
             const int   row = std::clamp(t.grid_y + static_cast<int>(std::lround(stray * 0.14f * s.gh)), 0, s.gh - 1);
             const lat_band band = band_for_row(row, s.gh, temperature_class::temperate);
-            s.set[i] = sets::kind_of(t.substrate, t.cover, band == lat_band::subtropical || band == lat_band::tropical,
+            s.set[i] = sets::kind_of(t.substrate, cover, band == lat_band::subtropical || band == lat_band::tropical,
                                       band == lat_band::tropical);
+            if (!living)
+                s.set[i] = sets::lifeless_set(s.set[i]);
             if (s.set[i] == sets::k_none) // a tile set has its group's character, not a variant's
                 std::memcpy(&s.vparam[i * k_vparam_count], k_vtable[fam][s.variant[i]],
                             sizeof(float) * k_vparam_count);
@@ -1072,6 +1084,8 @@ bake_source prepare_source(const world& w, entity_id body, bool reveal_all,
                 best = k;
         // A volcano or a salt lake is one landform, and its town stands on its skirts.
         s.set[i] = static_cast<std::uint8_t>(best == sets::k_cone ? sets::k_ash : best == sets::k_salt ? sets::k_mesas : best);
+        if (!living)
+            s.set[i] = sets::lifeless_set(s.set[i]);
     }
     derive_features(s, raw_in, raw_out);
     derive_forms(s);
@@ -4436,6 +4450,11 @@ void bake_region_at(const bake_source& src, const geometry& g, const bake_params
             float r_ = static_cast<float>(palette::col_r(abuf[i]));
             float g_ = static_cast<float>(palette::col_g(abuf[i]));
             float b_ = static_cast<float>(palette::col_b(abuf[i]));
+            if (src.lifeless)
+            {
+                const sets::rgb bare = sets::without_green({ r_, g_, b_ });
+                r_ = bare.r; g_ = bare.g; b_ = bare.b;
+            }
             const float luma = 0.2126f * r_ + 0.7152f * g_ + 0.0722f * b_;
             r_ = r_ + (luma - r_) * p.grade_desat;
             g_ = g_ + (luma - g_) * p.grade_desat;
@@ -4895,6 +4914,8 @@ std::uint64_t terrain_hash(const bake_source& src, const geometry& g,
             const int cw = ((c % src.gw) + src.gw) % src.gw;
             const std::size_t i = static_cast<std::size_t>(r) * src.gw + cw;
             mix(src.cls[i]);
+            if (src.lifeless)
+                mix(0x11FE1E58ull); // moves with sets::without_green and lifeless_set, or saved chunks go stale
             // BL-1537: the land lift moves every window holding land, and only those.
             if (src.land_lift && src.cls[i] == static_cast<std::uint8_t>(bake_source::tile_class::land))
                 mix(0x4C1F700ull + src.land_lift);

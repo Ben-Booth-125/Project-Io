@@ -38,8 +38,8 @@ away()
 verify.capture("tech_basin_es")
 
 -- The tech card on an Early Space node (BL-1783, STYLE.md § 7): the same head as the
--- Digitisation card - ID plate and tier marks, tree glyph, RP cost, advantage rows,
--- unlocks - read off the Early Space tables.
+-- Digitisation card - ID plate and tier marks, tree glyph, RP cost, unlocks,
+-- leads to - read off the Early Space tables.
 x, y = verify.tech_tree_node("ES-PR-IP-T1")
 verify.hover(x, y, 40)
 verify.capture("tech_basin_es_card")

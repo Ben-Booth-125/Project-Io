@@ -427,6 +427,8 @@ constexpr modifier_subject k_read_subjects[] = {
     // BL-1920: what the nation's rockets can do, read by rocket_stats_of.
     modifier_subject::rocket_payload, modifier_subject::rocket_range,
     modifier_subject::rocket_wear, modifier_subject::flight_boost,
+    modifier_subject::processing_rate, // throughput, read by processing_throughput
+    modifier_subject::market_pull,     // read by centre_pull (market_clearing.cpp)
 };
 
 /// Mechanic keys with a reader: the Digitisation tree's space keys
@@ -452,7 +454,7 @@ constexpr std::string_view k_sites[] = { "farm", "fishing_wharf", "well" };
 constexpr std::string_view k_unread_systems[] = {
     // "Ceiling" retired with the Era catastrophe (RELATIONS.md § 6); nothing waits on it.
     "Alarm", "Container Port", "Marketplace trade capacity", "Nuclear Plant",
-    "Port throughput", "activity fog", "assimilation", "battle resolution",
+    "Port throughput", "assimilation", "battle resolution",
     "building fuel draw", "building maintenance by nation", "coastal water placement",
     "construction cost by nation", "convoy cargo capacity", "deed history",
     "fertiliser recipe", "holding losses by nation", "household demand by nation",
@@ -461,7 +463,7 @@ constexpr std::string_view k_unread_systems[] = {
     // "espionage", "politics" and "port handling by nation" left with the BL-1712 trim
     "roads", // "province building ceiling by type": read since BL-1733, type-agnostic
     "sea control", "sentiment", "ship muster time", "ship strength",
-    "survey reach", "tariffs", "tax yield", "trade partners by nation", "trade points",
+    "tariffs", "tax yield", "trade partners by nation", "trade points",
     "trade settlement timing", "travel time by nation", "unit movement", "unit strength",
     "unit unlock", "unit_upkeep", "unrest", "wage_floor", "war outcomes",
 };
@@ -486,6 +488,8 @@ bool parse_subject(std::string_view s, modifier_subject& out)
         { "rocket_range", modifier_subject::rocket_range },
         { "rocket_wear", modifier_subject::rocket_wear },
         { "flight_boost", modifier_subject::flight_boost },
+        { "processing_rate", modifier_subject::processing_rate },
+        { "market_pull", modifier_subject::market_pull },
     };
     for (const auto& [name, v] : table)
         if (name == s)
@@ -1157,8 +1161,8 @@ bool structure_unlocked(const world& w, entity_id corp, building_type type)
     const effect_tables& t = tables();
     if (corp == null_entity)
         return true;
-    // BL-1582 (SPACE_ASSETS.md § Astronauts; the Digitisation tree's Mass Higher
-    // Education, "the Astronaut Training Centre may be built"): the centre is
+    // BL-1582 (SPACE_ASSETS.md § Astronauts; the Digitisation tree's
+    // Rocketry, "the Astronaut Training Centre may be built"): the centre is
     // gated by its MECHANIC key, which a structure unlock does not carry.
     if (type == building_type::astronaut_training_centre)
         return nation_has_mechanic(w, owner_home_nation(w, corp), space_keys::astronaut_training);
@@ -1202,11 +1206,15 @@ bool recipe_offered(const world& w, const recipe_registry& reg, entity_id viewer
 std::bitset<resource_count> goods_known_to(const world& w, const recipe_registry& reg, entity_id viewer)
 {
     std::bitset<resource_count> known;
-    const std::size_t retired = static_cast<std::size_t>(resource_type::construction_capacity);
+    const auto drop_retired = [&known] {
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (is_retired_good(r))
+                known.reset(r);
+    };
     if (viewer == null_entity)
     {
         known.set();
-        known.reset(retired);
+        drop_retired();
         return known;
     }
     for (const resource_type r : placement_rules::k_extractable)
@@ -1235,7 +1243,7 @@ std::bitset<resource_count> goods_known_to(const world& w, const recipe_registry
             if (rc->outputs[r] > 0.0f)
                 known.set(r);
     }
-    known.reset(retired);
+    drop_retired();
     return known;
 }
 
@@ -1355,6 +1363,22 @@ int flow_state(const world& w, entity_id nation, nation_tech_state& st, const re
     return completed;
 }
 
+/// Does a research building add its points: completed, standing, not idled, and staffed.
+bool research_building_runs(const building_component& b)
+{
+    return b.ticks_remaining <= 0 && !b.decommissioned && !b.state_idle && b.workforce_assigned > 0.0f;
+}
+
+/// The University factor (BL-1274): held national_research multiplies scoped to the
+/// University only (exactly 1 when none is held).
+double university_research_factor(const world& w, entity_id nation)
+{
+    effect_target uni;
+    uni.building    = building_type::university;
+    uni.scoped_only = true;
+    return static_cast<double>(nation_scalar(w, nation, modifier_subject::national_research, uni, 1.0f));
+}
+
 // Universities by the nation whose territory they stand in; research
 // institutes by their owner corp's home nation. Counted in integers, so the
 // unordered corporation walk cannot reorder a sum.
@@ -1402,7 +1426,7 @@ research_buildings count_research_buildings(const world& w)
             // Ben, 2026-10-10), so a completed one counts unless unstaffed.
             // BL-1650 (RESEARCH.md § Research points): a building adds its share only
             // while it runs, so an idled one (state_idle) counts nothing either.
-            if (b.ticks_remaining > 0 || b.decommissioned || b.state_idle || !(b.workforce_assigned > 0.0f))
+            if (!research_building_runs(b))
                 continue;
             // BL-1772 (MILITARY.md § Occupation): a building on taken ground counts for the
             // occupier, whose ground it is - the tile's owner below.
@@ -1454,13 +1478,7 @@ research_accrual compute_accrual(const world& w, entity_id nid, const research_b
     const double mult = std::isfinite(row.multiplier) && row.multiplier > 0.0f
                             ? static_cast<double>(row.multiplier) : 0.0;
 
-    // The University factor (BL-1274): held national_research multiplies
-    // scoped to the University only (exactly 1 when none is held).
-    effect_target uni;
-    uni.building    = building_type::university;
-    uni.scoped_only = true;
-    const double uni_factor = static_cast<double>(
-        nation_scalar(w, nid, modifier_subject::national_research, uni, 1.0f));
+    const double uni_factor = university_research_factor(w, nid);
 
     // The RP that cost no treasury: the base, the buildings and (BL-1324) the
     // economy term — RP that grow with the nation's economy to meet the prices.
@@ -1542,12 +1560,30 @@ research_accrual compute_accrual(const world& w, entity_id nid, const research_b
 
 } // namespace
 
+namespace {
+
+/// The live queue pass (the projection runs `flow_state` on a copy). A completed node may
+/// raise the holder's market pull, which the catchment field reads: move its generation
+/// then, and only then (MARKETS.md § The pull).
+int flow_live(world& w, entity_id nation, nation_tech_state& st, const research_params& p,
+              std::int64_t price_ppm)
+{
+    const auto pull = [&] { return nation_scalar(w, nation, modifier_subject::market_pull, effect_target{}, 1.0f); };
+    const float before    = pull();
+    const int   completed = flow_state(w, nation, st, p, price_ppm);
+    if (completed > 0 && pull() != before)
+        ++w.catchment_generation;
+    return completed;
+}
+
+} // namespace
+
 int flow_research_queue(world& w, entity_id nation, const research_params& p)
 {
     const auto it = w.nation_tech.find(nation);
     if (it == w.nation_tech.end())
         return 0;
-    return flow_state(w, nation, it->second, p, research_price_ppm(w, p));
+    return flow_live(w, nation, it->second, p, research_price_ppm(w, p));
 }
 
 void clear_research_at_handover(world& w)
@@ -1590,7 +1626,7 @@ void advance_research(world& w, const research_params& p, std::vector<research_a
         {
             nation_tech_state& st = w.nation_tech[nid];
             st.pool_milli = sat_add(st.pool_milli, row.rp_milli);
-            row.completed = flow_state(w, nid, st, p, price);
+            row.completed = flow_live(w, nid, st, p, price);
         }
 
         if (out != nullptr)
@@ -1854,4 +1890,35 @@ int unqueue_early_space_with_dependents(world& w, entity_id nation, int es_node)
                            [&](std::uint16_t n) { return in_list(removed, n); }),
             q.end());
     return static_cast<int>(removed.size());
+}
+
+float research_points_per_building(const world& w, const research_params& p, entity_id nation,
+                                   building_type type)
+{
+    double rate = 0.0;
+    if (type == building_type::research_institute)
+        rate = static_cast<double>(p.rp_per_institute);
+    else if (type == building_type::university)
+        rate = static_cast<double>(p.rp_per_university) * university_research_factor(w, nation);
+    const float mult = research_multiplier(w, nation);
+    if (!(rate > 0.0) || !std::isfinite(mult) || !(mult > 0.0f))
+        return 0.0f;
+    return static_cast<float>(rate * static_cast<double>(mult));
+}
+
+float building_research_points(const world& w, const research_params& p, entity_id bid)
+{
+    const auto it = w.buildings.find(bid);
+    if (it == w.buildings.end() || !research_building_runs(it->second))
+        return 0.0f;
+    const building_component& b = it->second;
+    // The nation the accrual credits: a University's ground, an institute's owner.
+    entity_id nation = owner_home_nation(w, building_owner_of(w, bid).id);
+    if (b.type == building_type::university)
+        if (const auto tn = w.tile_to_nation.find(b.tile); tn != w.tile_to_nation.end())
+            nation = tn->second;
+    if (nation == null_entity)
+        return 0.0f;
+    return research_points_per_building(w, p, nation, b.type)
+         * static_cast<float>(std::clamp(b.condition_permille, 0, 1000)) / 1000.0f;
 }

@@ -29,7 +29,7 @@ verify.econ_step(2)
 
 -- Where the Build here column draws the Found market press, and the Market Ledger
 -- the Close market press, at this window (measured off this script's captures).
-local FOUND_X, FOUND_Y = 1217, 876
+local FOUND_X, FOUND_Y = 1321, 856
 local CLOSE_X, CLOSE_Y = 90, 196
 local founded = 0
 

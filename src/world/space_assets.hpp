@@ -49,7 +49,7 @@ struct world;
 // BL-1582 (SPACE_ASSETS.md § Launching): THE LAUNCH GATE AND ITS GOODS. A launch
 // is refused whole unless the nation holds `space_dispatch` (Rocketry), owns a
 // STAFFED Launchpad on its home body (`space_has_staffed_pad`), and holds the
-// class's key (a satellite's role key; the station core's key — the module and
+// class's key (the station core's key — the module and
 // upgrade keys are the station layer's). BL-1637 (§ Boost): it SPENDS the pad's
 // BOOST — `space_launch_boost`, a lot of components per class plus propellant per
 // class per Δv of the path — which the pad's daily intake already bought off its
@@ -66,6 +66,10 @@ struct world;
 // (authored params, a body's fixed orbital radius); no RNG, no clock.
 // ---------------------------------------------------------------------------
 
+/// Drop every crewed mission a save still holds; its crew rejoin their nation's pool
+/// (retired, Ben, 2026-12-28). A no-op on a world without one.
+void retire_crewed_missions(world& w);
+
 /// The Era 1 classes (SPACE_ASSETS.md). Launch infrastructure is a BUILDING,
 /// not a space asset, so it is not a class here. Append-only: the value is
 /// written to the save.
@@ -73,7 +77,7 @@ enum class space_asset_class : uint8_t
 {
     satellite      = 0, ///< Uncrewed orbital instrument.
     rover          = 1, ///< Uncrewed surface unit landed on another body.
-    crewed_mission = 2, ///< A crew sent to a body (return is not modelled here).
+    crewed_mission = 2, ///< RETIRED (Ben, 2026-12-28): never launched; the value stays for old saves.
     station_module = 3, ///< One launch of a crewed orbital platform: a module or a truss (stations.hpp).
     station_core   = 4, ///< BL-1583: a station's core — opens the grid (stations.hpp). Saved from v81.
 };
@@ -143,17 +147,6 @@ enum class space_asset_state : uint8_t
 };
 
 /// One space asset. SERIALISED (world_save.cpp, the v51 trailing section).
-/// A satellite's role (SPACE_ASSETS.md § Satellites). Append-only (saved).
-enum class space_satellite_role : uint8_t
-{
-    none        = 0, ///< Not a satellite.
-    comms       = 1,
-    navigation  = 2,
-    observation = 3,
-    survey      = 4,
-};
-inline constexpr std::size_t space_satellite_role_count = 5;
-
 struct space_asset
 {
     entity_id         id    = null_entity; ///< From the world's entity allocator.
@@ -176,11 +169,9 @@ struct space_asset
     int32_t   crew         = 0;           ///< Astronauts aboard, drawn from the pool at launch (BL-1585).
     int32_t   refit_done_tick = -1;       ///< A refit's first working econ tick; -1 when not refitting.
 
-    // ---- BL-1581 / BL-1586: where it sits on the orbital graph, and a
-    // satellite's role. SERIALISED in the v82 node section (world_save.cpp);
+    // ---- BL-1581: where it sits on the orbital graph. SERIALISED in the v82 node section (world_save.cpp);
     // folded into state_hash with the asset. `dest` is derived from `node`.
     orbital_node node{};                          ///< The orbital node it occupies (or travels to).
-    space_satellite_role role = space_satellite_role::none; ///< Satellites only; none otherwise.
 
     // ---- BL-1598 (SPACE_ASSETS.md § Debris): a satellite's or station core's
     // debris WEAR, in [0, 1); lost at 1 (debris.hpp). SERIALISED in the BL-1598
@@ -217,25 +208,25 @@ inline constexpr int32_t k_space_quarters_to_loss_ceiling = 192;
 struct space_asset_params
 {
     /// Per class: the payload's BASE credits, before thrust and goods.
-    /// BL-1583: the station core (index 4) is priced above a module — it opens the grid.
-    std::array<float, space_asset_class_count> launch_cost{10000.0f / 3.0f, 20000.0f / 3.0f, 20000.0f, 40000.0f / 3.0f, 50000.0f / 3.0f}; // BL-1751 rescale;
+    /// 0 = NO CREDIT CHARGE AT ALL, thrust included (Ben, 2026-12-24): every class is paid for
+    /// in its rocket and its boost. Were 3333, 6667, 20000, 13333 and 16667.
+    std::array<float, space_asset_class_count> launch_cost{};
 
-    /// Per class: upkeep a tick (a month), fixed onto the asset at launch. A third of
-    /// the quarter tick's {500, 1000, 3000, 2000, 2500} (BL-1642).
-    std::array<float, space_asset_class_count> upkeep{500.0f / 9.0f, 1000.0f / 9.0f, 1000.0f / 3.0f,
-                                                      2000.0f / 9.0f, 2500.0f / 9.0f}; // BL-1751 currency rescale: a third again;
+    /// Per class: upkeep a tick (a month), fixed onto the asset at launch. About a quarter of
+    /// what it was, 19.4 to 116.7 (Ben, 2026-12-28).
+    std::array<float, space_asset_class_count> upkeep{5.0f, 10.0f, 30.0f, 20.0f, 25.0f};
 
     /// BL-1581: credits per Δv unit of the path (the thrust cost's own price,
-    /// beside the propellant it burns). Home low orbit climbs ~10 Δv.
+    /// beside the propellant it burns), for a class with a base charge. Home low orbit climbs ~10 Δv.
     float credits_per_dv = 250.0f / 3.0f; // BL-1751 currency rescale (was 250)
 
     /// BL-1582: `spacecraft_components` per launch, by class (the payload).
-    std::array<float, space_asset_class_count> components_lot{25.0f, 40.0f, 60.0f, 30.0f, 50.0f};
+    std::array<float, space_asset_class_count> components_lot{2.5f, 4.0f, 6.0f, 3.0f, 5.0f}; // a tenth (Ben, 2026-12-28)
 
     /// BL-1582: `propellant` per Δv unit of the path, by class (a heavier
-    /// payload burns more). A satellite to home low orbit (~10 Δv) burns 50 —
-    /// the BL-644 purchase lump's propellant.
-    std::array<float, space_asset_class_count> propellant_per_dv{5.0f, 8.0f, 12.0f, 6.0f, 10.0f};
+    /// payload burns more). A satellite to home low orbit (~10 Δv) burns 5:
+    /// a tenth of the BL-644 lump (Ben, 2026-12-28: a launch costs a tenth of the boost).
+    std::array<float, space_asset_class_count> propellant_per_dv{0.5f, 0.8f, 1.2f, 0.6f, 1.0f};
 
     /// BL-1581: in-game days per quarter, for the path's days -> quarters.
     /// The path's quarters are its days over this, ROUNDED DOWN, then held to
@@ -264,20 +255,24 @@ struct space_asset_params
     int32_t max_extra_quarters = 1200; // months (BL-1642; was 400 quarters)
 
     /// BL-1637 (SPACE_ASSETS.md § Boost): a staffed pad's intake, in boost a DAY.
-    /// One boost is one unit of launch goods (a `spacecraft_components` or a
-    /// `propellant`), so a satellite to home low orbit (25 + 50) spends 75. A tick
-    /// takes `k_econ_tick_days` of it. 2.5 a day is one such launch a month.
-    float boost_per_day = 2.5f;
+    /// A satellite to home low orbit (2.5 + 5) spends 7.5. A tick
+    /// takes `k_econ_tick_days` of it: 15 boost a month, two such launches. Was 5 (Ben,
+    /// 2026-12-28: a tenth of the boost, and a tenth of what a launch spends).
+    float boost_per_day = 0.5f;
 
     /// BL-1637: the most boost a pad banks — enough for its largest launch (a
-    /// crewed mission to the far reaches, or the heaviest hull's climb). A full pad
+    /// rover to the far reaches, or the heaviest hull's climb). A full pad
     /// stops drawing.
-    float boost_cap = 1500.0f;
+    float boost_cap = 150.0f; // was 1500, scaled with the launches (Ben, 2026-12-28)
 
     /// BL-1637: the components' share of a unit of boost; the rest is propellant.
-    /// One third is a satellite to home low orbit's own ratio (25 : 50), the launch
-    /// the old whole lot bought — so a launch costs the same goods it always did.
+    /// One third is a satellite to home low orbit's own ratio (25 : 50).
     float boost_components_share = 1.0f / 3.0f;
+
+    /// The goods in a unit of boost, every method's quantities times this. 1 with the tenth
+    /// intake: a full month draws 10 propellant and 5 components, where 0.25 at the old
+    /// intake drew 25 and 12.5 (Ben, 2026-12-28: "we consume 10 per launchpad").
+    float boost_goods_scale = 1.0f;
 
     /// BL-1582: the fair-price ceiling (`price_band_params::reservation_mult`,
     /// BL-1172: it governs every goods draw). NOT a space dial: the command seam
@@ -358,13 +353,13 @@ entity_id space_home_market(const world& w, entity_id nation);
 enum class space_launch_result : uint8_t
 {
     launched = 0,
-    rejected_invalid,              ///< Class, node kind or role out of range; non-finite cost.
+    rejected_invalid,              ///< Class or node kind out of range; non-finite cost.
     rejected_unknown_nation,       ///< `nation` names no nation.
     rejected_unknown_body,         ///< The destination body does not exist, or the owner has no home body.
     rejected_illegal_destination,  ///< The star, the home surface, or a class/node pair the table refuses.
     rejected_insufficient_treasury,///< The nation's treasury cannot pay the whole cost.
     // ---- BL-1581 / BL-1582, appended ----
-    rejected_tech_locked,          ///< Rocketry, the role's key or the core's key is not held.
+    rejected_tech_locked,          ///< Rocketry or the core's key is not held.
     rejected_no_launchpad,         ///< No staffed Launchpad of the nation's on the launch body (BL-1807: home unless named).
     rejected_no_slot,              ///< The node's slots are all held.
     rejected_no_route,             ///< No orbital path from the home surface reaches the node.
@@ -429,8 +424,7 @@ inline constexpr float k_pad_boost_max = 1.0e7f;
 
 /// PURE. Price @p cls to @p node for @p nation and say whether it is legal,
 /// gated open, slotted, stocked and affordable — `result` is what
-/// `launch_space_asset` would return. @p role is a satellite's role (required,
-/// not `none`) and `none` for every other class. Reads only. Checked in this
+/// `launch_space_asset` would return. Reads only. Checked in this
 /// order, so each refusal is reachable alone: invalid, nation, body, legality,
 /// technology, launchpad, slot, route, boost, rocket, treasury.
 ///
@@ -444,7 +438,6 @@ inline constexpr float k_pad_boost_max = 1.0e7f;
 space_launch_quote quote_space_launch(const world& w, const space_asset_params& p,
                                       entity_id nation, space_asset_class cls,
                                       orbital_node node,
-                                      space_satellite_role role = space_satellite_role::none,
                                       entity_id from_body = null_entity);
 
 /// THE VERB. Launch @p cls to @p node for @p nation: the boost and one whole rocket
@@ -461,22 +454,22 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
 space_launch_quote launch_space_asset(world& w, const space_asset_params& p,
                                       entity_id nation, space_asset_class cls,
                                       orbital_node node,
-                                      space_satellite_role role = space_satellite_role::none,
                                       entity_id from_body = null_entity);
 
-/// Outcome of a satellite order (retask / move). Not saved.
+/// Outcome of a satellite order. Not saved.
 enum class satellite_order_result : uint8_t
 {
     ok = 0,
-    rejected_invalid,       ///< A role or node out of range; not a satellite.
+    rejected_invalid,       ///< A node out of range; not a satellite.
     rejected_unknown_nation,
     rejected_unknown_asset,
     rejected_not_owner,
-    rejected_state,         ///< Lost; already that role / node; a move while not in place.
-    rejected_tech_locked,   ///< The role's key is not held.
+    rejected_state,         ///< Lost.
+    rejected_tech_locked,   ///< Unused: the retask verb's, retired.
     rejected_launch,        ///< move: the move's quote refused it (see `launch`).
     // BL-1787, appended: a satellite holds the orbit it is launched to (Ben, 2026-12-02).
     rejected_fixed_orbit,   ///< move: every move. A satellite is never moved.
+    rejected_retired,       ///< retask: every one. One satellite does every job, so there is no role to change (Ben, 2026-12-28).
 };
 
 struct satellite_order
@@ -485,10 +478,6 @@ struct satellite_order
     space_launch_result    launch = space_launch_result::rejected_invalid; ///< move only.
     float                  cost   = 0.0f; ///< move: credits debited (thrust + propellant).
 };
-
-/// Retask satellite @p asset to @p role (not `none`): the role's key must be
-/// held. Free; takes effect at once. Rejected whole otherwise.
-satellite_order retask_satellite(world& w, entity_id nation, entity_id asset, space_satellite_role role);
 
 /// PURE: what `move_satellite` would do. A satellite holds the orbit it is
 /// launched to until it is lost (SPACE_ASSETS.md § Satellites; Ben, 2026-12-02),
@@ -524,3 +513,11 @@ struct space_asset_step_report
 /// beside the upkeep debit.
 void run_space_asset_step(world& w, const space_asset_params& p, int econ_tick,
                           space_asset_step_report* out = nullptr);
+
+/// A save from before the upkeep cut (Ben, 2026-12-28) holds assets fixed at the old rate:
+/// bring each down to its class's upkeep. Never raises one; idempotent.
+void cut_old_space_upkeep(world& w, const space_asset_params& p);
+
+/// Hold every pad's banked boost to `boost_cap`: a save from before boost was cut to a tenth
+/// (Ben, 2026-12-28) may hold ten times as much. Idempotent.
+void cap_old_pad_boost(world& w, const space_asset_params& p);

@@ -1769,7 +1769,7 @@ std::vector<site_option> site_options(const world& w, const recipe_registry& reg
         }
     const std::pair<building_type, const char*> fixed[] = {
         {building_type::port, "Port"},
-        {building_type::planetary_marketplace, "Planetary Marketplace"},
+        {building_type::planetary_marketplace, "Marketplace"},
         {building_type::launchpad, "Launchpad"},
         {building_type::inland_logistics_hub, "Truck Depot"},
         {building_type::military_base, "Military Base"},
@@ -1778,6 +1778,7 @@ std::vector<site_option> site_options(const world& w, const recipe_registry& reg
         {building_type::orbital_defence_battery, "Orbital Defence Battery"}, // BL-1599
         {building_type::missile_silo, "Missile Silo"}, // BL-1643
         {building_type::research_institute, "Research Institute"},
+        {building_type::astronaut_training_centre, "Astronaut Training Centre"}, // Ben, 2026-12-28
         {building_type::schooling, "Schooling"},   // the stratum gate decides where (Ben, 2026-11-07)
         {building_type::university, "University"},
     };
@@ -2544,13 +2545,16 @@ void draw_site_finder(world& w, const recipe_registry& reg, ui_state& ui)
 // estimated here, so the card and the finder read one Net.
 namespace {
 
-/// How the finder keys a building: an extraction site by its good, a processing facility
-/// by its recipe, anything else by its type alone.
-std::tuple<int, int, int> build_option_key(building_type t, resource_type target, std::uint16_t recipe)
+/// How the finder keys a building: an extraction site by its good and its method (a
+/// Mechanised Farm is not a Farm), a processing facility by its recipe, anything else by its
+/// type alone. A hand-dug site stores no method, so the root reads as none.
+std::tuple<int, int, int> build_option_key(const recipe_registry& reg, building_type t, resource_type target, std::uint16_t recipe)
 {
     return { static_cast<int>(t),
              t == building_type::extraction_site ? static_cast<int>(target) : -1,
-             t == building_type::processing_facility ? static_cast<int>(recipe) : -1 };
+             t == building_type::processing_facility
+                     || (t == building_type::extraction_site && reg.extraction_method(recipe) != nullptr)
+                 ? static_cast<int>(recipe) : -1 };
 }
 
 struct tile_build_cache
@@ -2633,7 +2637,7 @@ const tile_build_list& tile_build_rows(world& w, const recipe_registry& reg, con
             if (const auto bit = w.buildings.find(bid); bit != w.buildings.end())
             {
                 const building_component& b = bit->second;
-                auto& n = owned[build_option_key(b.type, b.target_resource, b.recipe)];
+                auto& n = owned[build_option_key(reg, b.type, b.target_resource, b.recipe)];
                 ++n.first;
                 if (b.ticks_remaining > 0)
                     ++n.second;
@@ -2642,7 +2646,7 @@ const tile_build_list& tile_build_rows(world& w, const recipe_registry& reg, con
     for (const world::queued_build& q : w.build_queue)
         if (q.nation == actor)
         {
-            auto& n = owned[build_option_key(q.type, q.target, q.recipe)];
+            auto& n = owned[build_option_key(reg, q.type, q.target, q.recipe)];
             ++n.first;
             ++n.second;
         }
@@ -2694,7 +2698,7 @@ const tile_build_list& tile_build_rows(world& w, const recipe_registry& reg, con
             r.starved  = q.starved;
             r.short_of = q.short_of;
         }
-        if (const auto it = owned.find(build_option_key(o.type, o.target, o.recipe)); it != owned.end())
+        if (const auto it = owned.find(build_option_key(reg, o.type, o.target, o.recipe)); it != owned.end())
         {
             r.owned          = it->second.first;
             r.owned_building = it->second.second;

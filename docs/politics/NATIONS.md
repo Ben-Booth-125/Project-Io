@@ -76,7 +76,8 @@ a nation owns tiles and never buildings.
 - **Its money is the treasury's.** A building's sales land in the treasury, and its inputs, wages and
   maintenance are paid from it.
 - **A losing building idles.** When its costs exceed what the treasury can pay, a building stops
-  producing and paying until the treasury can pay again. The nation never runs into debt. **Network
+  producing and paying until the treasury can pay again. A building site keeps building instead, and may
+  drive the treasury below zero (`../economy/FINANCE.md` § The money loop). **Network
   nodes are paid first (Ben, 2026-10-22):** when the treasury cannot pay for everything, its depots,
   stations and ports are funded before any other building, so the points its industry produces with
   come before the industry that draws them.
@@ -152,6 +153,8 @@ choice of which of the nation's Launchpads it leaves from and which province it 
 the **Off-World Bases** technology, straight after Remote Prospecting
 (`../economy/tech/EARLY_SPACE_TREE.md`).
 
+- **Technology says which bodies** (Ben, 2026-12-28). Off-World Bases opens the home world's **moon** alone.
+  Every other body is opened by a later age than Early Space. A base already standing is never lost to this.
 - **A body qualifies** when it is mapped from orbit and the landing province is fully prospected.
 - **It costs credits, goods, one rocket and boost.** The goods come off the shelf the pad stands in and
   the boost from the pad, by the path and the Lander's weight, one way. It is refused whole when any is
@@ -316,7 +319,7 @@ refused because their market already holds more than it buys, its surplus has tw
   a method whose input its own market holds in glut — listed supply, with the plants building there,
   beyond posted demand by the new plant's whole draw. Joining a stack of its product, the plant runs
   the stack's method (`../economy/PRODUCTION.md` § One building per product).
-- **Export.** A rival nation builds Planetary Marketplaces and sets its own manual trades, so a good its
+- **Export.** A rival nation builds Marketplaces and sets its own manual trades, so a good its
   home market cannot absorb is sold onto markets that can (`../economy/TRADE.md` § Who may trade).
 
 **A rival starts new industries (Ben, 2026-11-16).** A deep product has no buyer until the plant above

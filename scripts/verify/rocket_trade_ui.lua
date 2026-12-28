@@ -1,6 +1,6 @@
 -- BL-1925 (rocket trade UI): rockets on screen - the Launchpad's card, the Market
 -- ledger's Rockets tab, a flight's mark, card and Convoys row, the lost-rocket alert and
--- the Rocket Works' top-up (docs/economy/TRADE.md § Trade between bodies: rockets;
+-- the Rocket Works' card (docs/economy/TRADE.md § Trade between bodies: rockets;
 -- docs/ui/ledgers/market.md § Rockets; docs/ui/SELECTION.md § The Launchpad's card).
 --
 -- EVERY SETTING IS PRESSED ON SCREEN, at the point the surface published, and read back
@@ -65,7 +65,8 @@ verify.expect(verify.rocket_trade_fixture(), "a second pad stands on another bod
 local p = open_pad()
 verify.expect(p.drawn, "the Launchpad's card draws its section")
 print("pad: " .. p.rockets .. " | " .. p.boost .. " | " .. p.method.label)
-verify.expect(has(p.rockets, "Rockets 4.0 / 4") and has(p.boost, "/ 1500"), "rockets of storage, boost of its cap")
+verify.expect(has(p.rockets, "Rockets 10.0 / 10, up to +1 a month") and has(p.boost, "/ 150, up to +15"),
+              "rockets of storage, boost of its cap, each with a month's most")
 verify.expect(p.round_trip.active and not p.one_way.active, "round trip only is the opening setting")
 verify.capture("rocket_pad_card")
 
@@ -210,17 +211,16 @@ for _, a in ipairs(verify.alerts()) do if a.text == "Rocket lost" then alert = a
 verify.expect(alert == nil, "reading the ledger clears the alert")
 verify.show_panel("convoys", false)
 
--- ── The Rocket Works' top-up ──
+-- ── The Rocket Works' card ──
 verify.goto_surface("home")
 verify.frames(2)
 for _, b in ipairs(verify.buildings()) do
     if b.player and b.type == "Launchpad" then
-        -- The settle's 36 months come first: no top-up is paid until the campaign opens.
+        -- The settle's 36 months come first.
         verify.econ_step(36)
         local id = verify.stage_building(b.x, b.y + 1, "processing", "Rocket Works")
         verify.expect(id ~= 0, "a Rocket Works stands")
-        -- A glut on the shelf it sells to, so its month is a loss; the far pad runs again with
-        -- no rocket on its own shelf, so a pad still has room and the nation covers the loss.
+        -- A glut on the shelf it sells to, so its month is a loss, which its card must show.
         verify.rocket_far_staffed(true)
         verify.stock_market(verify.market_at(b.x, b.y + 1), "rockets", 5000)
         verify.econ_step(2)
@@ -240,9 +240,8 @@ for _, b in ipairs(verify.buildings()) do
     end
 end
 local c = verify.tile_card()
-print("works: " .. c.title .. " | net " .. c.net .. " | top-up " .. c.topup)
-verify.expect(c.topup ~= "" and c.topup ~= "Cr 0.00", "a works that loses is topped up, and its card says by how much")
-verify.expect(c.net:sub(1, 2) == "+0" or c.net:sub(1, 1) ~= "-", "the top-up stops the loss at break-even")
+print("works: " .. c.title .. " | net " .. c.net)
+verify.expect(c.net:sub(1, 1) == "-", "a works that loses shows its own loss")
 verify.capture("rocket_works_card")
 verify.scroll_panel("building_money", 1)
 verify.frames(3)

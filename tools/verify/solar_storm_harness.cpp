@@ -4,7 +4,7 @@
 // docs/EVENTS.md § Four families (Solar storms); src/world/solar_storm.hpp.
 // A hand-built fixture modelled on space_effects_harness: a star, a home planet
 // at 1.0 AU, its moon, an asteroid, and two nations with one home market. Assets
-// are STAGED by writing node, role and state directly. The world seed is set on
+// are STAGED by writing node and state directly. The world seed is set on
 // `w.provinces.seed`, and the storm quarter T is FOUND from the schedule (a
 // quarter with a storm whose neighbours carry none), never hard-coded. Rows:
 //
@@ -161,7 +161,7 @@ void build(fixture& f)
     w.markets.emplace(f.market, mc);
 }
 
-entity_id stage_sat(world& w, entity_id owner, orbital_node node, space_satellite_role role)
+entity_id stage_sat(world& w, entity_id owner, orbital_node node)
 {
     const entity_id id = w.create_entity();
     space_asset a;
@@ -171,7 +171,6 @@ entity_id stage_sat(world& w, entity_id owner, orbital_node node, space_satellit
     a.dest = {node.body, space_slot::orbit};
     a.state = space_asset_state::active;
     a.node = node;
-    a.role = role;
     w.space_assets.emplace(id, a);
     return id;
 }
@@ -311,8 +310,8 @@ void rows_satellites()
     const int T = g_T;
     {
         fixture f; build(f);
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l1}, space_satellite_role::comms);
-        stage_sat(f.w, f.b, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l1});
+        stage_sat(f.w, f.b, {f.moon, orbital_node_kind::high_orbit});
         f.w.current_econ_tick = T - 1;
         const bool pre = covers_moon(f.w, f.a, f.moon);
         f.w.current_econ_tick = T;
@@ -325,8 +324,8 @@ void rows_satellites()
     }
     {
         fixture f; build(f);
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l2}, space_satellite_role::navigation);
-        stage_sat(f.w, f.b, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::navigation);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l2});
+        stage_sat(f.w, f.b, {f.moon, orbital_node_kind::low_orbit});
         f.w.current_econ_tick = T - 1;
         const float pre = space_navigation_factor(f.w, f.a, f.moon);
         f.w.current_econ_tick = T;
@@ -344,8 +343,8 @@ void rows_satellites()
         // dark too, so cover it with a sheltered... nothing shelters an asteroid.
         // Instead read the survey off-storm and at T with the satellite's own
         // Comms twin at the same node: both dark at T, both lit off it.
-        stage_sat(f.w, f.a, {f.rock, orbital_node_kind::high_orbit}, space_satellite_role::comms);
-        stage_sat(f.w, f.a, {f.rock, orbital_node_kind::low_orbit}, space_satellite_role::survey);
+        stage_sat(f.w, f.a, {f.rock, orbital_node_kind::high_orbit});
+        stage_sat(f.w, f.a, {f.rock, orbital_node_kind::low_orbit});
         const auto r_storm = step(f.w, T);
         const int done_storm = f.w.bodies.at(f.rock).survey.regions_done;
         const auto r_after = step(f.w, T + k_storm_ticks);
@@ -355,9 +354,9 @@ void rows_satellites()
     }
     {
         fixture f; build(f);
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l1}, space_satellite_role::comms);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l1});
         f.w.current_econ_tick = T - 1;
-        const bool pre = space_comms_lifts_activity_fog(f.w, f.a) == false; // no tech held: false either way
+        const bool pre = space_comms_lifts_activity_fog(f.w, f.a);
         // The dark test itself, which both the read and world.cpp's twin share.
         const space_asset& sat = f.w.space_assets.begin()->second;
         const bool dark_pre = solar_storm_satellite_dark(f.w, sat, T - 1);
@@ -414,11 +413,11 @@ void rows_report()
     std::printf("\nR report\n");
     const int T = g_T;
     fixture f; build(f);
-    stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l1}, space_satellite_role::comms);
-    stage_sat(f.w, f.a, {f.rock, orbital_node_kind::low_orbit}, space_satellite_role::survey);
+    stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l1});
+    stage_sat(f.w, f.a, {f.rock, orbital_node_kind::low_orbit});
     stage_station(f.w, f.a, {f.moon, orbital_node_kind::l4}, 2,
                   {station_module_kind::comms_relay, station_module_kind::research});
-    stage_sat(f.w, f.b, {f.home, orbital_node_kind::high_orbit}, space_satellite_role::comms);
+    stage_sat(f.w, f.b, {f.home, orbital_node_kind::high_orbit});
     stage_station(f.w, f.b, {f.home, orbital_node_kind::low_orbit}, 3,
                   {station_module_kind::power, station_module_kind::observatory});
     {
@@ -473,8 +472,8 @@ void rows_inert_and_replay()
               "no space assets: a storm quarter changes nothing and reports nothing");
     }
     const auto programme = [&](fixture& f) {
-        stage_sat(f.w, f.a, {f.rock, orbital_node_kind::low_orbit}, space_satellite_role::survey);
-        stage_sat(f.w, f.a, {f.rock, orbital_node_kind::high_orbit}, space_satellite_role::comms);
+        stage_sat(f.w, f.a, {f.rock, orbital_node_kind::low_orbit});
+        stage_sat(f.w, f.a, {f.rock, orbital_node_kind::high_orbit});
         stage_station(f.w, f.a, {f.moon, orbital_node_kind::l4}, 2,
                       {station_module_kind::comms_relay, station_module_kind::research});
         for (int t = T - 2; t <= T + k_storm_ticks + 1; ++t) // two lit, the storm's three dark, two lit

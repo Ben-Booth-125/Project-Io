@@ -397,7 +397,11 @@ shq_intake_tick run_shq_intake(world& w, const recipe_registry& reg, economy_rep
                 // A RIVAL'S RATIONS ARE NOT THE LINE'S (Ben, 2026-12-20): the treasury buys them. A poor
                 // nation's line came to less than its army's few credits of food, and the men starved.
                 const bool  off_line = rations && !played;
-                const float left     = uncommitted - committed;
+                // Two limits, never their sum (Ben, 2026-12-24): the treasury less every bill already
+                // drawn, and what the funded buildings have not reserved less this pass's own buys.
+                // The reservation HOLDS those buildings' inputs, so taking the bills off it too
+                // counted them twice, and an army starved beside a full shelf.
+                const float left     = std::min(treasury - committed, uncommitted - spent);
                 const float purse    = std::max(0.0f, off_line ? left : std::min(line - spent, left));
                 float want = gap * rate;
                 // The month's limit: one pass a month, so it bounds the pass. A player's setting.
@@ -520,6 +524,7 @@ void shq_default_settings(const world& w, const recipe_registry& reg, entity_id 
     target[static_cast<std::size_t>(resource_type::small_arms)]        += p.kit_reserve_small_arms;
     target[static_cast<std::size_t>(resource_type::armoured_vehicles)] += p.kit_reserve_armoured_vehicles;
     target[static_cast<std::size_t>(resource_type::artillery_pieces)]  += p.kit_reserve_artillery_pieces;
+    target[static_cast<std::size_t>(resource_type::refined_fuel)]      += p.kit_reserve_refined_fuel;
 }
 
 void shq_clear_settings(world& w, entity_id nation)
@@ -643,6 +648,7 @@ int seed_shq_opening(world& w, const recipe_registry& reg)
         s.stock[static_cast<std::size_t>(resource_type::small_arms)]        += p.kit_reserve_small_arms;
         s.stock[static_cast<std::size_t>(resource_type::armoured_vehicles)] += p.kit_reserve_armoured_vehicles;
         s.stock[static_cast<std::size_t>(resource_type::artillery_pieces)]  += p.kit_reserve_artillery_pieces;
+        s.stock[static_cast<std::size_t>(resource_type::refined_fuel)]      += p.kit_reserve_refined_fuel;
         ++stocked;
     }
     return stocked;
@@ -669,6 +675,9 @@ int shq_handoff_floor(world& w, const recipe_registry& reg)
             floor_to(resource_type::small_arms,        p.kit_reserve_small_arms);
             floor_to(resource_type::armoured_vehicles, p.kit_reserve_armoured_vehicles);
             floor_to(resource_type::artillery_pieces,  p.kit_reserve_artillery_pieces);
+            floor_to(resource_type::refined_fuel,
+                     std::max(0.0f, p.handoff_months) * monthly[static_cast<std::size_t>(resource_type::refined_fuel)]
+                         + p.kit_reserve_refined_fuel);
         }
         topped += any;
     }

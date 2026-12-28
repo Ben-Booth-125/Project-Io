@@ -659,6 +659,43 @@ march_wall(uint16_t type, const std::function<bool(const tile_component&)>& clas
     return [dom, class_wall_fn](const tile_component& t) { return dom(t) || class_wall_fn(t); };
 }
 
+std::function<bool(const tile_component&)>
+border_wall(world& w, uint16_t type, entity_id owner, entity_id from, entity_id dest,
+            const std::function<bool(const tile_component&)>& wall, entity_id assume_hostile)
+{
+    const auto& rows = unit_roster_table();
+    const auto fit = w.tiles.find(from);
+    if (type >= rows.size() || fit == w.tiles.end()
+        || (rows[type].domains & domain_bit(traversal_domain::land)) == 0)
+        return wall;
+    // Asked once a nation: a search touches thousands of tiles and a handful of nations.
+    std::vector<std::pair<entity_id, bool>> open = { { null_entity, true }, { owner, true } };
+    for (const entity_id t : { from, dest })
+        open.emplace_back(w.tile_controller(t), true);
+    if (assume_hostile != null_entity)
+        open.emplace_back(assume_hostile, true);
+    const entity_id body = fit->second.body;
+    const auto bit = w.bodies.find(body);
+    if (bit == w.bodies.end())
+        return wall;
+    const int gw = bit->second.grid_width;
+    return [&w, wall, owner, body, gw, open](const tile_component& t) mutable {
+        if (wall && wall(t))
+            return true;
+        const std::vector<entity_id>& grid = body_tile_grid(w, body);
+        const std::size_t i = static_cast<std::size_t>(t.grid_y) * static_cast<std::size_t>(gw)
+                            + static_cast<std::size_t>(t.grid_x);
+        if (t.body != body || i >= grid.size())
+            return false;
+        const entity_id holder = w.tile_controller(grid[i]);
+        for (const auto& [n, is_open] : open)
+            if (n == holder)
+                return !is_open;
+        open.emplace_back(holder, is_hostile(w, owner, holder) || are_friends(w, owner, holder));
+        return !open.back().second;
+    };
+}
+
 terrain_class_effect unit_terrain_effects(const world& w, const military_capability_params& mil,
                                           const unit_component& u)
 {

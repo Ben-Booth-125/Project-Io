@@ -69,6 +69,13 @@ road_cache_audit`, then `build_gen/verify/road_cache_audit.exe --seeds 0,46 --mo
 minutes a seed). Re-run it after any change to what a flood, the reach field or the catchment reads,
 or to anything that mutates tiles or the anchor set without `invalidate_logistics_caches`.
 
+`route_repair_audit` GATES the Logistic Point route field's repair (`build_centre_route_field`,
+@p prior): chains of repairs on small random bodies, each compared bit for bit with a full build,
+while roads are laid and cut, ground changes, hubs open, shut and are refused, and the cover and
+pricing move. No Lua: `node tools/verify/build_harness.js route_repair_audit --run` (seconds). Re-run
+it after any change to the field's walks, their tie order or the step table. A repair that differs is
+a broken save or replay, so a mismatch is never tolerable.
+
 `sea_leg_census` (Sprint B2, the BL-188 un-parking decision) is the **sea-mode** instrument, and
 the counterpart to the road census above: where that one measures the land raster, this measures
 what `logistics_path::crosses_ocean` — a single boolean over the whole route — actually selects.

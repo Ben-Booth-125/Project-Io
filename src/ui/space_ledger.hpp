@@ -15,7 +15,7 @@ namespace ui {
 /// behind a `nav_button` strip (re-clicking the active tab closes the ledger):
 ///
 /// - **Launch** (default): the class picker (satellite with its role, station
-///   core, crewed mission, rover), the destination picker — orbital nodes the
+///   core, rover), the destination picker — orbital nodes the
 ///   class may go to, with free slots and the path's thrust cost and days from
 ///   the home surface — and the quote: goods off the home shelf, credits, travel,
 ///   crew drawn. A refused launch says why, in the seam's own refusal.
@@ -49,6 +49,17 @@ void draw_space_ledger(const world& w, const recipe_registry& reg, ui_state& s, 
 /// The player's own satellite is not drawn here: returns false and the band falls
 /// through to the shared space-asset summary. Returns false for any other kind.
 bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state& ui);
+
+/// LAUNCH SATELLITE on the body element (Ben, 2026-12-28; SELECTION.md § The body element):
+/// is it offered on @p body - any body but the star, with a nation seated?
+bool satellite_offered(const world& w, entity_id body);
+
+/// Its column: the press (a toggle), what the player has there, and unfolded the body's
+/// nodes with their free slots. The Launch view's rules and quote, over one body.
+void draw_satellite_orders(const world& w, const recipe_registry& reg, ui_state& ui, entity_id body);
+
+/// The unfolded order's second column: Launch with its refusal, and what it spends.
+void draw_satellite_price(const world& w, const recipe_registry& reg, ui_state& ui, entity_id body);
 
 /// The seam's answer to a press, in the ledger's words (app writes it to `message`).
 std::string space_outcome_text(const space_command& c, const space_command_outcome& o);

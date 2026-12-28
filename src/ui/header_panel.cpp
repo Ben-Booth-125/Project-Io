@@ -309,6 +309,7 @@ float player_cargo_value(const world& w)
 void draw_header_panel(const world& w,
                        const recipe_registry& reg,
                        const std::vector<float>& balance_history,
+                       const std::vector<float>& net_history,
                        const economy_report& report,
                        float left,
                        float right)
@@ -491,14 +492,17 @@ void draw_header_panel(const world& w,
     // of recent treasuries. Where the strip could not draw the runway it says it here,
     // so the fact is never simply lost.
     const bool  runway_folded = runway_meaningful && !show_runway;
-    const auto money_tooltip = [&](const char* what, bool carries_runway) {
+    // Each figure's hover graphs that figure's own trend (Ben, 2026-12-22): the net's is the
+    // monthly net, not the treasury.
+    const auto money_tooltip = [&](const char* what, bool carries_runway, bool of_net = false) {
+        const std::vector<float>& series = of_net ? net_history : balance_history;
         if (!ImGui::IsItemHovered())
             return;
         ImGui::BeginTooltip();
         ImGui::TextUnformatted(what);
-        if (balance_history.size() >= 2)
-            ImGui::PlotLines("##balance_spark", balance_history.data(),
-                             static_cast<int>(balance_history.size()), 0, nullptr,
+        if (series.size() >= 2)
+            ImGui::PlotLines("##balance_spark", series.data(),
+                             static_cast<int>(series.size()), 0, nullptr,
                              FLT_MAX, FLT_MAX, {ImGui::GetFontSize() * 16.0f, ImGui::GetFontSize() * 3.0f});
         if (carries_runway)
             ImGui::TextUnformatted(runway_tip.c_str());
@@ -507,8 +511,9 @@ void draw_header_panel(const world& w,
     };
     constexpr const char* k_treasury_tip = "Your nation's treasury. A nation never runs into debt.";
     constexpr const char* k_net_tip =
-        "Last month's operating net: income, less expenditure, maintenance, wages and\n"
-        "research, plus tax income. Construction and refunds are not operating flows.";
+        "Last month's operating net: income, less expenditure, maintenance, wages,\n"
+        "haulage, tariffs and research, plus tax income. Construction and refunds are\n"
+        "not operating flows.";
     constexpr const char* k_cargo_tip = "Your trades' goods in transit, at the price where they land.";
 
     // --- Treasury ---
@@ -545,7 +550,7 @@ void draw_header_panel(const world& w,
         ImGui::PopStyleColor();
     }
     ImGui::PopFont();
-    money_tooltip(k_net_tip, runway_folded);
+    money_tooltip(k_net_tip, runway_folded, /*of_net=*/true);
     ImGui::SameLine(0.0f, 0.0f);
     centre_line(f_body, row_cy);
     ImGui::TextDisabled(")");

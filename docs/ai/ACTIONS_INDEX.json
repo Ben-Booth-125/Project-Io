@@ -87,7 +87,7 @@
   ],
   [
    "gameplay.found_market",
-   "The tile element's 'Build here' column (Selection band, a tile selected): a 'Found market' press at the head of the column, drawn on any land tile that carries a population centre. Issued the same way against the corp-command seam, or over --serve."
+   "The tile element's 'Build here' column (Selection band, a tile selected): a 'Found market' press at the right of the column's heading, beside the ledger glyph, drawn on any land tile that carries a population centre. Issued the same way against the corp-command seam, or over --serve."
   ],
   [
    "gameplay.close_market",
@@ -139,7 +139,7 @@
   ],
   [
    "canvas.space_asset_select",
-   "The Circumplanetary canvas (primary view only): a satellite mark (a small round plate in its owner nation's colour, a solar wing out of each side, its role's mark on the plate) or a station mark (a larger square core on a truss between two solar panels, in its owner's colour, larger for a larger grid), drawn on the orbit of the node it occupies - its ring, or a small halo round an L-point's diamond - and advancing along it with the sim date, as a moon does (a pure function of the date: paused, it holds still). The hover and press target is wherever the mark is drawn this frame. One in transit draws at its destination at half strength, with a dashed segment back to the node it left and a solid marker at its share of the way when that node is on the rung (CIRCUMPLANETARY.md § Orbital nodes and what sits at them)."
+   "The Circumplanetary canvas (primary view only): a satellite mark (a small round plate in its owner nation's colour, a solar wing out of each side, a dish mark on the plate) or a station mark (a larger square core on a truss between two solar panels, in its owner's colour, larger for a larger grid), drawn on the orbit of the node it occupies - its ring, or a small halo round an L-point's diamond - and advancing along it with the sim date, as a moon does (a pure function of the date: paused, it holds still). The hover and press target is wherever the mark is drawn this frame. One in transit draws at its destination at half strength, with a dashed segment back to the node it left and a solid marker at its share of the way when that node is on the rung (CIRCUMPLANETARY.md § Orbital nodes and what sits at them)."
   ],
   [
    "canvas.construction_site_card",
@@ -488,6 +488,10 @@
   [
    "ledger.selection_building_back",
    "Selection band, tile element, the expanded building card's header: the unlabelled '‹' control at its left (tooltip 'Back to the buildings on this tile')"
+  ],
+  [
+   "ledger.selection_building_upgrade",
+   "Selection band, tile element, the expanded building card's header: 'Upgrade', beside the building's name. Shown on the player's own finished building that has a next tier (PRODUCTION.md § Upgrades are buildings)."
   ],
   [
    "chrome.f12_capture",
@@ -975,11 +979,7 @@
   ],
   [
    "ledger.space_launch",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the pad selector (BL-1807; drawn when the nation holds two or more working pads), the boost header ('Boost b / cap  (+r a day)': what the chosen pad has banked, its cap and its daily intake; 'Boost - no staffed Launchpad on this body.' without one), the class picker (Satellite, Station core, Crewed mission, Rover), the satellite's Role picker (Comms, Navigation, Observation, Survey), the destination list, the quote and the Launch press."
-  ],
-  [
-   "ledger.space_retask",
-   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Assets view: a satellite row, expanded in place, and its Retask role presses."
+   "Space ledger (nav rail slot 9; docs/ui/ledgers/space.md), Launch view: the pad selector (BL-1807; drawn when the nation holds two or more working pads), the boost header ('Boost b / cap  (+r a day)': what the chosen pad has banked, its cap and its daily intake; 'Boost - no staffed Launchpad on this body.' without one), the class picker (Satellite, Station core, Rover, Lander), the destination list, the quote and the Launch press."
   ],
   [
    "ledger.selection_station_slot",
@@ -1130,10 +1130,6 @@
    "The Space ledger (nav rail slot 9): ledger.selection_station_upgrade. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
   ],
   [
-   "gameplay.space_retask_satellite",
-   "The Space ledger (nav rail slot 9): ledger.space_retask. In-process: apply_space_command (src/world/space_command.hpp), the near-space command seam — a sibling of corp_command, because the template verbs carry a name and a layout the fixed corp_command record cannot. Not yet on the --serve / MCP transport (a SPACE line beside COMMAND is owed)."
-  ],
-  [
    "gameplay.space_bombard",
    "No UI surface yet (the circumplanetary canvas's fleet controls are the UI lane's). In-process: src/world/space_bombard.hpp, the space-unit seam beside order_space_unit. Not on apply_space_command or the --serve / MCP transport yet (a SPACE line beside COMMAND is owed)."
   ],
@@ -1150,8 +1146,12 @@
    "The research canvas's age switch: two tabs top-right, 'Digitisation' and 'Early Space' (read 'Early Space (locked)' while the gate into space is unmet)."
   ],
   [
+   "ledger.selection_launch_satellite",
+   "Selection band, a body's element, beside its Survey section: the Launch Satellite press (docs/ui/SELECTION.md § The body element's orders), its node rows and its Launch."
+  ],
+  [
    "ledger.selection_launch_lander",
-   "Selection band, a body's element, beside its Survey section: the Launch Lander press (docs/ui/SELECTION.md § The body element's order is Launch Lander)."
+   "Selection band, a body's element, beside its Survey section: the Launch Lander press (docs/ui/SELECTION.md § The body element's orders)."
   ],
   [
    "ledger.selection_lander_pad",

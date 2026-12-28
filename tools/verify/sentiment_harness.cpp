@@ -1117,7 +1117,7 @@ int main()
 
         // C1 visible technology: S holds Strategic Deterrent (every rival's Alarm
         // toward you +10, `alarm_tell`) — every other nation sees the tell.
-        const int deterrent = node_of("DG-ST-AC-Ba");
+        const int deterrent = node_of("DG-NE-AC-Ba");
         w.nation_tech[S].held.set(static_cast<std::size_t>(deterrent));
         emit_alarm_capability(w, reg);
         bool tells = w.sentiment_pending.size() == 2;
@@ -1125,7 +1125,7 @@ int main()
             tells = tells && e.subject == S && e.kind == sentiment_factor_kind::technology_visible
                  && e.magnitude == 10.0f && (e.observer == O || e.observer == T);
         check(deterrent >= 0 && tells,
-              "C1 a held technology with a public tell (DG-ST-AC-Ba, +10) emits "
+              "C1 a held technology with a public tell (DG-NE-AC-Ba, +10) emits "
               "technology_visible from every other nation, magnitude the tell");
         w.sentiment_pending.clear();
         w.nation_tech[S].held.reset();
@@ -1207,10 +1207,10 @@ int main()
                   == std::string("unrest_visible"),
               "C4 unrest_visible is a named factor with no emitter (unrest has no store)");
 
-        // C5 THE TREE: "-2% Alarm toward you" (DG-ST-AC-T1, doubled by the BL-1712 trim) scales the Alarm others
-        // gain toward the holder; "decays 10% faster" (DG-ST-AC-Q) scales its decay.
-        const int corps1 = node_of("DG-ST-AC-T1");
-        const int quiet  = node_of("DG-ST-AC-Q");
+        // C5 THE TREE: "-2% Alarm toward you" (DG-NE-AC-T1, doubled by the BL-1712 trim) scales the Alarm others
+        // gain toward the holder; "decays 10% faster" (DG-NE-AC-Q) scales its decay.
+        const int corps1 = node_of("DG-NE-AC-T1");
+        const int quiet  = node_of("DG-NE-AC-Q");
         w.nation_tech[S].held.set(static_cast<std::size_t>(corps1));
         w.nation_tech[S].held.set(static_cast<std::size_t>(quiet));
         w.units.clear();
@@ -1275,7 +1275,7 @@ int main()
         u.owner = A; u.position = tile_b; u.count = 5000; // A's army inside B
         w.units[w.create_entity()] = u;
         for (int i = 0; i < io::dg::node_count; ++i)
-            if (std::string_view(io::dg::nodes[static_cast<std::size_t>(i)].id) == "DG-ST-AC-Ba")
+            if (std::string_view(io::dg::nodes[static_cast<std::size_t>(i)].id) == "DG-NE-AC-Ba")
                 w.nation_tech[A].held.set(static_cast<std::size_t>(i)); // a public tell
 
         w.settle_build_gate = true; // as run_settle_tick raises it on steps 0..11

@@ -1,4 +1,4 @@
-// trade_retrofit_probe — how many Planetary Marketplaces the history's trade
+// trade_retrofit_probe — how many Marketplaces the history's trade
 // record retrofits, where, and who holds them (BL-1268; docs/economy/TRADE.md
 // § Trade in generation).
 //

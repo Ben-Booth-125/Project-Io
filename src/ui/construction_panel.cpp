@@ -30,9 +30,13 @@
 #include "world/placement_rules.hpp"   // is_well_site - the Well's roster name (BL-1198)
 #include "world/province.hpp"          // province_of - a building is named by its province (Ben, 2026-11-19)
 #include "world/recipe_registry.hpp"
+#include "world/nation_tech.hpp"      // recipe_offered - which upgrades research has opened
+#include "world/site_quote.hpp"       // quote_for_tile - what an upgrade would make
 
 #include <cstdio>
 #include <map>
+#include <set>
+#include <tuple>
 #include <imgui.h>
 
 namespace ui {
@@ -339,6 +343,8 @@ int construction_column_card(const char* title, const std::vector<grid_explainer
             else
                 ImGui::TextDisabled("%s", c.text.c_str());
             ImGui::PopTextWrapPos();
+            if (c.body)
+                c.body();
         }, c.title_figure.c_str(), c.title_ink);
         return static_cast<int>(i);
     }
@@ -595,8 +601,7 @@ float estimated_quarterly_construction_cost(const world& w, const recipe_registr
 
         const entity_id body = (w.tiles.count(b.tile) != 0) ? w.tiles.at(b.tile).body : null_entity;
         const float mean_hab = (body != null_entity) ? body_mean_habitability(w, body) : 1.0f;
-        const building_opex opex = compute_building_opex(b, reg.economics(b.type), 1.0f, mean_hab,
-                                                         reg.idle_maintenance_floor());
+        const building_opex opex = compute_building_opex(b, reg, 1.0f, mean_hab);
         total += opex.maintenance + opex.wages;
     }
     return total;
@@ -1055,7 +1060,7 @@ void draw_building_levers(world& w, const recipe_registry& reg, const economy_re
     ImGui::Spacing();
     chrome::label("Workforce"); // BL-1781: a field label (STYLE.md § 4)
     // BL-1322: read-only — the game sets it (the slider retired).
-    (void)draw_workforce_bar(bit->second);
+    (void)draw_workforce_bar(bit->second, &report, sel);
 }
 
 // --- Idle on top, location below (Ben, 2026-11-19; ledgers/construction.md) ------
@@ -1072,7 +1077,8 @@ const char* idle_cause_word(const building_component& b, const building_running_
     switch (s.reason)
     {
         case building_run_reason::labour_short:  return "no labour";
-        case building_run_reason::input_short:   return "no input";
+        case building_run_reason::input_short:
+            return s.input == resource_type::power ? "no power" : "no input";
         case building_run_reason::deposit_spent: return "spent";
         case building_run_reason::no_deposit:    return "no deposit";
         case building_run_reason::no_method:     return "no method";
@@ -1120,11 +1126,172 @@ std::vector<idle_row> player_idle_rows(const world& w, const recipe_registry& re
     return out;
 }
 
+/// One upgrade the player could order today, and its buildings that would trade in for it.
+struct upgrade_kind
+{
+    std::uint16_t          recipe = no_recipe;
+    std::string            name;    ///< The better building's name.
+    std::vector<entity_id> members; ///< Ascending id, the order trade-ins are taken in.
+};
+
+/// The player's finished buildings an upgrade is open for (construction.md § Upgradeable):
+/// the method is researched, the tile's own placement rules take it, and neither a site nor a
+/// queued order already claims the building. @p total counts each building once.
+std::vector<upgrade_kind> player_upgrades(const world& w, const recipe_registry& reg, const ui_state& ui,
+                                          const std::vector<building_group>& groups, int& total)
+{
+    total = 0;
+    const entity_id actor = viewing_seat(w);
+    std::vector<std::uint16_t> methods;
+    const auto offer = [&](building_type type, std::uint16_t m) {
+        if (reg.is_upgrade_method(type, m) && recipe_offered(w, reg, actor, m))
+            methods.push_back(m);
+    };
+    for (const std::uint16_t m : reg.extraction_methods())
+        offer(building_type::extraction_site, m);
+    for (int i = 0; i < reg.play_recipe_count(building_type::processing_facility); ++i)
+        offer(building_type::processing_facility,
+              reg.recipe_id(reg.play_recipe_at(building_type::processing_facility, i).name));
+    if (methods.empty())
+        return {};
+
+    std::set<entity_id> claimed;
+    for (const auto& [bid, b] : w.buildings) // order-free: a set
+        if (b.replaces != null_entity)
+            claimed.insert(b.replaces);
+    std::vector<entity_id> mine;
+    for (const building_group& g : groups)
+        for (const entity_id id : g.members)
+            if (const auto bit = w.buildings.find(id);
+                bit != w.buildings.end() && bit->second.ticks_remaining <= 0 && claimed.count(id) == 0
+                && (bit->second.type == building_type::extraction_site
+                    || bit->second.type == building_type::processing_facility))
+                mine.push_back(id);
+    std::sort(mine.begin(), mine.end());
+    // A queued upgrade takes the oldest building it can: that one is spoken for.
+    for (const world::queued_build& q : w.build_queue)
+        if (reg.is_upgrade_method(q.type, q.recipe))
+            for (auto it = mine.begin(); it != mine.end(); ++it)
+            {
+                const building_component& b = w.buildings.at(*it);
+                if (b.tile == q.tile && b.type == q.type
+                    && (q.type != building_type::extraction_site || b.target_resource == q.target)
+                    && reg.is_upgrade_of(q.recipe, b.recipe))
+                {
+                    mine.erase(it);
+                    break;
+                }
+            }
+
+    std::map<std::string, upgrade_kind> kinds; // by name, so the list holds still
+    std::map<std::tuple<entity_id, int, std::uint16_t>, bool> placed; // one gate read a tile, good and method
+    for (const entity_id id : mine)
+    {
+        const building_component& b = w.buildings.at(id);
+        bool any = false;
+        for (const std::uint16_t m : methods)
+        {
+            if (!reg.is_upgrade_method(b.type, m) || !reg.is_upgrade_of(m, b.recipe))
+                continue;
+            const auto [pit, fresh] = placed.try_emplace({b.tile, static_cast<int>(b.target_resource), m}, false);
+            if (fresh)
+            {
+                const recipe* rc = reg.get_recipe(m);
+                pit->second = rc != nullptr
+                    && (b.type != building_type::processing_facility || recipe_runs_at_tile(w, *rc, b.tile))
+                    && placement_rules::can_place_in_world(w, b.tile, b.type, b.target_resource,
+                                                           ui.max_logistics_reach, actor,
+                                                           reg.placement_gate_for(b.type, m),
+                                                           site_queues_here(w, b.tile), /*assume_road=*/false,
+                                                           /*trading_in=*/true).ok();
+            }
+            if (!pit->second)
+                continue;
+            building_component better = b;
+            better.recipe = m;
+            const std::string name = building_group_name(w, reg, better);
+            upgrade_kind& k = kinds[name];
+            k.recipe = m;
+            k.name   = name;
+            k.members.push_back(id);
+            any = true;
+        }
+        total += any ? 1 : 0;
+    }
+    std::vector<upgrade_kind> out;
+    for (auto& [name, k] : kinds)
+        out.push_back(std::move(k));
+    return out;
+}
+
+/// The Upgradeable section, under Idle: one fold per better building, its candidates inside.
+void draw_upgradeable(world& w, const recipe_registry& reg, const economy_report& report, ui_state& ui,
+                      const std::vector<building_group>& groups, float avail)
+{
+    int total = 0;
+    const std::vector<upgrade_kind> kinds = player_upgrades(w, reg, ui, groups, total);
+    ui.construction_ui.upgrade_rows = total;
+    if (kinds.empty())
+        return;
+    char hdr[64];
+    std::snprintf(hdr, sizeof hdr, "Upgradeable  (%d)###upgradeable", total);
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(palette::positive));
+    const bool aimed = ui.construction_ui.aim_upgrades; // the alert's press: open it, at the top
+    if (aimed)
+        ImGui::SetNextItemOpen(true);
+    const bool open = ImGui::CollapsingHeader(hdr, ImGuiTreeNodeFlags_DefaultOpen);
+    ImGui::PopStyleColor();
+    if (aimed)
+        ImGui::SetScrollHereY(0.0f);
+    ui.construction_ui.aim_upgrades = false;
+    if (!open)
+        return;
+    ImGui::Indent();
+    // A short list stands open; a long one opens as its kinds, so the types below stay in reach.
+    const ImGuiTreeNodeFlags fold = total <= 8 ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None;
+    const float cost_w = ImGui::CalcTextSize("Cr 0000").x + ImGui::GetStyle().ItemSpacing.x;
+    for (const upgrade_kind& k : kinds)
+    {
+        const std::string label = "To " + k.name + "  (" + std::to_string(k.members.size()) + ")###up" + k.name;
+        if (!ImGui::TreeNodeEx(label.c_str(), fold | ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth))
+            continue;
+        const float row_w = std::max(ui::px(40.0f), avail - ImGui::GetStyle().IndentSpacing - cost_w);
+        for (const entity_id id : k.members)
+        {
+            const building_component& b = w.buildings.at(id);
+            const std::string row = building_place_name(w, reg, id) + "###up" + std::to_string(k.recipe) + "_"
+                                  + std::to_string(static_cast<unsigned>(id));
+            if (ImGui::Selectable(row.c_str(), ui.selected_entity == id, 0, {row_w, 0.0f}))
+                ui.selected_entity = id;
+            const float cost = construction_capex(w, reg, b.tile, b.type, b.target_resource, k.recipe);
+            if (ImGui::IsItemHovered())
+            {
+                ui.construction_ui.row_hover_tile = b.tile;
+                const building_profit now = estimate_building_reading(w, reg, report, id);
+                const site_quote then = quote_for_tile(w, reg, b.tile, b.type, b.target_resource, k.recipe,
+                                                       site_lp_cover(w, b.tile));
+                ImGui::BeginTooltip();
+                ImGui::Text("Upgrade to a %s for %s", k.name.c_str(), fmt::credits(cost).c_str());
+                if (now.has_data)
+                    ImGui::Text("Makes %+.1f a month now", static_cast<double>(now.net()));
+                if (then.profit.has_data)
+                    ImGui::Text("Would make about %+.1f a month", static_cast<double>(then.profit.net()));
+                ImGui::TextDisabled("Press to select it, then build the %s on its tile.", k.name.c_str());
+                ImGui::EndTooltip();
+            }
+            ImGui::SameLine();
+            ImGui::TextDisabled("%s", fmt::credits(cost).c_str());
+        }
+    }
+    ImGui::Unindent();
+}
+
 void draw_buildings_view(world& w, const recipe_registry& reg,
                          const economy_report& report, ui_state& ui)
 {
     const std::vector<building_group> groups = player_building_groups(w, reg, report);
     ui.construction_ui.idle_rows        = 0;
+    ui.construction_ui.upgrade_rows     = 0;
     ui.construction_ui.location_headers = 0;
     ui.construction_ui.first_idle_cause.clear();
     if (groups.empty())
@@ -1199,6 +1366,8 @@ void draw_buildings_view(world& w, const recipe_registry& reg,
             ImGui::Unindent();
         }
     }
+
+    draw_upgradeable(w, reg, report, ui, groups, avail); // Ben, 2026-12-28: under Idle
 
     bool published_group = false;
     for (const building_group& g : groups)
@@ -1516,6 +1685,21 @@ void draw_construction_panel(world& w,
     }
 
     ui::foldout_end();
+}
+
+int affordable_upgrades(const world& w, const recipe_registry& reg, const economy_report& report, const ui_state& ui)
+{
+    int total = 0;
+    const std::vector<upgrade_kind> kinds = player_upgrades(w, reg, ui, player_building_groups(w, reg, report), total);
+    const float held = purse_room_of(w, viewing_seat(w));
+    for (const upgrade_kind& k : kinds)
+        for (const entity_id id : k.members)
+        {
+            const building_component& b = w.buildings.at(id);
+            if (construction_capex(w, reg, b.tile, b.type, b.target_resource, k.recipe) <= held)
+                return total;
+        }
+    return 0;
 }
 
 } // namespace ui

@@ -77,8 +77,14 @@ it's placed on."*
   building, or one switched off. A building still under construction is not idle; it is in the
   queue. One section, **Idle (N)**, heads the roster, drawn only when N > 0, open by default and a
   toggle like every header. Each row carries the building's type, its name and the **cause** in one
-  short word (*no labour*, *spent*, *no input*, *unfunded*, *off*, else *idle*). An idle building
+  short word (*no labour*, *spent*, *no input*, *no power*, *unfunded*, *off*, else *idle*). An idle building
   **also stays in its type group**, so a group's total stays the visible sum of its members.
+- **Upgradeable stands under Idle** (Ben, 2026-12-28). One section, **Upgradeable (N)**, counts the
+  finished buildings a better building could replace today: its method is researched, the tile's
+  placement rules take it, and no site or queued order already claims the building. It folds by
+  the better building (*To Bessemer Converter (4)*); each row carries the building's name and the
+  upgrade's cost after the trade-in, and its hover what it makes now against what the upgrade
+  would. Pressing a row selects the building, whose tile offers the upgrade. Drawn only when N > 0.
 - **Location is the province, and a building is named by it, never placed by coordinates** (Ben,
   2026-11-19: *"We're still seeing coordinate pairs. Instead we should just show the province
   (city) name and I, II, III, IV, and so on."*). The name is the province's, with a numeral where
@@ -410,6 +416,15 @@ columns keep their own one-fact explainers.
 build button from the construction ledger, we should show the cost in credits on the same row as
 the building name, in green").** The card the press opens carries the row's flat cost in credits
 beside the building's name, in the positive ink, so the charge is read before the explainer.
+
+**On a tile whose site still builds, the Build press queues (Ben, 2026-12-28).** Each row is gated as
+an order is (`../../economy/PRODUCTION.md` § The build queue), exactly as the tile card's list and the
+Site Finder gate it, so the press stays live and its card says the order waits. It is refused only when
+the standing buildings, the site and the orders already queued fill the tile or its province.
+
+**Hovering a building's name shows its recipe** (Ben, 2026-12-28): a table of what it takes and what it
+makes, in units a month at full staffing (Ben, 2026-12-28), power included. A building with no
+recipe keeps its plain hover.
 
 **A row is two lines tall, and text wraps rather than truncating (Ben, 2026-10-17).** The grid's
 columns are right and its one-line row was too tight: *"we are going to have to use two row spaces

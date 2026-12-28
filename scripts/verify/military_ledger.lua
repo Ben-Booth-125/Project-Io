@@ -224,7 +224,7 @@ print(string.format("military_ledger: treasury room %.0f -> %.0f after a loan of
                     room0, verify.rail_state().treasury, LOAN))
 verify.grant_stock("iron_ore", 50)
 verify.grant_stock("agricultural_produce", 50)
-verify.grant_stock("coal", 50)
+verify.grant_stock("refined_fuel", 50)
 -- AND THE KIT. The modern rows the Land tab draws are raised on their class's design
 -- kit, bought off the home shelf, and measured 2026-12-06 that shelf held none: every
 -- row read "Short of Small Arms / Armoured Vehicles / Artillery Pieces (0 of n)".

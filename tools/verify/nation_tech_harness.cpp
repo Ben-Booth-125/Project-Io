@@ -91,6 +91,7 @@
 #include "world/placement_rules.hpp" // is_coastal (T2 live)
 #include "world/nation_ai.hpp"   // BL-1275: run_nation_research_ai, choose_research_node
 #include "world/nation_budget.hpp"
+#include "world/market_found.hpp"
 #include "world/nation_tech.hpp"
 #include "world/recipe_registry.hpp"
 #include "world/resource_names.hpp"
@@ -289,7 +290,7 @@ void rows_r6(const recipe_registry& reg)
         // Relief moves the choice: home water sites make Desalination (Water
         // extraction +10%) beat Rock Bolting (unread) at equal cost - two ring-3
         // minors of Extraction, one on each arm. (BL-1712: the ring-1 pair this row
-        // first used, Drill-Bit Metallurgy and Seismic Survey, is one minor now.)
+        // first used, Drill-Bit Metallurgy and Seismic Survey (Well Logging since 2026-12-28), is one minor now.)
         const int b2 = node("DG-PR-EX-B2"), c2 = node("DG-PR-EX-C2");
         fixture f = make();
         nation_budget nb;
@@ -326,7 +327,7 @@ void rows_r6(const recipe_registry& reg)
         // pick and "complete" node after node until nothing is legal. Every
         // pick is frontier, unheld, unqueued, not a deed-unmet quest, and the
         // held pair side's sibling is never chosen.
-        const int ba = node("DG-ST-OR-Ba"), bb = node("DG-ST-OR-Bb");
+        const int ba = node("DG-NE-OR-Ba"), bb = node("DG-NE-OR-Bb");
         fixture f = make();
         nation_tech_state& st = f.w.nation_tech[f.nation];
         st.held.set(static_cast<std::size_t>(bb));
@@ -368,10 +369,10 @@ void rows_r6(const recipe_registry& reg)
 
     {
         // Pair ties break by the nation's seed: hold everything but the
-        // DG-ST-OR-Ba/Bb pair and what needs it, so the two sides are the only
+        // DG-NE-OR-Ba/Bb pair and what needs it, so the two sides are the only
         // candidates and tie; sixteen differently named nations must not all
         // take the same side, and each nation's choice repeats.
-        const int ba = node("DG-ST-OR-Ba"), bb = node("DG-ST-OR-Bb");
+        const int ba = node("DG-NE-OR-Ba"), bb = node("DG-NE-OR-Bb");
         int took_a = 0, took_b = 0;
         bool repeat = true;
         for (int k = 0; k < 16; ++k)
@@ -633,6 +634,23 @@ void rows_r1()
     check(f.w.nation_tech.at(f.nation).pool_milli == milli(150.0)
               && f.w.nation_tech.at(f.other).pool_milli == milli(50.0),
           "R1d ...and they accrue RP with an empty queue, at no treasury cost");
+    // The building card's figure (Ben, 2026-12-24): each building's own points, which sum to
+    // what the accrual paid each nation (150 and 50, with no base here); 0 where one does not run.
+    {
+        double sum = 0.0;
+        int    paying = 0;
+        for (const auto& [bid, bc] : f.w.buildings)
+        {
+            (void)bc;
+            const float pts = building_research_points(f.w, p, bid);
+            sum += static_cast<double>(pts);
+            paying += pts > 0.0f ? 1 : 0;
+        }
+        check(std::fabs(sum - 200.0) < 1e-3 && paying == 3
+                  && research_points_per_building(f.w, p, f.nation, building_type::research_institute) == 50.0f
+                  && research_points_per_building(f.w, p, f.nation, building_type::extraction_site) == 0.0f,
+              "R1m each building's own points sum to the accrual, and one that is not running makes none");
+    }
 
     // Quarter 2: queue the DG-PR-EX-A path (9 units = 900 RP under BL-1872's flat
     // tiers: T1 travel 1, A1 minor 2, A major 6). Owed 900 - pool 150 - free 150 =
@@ -742,9 +760,9 @@ void rows_r2()
 
     {
         fixture f = make_fixture();
-        const int ba = node("DG-ST-OR-Ba");
-        const int bb = node("DG-ST-OR-Bb");
-        const int m  = node("DG-ST-OR-M"); // requires [[Ba, Bb]]
+        const int ba = node("DG-NE-OR-Ba");
+        const int bb = node("DG-NE-OR-Bb");
+        const int m  = node("DG-NE-OR-M"); // requires [[Ba, Bb]]
         check(enqueue_node(f.w, f.nation, m) == enqueue_result::queued,
               "R2e a node with a choice group queues");
         const auto q = f.w.nation_tech[f.nation].queue;
@@ -827,7 +845,7 @@ void rows_r3()
 {
     std::printf("\nR3 the save seam (fixture; save_roundtrip P5 runs it on a generated world)\n");
     fixture f = make_fixture();
-    enqueue_node(f.w, f.nation, node("DG-NE-SO-A"));
+    enqueue_node(f.w, f.nation, node("DG-NE-MK-A"));
     f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-ST-FO-T1")));
     f.w.nation_tech[f.nation].pool_milli = 12375;
     f.w.nation_tech[f.other].pool_milli  = 1; // one thousandth of an RP survives
@@ -863,8 +881,8 @@ void rows_r3()
             }, "R3e a queued node already held refuses the stream");
     refused([](world& w, const fixture& fx) {
                 auto& st = w.nation_tech[fx.nation];
-                st.held.set(static_cast<std::size_t>(io::dg::find_node("DG-ST-OR-Ba")));
-                st.queue.push_back(static_cast<std::uint16_t>(io::dg::find_node("DG-ST-OR-Bb")));
+                st.held.set(static_cast<std::size_t>(io::dg::find_node("DG-NE-OR-Ba")));
+                st.queue.push_back(static_cast<std::uint16_t>(io::dg::find_node("DG-NE-OR-Bb")));
             }, "R3f both sides of a pick-one pair (one held, one queued) refuse the stream");
     refused([](world& w, const fixture& fx) { w.nation_tech[fx.other].pool_milli = -1; },
             "R3g a negative pool refuses the stream");
@@ -929,7 +947,7 @@ void rows_es()
 {
     std::printf("\nES the Early Space tree is researchable (BL-1612)\n");
     const research_params rp{};
-    const int rocketry = node("DG-NE-SO-B");
+    const int rocketry = node("DG-NE-MK-D");
     const int quest    = early_space_branch_key_node(0); // In-Situ Propellant's key
     const int major    = quest >= 0 ? io::dg::nodes[static_cast<std::size_t>(quest)].groups[0][0] : -1;
     const int root     = es_node("ES-PR-IP-T1");
@@ -1253,7 +1271,7 @@ void rows_t1(const recipe_registry& reg)
         }
     }
     check(placeholders, "T1f every placeholder carries one unread effect waiting on its system");
-    check(quests && quests_n == 10, "T1g all ten quest deeds are declared unread (no deed reader exists)");
+    check(quests && quests_n == 11, "T1g all eleven quest deeds are declared unread (no deed reader exists)");
     std::printf("     quests whose deed can complete today: %d of %d\n", deeds_open, quests_n);
 }
 
@@ -1294,6 +1312,8 @@ void rows_t2(const recipe_registry& reg)
             {
                 const std::string_view s = e.subject;
                 subj = s == "processing_yield" ? modifier_subject::processing_yield
+                     : s == "processing_rate" ? modifier_subject::processing_rate
+                     : s == "market_pull" ? modifier_subject::market_pull
                      : s == "logistics_cost" ? modifier_subject::logistics_cost
                      : s == "national_research" ? modifier_subject::national_research
                      : s == "alarm_toward" ? modifier_subject::alarm_toward // BL-1432
@@ -1351,13 +1371,13 @@ void rows_t2(const recipe_registry& reg)
         site.workforce_assigned = 0.5f;
         const float before_a = extraction_nominal(f.w, reg, site, 1.0f, f.corp);
         const float before_b = extraction_nominal(f.w, reg, site, 1.0f, f.corp2);
-        f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-PR-EX-A"))); // Oil Platforms +25% (BL-1712: Drill-Bit Metallurgy merged in)
+        f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-PR-EX-A"))); // Oil Platforms +10% (BL-1712: Drill-Bit Metallurgy merged in)
         const float after_a = extraction_nominal(f.w, reg, site, 1.0f, f.corp);
         const float after_b = extraction_nominal(f.w, reg, site, 1.0f, f.corp2);
         std::printf("     petroleum site: holder %.4f -> %.4f, other nation %.4f -> %.4f\n",
                     before_a, after_a, before_b, after_b);
-        check(before_a > 0.0f && after_a == before_a * 1.25f && after_b == before_b,
-              "T2c Offshore Drilling: an Oil Platform of the holder's corp draws x1.25; the other nation's draws the same");
+        check(before_a > 0.0f && after_a == before_a * 1.1f && after_b == before_b,
+              "T2c Offshore Drilling: an Oil Platform of the holder's corp draws x1.10; the other nation's draws the same");
         site.target_resource = resource_type::coal;
         f.w.tiles[t1].resource_deposit[static_cast<std::size_t>(resource_type::coal)] = 50.0f;
         check(extraction_nominal(f.w, reg, site, 1.0f, f.corp) == extraction_nominal(f.w, reg, site, 1.0f, f.corp2),
@@ -1372,31 +1392,29 @@ void rows_t2(const recipe_registry& reg)
         p.rp_per_research_credit_sqrt = 0.0f;
         p.rp_per_university           = 100.0f;
         fixture f = make_fixture(0.0f);
-        f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-NE-SO-A")));  // national research +15%
-        f.w.nation_tech[f.other].held.set(static_cast<std::size_t>(node("DG-NE-SO-T1"))); // +2%, to show the sum is per nation
+        f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-NE-MK-B")));  // national research +10%
         std::vector<research_accrual> rows;
         advance_research(f.w, p, &rows);
         const research_accrual* a = row_for(rows, f.nation);
         const research_accrual* b = row_for(rows, f.other);
-        check(a && b && a->multiplier == 1.15f && a->rp_milli == milli(115.0)
-                  && b->multiplier == 1.02f && b->rp_milli == milli(102.0),
-              "T2e national research: Mainframe Computing +15% scales the holder's RP x1.15; the other nation's own +2% only");
+        check(a && b && a->multiplier == 1.10f && a->rp_milli == milli(110.0)
+                  && b->multiplier == 1.0f && b->rp_milli == milli(100.0),
+              "T2e national research: Packet Networks +10% scales the holder's RP x1.10; the other nation's stays x1");
 
         fixture g = make_fixture(0.0f);
         const entity_id home = add_tile(g.w, g.body, g.nation);
         const entity_id away = add_tile(g.w, g.body, g.other);
         add_building(g.w, g.corp, home, building_type::university, 0, false);
         add_building(g.w, g.corp2, away, building_type::university, 0, false);
-        g.w.nation_tech[g.nation].held.set(static_cast<std::size_t>(node("DG-NE-SO-A2"))); // universities +20%
-        g.w.nation_tech[g.nation].held.set(static_cast<std::size_t>(node("DG-NE-SO-T1"))); // +2%, must not double into the University term
+        g.w.nation_tech[g.nation].held.set(static_cast<std::size_t>(node("DG-NE-MK-B"))); // national research +10%
         rows.clear();
         advance_research(g.w, p, &rows);
         a = row_for(rows, g.nation);
         b = row_for(rows, g.other);
         std::printf("     University term: holder %lld milli, other %lld milli\n",
                     static_cast<long long>(a ? a->rp_milli : -1), static_cast<long long>(b ? b->rp_milli : -1));
-        check(a && b && a->rp_milli == milli((100.0 + 120.0) * 1.02) && b->rp_milli == milli(200.0),
-              "T2f Universities +20%: the holder's University term x1.2 inside its x1.02 total; the other nation's x1");
+        check(a && b && a->rp_milli == milli((100.0 + 100.0) * 1.10) && b->rp_milli == milli(200.0),
+              "T2f the national share scales the holder's University term too, x1.10 on the total; the other nation's x1");
     }
 
     // (d) Farms are the Farm (BL-1274 review #5): Green Revolution moves a Farm's
@@ -1411,11 +1429,11 @@ void rows_t2(const recipe_registry& reg)
         farm.target_resource    = resource_type::agricultural_produce;
         farm.workforce_assigned = 0.5f;
         const float before = extraction_nominal(f.w, reg, farm, 1.0f, f.corp);
-        f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-PR-EX-C"))); // Farms +25% (BL-1712: Hybrid Seed merged in)
+        f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-PR-EX-C"))); // Farms +10% (BL-1712: Hybrid Seed merged in)
         const float after = extraction_nominal(f.w, reg, farm, 1.0f, f.corp);
-        check(before > 0.0f && after == before * 1.25f
+        check(before > 0.0f && after == before * 1.1f
                   && extraction_nominal(f.w, reg, farm, 1.0f, f.corp2) == before,
-              "T2g Green Revolution: a Farm (produce from a deposit) of the holder's corp draws x1.25; the other nation's the same");
+              "T2g Green Revolution: a Farm (produce from a deposit) of the holder's corp draws x1.10; the other nation's the same");
         effect_target wharf;
         wharf.resource = static_cast<int>(resource_type::agricultural_produce);
         wharf.site     = extraction_site_name(resource_type::agricultural_produce, /*depositless=*/true);
@@ -1424,8 +1442,8 @@ void rows_t2(const recipe_registry& reg)
               "T2h ...and a Fishing Wharf drawing the same good is not a Farm: untouched");
     }
 
-    // (e) Processing through its real read site, credit_processing_outputs: a
-    // propellant run of the holder's corp credits x1.2 (Propellant Synthesis),
+    // (e) Processing through its real read sites, processing_throughput into
+    // credit_processing_outputs: a propellant run of the holder's corp credits x1.1 (Propellant Synthesis),
     // the other nation's corp the base, on both routes.
     {
         fixture f = make_fixture();
@@ -1439,22 +1457,22 @@ void rows_t2(const recipe_registry& reg)
             // never looked up — a bare entity id stands for the shelf.
             world w0 = f.w;
             const entity_id mkt = w0.create_entity();
-            const float q0 = credit_processing_outputs(w0, reg, f.corp, mkt, *rc, 2.0f);
+            const float q0 = credit_processing_outputs(w0, reg, f.corp, mkt, *rc, 2.0f * processing_throughput(w0, f.corp, *rc));
             world w1 = f.w;
             w1.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-PR-EN-C")));
-            const float q1 = credit_processing_outputs(w1, reg, f.corp, mkt, *rc, 2.0f);
-            const float q2 = credit_processing_outputs(w1, reg, f.corp2, mkt, *rc, 2.0f);
+            const float q1 = credit_processing_outputs(w1, reg, f.corp, mkt, *rc, 2.0f * processing_throughput(w1, f.corp, *rc));
+            const float q2 = credit_processing_outputs(w1, reg, f.corp2, mkt, *rc, 2.0f * processing_throughput(w1, f.corp2, *rc));
             const std::size_t pr = static_cast<std::size_t>(resource_type::propellant);
             const float base = w0.landed(f.corp, mkt, pr);
             const float held = w1.landed(f.corp, mkt, pr);
             const float oth  = w1.landed(f.corp2, mkt, pr);
             std::printf("     %s: base %.4f  holder %.4f  other nation %.4f (propellant landed)\n",
                         name, base, held, oth);
-            moved = moved && base > 0.0f && held == base * 1.2f && q1 > q0;
+            moved = moved && base > 0.0f && std::fabs(held - base * 1.1f) < 1e-5f && q1 > q0;
             other = other && oth == base && q2 == q0;
         }
         check(routes, "T2i both propellant routes exist in the registry, and stay open to every corp");
-        check(moved, "T2j Propellant Synthesis: a run of the holder's corp credits x1.2 propellant, on both routes");
+        check(moved, "T2j Propellant Synthesis: a run of the holder's corp runs x1.10 the batches, on both routes");
         check(other, "T2k ...and the other nation's corp is credited the base");
         bool open = true;
         for (const char* name : { "propellant_atmospheric", "propellant_electrolysis" })
@@ -1537,13 +1555,20 @@ void rows_t2(const recipe_registry& reg)
         fixture f = make_fixture();
         const auto idx = [](resource_type r) { return static_cast<std::size_t>(r); };
         const std::bitset<resource_count> all = goods_known_to(f.w, reg, null_entity);
-        check(!all.test(idx(resource_type::construction_capacity)) && all.count() == resource_count - 1,
-              "GK1 a spectator knows every good but the retired construction-capacity slot");
+        std::size_t retired = 0;
+        bool        clean   = true;
+        for (std::size_t r = 0; r < resource_count; ++r)
+        {
+            retired += is_retired_good(r) ? 1u : 0u;
+            clean = clean && all.test(r) != is_retired_good(r);
+        }
+        check(clean && retired == 11, "GK1 a spectator knows every good but the eleven retired ones");
         const std::bitset<resource_count> start = goods_known_to(f.w, reg, f.corp);
         check(start.test(idx(resource_type::iron_ore)) && start.test(idx(resource_type::batteries))
                   && !start.test(idx(resource_type::intelligence)) && !start.test(idx(resource_type::solar_panels))
                   && !start.test(idx(resource_type::antimatter))
-                  && !start.test(idx(resource_type::construction_capacity)),
+                  && !start.test(idx(resource_type::construction_capacity))
+                  && !start.test(idx(resource_type::cloth)) && !start.test(idx(resource_type::tools)),
               "GK2 at the start a nation knows ground goods and lead-acid batteries, not intelligence, solar panels or antimatter");
         f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-PR-EN-W")));
         check(goods_known_to(f.w, reg, f.corp).test(idx(resource_type::solar_panels))
@@ -1555,6 +1580,24 @@ void rows_t2(const recipe_registry& reg)
         f.w.markets[mid] = mk;
         check(goods_known_to(f.w, reg, f.corp2).test(idx(resource_type::intelligence)),
               "GK4 a good some market holds is known to a nation that cannot make it");
+        // Ben, 2026-12-24 (RESOURCES.md § Retired goods): off every list and off the market,
+        // even with stock on a shelf, and a live good's price is untouched.
+        {
+            market_component& m = f.w.markets.at(mid);
+            m.inventory[idx(resource_type::cloth)] = 5.0f;
+            m.base_price.fill(2.0f);
+            m.price.fill(3.0f);
+            f.w.carve_pricing.base_price.fill(2.0f);
+            unprice_retired_goods(f.w);
+            bool ok = !goods_known_to(f.w, reg, f.corp2).test(idx(resource_type::cloth));
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                const bool out = is_retired_good(r);
+                ok = ok && m.base_price[r] == (out ? 0.0f : 2.0f) && m.price[r] == (out ? 0.0f : 3.0f)
+                     && f.w.carve_pricing.base_price[r] == (out ? 0.0f : 2.0f);
+            }
+            check(ok, "GK5 a retired good is unlisted and unpriced at every market and in the carve's template");
+        }
     }
 
     // (f) Rocketry gates launch: the space_dispatch mechanic.
@@ -1562,7 +1605,7 @@ void rows_t2(const recipe_registry& reg)
         fixture f = make_fixture();
         const bool closed = !nation_mechanic(f.w, f.nation, "space_dispatch")
                          && !nation_mechanic(f.w, f.other, "space_dispatch");
-        f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-NE-SO-B")));
+        f.w.nation_tech[f.nation].held.set(static_cast<std::size_t>(node("DG-NE-MK-D")));
         const bool holder = nation_mechanic(f.w, f.nation, "space_dispatch");
         const bool other  = !nation_mechanic(f.w, f.other, "space_dispatch");
         check(closed && holder && other,
@@ -2987,7 +3030,7 @@ void rows_es_surfaces(const recipe_registry& reg)
 {
     std::printf("\nESS the Early Space tree's surfaces (BL-1613)\n");
     const research_params& rp = reg.research();
-    const int rocketry = node("DG-NE-SO-B");
+    const int rocketry = node("DG-NE-MK-D");
     const int quest    = early_space_branch_key_node(0);
     const int major    = quest >= 0 ? io::dg::nodes[static_cast<std::size_t>(quest)].groups[0][0] : -1;
     const int root     = es_node("ES-PR-IP-T1");
@@ -3096,23 +3139,23 @@ void rows_es_surfaces(const recipe_registry& reg)
         prop.resource = static_cast<int>(resource_type::propellant);
         effect_target steel;
         steel.resource = static_cast<int>(resource_type::steel);
-        const float before = nation_scalar(f.w, f.nation, modifier_subject::processing_yield, prop, 1.0f);
+        const float before = nation_scalar(f.w, f.nation, modifier_subject::processing_rate, prop, 1.0f);
         auto& st = f.w.nation_tech[f.nation];
         st.es_held.set(static_cast<std::size_t>(root));
         st.es_held.set(static_cast<std::size_t>(t2));
-        const float after = nation_scalar(f.w, f.nation, modifier_subject::processing_yield, prop, 1.0f);
-        const float other = nation_scalar(f.w, f.nation, modifier_subject::processing_yield, steel, 1.0f);
-        const float node_only = early_space_node_scalar_at(root, modifier_subject::processing_yield, prop);
-        std::printf("     propellant yield %.6f -> %.6f; one node %.6f\n", static_cast<double>(before),
+        const float after = nation_scalar(f.w, f.nation, modifier_subject::processing_rate, prop, 1.0f);
+        const float other = nation_scalar(f.w, f.nation, modifier_subject::processing_rate, steel, 1.0f);
+        const float node_only = early_space_node_scalar_at(root, modifier_subject::processing_rate, prop);
+        std::printf("     propellant throughput %.6f -> %.6f; one node %.6f\n", static_cast<double>(before),
                     static_cast<double>(after), static_cast<double>(node_only));
         // `before` carries the fixture's held Digitisation rows (its major's propellant
-        // yield); the Early Space rows fold after them, multiplying.
+        // throughput); the Early Space rows fold after them, multiplying.
         check(std::fabs(after - before * 1.01f * 1.01f) < 1e-5f && other == 1.0f
                   && std::fabs(node_only - 1.01f) < 1e-6f,
-              "ESS5 held Cryogenics I+II fold +1% propellant yield each into nation_scalar; other goods untouched");
+              "ESS5 held Cryogenics I+II fold +1% propellant throughput each into nation_scalar; other goods untouched");
         fixture bare = make_fixture();
         bare.w.nation_tech[bare.nation].es_held.set(static_cast<std::size_t>(root));
-        check(std::fabs(nation_scalar(bare.w, bare.nation, modifier_subject::processing_yield, prop, 1.0f) - 1.01f) < 1e-6f,
+        check(std::fabs(nation_scalar(bare.w, bare.nation, modifier_subject::processing_rate, prop, 1.0f) - 1.01f) < 1e-6f,
               "ESS5b a nation holding ONLY Early Space nodes still folds them (no Digitisation short-circuit)");
     }
 

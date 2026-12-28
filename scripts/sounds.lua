@@ -93,12 +93,6 @@ return {
     }},
 
     -- Construction -----------------------------------------------------------------------
-    construction_complete = { when = "One of your buildings finishes construction, on the active canvas.",
-      group = "event", priority = 4, gain = 0.4, notes = {
-      { wave = "sine", f = 660, a = 0.004, h = 0.03, r = 0.2,  g = 0.8 },
-      { wave = "sine", f = 990, at = 0.09, a = 0.004, h = 0.05, r = 0.35, g = 0.9 },
-      { wave = "sine", f = 1980, at = 0.09, a = 0.004, r = 0.2, g = 0.15 },
-    }},
     construction_stalled = { when = "One of your construction sites stalls, on the active canvas.",
       group = "event", priority = 5, gain = 0.4, notes = {
       { wave = "tri", f = 523, a = 0.004, h = 0.04, r = 0.15, g = 0.8, lp = 1800 },

@@ -44,6 +44,7 @@ struct lp_route_shared;  // lp_bill.hpp — the Logistic Point bill's derived ro
 /// otherwise be shared by two worlds that then diverge with equal counters. A copy starts
 /// empty and rebuilds on first read; a move carries the cache with the state it was built
 /// from. Never serialised, never hashed.
+struct nation_touch_cache; // war.cpp
 template <class T>
 struct world_derived_slot
 {
@@ -871,6 +872,27 @@ struct world
     /// `std::map`: the clear walks it in ascending (owner, market) order.
     std::map<std::pair<entity_id, entity_id>, stockpile_component> landed_this_tick;
 
+    /// The part of `landed_this_tick` a trade's own cargo landed (Ben, 2026-12-24;
+    /// FINANCE.md § The monthly return): what the clear pays on it is the owner's trade
+    /// sales. A report only, transient and emptied by the clear exactly as that map is.
+    std::map<std::pair<entity_id, entity_id>, stockpile_component> trade_landed_this_tick;
+
+    /// Haulage and import tariffs paid outside `apply_budget` this tick, per nation
+    /// (Ben, 2026-12-24; FINANCE.md § The monthly return). Each figure is the exact
+    /// difference the charge made to the treasury, so the return's net still sums to the
+    /// treasury's own movement. TRANSIENT, never saved, never hashed: every writer runs in
+    /// the tick before its `apply_budget`, which books it and empties this.
+    struct trade_charges
+    {
+        double haul_buildings = 0.0; ///< moving its buildings' goods (the Logistic Point bill)
+        double haul_trades    = 0.0; ///< moving its trades, paid at dispatch
+        double haul_units     = 0.0; ///< moving its units' supplies and recruits
+        double tariffs_paid   = 0.0; ///< duty its cargo paid on landing abroad
+        double tariffs_in     = 0.0; ///< duty foreign cargo paid it
+        double haulage() const { return haul_buildings + haul_trades + haul_units; }
+    };
+    std::map<entity_id, trade_charges> trade_charges_this_tick;
+
     /// BL-1296 (state industry; NATIONS.md § State industry) — THIS TICK'S STATE
     /// LEDGER per nation holding state industry. `plan_state_funding` opens a
     /// row at the top of the tick (the treasury it found and the cost bound it
@@ -900,6 +922,16 @@ struct world
         /// (`bill_unit_supplies`). A sink, paid to nobody; debited inside the economy step,
         /// so that step moves the treasury by construction + retools + this.
         float haul           = 0.0f;
+        /// The month's trade lines (Ben, 2026-12-24; FINANCE.md § The monthly return).
+        /// The first two are PARTS of `income` and `expenditure`, never added to them; the
+        /// rest are charges of their own, copied from `trade_charges_this_tick` as they are booked.
+        float trade_sales     = 0.0f;
+        float trade_purchases = 0.0f;
+        float haul_buildings  = 0.0f;
+        float haul_trades     = 0.0f;
+        float haul_units      = 0.0f;
+        float tariffs_paid    = 0.0f;
+        float tariffs_in      = 0.0f;
         /// Ben, 2026-12-08 (NR-1370, NR-917 kept): the units' supply bill the gate held back
         /// BEFORE any producer was funded (part of `committed`), so an army is paid first.
         /// `bill_unit_supplies` pays out of it and the economy step releases what is left.
@@ -917,6 +949,15 @@ struct world
         if (!(qty > 0.0f) || !std::isfinite(qty) || r >= resource_count || market == null_entity)
             return;
         landed_this_tick[std::make_pair(owner, market)].quantities[r] += qty;
+    }
+
+    /// Mark @p qty of a landing as a trade's own cargo (see `trade_landed_this_tick`).
+    /// Same screens as `land_goods`, which the caller calls beside it.
+    void note_trade_landing(entity_id owner, entity_id market, std::size_t r, float qty)
+    {
+        if (!(qty > 0.0f) || !std::isfinite(qty) || r >= resource_count || market == null_entity)
+            return;
+        trade_landed_this_tick[std::make_pair(owner, market)].quantities[r] += qty;
     }
 
     /// What @p owner has landed on @p market this tick in good @p r (0 if none).
@@ -1016,7 +1057,8 @@ struct world
     /// `tile_to_nation`'s plurality over each province's tiles. Moved
     /// thereafter by `run_battles` (battle_system.cpp) when a battle closes
     /// decisively — `province_holder[p]` becomes the winner's
-    /// `battle_dispatch::field_held_by` — and left untouched by a stalemate.
+    /// `battle_dispatch::field_held_by` — and left untouched by a stalemate; and by
+    /// `settle_province_holder` (war.hpp) when a nation occupies most of it unopposed.
     ///
     /// UNLIKE `provinces` ITSELF, this IS folded into `state_hash`: the
     /// partition is generation output and never moves once built, but the
@@ -1135,6 +1177,10 @@ struct world
     /// the world starts without it (`world_derived_slot`); emptied by clear_derived_state.
     mutable world_derived_slot<lp_route_shared> lp_route_slot;
 
+    /// Who each nation touches (war.cpp `nations_bordering`), read once per nation and held
+    /// until ground changes hands. On the same footing as the slot above.
+    mutable world_derived_slot<nation_touch_cache> nation_touch_slot;
+
     /// BL-1921: the goods each body makes, held fixed while an `import_makers_scope`
     /// (import_rule.hpp) is open, empty otherwise. Never outlives the call that opened it,
     /// so no save, load or command between ticks ever meets one.
@@ -1168,7 +1214,8 @@ struct world
     /// BL-1195: the LOGISTICS CACHE GENERATION — a stamp that changes every time the
     /// logistics caches above are dropped (invalidate_logistics_caches,
     /// clear_derived_state). VIEW-ONLY: read by the UI's per-convoy lane cache to know
-    /// a re-route happened, and by nothing in the simulation. Never serialised, never
+    /// a re-route happened, and by the simulation only as a staleness stamp
+    /// (`lp_route_shared::land_groups`), never as a value. Never serialised, never
     /// hashed, never compared across worlds. Drawn from one process-wide counter
     /// (bump_logistics_cache_generation), so two worlds — a freshly loaded save and
     /// the one it replaced — never share a value.

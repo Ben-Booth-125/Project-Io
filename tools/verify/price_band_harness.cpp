@@ -122,12 +122,12 @@ void run_lua_reaches_cpp()
         // a golden and updating it is not a blessing: it asserts what the shipped
         // file SAYS, and the shipped file deliberately says something new. The row
         // in fact got STRONGER — the struct default is still 4.0 (P1 asserts that,
-        // unchanged), so an authored 10.0 now separates "read from Lua" from "fell
+        // unchanged), so an authored 5.0 now separates "read from Lua" from "fell
         // through to the defaults" on the ceiling as well as the floor.
         check(reg.price_band().floor_mult == 0.25f,
               "shipped economy.lua authors floor_mult 0.25");
-        check(reg.price_band().ceil_mult == 10.0f,
-              "shipped economy.lua authors ceil_mult 10.0 (BL-442 step 2, derived)");
+        check(reg.price_band().ceil_mult == 5.0f,
+              "shipped economy.lua authors ceil_mult 5.0 (Ben, 2026-12-24)");
     }
 
     {

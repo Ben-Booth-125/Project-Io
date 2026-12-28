@@ -259,7 +259,7 @@
     "src/ui/circumplanetary_canvas.cpp",
     "src/ui/icons.cpp"
    ],
-   "summary": "Every nation's satellites and stations at the node they occupy: a satellite as a round plate in its owner's colour with solar wings and its role's mark, a station as a larger square core on a truss between two panels, sized by its grid; one in transit draws at its destination at half strength, with a dashed segment back to the node it left and a solid marker at its share of the way. Held slot pips fill in the holder's colour. Hovering a mark opens the shared hover card (owner, role or modules and crew, node, state, and where a transit left from); a press selects it and the Selection band shows the same summary.",
+   "summary": "Every nation's satellites and stations at the node they occupy: a satellite as a round plate in its owner's colour with solar wings and a dish mark, a station as a larger square core on a truss between two panels, sized by its grid; one in transit draws at its destination at half strength, with a dashed segment back to the node it left and a solid marker at its share of the way. Held slot pips fill in the holder's colour. Hovering a mark opens the shared hover card (owner, modules and crew, node, state, and where a transit left from); a press selects it and the Selection band shows the same summary.",
    "interesting_question": "The world records an asset's destination and arrival tick but not where a move set out from or when, so the in-transit segment along the link cannot be placed; is the ghost at the destination enough?",
    "resolution": "Closed by BL-1614 (space transit segment): the asset records its transit's origin node and departure tick (saved, v90), and the rung draws the segment from the origin to the ghost with the marker at the quarters gone plus the day within the quarter. An origin off this rung, or a save from before the field, still draws the ghost alone.",
    "checks": [
@@ -1648,7 +1648,7 @@
     "src/ui/hover_card.cpp",
     "src/ui/icons.cpp"
    ],
-   "summary": "The hover card on a research node, in either age's tree: the shared hover card's card form, wider, carrying the full tech card of STYLE.md § 7 - the node id on an amber plate with one slanted tick per cost ring it reaches, the tree glyph in an amber square beside the name and its tree and branch, the RP cost in amber, the advantage one row per effect (figure in cyan, subject in body type), the nodes it unlocks - then, below a rule, its requirements, pick-one and quest notes and the nation's state.",
+   "summary": "The hover card on a research node, in either age's tree: the shared hover card's card form, wider, carrying the full tech card of STYLE.md § 7 - the node id on an amber plate with one slanted tick per cost ring it reaches, the tree glyph in an amber square beside the name and its tree and branch, the RP cost in amber, what it unlocks, grouped by theme (one row per effect, figure in cyan; a theme of several folds into a line whose hover lists them), the nodes it leads to - then, below a rule, its requirements, pick-one and quest notes and the nation's state.",
    "interesting_question": "The advantage rows are read off the store's machine effects, not its prose: does a modifier's key-and-scope subject ('extraction rate · petroleum') read as well as the designer's sentence it replaces?",
    "resolution": "Open - the rows are derived from each node's `effects` rows (modifier figures formatted, prose rows split at their first figure), falling back to the advantage prose split on ';' only for a node with no machine rows; whether the derived subjects want a player-facing label per modifier subject is a judgement for the visual review.",
    "checks": [
@@ -2203,7 +2203,7 @@
     "docs/economy/SPACE_ASSETS.md",
     "src/ui/space_ledger.cpp"
    ],
-   "summary": "Rail slot 9. Four tabs - Launch (default: class and role picker, the destination list with free slots and thrust cost, the quote with the seam's refusal, Launch), Assets (each satellite, station and mission with node, state, upkeep and coverage; a satellite expands to Retask), Stations (the picker and the designer), Crew (pool, cap, centres, rate, need against aboard). Every press goes through apply_space_command.",
+   "summary": "Rail slot 9. Four tabs - Launch (default: class picker, the destination list with free slots and thrust cost, the quote with the seam's refusal, Launch), Assets (each satellite, station and mission with node, state, upkeep and coverage; a satellite expands to what it does), Stations (the picker and the designer), Crew (pool, cap, centres, rate, need against aboard). Every press goes through apply_space_command.",
    "interesting_question": "A launch can be refused for nine reasons. Does the player learn which before pressing, or after?",
    "resolution": "Before: the quote is the seam's own pure quote, so the disabled Launch carries the exact refusal the press would get, printed beside it.",
    "checks": [
@@ -2361,7 +2361,7 @@
    "kind": "sub-element",
    "parent": "UI-043",
    "source": [
-    "docs/ui/SELECTION.md § The body element's order is Launch Lander",
+    "docs/ui/SELECTION.md § The body element's orders",
     "docs/politics/NATIONS.md § Off-world bases",
     "src/ui/lander_panel.cpp"
    ],

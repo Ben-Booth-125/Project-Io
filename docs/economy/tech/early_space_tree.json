@@ -45,13 +45,13 @@
      "key": "NE-IC",
      "name": "Interplanetary Convoys",
      "travel_theme": "-1% flight boost",
-     "keyed_by": "DG-NE-SO-Q"
+     "keyed_by": "DG-NE-MK-Q2"
     }
    ]
   },
   {
    "key": "ST",
-   "name": "State",
+   "name": "Military",
    "thesis": "what the nation can field and hold in space",
    "branches": [
     {
@@ -68,7 +68,8 @@
   "Orbital Port & Depots",
   "Settlement Charters",
   "Planetary Accords",
-  "Orbital Fleet"
+  "Orbital Fleet",
+  "Orbital Reconnaissance"
  ],
  "placeholders": {},
  "nodes": [
@@ -80,11 +81,11 @@
    "tree": "PR",
    "branch": "PR-IP",
    "requires": [],
-   "advantage": "+1% propellant output",
+   "advantage": "+1% propellant throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:propellant",
      "op": "multiply",
      "value": 1.01
@@ -104,11 +105,11 @@
      "ES-PR-IP-T1"
     ]
    ],
-   "advantage": "+1% propellant output",
+   "advantage": "+1% propellant throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:propellant",
      "op": "multiply",
      "value": 1.01
@@ -175,12 +176,12 @@
      "ES-PR-IP-A2"
     ]
    ],
-   "advantage": "unlocks the Lander: a mission that founds a base on another body; province building ceiling +50%",
+   "advantage": "unlocks the Lander: a mission that founds a base on the moon; province building ceiling +50%",
    "effects": [
     {
      "kind": "mechanic",
      "key": "base_founding",
-     "what": "a Lander may be launched to found a base on another body"
+     "what": "a Lander may be launched to found a base on the moon"
     },
     {
      "kind": "modifier",
@@ -206,11 +207,11 @@
      "ES-PR-IP-A"
     ]
    ],
-   "advantage": "+1% propellant output",
+   "advantage": "+1% propellant throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:propellant",
      "op": "multiply",
      "value": 1.01
@@ -230,11 +231,11 @@
      "ES-PR-IP-T3"
     ]
    ],
-   "advantage": "+1% propellant output",
+   "advantage": "+1% propellant throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:propellant",
      "op": "multiply",
      "value": 1.01
@@ -254,11 +255,11 @@
      "ES-PR-IP-A"
     ]
    ],
-   "advantage": "+1% propellant output",
+   "advantage": "+1% propellant throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:propellant",
      "op": "multiply",
      "value": 1.01
@@ -278,11 +279,11 @@
      "ES-PR-IP-T5"
     ]
    ],
-   "advantage": "+1% propellant output",
+   "advantage": "+1% propellant throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:propellant",
      "op": "multiply",
      "value": 1.01
@@ -302,11 +303,11 @@
      "ES-PR-IP-T4"
     ]
    ],
-   "advantage": "off-world extraction rate +5%",
+   "advantage": "off-world extraction throughput +5%",
    "effects": [
     {
      "kind": "unread",
-     "what": "off-world extraction rate +5%",
+     "what": "off-world extraction throughput +5%",
      "waits_on": "off-world extraction"
     }
    ],
@@ -324,11 +325,11 @@
      "ES-PR-IP-T4"
     ]
    ],
-   "advantage": "Ice Extractor water output +5%",
+   "advantage": "Ice Extractor throughput +5%",
    "effects": [
     {
      "kind": "unread",
-     "what": "Ice Extractor water output +5%",
+     "what": "Ice Extractor throughput +5%",
      "waits_on": "off-world extraction"
     }
    ],
@@ -448,14 +449,14 @@
      "ES-PR-IP-C"
     ]
    ],
-   "advantage": "+3% propellant output",
+   "advantage": "+2% propellant throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:propellant",
      "op": "multiply",
-     "value": 1.03
+     "value": 1.02
     }
    ],
    "cost_units": 1,
@@ -473,14 +474,14 @@
      "ES-PR-IP-C"
     ]
    ],
-   "advantage": "propellant output +10%; off-world base limit +1",
+   "advantage": "propellant throughput +5%; off-world base limit +1",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:propellant",
      "op": "multiply",
-     "value": 1.1
+     "value": 1.05
     },
     {
      "kind": "modifier",
@@ -1481,11 +1482,11 @@
    "tree": "PR",
    "branch": "PR-OA",
    "requires": [],
-   "advantage": "+1% intelligence output",
+   "advantage": "+1% intelligence throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:intelligence",
      "op": "multiply",
      "value": 1.01
@@ -1505,11 +1506,11 @@
      "ES-PR-OA-T1"
     ]
    ],
-   "advantage": "+1% intelligence output",
+   "advantage": "+1% intelligence throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:intelligence",
      "op": "multiply",
      "value": 1.01
@@ -1529,14 +1530,14 @@
      "ES-PR-OA-T2"
     ]
    ],
-   "advantage": "Computer Works +5% output per batch",
+   "advantage": "Computer Works +3% throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Computer Works",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -1599,11 +1600,11 @@
      "ES-PR-OA-A"
     ]
    ],
-   "advantage": "+1% intelligence output",
+   "advantage": "+1% intelligence throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:intelligence",
      "op": "multiply",
      "value": 1.01
@@ -1623,11 +1624,11 @@
      "ES-PR-OA-T3"
     ]
    ],
-   "advantage": "+1% intelligence output",
+   "advantage": "+1% intelligence throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:intelligence",
      "op": "multiply",
      "value": 1.01
@@ -1647,11 +1648,11 @@
      "ES-PR-OA-A"
     ]
    ],
-   "advantage": "+1% intelligence output",
+   "advantage": "+1% intelligence throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:intelligence",
      "op": "multiply",
      "value": 1.01
@@ -1671,11 +1672,11 @@
      "ES-PR-OA-T5"
     ]
    ],
-   "advantage": "+1% intelligence output",
+   "advantage": "+1% intelligence throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:intelligence",
      "op": "multiply",
      "value": 1.01
@@ -1695,14 +1696,14 @@
      "ES-PR-OA-T4"
     ]
    ],
-   "advantage": "+5% intelligence output",
+   "advantage": "+3% intelligence throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:intelligence",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -1719,14 +1720,14 @@
      "ES-PR-OA-T4"
     ]
    ],
-   "advantage": "+2% output per batch at every processing building",
+   "advantage": "+1% throughput at every processing building",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "all",
      "op": "multiply",
-     "value": 1.02
+     "value": 1.01
     }
    ],
    "cost_units": 2
@@ -1823,14 +1824,14 @@
      "ES-PR-OA-T6"
     ]
    ],
-   "advantage": "+5% quantum processor output",
+   "advantage": "+3% quantum processor throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:quantum_processors",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -1847,14 +1848,14 @@
      "ES-PR-OA-T6"
     ]
    ],
-   "advantage": "Data Centres +5% output per batch",
+   "advantage": "Data Centres +3% throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Data Centre",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -1903,14 +1904,14 @@
      "ES-PR-OA-C"
     ]
    ],
-   "advantage": "+3% intelligence output",
+   "advantage": "+2% intelligence throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:intelligence",
      "op": "multiply",
-     "value": 1.03
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -1927,14 +1928,14 @@
      "ES-PR-OA-C"
     ]
    ],
-   "advantage": "+10% intelligence output",
+   "advantage": "+5% intelligence throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:intelligence",
      "op": "multiply",
-     "value": 1.1
+     "value": 1.05
     }
    ],
    "cost_units": 3,
@@ -1953,7 +1954,7 @@
    "tree": "PR",
    "branch": "PR-AP",
    "requires": [],
-   "advantage": "+1% platinum-group metal extraction",
+   "advantage": "+1% platinum-group metal extraction throughput",
    "effects": [
     {
      "kind": "modifier",
@@ -1977,7 +1978,7 @@
      "ES-PR-AP-T1"
     ]
    ],
-   "advantage": "+1% platinum-group metal extraction",
+   "advantage": "+1% platinum-group metal extraction throughput",
    "effects": [
     {
      "kind": "modifier",
@@ -2001,14 +2002,14 @@
      "ES-PR-AP-T2"
     ]
    ],
-   "advantage": "+5% platinum-group metal extraction",
+   "advantage": "+3% platinum-group metal extraction throughput",
    "effects": [
     {
      "kind": "modifier",
      "subject": "extraction_rate",
      "scope": "resource:platinum_group_metals",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -2025,14 +2026,14 @@
      "ES-PR-AP-T2"
     ]
    ],
-   "advantage": "Rare Earth Refineries +5% output per batch",
+   "advantage": "Rare Earth Refineries +3% throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "group:Rare Earth Refinery",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -2073,7 +2074,7 @@
      "ES-PR-AP-A"
     ]
    ],
-   "advantage": "+1% platinum-group metal extraction",
+   "advantage": "+1% platinum-group metal extraction throughput",
    "effects": [
     {
      "kind": "modifier",
@@ -2097,7 +2098,7 @@
      "ES-PR-AP-T3"
     ]
    ],
-   "advantage": "+1% platinum-group metal extraction",
+   "advantage": "+1% platinum-group metal extraction throughput",
    "effects": [
     {
      "kind": "modifier",
@@ -2121,7 +2122,7 @@
      "ES-PR-AP-A"
     ]
    ],
-   "advantage": "+1% platinum-group metal extraction",
+   "advantage": "+1% platinum-group metal extraction throughput",
    "effects": [
     {
      "kind": "modifier",
@@ -2145,7 +2146,7 @@
      "ES-PR-AP-T5"
     ]
    ],
-   "advantage": "+1% platinum-group metal extraction",
+   "advantage": "+1% platinum-group metal extraction throughput",
    "effects": [
     {
      "kind": "modifier",
@@ -2190,14 +2191,14 @@
      "ES-PR-AP-T4"
     ]
    ],
-   "advantage": "+5% superconductor output",
+   "advantage": "+3% superconductor throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:superconductors",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -2247,14 +2248,14 @@
      "ES-PR-AP-T6"
     ]
    ],
-   "advantage": "+5% nanomaterial output",
+   "advantage": "+3% nanomaterial throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:nanomaterials",
      "op": "multiply",
-     "value": 1.05
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -2328,14 +2329,14 @@
      "ES-PR-AP-C"
     ]
    ],
-   "advantage": "+3% platinum-group metal extraction",
+   "advantage": "+2% platinum-group metal extraction throughput",
    "effects": [
     {
      "kind": "modifier",
      "subject": "extraction_rate",
      "scope": "resource:platinum_group_metals",
      "op": "multiply",
-     "value": 1.03
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -2352,14 +2353,14 @@
      "ES-PR-AP-B"
     ]
    ],
-   "advantage": "+10% fusion cell output",
+   "advantage": "+5% fusion cell throughput",
    "effects": [
     {
      "kind": "modifier",
-     "subject": "processing_yield",
+     "subject": "processing_rate",
      "scope": "resource:fusion_cells",
      "op": "multiply",
-     "value": 1.1
+     "value": 1.05
     }
    ],
    "cost_units": 3,

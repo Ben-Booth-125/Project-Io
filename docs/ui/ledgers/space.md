@@ -14,11 +14,11 @@
 
 | View | Question it answers |
 |---|---|
-| **Launch** (default) | What can I launch, to where, and what will it cost? The view heads with the launch pad's boost — *Boost b / cap (+r a day)*, banked against the cap and the daily intake, and the **rockets** it holds of its storage, since every launch takes a whole one — under the pad selector when the nation holds more than one working pad (§ Choosing the pad). A class picker (satellite with its role, station core, crewed mission, rover), a destination picker listing orbital nodes with their free slots, the boost a launch there needs and the path's thrust cost, and the quote: the boost the launch spends against what the chosen pad has banked, credits, travel days, crew drawn. Refused launches say why. |
-| **Assets** | What do I have up there? One row per satellite, station and mission: class, role, node, state (in transit / active / decaying), upkeep, and whether its node is in comms coverage. |
+| **Launch** (default) | What can I launch, to where, and what will it cost? The view heads with the launch pad's boost — *Boost b / cap (up to +r a month)*, banked against the cap and the daily intake, and the **rockets** it holds of its storage, since every launch takes a whole one — under the pad selector when the nation holds more than one working pad (§ Choosing the pad). A class picker (satellite, station core, rover, **Lander**), a destination picker listing orbital nodes with their free slots, the boost a launch there needs and the path's thrust cost, and the quote: the boost the launch spends against what the chosen pad has banked, credits, travel days, crew drawn. The astronauts ready stand under the rockets, and the class picked says how many it needs, in red when the pool is short (Ben, 2026-12-28). Refused launches say why. **Lander** lists the bodies one could found a base on, each with what is still missing; pressing one opens that body's surface and the same order its Selection element carries (`../SELECTION.md` § The body element's orders). |
+| **Assets** | What do I have up there? One row per satellite, station and mission: class, node, state (in transit / active / decaying; one in transit carries a progress bar and its days left, Ben, 2026-12-28), upkeep, and whether its node is in comms coverage. |
 | **Stations** | Which stations do I hold? An inventory: a row selects that station, and the Selection element manages it. |
 | **Prospecting** | What have I prospected, and where can I found a base? A body combo and the chosen body's map of its prospected provinces (§ The Prospecting view). (Ben, 2026-12-02; BL-1798 (prospecting rework); Ben, 2026-12-04; BL-1836 (prospecting body map)) |
-| **Crew** | How many astronauts do I hold, how fast are they trained, and where are they? |
+| **Crew** | How many astronauts do I hold, how fast are they trained, what does each launch take, and where are they? |
 
 **The Stations view selects; it does not manage** (Ben, 2026-12-02; BL-1792 (station selection
 element)). The grid, the module list, the budgets and the templates are the Selection element's
@@ -54,13 +54,13 @@ body the combo no longer offers falls back to the first body with mapped ground,
 
 - **Its prospectors, named.** The nation's active rovers on the body's surface,
   by count — *Prospecting: 2 rovers* — and the rate the nation prospects at there,
-  *n provinces a month*, the Survey satellites' share included and named when there is one. The rate
+  *n provinces a month*, the satellites' share included and named when there is one. The rate
   is read from the prospecting rule, never written into the view, so it follows the rule when the
   rule moves.
 - **None there: what to send, and where it comes from.** A rover is launched from this ledger's
   Launch view (class Rover, the body's surface as its destination). The view says so.
 - **Ground left, but not mapped.** When every mapped province is prospected, the view says
-  prospecting waits for mapping and names what maps: a Survey satellite at one of the body's nodes,
+  prospecting waits for mapping and names what maps: a satellite at one of the body's nodes,
   or an Observatory with the body in coverage. Its prospectors are still named.
 - **Done.** A body with every province prospected says so, and names no action.
 

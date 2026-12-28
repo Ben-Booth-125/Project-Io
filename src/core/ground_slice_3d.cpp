@@ -7,6 +7,7 @@
 #include "ui/land_forms.hpp"
 #include "ui/png_decode.hpp"
 #include "ui/structure_stamps.hpp"
+#include "ui/tile_assets.hpp"
 #include "ui/tile_sets.hpp"
 
 #include <algorithm>
@@ -1530,6 +1531,8 @@ std::uint64_t installations_hash(const ui::ground::bake_source* src, float x0, f
         {
             const std::uint8_t st = i < src->set.size() ? src->set[i] : std::uint8_t{0};
             h = fnv(h, &st, sizeof st);
+            const std::uint8_t bare = i < src->treeless.size() ? src->treeless[i] : std::uint8_t{0};
+            h = fnv(h, &bare, sizeof bare);
             const std::uint8_t cv[3] = { src->cover[i], i < src->density.size() ? src->density[i] : std::uint8_t{0},
                                          i < src->cls.size() ? src->cls[i] : std::uint8_t{0} };
             h = fnv(h, cv, sizeof cv);
@@ -2417,7 +2420,14 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
         default: return 0.0f;
         }
     };
-    struct town { int c, r; const std::vector<K>* lots; float shift; };
+    namespace ta = ui::ground::tile_assets;
+    struct town
+    {
+        int c, r; const std::vector<K>* lots; float shift;
+        bool drawn = false;                        // BL-1957: laid from a drawing,
+        ta::drawing d;                             // this one,
+        std::vector<ui::ground::road_path> roads;  // its roads as painted
+    };
     std::vector<town> towns; // the settled tiles this chunk's places fell on
     const auto town_of = [&](int c, int r) -> const town& {
         for (const town& t : towns)
@@ -2425,7 +2435,10 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
                 return t;
         town t{ c, r, nullptr, 0.0f };
         t.lots = &solids_of(src, c, r, t.shift);
-        towns.push_back(t);
+        t.drawn = ui::ground::tile_drawing(src, index(c, r), t.d) && t.d.ground;
+        if (t.drawn)
+            ta::road_paths(t.d, t.roads);
+        towns.push_back(std::move(t));
         return towns.back();
     };
     namespace ts = ui::ground::sets;
@@ -2444,6 +2457,12 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
         if (li >= 0 || ui::ground::tile_drawn(src, at)) // BL-1957: a drawn tile plants its drawing's trees
             town_of(c, r);
     });
+    const auto drawn_at = [&](int c, int r) -> const town* { // read only: the rows run together
+        for (const town& t : towns)
+            if (t.c == c && t.r == r)
+                return t.drawn ? &t : nullptr;
+        return nullptr;
+    };
     std::vector<std::array<std::vector<tree>, 3>> rows(static_cast<std::size_t>(std::max(0, j1 - j0 + 1)));
     over_rows(static_cast<int>(rows.size()), [&](int row)
     {
@@ -2467,6 +2486,7 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
             if (!is_land(c, r))
                 continue;
             const std::size_t at = index(c, r);
+            const bool barren = at < src.treeless.size() && src.treeless[at]; // only stones stand here
             float cx, cy;
             centre_of(c, r, cx, cy);
             const float vx = px - cx, vy = py - cy;
@@ -2475,11 +2495,21 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
             ui::ground::sets::growth gr;
             const std::int32_t li = at < src.inst.of_tile.size() ? src.inst.of_tile[at] : -1;
             const float clear_r = li >= 0 ? ui::ground::installation_clear_radius(src, at) : 0.0f;
+            // A drawing is painted as ground throughout, so the bake's structure mark covers its whole
+            // hex: what grows there is kept off its roads, plot and layers here, and passes the mark.
+            const town* const dr = drawn_at(c, r);
+            bool past_mark = false;
+            if (dr)
+            {
+                if (!has_sets || !ta::grows(src.set[at]))
+                    continue;
+                past_mark = true;
+            }
             if (li >= 0) // a town or a work plants its own ground (town_forms.hpp)
             {
                 // A works with a look by ground blends: the country's trees stand between its
                 // buildings, kept off them by its lots and off its yards by the structure mark.
-                if (vx * vx + vy * vy < clear_r * clear_r && !ui::ground::installation_blends(src, at))
+                if (!dr && vx * vx + vy * vy < clear_r * clear_r && !ui::ground::installation_blends(src, at))
                     continue;
                 bool hit = false;
                 const town& t = town_of(c, r);
@@ -2501,6 +2531,10 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
                 int nc, nr;
                 nearest_cell(cx + k_s3 * dx, cy + k_s3 * dy, nc, nr);
                 float d = 0.5f * k_s3 - (vx * dx + vy * dy);
+                // A drawing's feathered edge marks a strip of the tile beside it, which grows on regardless.
+                if (!dr && li < 0 && d < 0.13f && drawn_at(nc, nr)
+                    && !(at < src.river_in.size() && src.river_in[at]) && !(at < src.river_out.size() && src.river_out[at]))
+                    past_mark = true;
                 // The side wanders, so a wood is not cut to its hex.
                 if (g.roll_n > 0)
                     d += 0.45f * (sample_wrap(g.roll, g.roll_n, px / 3.1f, py / 3.1f) - 0.5f);
@@ -2521,7 +2555,7 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
                     {
                         // A landform keeps its faces bare, and its tables' brinks wooded.
                         const ui::ground::forms::relief o = ui::ground::forms::relief_at(src, px, py, false);
-                        if (o.wood > p && !(src.near_route[at] & 1u && ui::ground::route_clearance(src, px, py) < 0.08))
+                        if (!barren && o.wood > p && !(src.near_route[at] & 1u && ui::ground::route_clearance(src, px, py) < 0.08))
                         {
                             p = o.wood;
                             gr = ts::growth_at(ts::k_oldwood, sp.a, dens);
@@ -2534,7 +2568,7 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
                         p *= 1.0f - 0.85f * t;
                     if (gr.stone)
                     {
-                        if (chance >= p)
+                        if (chance >= p || (dr && !ta::ground_open(dr->d, dr->roads, vx, vy)))
                             continue;
                         tree q{};
                         q.x = px; q.z = py;
@@ -2542,11 +2576,14 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
                         q.h = gr.h + gr.dh * u2 * u2;
                         q.wide = static_cast<std::uint8_t>(255.0f * std::clamp(gr.wide + gr.dwide * u1, 0.05f, 1.0f));
                         const bool odd = std::fmod(u0 * 7.31f, 1.0f) < gr.odd_share;
-                        const ts::rgb k3 = ts::scale(odd ? gr.odd : ts::lerp3(gr.a, gr.b, u0), 0.85f + 0.30f * u1);
+                        ts::rgb k3 = ts::scale(odd ? gr.odd : ts::lerp3(gr.a, gr.b, u0), 0.85f + 0.30f * u1);
+                        if (src.lifeless)
+                            k3 = ts::without_green(k3);
                         q.r = static_cast<std::uint8_t>(std::min(255.0f, k3.r));
                         q.g = static_cast<std::uint8_t>(std::min(255.0f, k3.g));
                         q.b = static_cast<std::uint8_t>(std::min(255.0f, k3.b));
                         q.rank = static_cast<std::uint8_t>(rank * 255.0f);
+                        q.town = past_mark ? 255 : 0;
                         kinds[2].push_back(q);
                         continue;
                     }
@@ -2554,7 +2591,7 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
                 else if (own > 0.4f && g.roll_n > 0) // glades
                     p *= 1.0f - 0.55f * smooth(0.68f, 0.78f, sample_wrap(g.roll, g.roll_n, px / 5.3f + 0.4f, py / 5.3f));
             }
-            if (chance >= p * g.s.trees)
+            if (barren || chance >= p * g.s.trees || (dr && !ta::ground_open(dr->d, dr->roads, vx, vy)))
                 continue;
             if (i1 > i0 && is_mountain(tile_at(c, r)))
             {
@@ -2595,7 +2632,7 @@ void build_trees(const ui::ground::bake_source& src, float x0, float y0, float x
                 t.b = static_cast<std::uint8_t>(std::min(255.0f, leaf.b));
             }
             t.rank = static_cast<std::uint8_t>(rank * 255.0f);
-            t.town = 0;
+            t.town = past_mark ? 255 : 0;
             kinds[conifer ? 0 : 1].push_back(t);
         }
     });

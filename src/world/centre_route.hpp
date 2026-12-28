@@ -48,8 +48,10 @@
 // DETERMINISM. A pure function of the tiles, the roads, the centres, the stations and ports
 // standing, the pricing and the cut spec. Dijkstra queues order on (cost, tile id, cell);
 // hubs are walked ascending by tile; every tie goes to the lower tile id, a level tie to the
-// lower level. Nothing here is saved: a derived read. The per-body STEP TABLE is the one
-// thing cached (`centre_steps_for`, keyed on the catchment's own generation: the roads).
+// lower level. Nothing here is saved: a derived read. The per-body STEP TABLE is cached
+// (`centre_steps_for`, keyed on the catchment's own generation: the roads). A field may be
+// REPAIRED from an earlier one of its centre (`build_centre_route_field`, @p prior), which
+// saves the walk and changes no bit of the answer.
 // Non-const `world&` only for the derived caches it reads through (the raster index, the
 // rail network, the sea-leg cache, the step table).
 
@@ -72,6 +74,7 @@ class recipe_registry;
 /// the roads only, so it is cached per body on the catchment generation.
 struct centre_step_table
 {
+    entity_id body = null_entity;
     int gw = 0, gh = 0;
     std::vector<std::array<float, 6>>        price;
     std::vector<std::array<int, 6>>          to;
@@ -218,10 +221,15 @@ struct centre_route_field
 /// as boarding or alighting hub - BL-1843's hostile-hub rule (a station or port held by
 /// a nation at war with the route's owner), decided by the caller. Empty: every hub.
 /// @p cut: the cut spec (null: none - the field compares on distance).
+/// @p prior: a field built earlier for the SAME centre, under any roads, hubs, refusals,
+/// pricing or cut. The two dense walks are then REPAIRED from it - only the cells a changed
+/// step or hub seed can reach are walked again - and the answer is bit for bit the field a
+/// full build gives (tools/verify/route_repair_audit). Null, or another centre's: a full build.
 centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
                                             const centre_hub_pricing& pricing = {},
                                             const std::vector<entity_id>& refused_hubs = {},
-                                            const centre_route_cut* cut = nullptr);
+                                            const centre_route_cut* cut = nullptr,
+                                            const centre_route_field* prior = nullptr);
 
 /// Which of a field's two routes to read. `best` is the cheaper on the cut cost, a tie to
 /// the road.

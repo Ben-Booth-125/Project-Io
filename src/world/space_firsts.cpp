@@ -17,12 +17,6 @@ bool in_place(space_asset_state s)
     return s == space_asset_state::active || s == space_asset_state::decaying;
 }
 
-bool is_moon(const world& w, entity_id body)
-{
-    const auto it = w.bodies.find(body);
-    return it != w.bodies.end() && it->second.type == body_type::moon;
-}
-
 /// Keep the lower of @p best and @p n (a nation in the store), null meaning none.
 void offer(const world& w, entity_id& best, entity_id n)
 {
@@ -65,33 +59,13 @@ entity_id space_first_candidate(const world& w, space_first_kind k)
             if (a.cls == space_asset_class::satellite && in_place(a.state))
                 offer(w, best, a.owner);
         break;
-    case space_first_kind::crew_in_orbit:
-        for (const auto& [id, a] : w.space_assets)
-        {
-            if (!in_place(a.state) || a.node.kind == orbital_node_kind::surface)
-                continue;
-            if (a.cls == space_asset_class::crewed_mission || a.crew > 0)
-                offer(w, best, a.owner);
-        }
-        for (const auto& [id, u] : w.space_units)
-            if (u.crew > 0 && u.state != space_unit_state::in_transit
-                && u.node.kind != orbital_node_kind::surface)
-                offer(w, best, u.owner);
+    case space_first_kind::crew_in_orbit: // both retired with crewed missions (Ben, 2026-12-28)
+    case space_first_kind::crew_on_moon:
         break;
     case space_first_kind::station_core:
         for (const auto& [id, a] : w.space_assets)
             if (a.cls == space_asset_class::station_core && in_place(a.state))
                 offer(w, best, a.owner);
-        break;
-    case space_first_kind::crew_on_moon:
-        for (const auto& [id, a] : w.space_assets)
-            if (a.cls == space_asset_class::crewed_mission && in_place(a.state)
-                && a.node.kind == orbital_node_kind::surface && is_moon(w, a.node.body))
-                offer(w, best, a.owner);
-        for (const auto& [id, u] : w.space_units)
-            if (u.crew > 0 && u.state == space_unit_state::landed
-                && u.node.kind == orbital_node_kind::surface && is_moon(w, u.node.body))
-                offer(w, best, u.owner);
         break;
     case space_first_kind::offworld_base:
         for (const auto& [cid, b] : w.offworld_bases)

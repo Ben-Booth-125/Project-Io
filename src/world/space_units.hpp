@@ -275,7 +275,7 @@ space_design_stats evaluate_space_design(space_hull h, const space_design& d);
 /// carries these defaults (`recipe_registry::space_units`).
 struct space_unit_params
 {
-    float launch_propellant_per_dv = 0.1f; ///< Climb propellant per Δv of climb per unit of wet mass.
+    float launch_propellant_per_dv = 0.01f; ///< Climb boost per Δv of climb per unit of wet mass. Was 0.1 (Ben, 2026-12-28).
     float repair_per_day          = 1.0f;  ///< Hull points a docked unit regains a day.
     float depot_stock_per_depot   = 200.0f;///< A station's propellant stock cap per working Fuel depot.
     int32_t quarters_to_loss      = 12;    ///< Months (BL-1642; was 4 quarters). Clamped into [1, k_space_quarters_to_loss_ceiling].
@@ -495,8 +495,11 @@ void run_space_unit_quarter(world& w, const space_unit_params& p, const station_
 
 /// Price @p lot whole off @p market's shelf under `p.reservation_mult`'s ceiling.
 /// False when any good cannot be filled whole; otherwise @p credits is its value.
+/// @p shq_nation non-null: a hull raise's lot, its military goods read off that nation's
+/// SHQ on the market's body and unpriced, exactly as the raise itself quotes them.
 bool space_quote_lot(const world& w, const space_unit_params& p, entity_id market,
-                     const std::array<float, resource_count>& lot, float* credits);
+                     const std::array<float, resource_count>& lot, float* credits,
+                     entity_id shq_nation = null_entity);
 /// Draw a quoted lot off the shelf (market-direct) and debit @p nation's treasury.
 void space_take_lot(world& w, entity_id nation, entity_id market,
                     const std::array<float, resource_count>& lot, float credits);

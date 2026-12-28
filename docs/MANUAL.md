@@ -283,8 +283,7 @@ Three tiers — raw, refined, product — across four value tracks: industrial, 
 and **mercantile** (endemic goods whose value comes from geography rather than utility, so their
 price is a function of distance from where they grow).
 
-Roughly two thirds of the list is pre-industrial: grain, fodder, salt, charcoal, iron blooms,
-bullion, stone, timber, clay, peat, furs, spices. The space-sourced entries belong to the space
+Part of the list is pre-industrial: grain, stone, timber, clay, peat, furs, spices, tobacco. The space-sourced entries belong to the space
 arc.
 
 *Authority: `docs/economy/RESOURCES.md`.*
@@ -331,7 +330,7 @@ supply and demand, smoothed rather than jumping. You hold no stock: everything y
 your market's shelf and is sold there at that month's price, and everything your buildings use
 they buy off a shelf at the posted price — your own output included.
 
-Goods move between markets only by **trade**. Your Planetary Marketplaces and Ports make **trade
+Goods move between markets only by **trade**. Your Marketplaces and Ports make **trade
 points**; a trade spends them to buy a good on one market, haul it, and sell it on landing at
 another, and you keep the margin less the haul. Points you do not reserve for your own routes are
 spent automatically on the best-paying routes; the AI trades the same way.

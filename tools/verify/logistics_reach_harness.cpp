@@ -105,7 +105,7 @@ void road_all(fixture& f)
     for (const entity_id t : f.grid)
         if (const auto it = f.w.tiles.find(t); it != f.w.tiles.end())
             it->second.road_edges = road_edges_on_every_side(1);
-    f.w.body_reach_cost.clear();
+    invalidate_logistics_caches(f.w); // tiles written by hand: the clear every tile write owes
 }
 
 /// Make (c,r) a supply anchor by putting an inland logistics hub on it.
@@ -158,7 +158,7 @@ int main()
         // Turn row 4 into mountain, and measure a tile reached across it.
         for (int c = 0; c < GW; ++c)
             f.w.tiles.at(at(f, c, 4)).landform = terrain_landform::mountain;
-        f.w.body_reach_cost.clear();
+        invalidate_logistics_caches(f.w); // tiles written by hand
 
         const float plains_5  = reach_at(f, 5, 0); // along the untouched plains row
         // A mountain tile on the same column costs more to reach than the plains one.
@@ -176,7 +176,7 @@ int main()
         for (int c = 0; c <= 10; ++c)
             f.w.tiles.at(at(f, c, 0)).road_edges =
                 road_edges_on_every_side(3); // BL-1340: highway every crossing of the corridor
-        f.w.body_reach_cost.clear();
+        invalidate_logistics_caches(f.w); // tiles written by hand
         const float after = reach_at(f, 10, 0);
 
         check(after < before, "R4 a road corridor reduces the reach cost to a remote tile");

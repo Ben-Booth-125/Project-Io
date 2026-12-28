@@ -272,6 +272,21 @@ void installation_solids(const bake_source& src, int c, int r, std::vector<struc
 /// or a settlement whose drawing files are present. Its roads are then the drawing's, not the route
 /// pass's, and what the drawing stands comes through installation_solids.
 bool tile_drawn(const bake_source& src, std::size_t i);
+namespace tile_assets { struct drawing; }
+/// BL-1957: tile @p i's drawing (tile_assets.hpp plan_drawing). False where it lays nothing.
+bool tile_drawing(const bake_source& src, std::size_t i, tile_assets::drawing& d);
+
+/// One road arm as a tile drawing paints it, tile-relative: from its side's midpoint inward, or side to
+/// side where two sides join in one curve.
+struct road_path
+{
+    std::uint8_t tier = 0;               ///< k_route_track .. k_route_rail.
+    bool ends_inside = false;            ///< Its last point is a junction or a dead end, not a side.
+    std::vector<float> x, y;
+};
+/// The roads of tile @p i as its drawing paints them, bottom first, appended to @p out: the ONE path the
+/// Logistics lens strokes on a drawn tile. False, nothing appended, where tile_drawn is false.
+bool tile_road_paths(const bake_source& src, std::size_t i, std::vector<road_path>& out);
 
 /// How far the works on raster tile @p i dig the ground down at tile-relative (@p x, @p y):
 /// an open pit, or a town sunk in a crater. 0 for every other tile.

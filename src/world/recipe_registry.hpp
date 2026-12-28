@@ -591,6 +591,11 @@ struct price_band_params
     /// law before the ruling — and it is the default, so a hand-built registry
     /// keeps the law it was written against.
     float shelf_supply_ticks = 0.0f;
+
+    /// THE SHELVES OPEN DEEP (Ben, 2026-12-22; MARKETS.md § The shelf economy): what every
+    /// good on every market's shelf is multiplied by as the settle ends. 1 leaves them as
+    /// the settle did, and is the default. Finite, >= 1.
+    float handoff_shelf_mult = 1.0f;
 };
 
 /// BL-1266 — TRADE'S AUTHORED DATA (economy.trade in scripts/economy.lua;
@@ -603,7 +608,7 @@ struct trade_params
     /// per tick, authored per resource (Ben, 2026-10-10). 0 = trade moves none
     /// of it. Proposed by measurement, approved by Ben (BL-1270).
     std::array<float, resource_count> capacity{};
-    /// TRADE.md § The Planetary Marketplace: trade points a Marketplace makes
+    /// TRADE.md § The Marketplace: trade points a Marketplace makes
     /// per tick per unit of effective workforce — its staffed rate, as a
     /// processor's `base_rate` is its output per unit of effective workforce.
     float marketplace_points = 0.0f;
@@ -1872,6 +1877,23 @@ public:
     void set_thresholds(float t_full, float t_idle) { m_t_full = t_full; m_t_idle = t_idle; }
     /// BL-739: the idle-maintenance floor (economy.thresholds.idle_maintenance_floor).
     float idle_maintenance_floor() const { return m_idle_maintenance_floor; }
+
+    /// THE RUNNING COST (Ben, 2026-12-22; FINANCE.md § Building operating cost): the share of
+    /// its own authored credits a mine or works costs to run each month, on top of the type's
+    /// maintenance constant. 0 (the default) is the constant alone.
+    float running_cost_rate() const { return m_running_cost_rate; }
+    void  set_running_cost_rate(float r) { m_running_cost_rate = r; }
+
+    /// A building's whole monthly maintenance at full staffing, credits: the type's constant
+    /// plus the running cost. The one figure every opex reading starts from.
+    float building_maintenance(building_type type, resource_type target, std::uint16_t recipe) const
+    {
+        const float flat = economics(type).maintenance;
+        if (!(m_running_cost_rate > 0.0f)
+            || (type != building_type::extraction_site && type != building_type::processing_facility))
+            return flat;
+        return flat + m_running_cost_rate * build_credits_for(type, target, recipe);
+    }
     void  set_idle_maintenance_floor(float f) { m_idle_maintenance_floor = f; }
     void set_growth(const growth_params& s) { m_growth = s; }
     void set_migration(const migration_params& m) { m_migration = m; }
@@ -2204,6 +2226,7 @@ private:
     /// unloaded registry (hand-built harness mirrors) runs the old arithmetic;
     /// the shipped Lua authors 0.15 (Ben, 2026-09-01).
     float m_idle_maintenance_floor = 0.3f;
+    float m_running_cost_rate      = 0.0f; ///< economy.operating_cost.running_cost_rate
 
     /// BL-078 elastic-substrate model tunables (economy.substrate). Defaults match
     /// economy.lua so a hand-built harness registry behaves sensibly without Lua.

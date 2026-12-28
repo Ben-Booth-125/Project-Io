@@ -150,6 +150,15 @@ struct corp_ai_params
     /// session is unchanged, byte for byte.
     bool  spectating      = false;
 
+    /// Ben, 2026-12-23 (a trial: "Try monthly updates"): rivals choose their roads one after
+    /// another on the network the month opened with, and every road is laid at the end of the
+    /// pass, in the order chosen, with one rebuild of the paths. Off: each road stands before
+    /// the next rival decides. The road's price is held back from its nation's later spending
+    /// that month; a road refused when it comes to be laid (its ground claimed by an earlier
+    /// one) costs nothing. PLAY ONLY: while `spectating` it is not read, so generation's
+    /// settle, and every opening world, stays as it was.
+    bool  roads_together  = false;
+
     // --- Trading (BL-293). DELIBERATELY CONSERVATIVE FIRST CUT, AND TUNABLE ---
     // "Can trade" is not "trades well": a scorer that dumps stock at the floor
     // price is worse than one that does not trade at all, because it drags the
@@ -694,8 +703,8 @@ struct space_ground_pick
 /// a Launchpad on its own ground on its home body once it holds Rocketry and has none
 /// there; else a ROCKET WORKS (BL-1927; "Rivals trade and settle by rocket", Ben
 /// 2026-12-15) while its running pad there has room for rockets, it owns no works
-/// and none supplies that pad's market - built though its month comes to
-/// nothing, since the top-up pays it to break even (TRADE.md § The rocket is a good), in
+/// and none supplies that pad's market - built though its month may
+/// lose, since the pad needs what it makes (TRADE.md § The rocket is a good), in
 /// that market, and written to the decision log with its own reason; else an Astronaut
 /// Training Centre once it holds the astronaut-training key, has a completed pad and no
 /// centre. A want it cannot site or pay for gives way to the next. The admitted tile nearest its capital, ties to
