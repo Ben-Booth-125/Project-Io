@@ -489,7 +489,8 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
     if (type == building_type::processing_facility
         || (type == building_type::extraction_site && out.revenue > 0.0f))
     {
-        const float need = building_power_need(reg, bc, cover);
+        const auto  own  = w.tile_to_nation.find(tile_id);
+        const float need = building_power_need(w, reg, bc, cover, own != w.tile_to_nation.end() ? own->second : null_entity);
         if (need > 0.0f)
         {
             out.power_qty   = need;

@@ -45,6 +45,7 @@
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
 #include "world/logistics.hpp"
+#include "world/nation_tech.hpp" // BL-1966
 #include "world/province.hpp"
 #include "world/recipe_registry.hpp"
 #include "world/stance.hpp"
@@ -262,6 +263,91 @@ air_day_tick fly(fixture& f, const recipe_registry& reg, int days = 1)
     return run_air_missions(f.w, reg, rep, days);
 }
 
+
+/// BL-1966: @p nation holds the Digitisation node @p id.
+void hold(world& w, entity_id nation, const char* id)
+{
+    for (std::size_t i = 0; i < io::dg::nodes.size(); ++i)
+        if (std::string(io::dg::nodes[i].id) == id)
+            w.nation_tech[nation].held.set(i);
+}
+
+/// BL-1966: technology at each place a wing's strength, or an air defence unit's, is read.
+void rows_technology(const recipe_registry& reg, int rifle, int ad_row)
+{
+    std::printf("\nT - technology scales what a wing and an air defence unit do (BL-1966)\n");
+    const auto world_of = [&](const char* id) {
+        fixture f;
+        build(f);
+        declare_hostile(f.w, f.a, f.b);
+        declare_hostile(f.w, f.b, f.a);
+        if (id != nullptr) hold(f.w, f.a, id);
+        return f;
+    };
+    const auto dogfight = [&](const char* id) {
+        fixture f = world_of(id);
+        const uint32_t p = strip(f, 10);
+        add_wing(f, f.a, f.airbase, air_class::fighter, air_mission::superiority, {p});
+        const entity_id foe = add_wing(f, f.b, f.b_airbase, air_class::fighter, air_mission::superiority, {p});
+        fly(f, reg);
+        return f.w.wings.count(foe) ? f.w.wings.at(foe).hp_ppm : 0;
+    };
+    const auto bombed = [&](const char* id) {
+        fixture f = world_of(id);
+        add_wing(f, f.a, f.airbase, air_class::multirole, air_mission::tactical, {strip(f, 10)});
+        const entity_id foe = add_unit(f, f.b, 42, 1, rifle, 500);
+        std::int64_t hits = 0;
+        for (int d = 0; d < 100; ++d) // a day's bombs bank as milli-hits; a few per cent shows over days
+        {
+            f.w.current_day_tick = d;
+            f.w.air_hit_bank.clear();
+            f.w.units.at(foe).readiness_permille = 1000;
+            fly(f, reg);
+            const auto it = f.w.air_hit_bank.find(foe);
+            if (it != f.w.air_hit_bank.end()) hits += std::int64_t{it->second.first} + it->second.second;
+        }
+        return hits;
+    };
+    const auto wrecked = [&](const char* id) {
+        fixture f = world_of(id);
+        const entity_id foe = add_building(f, f.b, 42, 1, building_type::extraction_site);
+        add_wing(f, f.a, f.airbase, air_class::bomber, air_mission::strategic, {strip(f, 10)});
+        int lost = 0;
+        for (int d = 0; d < 100; ++d)
+        {
+            f.w.current_day_tick = d;
+            f.w.buildings.at(foe).condition_permille = 1000;
+            lost += fly(f, reg).condition_lost;
+        }
+        return lost;
+    };
+    const auto flak = [&](const char* id) {
+        fixture f = world_of(id);
+        add_unit(f, f.a, 38, 1, ad_row);
+        const entity_id foe = add_wing(f, f.b, f.b_airbase, air_class::fighter, air_mission::superiority, {strip(f, 9)});
+        fly(f, reg);
+        return f.w.wings.count(foe) ? f.w.wings.at(foe).hp_ppm : 0;
+    };
+    const auto recon = [&](const char* id) {
+        fixture f = world_of(id);
+        add_wing(f, f.a, f.airbase, air_class::recon, air_mission::recon, {strip(f, 10)});
+        return air_land_recon_milli(f.w, reg, strip(f, 10), f.a);
+    };
+    const char* every = "DG-ST-FO-M"; // Combined Arms: +3%, land units and wings
+    const char* land  = "DG-ST-FO-A"; // Mechanised Divisions: +20%, land units alone
+    std::printf("      dogfight foe HP %d -> %d, milli-hits banked %lld -> %lld, flak foe HP %d -> %d, recon %lld -> %lld\n",
+                dogfight(nullptr), dogfight(every), (long long)bombed(nullptr), (long long)bombed(every), flak(nullptr), flak(land),
+                (long long)recon(nullptr), (long long)recon(every));
+    check(dogfight(nullptr) < k_wing_hp_full && dogfight(every) < dogfight(nullptr), "Ta the holder's fighters do more damage");
+    check(bombed(nullptr) > 0 && bombed(every) > bombed(nullptr), "Tb the holder's strike wing does more damage");
+    std::printf("      100 days of a bomber: condition lost %d -> %d\n", wrecked(nullptr), wrecked(every));
+    check(wrecked(nullptr) > 0 && std::abs(wrecked(every) - wrecked(nullptr) * 1.03) <= 1.0, "Tf a bomber's 100 days wear a building x1.03");
+    check(std::llabs(bombed(every) * 100 - bombed(nullptr) * 103) <= 100, "Tg ...and a strike wing's 100 days land x1.03 hits");
+    check(flak(nullptr) < k_wing_hp_full && flak(land) < flak(nullptr), "Tc the holder's air defence fire does more damage");
+    check(recon(nullptr) > 0 && recon(every) > recon(nullptr), "Td the holder's recon wing gives more recon");
+    check(dogfight(land) == dogfight(nullptr), "Te a land-unit technology leaves a wing as it was");
+}
+
 template <typename Fn>
 void refused(fixture& f, Fn&& fn, corp_command_result want, const std::string& what)
 {
@@ -299,10 +385,12 @@ recipe_registry make_registry()
 
 int main()
 {
+    std::setvbuf(stdout, nullptr, _IONBF, 0); // a crash keeps every row before it
     std::printf("=== air combat (BL-1449) and rival air (BL-1451) ===\n");
     const recipe_registry reg = make_registry();
     const int rifle = unit_row("Rifle Infantry");
     const int ad_row = unit_row("Air Defence Battery");
+    rows_technology(reg, rifle, ad_row);
     const uint16_t FTR = air_row(air_class::fighter);
     const uint16_t MR  = air_row(air_class::multirole);
     const uint16_t BMR = air_row(air_class::bomber);

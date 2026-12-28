@@ -72,7 +72,9 @@ const SUBJECTS = new Set(['extraction_rate', 'processing_yield', 'unit_upkeep', 
                           'province_ceiling', 'province_ceiling_infrastructure', // BL-1733
                           'offworld_base_limit', // BL-1817
                           'rocket_payload', 'rocket_range', 'rocket_wear', 'flight_boost',
-                          'processing_rate', 'market_pull']); // BL-1920
+                          'processing_rate', 'market_pull', // BL-1920
+                          'discontent', 'unit_strength', 'land_unit_strength', 'unit_attack_strength', // BL-1966
+                          'ship_strength', 'marketplace_trade_points', 'power_draw', 'tax_yield']);
 // Added in points, not percent: the subject and the word its prose names the figure after.
 const POINT_SUBJECTS = new Map([['alarm_tell', 'Alarm'],                   // BL-1432
                                 ['offworld_base_limit', 'base limit']]);   // BL-1817, a count of bases

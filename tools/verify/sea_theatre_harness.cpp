@@ -364,10 +364,52 @@ void war_days(fixture& f, const recipe_registry& reg, int n, int from)
     }
 }
 
+/// BL-1966: @p nation holds the Digitisation node @p id.
+void hold(world& w, entity_id nation, const char* id)
+{
+    for (std::size_t i = 0; i < io::dg::nodes.size(); ++i)
+        if (std::string(io::dg::nodes[i].id) == id)
+            w.nation_tech[nation].held.set(i);
+}
+
+/// BL-1966: technology where a ship's strength is read: the fight, and the raid.
+void rows_technology(const recipe_registry& reg)
+{
+    std::printf("\nT - technology scales what a ship does (BL-1966)\n");
+    const auto sail = [&](fixture& f, bool held) {
+        build(f);
+        declare_hostile(f.w, f.a, f.b);
+        declare_hostile(f.w, f.b, f.a);
+        if (held)
+            for (const char* id : { "DG-ST-NV-T1", "DG-ST-NV-T3", "DG-ST-NV-T5", "DG-ST-NV-M" }) hold(f.w, f.a, id);
+    };
+    const auto fought = [&](bool held) {
+        fixture f;
+        sail(f, held);
+        add_on_station(f, f.a, f.a_port, DES, sea_mission::patrol, {10});
+        const entity_id foe = add_on_station(f, f.b, f.b_port, CAP, sea_mission::patrol, {10});
+        days(f, reg, 10);
+        return f.w.ships.count(foe) ? f.w.ships.at(foe).hp_ppm : 0;
+    };
+    const auto raided = [&](bool held) {
+        fixture f;
+        sail(f, held);
+        add_on_station(f, f.a, f.a_port, DES, sea_mission::raid, {10});
+        add_on_station(f, f.b, f.b_port, CAP, sea_mission::escort, {10}); // strength tells against an escort
+        return takes(f, reg, 600);
+    };
+    const int f0 = fought(false), f1 = fought(true), r0 = raided(false), r1 = raided(true);
+    std::printf("      foe HP after 10 days %d -> %d, cargoes taken of 600 %d -> %d\n", f0, f1, r0, r1);
+    check(f0 < k_ship_hp_full && f1 < f0, "Ta the holder's ship does more damage in a fight");
+    check(r0 > 0 && r1 > r0, "Tb the holder's raider takes more cargoes");
+}
+
 int main()
 {
+    std::setvbuf(stdout, nullptr, _IONBF, 0); // a crash keeps every row before it
     std::printf("=== sea theatre (BL-1430) ===\n");
     const recipe_registry reg = make_registry();
+    rows_technology(reg);
     check(ship_roster_table().size() == 4, "S0 four sea rows, one per class");
 
     // -----------------------------------------------------------------------

@@ -318,7 +318,8 @@ void apply_budget(world& w,
                 // carry the treasury below where the wages left it.
                 if (tax_pass && led.wages > 0.0f)
                 {
-                    const float tax = nation_wage_tax(led.wages, nc.tax_tier, taxp);
+                    const float tax = nation_scalar(w, nid, modifier_subject::tax_yield, effect_target{},
+                                                    nation_wage_tax(led.wages, nc.tax_tier, taxp)); // BL-1966
                     led.taxes = tax;
                     delta    += tax;
                 }

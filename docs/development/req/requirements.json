@@ -10331,6 +10331,80 @@
      "status": "active"
     }
    ]
+  },
+  {
+   "brief": "dead-techs-first-half",
+   "title": "BL-1966: five levers that bring most unread Digitisation nodes to life",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "complete",
+   "written": "2026-12-28",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Discontent: a held node scales the Discontent reading its nation's ground, tax scorer and Budget ledger use; the stored figure is untouched, and one function carries it so a per-province figure reads the same way.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "nation_tech_harness T4a-T4g: ground, tax scorer, forecast; the stored figure untouched."
+    },
+    {
+     "id": "R2",
+     "text": "Unit strength: a held node scales a land unit's hits and the hits it absorbs, a wing's strength and the strength figure on its card; the attacking bonus applies to the attacking side only.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "battle rows T4h-T4n and T4w (hits and absorb apart, attacker-only bonus); air_combat_harness Ta-Tg; artillery_harness A4b. Unit card seen in a capture."
+    },
+    {
+     "id": "R3",
+     "text": "Ship strength: a held node scales a ship's strength wherever it is read.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "sea_theatre_harness Ta (fight), Tb (raid against an escort); T4o."
+    },
+    {
+     "id": "R4",
+     "text": "Marketplace trade capacity: a held node scales the trade points a Marketplace makes, and a Port's not at all.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "T4p Marketplace x1.30, T4q Port unmoved, through market_trade_points."
+    },
+    {
+     "id": "R5",
+     "text": "Power draw: a held node scales the power a building draws, billed and quoted alike; Hyperscale Cooling and Solar Electrolysis scale only their own building.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "T4r-T4t scopes; T4v 40 buildings billed x0.98 and 251 others unmoved through the live tick; T4x 16 door quotes x0.98."
+    },
+    {
+     "id": "R6",
+     "text": "Tax yield: a held node scales the wage tax its nation takes back.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "T4u through apply_budget: x1.03 for the holder, a rival unmoved."
+    },
+    {
+     "id": "R7",
+     "text": "A nation holding nothing is bit-identical: no digest, golden or pinned row moves on a world where nothing is held; any movement is explained, not re-blessed.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "Gate against the same tree before the work: no digest, hash or fail line differs in nine harnesses with a baseline; air_combat and sea_theatre have none (they crash on the base too, BL-1897)."
+    },
+    {
+     "id": "R8",
+     "text": "The store marks none of the wired effects unread, its check passes, and nation_tech_harness has a row per lever that fails without the lever.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "tech_tree_store --check OK for both trees (132, 88 nodes); a harness row per lever."
+    },
+    {
+     "id": "R9",
+     "text": "Opinion Polling shows the Discontent six months ahead on the Budget ledger to a nation holding it, and to no other.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Capture on a staged holder: 60% reads 53%, output loss 3.0% to 0.9%, \"In 6 months 64%\"; absent for a nation without the node. The line takes no press."
+    }
+   ]
   }
  ]
 }

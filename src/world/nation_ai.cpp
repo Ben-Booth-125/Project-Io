@@ -2933,9 +2933,13 @@ int run_nation_tax_ai(world& w, const recipe_registry& reg, const economy_report
         tax_ai_pick pick;
         pick.nation     = n;
         pick.tier_from  = nc.tax_tier;
-        pick.discontent = nc.discontent;
+        pick.discontent = nation_discontent(w, n); // BL-1966: the figure the player sees too
         pick.short_     = nation_budget_short(report, n);
-        pick.tier_to    = choose_tax_tier(nc.tax_tier, nc.discontent, pick.short_, reg.tax(), k);
+        // The pressure it projects is felt through the same technology (BL-1966).
+        tax_params felt = reg.tax();
+        for (float& q : felt.pressure)
+            q = nation_scalar(w, n, modifier_subject::discontent, effect_target{}, q);
+        pick.tier_to    = choose_tax_tier(nc.tax_tier, pick.discontent, pick.short_, felt, k);
         if (pick.tier_to != pick.tier_from && set_nation_tax_tier(w, n, pick.tier_to))
             ++moved;
         if (out)

@@ -957,6 +957,10 @@ it like any other input good."*
   of `building_upkeep.goods`) is what it draws running at its default staffing. It draws in
   proportion to how hard it runs: staffing, labour contention, its workforce target and its share of
   the month built. A processor's power per batch is that rate over its default batches.
+- **Technology cuts it (Ben, 2026-12-28).** The Energy branch takes a little off the power every building
+  of the nation draws; a technology may name one building alone, as Hyperscale Cooling names the Data
+  Centre and Solar Electrolysis the Electrolysis Plant. The bid, the bill and every quote read the
+  reduced draw. The fuel a power plant burns is its recipe's input and is not cut.
 - **Where it shows.** The building card lists Power among the recipe's input rows, with the month's
   need. The market counts the draw as **input demand**, beside the processors' other inputs, not as
   upkeep.

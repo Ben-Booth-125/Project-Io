@@ -10,6 +10,19 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-28 — Dead techs, first half
+
+**Runtime:** about two hours; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.
+
+- Ben: fix dead techs before adding new ones. BL-1966 (dead techs, first half): 23 of the 41 wholly unread Digitisation nodes now do something, and two Early Space ones.
+- Five levers: the Discontent reading (with Opinion Polling's six-month forecast), land, wing and ship strength, a Marketplace's trade points, power draw, tax yield.
+- Calls taken: fuel draw became power draw (NR-1462); the strength figure rivals weigh leaves technology out (NR-1463); Mass Surveillance stays unread until its floor can be saved (NR-1464).
+- Cold review: air defence fire missed the lever; the quote context walked every nation's buildings per building; several harness rows could not fail. All fixed.
+- A wing's day of bombs is about ten whole hits, so +3% rounded away. It now lands as an extra hit on that share of days.
+- Gate against the same tree before the work: no digest moves. air_combat_harness and sea_theatre_harness crash on the base too; their technology rows run first (BL-1897, harness base fails).
+
+---
+
 ## 2026-12-17 — A method is a building
 
 **Runtime:** long; the same side session on claude/extraction-methods-b67cf9, after BL-1867 merged; Full mode.

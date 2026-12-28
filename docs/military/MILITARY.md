@@ -231,6 +231,20 @@ splits between HP and readiness, readiness taking the larger share, so most figh
 retreat rather than a death — which is how real units fail. **There is no piercing-versus-armour
 check**: hardness alone carries "infantry cannot hurt tanks".
 
+### Technology and strength (Ben, 2026-12-28)
+
+What a nation has researched scales what its forces do: a few per cent a node, a major more.
+
+- **A land unit** deals more hits and absorbs more, in every battle it stands in; a battery's shelling
+  and an air defence unit's fire are scaled the same way. *Precision Munitions* counts for the side that attacks and never for the
+  side that defends.
+- **An air wing** and **a ship** are worth more strength each day, on whatever they do that day. A
+  bonus that names land units leaves wings out. One wing's bombs are a few whole hits a day, so the bonus
+  there lands as an extra hit on that share of days.
+- **It is not in the figure rivals weigh.** The strength a scorer sums over an enemy's units leaves
+  technology out, because what a nation has researched is its own to know. The player's own unit
+  card shows it as its own term.
+
 ### Carried supplies (Ben, 2026-10-29)
 
 **A unit carries three stocks — food, ammunition and equipment — each in per-mille of full.** A

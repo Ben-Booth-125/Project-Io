@@ -358,6 +358,17 @@ float building_research_points(const world& w, const research_params& p, entity_
 float nation_scalar(const world& w, entity_id nation, modifier_subject subject,
                     const effect_target& target, float base);
 
+/// BL-1966 (MILITARY.md § Technology and strength): the per-mille @p nation's held nodes put on
+/// its forces' strength, 1000 exactly when it holds none. A land unit's scales the hits it deals
+/// and the hits it absorbs, with the attacking bonus on a battle's attacking side only; a wing's
+/// and a ship's scale the strength their day is worth.
+///
+/// NOT folded into `unit_strength` (unit_roster.hpp): the rivals' scorers sum that figure over
+/// an ENEMY's units, and what a nation holds is not theirs to read.
+int land_tech_permille(const world& w, entity_id nation, bool attacking);
+int wing_tech_permille(const world& w, entity_id nation);
+int ship_tech_permille(const world& w, entity_id nation);
+
 /// BL-1275: what node @p node's OWN read modifiers on @p subject do to @p base
 /// at @p target — the `nation_scalar` fold over that one node's rows, as if it
 /// were the only node held. @p base back untouched for a node with no matching

@@ -144,7 +144,7 @@ every class it fits.
 **A pick-one pair is two majors in one cluster, each excluding the other.** Taking one closes the
 other permanently. A pair cluster has one minor rather than two. Pairs are where an Era's traps live
 (`ERAS.md` § Mistakes compound): the escalator against its stabilising twin, autarky against
-interdependence, order now against unrest later.
+interdependence, order now against Discontent later.
 
 ### Quests key the next age
 

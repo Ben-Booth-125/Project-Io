@@ -1385,6 +1385,11 @@ float extraction_method_input_cost(const world& w, const recipe_registry& reg, c
 float building_power_need(const recipe_registry& reg, const building_component& b,
                           float contention);
 
+/// BL-1966: the same for a building of @p nation, whose held nodes scale it (subject `power_draw`;
+/// scope: all, the type, the recipe or its group). What the tick bills and every quote prices.
+float building_power_need(const world& w, const recipe_registry& reg, const building_component& b,
+                          float contention, entity_id nation);
+
 /// BL-1322 (PRODUCTION.md § Workforce target and the auto-solver, Ben 2026-10-13,
 /// revised the same day: 100 % is the LABEL for full employment, not a cap):
 /// internally every workforce target is 0–200 and is SHOWN as target/2 %. The

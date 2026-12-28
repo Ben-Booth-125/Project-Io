@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*275 entries — 112 open, 163 resolved.*
+*278 entries — 115 open, 163 resolved.*
 
 ---
 
@@ -1323,6 +1323,50 @@ Ben ruled the four ages, the five quests with any four opening Space Colonisatio
 > **Recommendation:** A. Calls 4 and 5 can wait until the later ages are designed.
 
 *Files: `docs/research/TECH_AGES_PLAN.md`, `docs/economy/ERAS.md`, `docs/economy/RESEARCH.md`, `docs/economy/tech/EARLY_SPACE_TREE.md`*
+
+### NR-1462 — Energy technologies cut power, not fuel
+*decision · raised 2026-12-28 · from BL-1966 (dead techs, first half), 2026-12-28*
+
+Four Energy nodes promised "fuel draw -2% (or -3%) at every building". No building draws fuel as an input any more: every one draws Power (PRODUCTION.md, Power is an input). Taken on Ben's behalf: they cut power draw, and the card says so. The node names (Fuel Economy I-III, Energy Security) are unchanged, and a power plant's own fuel is not cut.
+
+**Why it matters.** A plant burning fuel for the grid is the only fuel draw left, so the literal reading would touch a handful of buildings.
+
+- A) Keep power draw.
+- B) Keep power draw and rename Fuel Economy.
+- C) Cut power plants' fuel instead.
+
+> **Recommendation:** A.
+
+*Files: `docs/economy/PRODUCTION.md`, `docs/economy/tech/DIGITISATION_TREE.md`*
+
+### NR-1463 — Should rivals see what your forces' technology is worth?
+*question · raised 2026-12-28 · from BL-1966 (dead techs, first half), 2026-12-28*
+
+Strength technologies now scale battles, wings and ships, but not the strength figure rivals sum over an enemy's units when they weigh a war. A rival facing a researched army therefore underrates it, and the player reading a rival's unit sees it without technology too.
+
+**Why it matters.** Adding it would let rivals read private research and changes how they pick wars, which needs a grant (AI_OPPONENT.md section 11).
+
+- A) Leave technology out of the figure.
+- B) Let every nation see it in the figure, player and rival alike.
+- C) Rivals count only their own technology.
+
+> **Recommendation:** A for now; C is the natural next step if rivals look too timid or too bold.
+
+*Files: `docs/military/MILITARY.md`, `docs/ai/AI_OPPONENT.md`*
+
+### NR-1464 — Mass Surveillance still does nothing
+*question · raised 2026-12-28 · from BL-1966 (dead techs, first half), 2026-12-28*
+
+Mass Surveillance promises Discontent -30% now for a floor that rises 5 points a year. Only the first half can be read today: the floor needs a figure saved per nation. Wiring the relief alone would make the trap a free 30%, so both halves stay unread. Its paired choice, Mass Television, works.
+
+**Why it matters.** Until then the pair is not a real choice. The floor belongs in the per-province Discontent model (BL-1934, Discontent per province) on the politics branch, so building it before that merge would be thrown away.
+
+- A) Build the floor after the politics branch merges, with BL-1971 (dead techs, the rest).
+- B) Build a national floor now and move it later.
+
+> **Recommendation:** A.
+
+*Files: `docs/economy/tech/DIGITISATION_TREE.md`, `docs/politics/NATIONS.md`*
 
 ---
 

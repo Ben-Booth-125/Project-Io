@@ -429,6 +429,12 @@ constexpr modifier_subject k_read_subjects[] = {
     modifier_subject::rocket_wear, modifier_subject::flight_boost,
     modifier_subject::processing_rate, // throughput, read by processing_throughput
     modifier_subject::market_pull,     // read by centre_pull (market_clearing.cpp)
+    // BL-1966: discontent_reading (nation_step.cpp); land_tech_permille and wing_tech_permille
+    // (here); ship_strength_permille; building_trade_points; building_power_need; apply_budget.
+    modifier_subject::discontent, modifier_subject::unit_strength,
+    modifier_subject::land_unit_strength, modifier_subject::unit_attack_strength,
+    modifier_subject::ship_strength, modifier_subject::marketplace_trade_points,
+    modifier_subject::power_draw, modifier_subject::tax_yield,
 };
 
 /// Mechanic keys with a reader: the Digitisation tree's space keys
@@ -444,7 +450,8 @@ constexpr const auto& k_read_mechanics = space_keys::near_space;
 /// Oil Platform may stand on shelf sea. tech_tree_store.js --check exempts exactly these
 /// from the space-key lists. `internet` (Packet Networks, BL-1891, Ben 2026-12-12): read by
 /// inject_population_demand - a gated household row (computers) waits on it.
-constexpr std::string_view k_read_other_mechanics[] = { "offshore_drilling", "internet" };
+/// `discontent_forecast` (Opinion Polling, BL-1966): read by the Budget ledger's Discontent line.
+constexpr std::string_view k_read_other_mechanics[] = { "offshore_drilling", "internet", "discontent_forecast" };
 
 /// Named extraction sites a scope may name (`extraction_site_name`).
 constexpr std::string_view k_sites[] = { "farm", "fishing_wharf", "well" };
@@ -453,19 +460,22 @@ constexpr std::string_view k_sites[] = { "farm", "fishing_wharf", "well" };
 /// campaign does not carry (or carries without a nation to read it by).
 constexpr std::string_view k_unread_systems[] = {
     // "Ceiling" retired with the Era catastrophe (RELATIONS.md § 6); nothing waits on it.
-    "Alarm", "Container Port", "Marketplace trade capacity", "Nuclear Plant",
+    "Alarm", "Container Port", "Discontent floor", "Nuclear Plant",
     "Port throughput", "assimilation", "battle resolution",
-    "building fuel draw", "building maintenance by nation", "coastal water placement",
+    "building maintenance by nation", "coastal water placement",
     "construction cost by nation", "convoy cargo capacity", "deed history",
     "fertiliser recipe", "holding losses by nation", "household demand by nation",
     "launch draw by nation", "microchip recipe", "muster time",
     "national stock and demand ledger", "plastics recipe", // "offshore placement" is read (BL-1522);
     // "espionage", "politics" and "port handling by nation" left with the BL-1712 trim
     "roads", // "province building ceiling by type": read since BL-1733, type-agnostic
-    "sea control", "sentiment", "ship muster time", "ship strength",
-    "tariffs", "tax yield", "trade partners by nation", "trade points",
-    "trade settlement timing", "travel time by nation", "unit movement", "unit strength",
-    "unit unlock", "unit_upkeep", "unrest", "wage_floor", "war outcomes",
+    "sea control", "sentiment", "ship muster time",
+    "tariffs", "tax yield", // read since BL-1966; Broad Consensus still names it (cut by BL-1967)
+     "trade partners by nation", "trade points",
+    "trade settlement timing", "travel time by nation", "unit movement",
+    "unit unlock", "unit_upkeep",
+    "unrest", // Broad Consensus's deed alone (cut by BL-1967)
+    "wage_floor", "war outcomes",
 };
 
 bool parse_subject(std::string_view s, modifier_subject& out)
@@ -490,6 +500,14 @@ bool parse_subject(std::string_view s, modifier_subject& out)
         { "flight_boost", modifier_subject::flight_boost },
         { "processing_rate", modifier_subject::processing_rate },
         { "market_pull", modifier_subject::market_pull },
+        { "discontent", modifier_subject::discontent }, // BL-1966
+        { "unit_strength", modifier_subject::unit_strength },
+        { "land_unit_strength", modifier_subject::land_unit_strength },
+        { "unit_attack_strength", modifier_subject::unit_attack_strength },
+        { "ship_strength", modifier_subject::ship_strength },
+        { "marketplace_trade_points", modifier_subject::marketplace_trade_points },
+        { "power_draw", modifier_subject::power_draw },
+        { "tax_yield", modifier_subject::tax_yield },
     };
     for (const auto& [name, v] : table)
         if (name == s)
@@ -802,6 +820,29 @@ float nation_scalar(const world& w, entity_id nation, modifier_subject subject,
             if (st->es_held.test(r.node) && scope_matches(r, target))
                 base = apply_scalar_modifier(base, r.mod);
     return base;
+}
+
+// BL-1966: strength as an integer per-mille, so a battle stays integer arithmetic. A nation
+// holding nothing gets exactly 1000.
+int land_tech_permille(const world& w, entity_id nation, bool attacking)
+{
+    float s = nation_scalar(w, nation, modifier_subject::unit_strength, effect_target{}, 1.0f);
+    s = nation_scalar(w, nation, modifier_subject::land_unit_strength, effect_target{}, s);
+    if (attacking)
+        s = nation_scalar(w, nation, modifier_subject::unit_attack_strength, effect_target{}, s);
+    return static_cast<int>(std::lround(s * 1000.0f));
+}
+
+int wing_tech_permille(const world& w, entity_id nation)
+{
+    return static_cast<int>(std::lround(
+        nation_scalar(w, nation, modifier_subject::unit_strength, effect_target{}, 1.0f) * 1000.0f));
+}
+
+int ship_tech_permille(const world& w, entity_id nation)
+{
+    return static_cast<int>(std::lround(
+        nation_scalar(w, nation, modifier_subject::ship_strength, effect_target{}, 1.0f) * 1000.0f));
 }
 
 float early_space_node_scalar_at(int es_node, modifier_subject subject, const effect_target& target,

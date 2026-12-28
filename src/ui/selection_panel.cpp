@@ -1207,7 +1207,8 @@ void draw_method_card(const world& w, const recipe_registry& reg, const std::vec
             b.workforce_assigned = 0.5f; // the staffing a placed building is authored with, as
             b.workforce_target   = 100;  // judged_batches reads an unstaffed works
         }
-        in[static_cast<std::size_t>(resource_type::power)] += std::max(0.0f, building_power_need(reg, b, 1.0f));
+        in[static_cast<std::size_t>(resource_type::power)] +=
+            std::max(0.0f, building_power_need(w, reg, b, 1.0f, owner_nation_of(w, id)));
         if (m->extraction)
         {
             dug[{b.tile, b.target_resource}] += std::max(0.0f, extraction_nominal(w, reg, b, 1.0f, viewing_seat(w)));
@@ -1890,11 +1891,16 @@ static void draw_unit_strength_lines(const world& w, const recipe_registry& reg,
 {
     ImGui::TextDisabled("Strength");
     ImGui::SameLine();
-    ImGui::Text("%lld", static_cast<long long>(unit_strength(w, u)));
+    // BL-1966: the player's own technology is on its own card; `unit_strength` leaves it out.
+    const int tech = land_tech_permille(w, u.owner, /*attacking=*/false);
+    ImGui::Text("%lld", static_cast<long long>(unit_strength(w, u) * tech / 1000));
     ImGui::SameLine();
-    ImGui::TextDisabled("= %d x %.2f quality x %.2f supply", u.count,
+    char tech_part[32] = "";
+    if (tech != 1000)
+        std::snprintf(tech_part, sizeof tech_part, " x %.2f tech", tech / 1000.0f);
+    ImGui::TextDisabled("= %d x %.2f quality x %.2f supply%s", u.count,
                         roster_type_quality_permille(u.type) / 1000.0f,
-                        u.supply_factor_permille / 1000.0f);
+                        u.supply_factor_permille / 1000.0f, tech_part);
 
     const unit_upkeep_draw d = resolve_unit_upkeep(u, reg.military().upkeep);
     if (d.credits > 0.0f || d.any_goods)
@@ -2999,7 +3005,7 @@ const active_battle* selected_battle(const world& w, ui_state& ui)
 /// weaker here for the same reason it does there.
 void draw_battle_side(const world& w, const char* label, entity_id corp,
                       const std::vector<entity_id>& units, int strength_permille,
-                      bool show_units)
+                      bool show_units, bool attacking)
 {
     const char* side_name = owner_display_name(w, corp); // BL-1406: a nation's side
     chrome::label(label); // BL-1781: a field label
@@ -3027,10 +3033,15 @@ void draw_battle_side(const world& w, const char* label, entity_id corp,
         const unit_component& u = uit->second;
         ImGui::Text("%d %s", u.count, unit_element_noun(u, u.count)); // BL-1748: men, tanks, guns
         ImGui::SameLine();
-        ImGui::TextDisabled("x %.2f quality x %.2f supply = %lld",
+        // BL-1966: what the side's technology is worth here, the attacking bonus included.
+        const int tech = land_tech_permille(w, u.owner, attacking);
+        char tech_part[32] = "";
+        if (tech != 1000)
+            std::snprintf(tech_part, sizeof tech_part, " x %.2f tech", tech / 1000.0f);
+        ImGui::TextDisabled("x %.2f quality x %.2f supply%s = %lld",
                             roster_type_quality_permille(u.type) / 1000.0f,
-                            u.supply_factor_permille / 1000.0f,
-                            static_cast<long long>(unit_strength(w, u)));
+                            u.supply_factor_permille / 1000.0f, tech_part,
+                            static_cast<long long>(unit_strength(w, u) * tech / 1000));
         if (u.supply_factor_permille < 1000)
         {
             ImGui::SameLine();
@@ -3099,11 +3110,11 @@ void draw_battle_selection(world& w, ui_state& ui)
     // --- the two sides ----------------------------------------------------
     draw_battle_side(w, "Attacker", b.attacker, b.attacker_units,
                      b.state.attacker_strength_permille,
-                     show_all || b.attacker == player);
+                     show_all || b.attacker == player, /*attacking=*/true);
     ImGui::Spacing();
     draw_battle_side(w, "Defender", b.defender, b.defender_units,
                      b.state.defender_strength_permille,
-                     show_all || b.defender == player);
+                     show_all || b.defender == player, /*attacking=*/false);
 
     // --- leaving -------------------------------------------------------------
     // The priced Withdraw press is RETIRED (Ben, 2026-11-27): a unit leaves a battle by
@@ -3796,7 +3807,7 @@ std::string building_method_line(const world& w, const recipe_registry& reg,
                     contention = cit->second;
             // The market rides the hover (the card's column fits ~30 characters);
             // the figure is the line.
-            const float pts = building_trade_points(reg, b, contention, /*upkeep_met=*/true);
+            const float pts = building_trade_points(w, reg, b, corp, contention, /*upkeep_met=*/true);
             if (b.type == building_type::port && w.closed_ports.count(b.tile) != 0)
                 std::snprintf(buf, sizeof buf, "Blockaded: makes no trade points");
             else if (pts > 0.0f)

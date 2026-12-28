@@ -420,6 +420,13 @@ What raises it, each read where it happens:
   pace its Conquered ground law sets.
 - **Harsh laws**, at the pace each stance states (§ Laws, stances and Mandate).
 
+**Technology calms the reading (Ben, 2026-12-28).** The Order branch's civil service, welfare and
+broadcasting scale the Discontent a nation's ground *reads*: a province at 50% under a nation whose
+technologies take a tenth off reads 45%. The stored figure and what raises it are untouched, so
+the relief follows the technology and not the ground. The output loss, the tax scorer and the Budget
+ledger all read the scaled figure. **Opinion Polling** adds a forecast to the ledger: where Discontent
+stands in six months if the tax tier stays. The branch's tax technologies raise the share of wages a tier takes back.
+
 **The national figure is the headcount-weighted mean of the provinces.** It is derived, never
 stored, and it is what the tax scorer, Mandate and Alarm read.
 

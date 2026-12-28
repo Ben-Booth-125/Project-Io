@@ -122,6 +122,18 @@ void run_nation_taxes(world& w, const tax_params& p, economy_report& report);
 /// owner), exactly 1.0f on ground no nation holds or below the bite threshold.
 float discontent_output_scalar(const world& w, entity_id tile, const tax_params& p);
 
+/// BL-1966 (NATIONS.md § Taxes and Discontent, "Technology calms the reading"): a stored
+/// Discontent figure @p held as @p nation's people feel it - scaled by the nation's held nodes
+/// (subject `discontent`), in [0, 1]. Every reader goes through this; nothing stores its answer.
+/// It takes the figure, not the nation's field, so a province's own figure reads the same way.
+float discontent_reading(const world& w, entity_id nation, float held);
+
+/// @p nation's Discontent as felt: `discontent_reading` of its stored figure. 0 if unknown.
+float nation_discontent(const world& w, entity_id nation);
+
+/// BL-1966 (Opinion Polling): @p nation's felt Discontent @p months ahead if its tax tier stays.
+float nation_discontent_forecast(const world& w, entity_id nation, const tax_params& p, int months);
+
 /// BL-1227 (AI_OPPONENT.md § 2B, Ben 2026-10-08): record each off-book WANT the
 /// state purchase derivations returned as an unposted bid
 /// (`note_unposted_bid`) at its market, at `w.current_econ_tick`. A row with no

@@ -59,7 +59,11 @@ site_quote_context make_site_quote_context(world& w, const recipe_registry& reg,
                 if (const auto lit = report->building_labour.find(id); lit != report->building_labour.end())
                     labour = lit->second;
             const auto  rit  = reported.find(id);
-            const float need = rit != reported.end() ? rit->second : building_power_need(reg, b, labour);
+            float need = 0.0f;
+            if (rit != reported.end())
+                need = rit->second;
+            else if (building_power_need(reg, b, labour) > 0.0f) // the owner walk only for one that draws
+                need = building_power_need(w, reg, b, labour, owner_nation_of(w, id));
             if (need > 0.0f && grid_of(b.tile) != 0)
                 cx.power_ask_of.emplace(id, need);
         }
@@ -224,7 +228,9 @@ static float power_run_here(const world& w, const recipe_registry& reg, const si
     b.type                  = type;
     b.recipe                = recipe_id;
     b.output_share_permille = 1000; // the quote is a whole month's
-    const float need = building_power_need(reg, b, std::clamp(lp_cover, 0.0f, 1.0f));
+    const auto  own  = w.tile_to_nation.find(tile);
+    const float need = building_power_need(w, reg, b, std::clamp(lp_cover, 0.0f, 1.0f),
+                                           own != w.tile_to_nation.end() ? own->second : null_entity);
     if (!(need > 0.0f))
         return 1.0f;
     const auto git = cx.grid_of_province.find(w.provinces.province_of(tile));

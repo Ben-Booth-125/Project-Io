@@ -82,6 +82,9 @@
 
 #include "scripting/lua_state.hpp"
 #include "harness_params.hpp"
+#include "world/air_combat.hpp"     // BL-1966: wing_strength_permille
+#include "world/battle_system.hpp"  // BL-1966: open_tile_battle, run_battles
+#include "world/budget_system.hpp"  // BL-1966: apply_budget
 #include "world/campaign_settle.hpp"
 #include "world/components.hpp"
 #include "world/construction.hpp"
@@ -92,13 +95,19 @@
 #include "world/nation_ai.hpp"   // BL-1275: run_nation_research_ai, choose_research_node
 #include "world/nation_budget.hpp"
 #include "world/market_found.hpp"
+#include "world/nation_step.hpp"    // BL-1966: nation_discontent
 #include "world/nation_tech.hpp"
+#include "world/province.hpp"
 #include "world/recipe_registry.hpp"
 #include "world/resource_names.hpp"
 #include "world/space_tech_keys.hpp" // BL-1592 SK1-SK4
 #include "world/corp_command.hpp"    // BL-1613: the Early Space verbs
 #include "world/spawn_seat.hpp"
+#include "world/sea_combat.hpp"     // BL-1966: ship_strength_permille
+#include "world/stance.hpp"
 #include "world/supply_system.hpp"
+#include "world/trade.hpp"          // BL-1966: market_trade_points
+#include "world/unit_roster.hpp"
 #include "world/world.hpp"
 #include "world/world_save.hpp"
 
@@ -1321,6 +1330,14 @@ void rows_t2(const recipe_registry& reg)
                      : s == "alarm_decay" ? modifier_subject::alarm_decay
                      : s == "province_ceiling" ? modifier_subject::province_ceiling // BL-1733
                      : s == "province_ceiling_infrastructure" ? modifier_subject::province_ceiling_infrastructure
+                     : s == "discontent" ? modifier_subject::discontent // BL-1966
+                     : s == "unit_strength" ? modifier_subject::unit_strength
+                     : s == "land_unit_strength" ? modifier_subject::land_unit_strength
+                     : s == "unit_attack_strength" ? modifier_subject::unit_attack_strength
+                     : s == "ship_strength" ? modifier_subject::ship_strength
+                     : s == "marketplace_trade_points" ? modifier_subject::marketplace_trade_points
+                     : s == "power_draw" ? modifier_subject::power_draw
+                     : s == "tax_yield" ? modifier_subject::tax_yield
                      : modifier_subject::extraction_rate;
             }
             fixture f = make_fixture();
@@ -1836,6 +1853,288 @@ void rows_quote_running(world& w, const recipe_registry& reg)
     mc = saved;
 }
 
+// ---------------------------------------------------------------------------
+// T4 — the five levers of BL-1966 (dead techs, first half), each at its real reader:
+// Discontent, unit and ship strength, a Marketplace's trade points, power draw, tax yield.
+// Every row compares a holder with the same world holding nothing, and with a rival.
+// ---------------------------------------------------------------------------
+
+void hold(world& w, entity_id nation, const char* id)
+{
+    w.nation_tech[nation].held.set(static_cast<std::size_t>(node(id)));
+}
+
+/// One day of a real battle on a 6x6 plain; returns {attacker's, defender's} men x 1000 + readiness.
+std::pair<std::int64_t, std::int64_t> battle_day_after(const recipe_registry& reg, const char* attacker_holds,
+                                                        const char* defender_holds, int days = 8)
+{
+    world w;
+    const entity_id body = w.create_entity();
+    body_component bc{};
+    bc.grid_width = bc.grid_height = 6;
+    w.bodies[body] = bc;
+    std::vector<entity_id> grid;
+    for (int r = 0; r < 6; ++r)
+        for (int c = 0; c < 6; ++c)
+        {
+            const entity_id t = w.create_entity();
+            tile_component tc{};
+            tc.body = body; tc.grid_x = c; tc.grid_y = r;
+            tc.substrate = terrain_substrate::sedimentary; tc.cover = terrain_cover::grass;
+            tc.cover_density = 150; tc.landform = terrain_landform::plains; tc.habitability = 0.5f;
+            w.tiles[t] = tc;
+            grid.push_back(t);
+        }
+    build_province_partition(w, 0xB467u);
+    const auto add = [&](const char* name) { const entity_id n = w.create_entity(); nation_component c{}; c.name = name; c.treasury = 10000.0f; w.nations[n] = c; return n; };
+    const auto raise = [&](entity_id n, entity_id t) { const entity_id u = w.create_entity(); unit_component c{}; c.owner = n; c.position = t; c.count = 500; c.type = 0; w.units[u] = c; return u; };
+    const entity_id a = add("Attacker"), d = add("Defender");
+    const entity_id from = grid[2 * 6 + 2], onto = grid[2 * 6 + 3];
+    const entity_id ua = raise(a, from), ud = raise(d, onto);
+    declare_hostile(w, a, d);
+    if (attacker_holds != nullptr) hold(w, a, attacker_holds);
+    if (defender_holds != nullptr) hold(w, d, defender_holds);
+    if (!open_tile_battle(w, 0, onto, a, d, { ua })) return { -1, -1 };
+    for (int day = 1; day <= days; ++day) (void)run_battles(w, reg, day);
+    const auto left = [&](entity_id u) -> std::int64_t {
+        const auto it = w.units.find(u);
+        return it == w.units.end() ? 0 : std::int64_t{it->second.count} * 1000 + it->second.readiness_permille;
+    };
+    return { left(ua), left(ud) };
+}
+
+void rows_t4(const recipe_registry& reg)
+{
+    std::printf("\nT4 the five levers of BL-1966, each at its real reader\n");
+
+    // --- Discontent ---------------------------------------------------------
+    {
+        fixture f = make_fixture();
+        const entity_id mine = add_tile(f.w, f.body, f.nation), theirs = add_tile(f.w, f.body, f.other);
+        f.w.nations.at(f.nation).discontent = f.w.nations.at(f.other).discontent = 1.0f;
+        const float bare = discontent_output_scalar(f.w, mine, reg.tax());
+        hold(f.w, f.nation, "DG-NE-OR-A"); // Welfare State: -10%
+        const float held = discontent_output_scalar(f.w, mine, reg.tax());
+        check(nation_discontent(f.w, f.nation) == 0.9f && nation_discontent(f.w, f.other) == 1.0f
+                  && held == 1.0f - discontent_penalty(0.9f, reg.tax()) && held > bare
+                  && discontent_output_scalar(f.w, theirs, reg.tax()) == bare,
+              "T4a Welfare State: full Discontent reads 0.9 on the holder's ground and cuts its output less; the rival's as before");
+        check(f.w.nations.at(f.nation).discontent == 1.0f, "T4b ...and the stored figure is untouched");
+
+        std::vector<tax_ai_pick> picks;
+        const economy_report rep;
+        const int k = std::max(1, reg.nation_ai().cadence_k);
+        for (int t = 0; t < k; ++t) (void)run_nation_tax_ai(f.w, reg, rep, t, true, &picks);
+        bool saw = false, right = true;
+        for (const tax_ai_pick& p : picks)
+        {
+            if (p.nation == f.nation) { saw = true; right = right && p.discontent == 0.9f; }
+            if (p.nation == f.other) right = right && p.discontent == 1.0f;
+        }
+        check(saw && right, "T4c the tax scorer weighs the Discontent the player sees");
+
+        // Every rung of the branch composes: 0.98^3 x 0.97 x 0.90 x 0.85.
+        for (const char* id : { "DG-NE-OR-T1", "DG-NE-OR-T3", "DG-NE-OR-T5", "DG-NE-OR-M", "DG-NE-OR-Ba" }) hold(f.w, f.nation, id);
+        const double want = 0.98 * 0.98 * 0.98 * 0.97 * 0.90 * 0.85;
+        check(std::fabs(nation_discontent(f.w, f.nation) - want) < 1e-5, "T4d the whole Order branch composes");
+
+        fixture g = make_fixture();
+        g.w.nations.at(g.nation).tax_tier = 5;
+        g.w.nations.at(g.nation).discontent = 0.1f;
+        const float six = 0.1f + 6.0f * reg.tax().pressure[4];
+        world calm = g.w;
+        hold(calm, g.nation, "DG-NE-OR-A");
+        check(std::fabs(nation_discontent_forecast(g.w, g.nation, reg.tax(), 6) - six) < 1e-5f
+                  && std::fabs(nation_discontent_forecast(calm, g.nation, reg.tax(), 6) - six * 0.9f) < 1e-5f,
+              "T4e the forecast is six months of the tier's pressure, felt through what the nation holds");
+        check(!nation_has_mechanic(g.w, g.nation, "discontent_forecast"), "T4f a nation without Opinion Polling is shown no forecast");
+        hold(g.w, g.nation, "DG-NE-OR-B1");
+        check(nation_has_mechanic(g.w, g.nation, "discontent_forecast") && !nation_has_mechanic(g.w, g.other, "discontent_forecast"),
+              "T4g ...and the holder is, alone");
+    }
+
+    // --- Unit strength ------------------------------------------------------
+    {
+        const auto bare = battle_day_after(reg, nullptr, nullptr);
+        const auto atk  = battle_day_after(reg, "DG-ST-FO-A", nullptr);  // Mechanised Divisions: land +20%
+        const auto def  = battle_day_after(reg, nullptr, "DG-ST-FO-A");
+        const auto pm_a = battle_day_after(reg, "DG-ST-FO-B2", nullptr); // Precision Munitions: attacking +10%
+        const auto pm_d = battle_day_after(reg, nullptr, "DG-ST-FO-B2");
+        const auto trav = battle_day_after(reg, "DG-ST-FO-M", nullptr);  // Combined Arms: every unit +3%
+        std::printf("     a battle's 8 days, attacker/defender left: bare %lld/%lld, attacker +20%% %lld/%lld, defender +20%% %lld/%lld,"
+                    " attacking +10%% %lld/%lld, +3%% %lld/%lld\n",
+                    (long long)bare.first, (long long)bare.second, (long long)atk.first, (long long)atk.second,
+                    (long long)def.first, (long long)def.second, (long long)pm_a.first, (long long)pm_a.second,
+                    (long long)trav.first, (long long)trav.second);
+        check(bare.first > 0 && atk.second < bare.second && atk.first >= bare.first, "T4h Mechanised Divisions: the holder's attack hurts the defender more and itself no more");
+        check(def.first < bare.first && def.second >= bare.second, "T4i ...and the same defending");
+        check(pm_a.second < bare.second, "T4j Precision Munitions: the attacking side hits harder");
+        check(pm_d == bare, "T4k ...and a defender holding it fights exactly as before");
+        check(trav.second < bare.second, "T4l Combined Arms: every unit hits harder");
+
+        // The absorb half alone: an army that hits for nothing, out-hit past what it absorbs (within
+        // that, absorbed hits land the same share whatever is left over).
+        const auto lost = [](int tech) {
+            land_combatant a{}, d{};
+            a.unit = 1; a.men = 5000; a.readiness = 1000; a.stats = land_class_stats(land_class::infantry);
+            d = a; d.unit = 2; d.men = 500; d.stats.soft = d.stats.hard = 0; d.tech = tech;
+            std::vector<land_combatant> at{ a }, df{ d };
+            campaign_battle_state st = begin_campaign_battle(campaign_battle_identity{}, at, df, terrain_substrate::sedimentary,
+                                                             terrain_cover::grass, 150, terrain_landform::plains);
+            for (int r = 0; r < 5 && step_campaign_battle(st, at, df); ++r) {}
+            return (std::int64_t{500} - df[0].men) * 1000 + 1000 - df[0].readiness;
+        };
+        std::printf("     absorb alone, 5 rounds: lost %lld at x1.00, %lld at x1.20\n", (long long)lost(1000), (long long)lost(1200));
+        check(lost(1200) < lost(1000), "T4w a side that hits for nothing still loses less with stronger units");
+
+        fixture f = make_fixture();
+        air_wing wa{}, wb{};
+        wa.owner = f.nation; wb.owner = f.other;
+        const int base = wing_strength_permille(f.w, reg, wa);
+        hold(f.w, f.nation, "DG-ST-FO-A");
+        const int land_only = wing_strength_permille(f.w, reg, wa);
+        hold(f.w, f.nation, "DG-ST-FO-M");
+        check(base > 0 && land_only == base && wing_strength_permille(f.w, reg, wa) == base * 1030 / 1000
+                  && wing_strength_permille(f.w, reg, wb) == base,
+              "T4m a wing gains the every-unit bonus and not the land one; a rival's gains nothing");
+        unit_component u{};
+        u.owner = f.nation; u.count = 500;
+        const world none{};
+        check(unit_strength(f.w, u) == unit_strength(none, u), "T4n the scorers' strength figure does not read what a nation holds");
+    }
+
+    // --- Ship strength ------------------------------------------------------
+    {
+        fixture f = make_fixture();
+        sea_ship a{}, b{};
+        a.owner = f.nation; b.owner = f.other;
+        const int base = ship_strength_permille(f.w, a);
+        for (const char* id : { "DG-ST-NV-T1", "DG-ST-NV-T3", "DG-ST-NV-T5", "DG-ST-NV-M" }) hold(f.w, f.nation, id);
+        const int held = ship_strength_permille(f.w, a);
+        check(base > 0 && held == base * 1093 / 1000 && ship_strength_permille(f.w, b) == base,
+              "T4o Seamanship I-III and Sea Power: a ship's strength x1.093 for the holder, unmoved for a rival");
+    }
+
+    // --- Marketplace trade points --------------------------------------------
+    {
+        const auto points = [&](const char* id, building_type type) {
+            fixture f = make_fixture();
+            const entity_id t = add_tile(f.w, f.body, f.nation);
+            const entity_id m = f.w.create_entity();
+            market_component mc{};
+            mc.body = f.body; mc.centre_tile = t;
+            f.w.markets[m] = mc;
+            const entity_id bid = add_building(f.w, f.nation, t, type, 0, false, 0.5f);
+            f.w.buildings.at(bid).workforce_target = 100;
+            if (id != nullptr) hold(f.w, f.nation, id);
+            float sum = 0.0f;
+            for (const auto& [mid, p] : market_trade_points(f.w, reg, nullptr, f.nation)) sum += p;
+            return sum;
+        };
+        const float mk = points(nullptr, building_type::planetary_marketplace), mk_held = points("DG-NE-MK-B", building_type::planetary_marketplace);
+        const float port = points(nullptr, building_type::port), port_held = points("DG-NE-MK-B", building_type::port);
+        std::printf("     trade points: Marketplace %.4f -> %.4f, Port %.4f -> %.4f\n", mk, mk_held, port, port_held);
+        check(mk > 0.0f && mk_held == mk * 1.3f, "T4p Packet Networks: a Marketplace makes x1.30 trade points");
+        check(port > 0.0f && port_held == port, "T4q ...and a Port's are untouched");
+    }
+
+    // --- Power draw ----------------------------------------------------------
+    {
+        recipe_registry band = reg; // the campaign band: a bare registry has none, and nothing draws power
+        band.set_era(era_band::industrial);
+        fixture f = make_fixture();
+        const entity_id t = add_tile(f.w, f.body, f.nation);
+        const auto plant = [&](const char* rc) {
+            building_component b{};
+            b.tile = t; b.type = building_type::processing_facility; b.recipe = reg.recipe_id(rc);
+            b.workforce_assigned = 0.5f; b.workforce_target = 100;
+            return b;
+        };
+        const building_component steel = plant("steel"), data = plant("intelligence"), elec = plant("propellant_electrolysis");
+        const auto need = [&](const building_component& b, entity_id n) { return building_power_need(f.w, band, b, 1.0f, n); };
+        const float s0 = need(steel, f.nation), d0 = need(data, f.nation), e0 = need(elec, f.nation);
+        std::printf("     power draw: steel %.4f, Data Centre %.4f, Electrolysis Plant %.4f\n", s0, d0, e0);
+        hold(f.w, f.nation, "DG-PR-EN-M"); // Energy Security: -3%
+        check(s0 > 0.0f && need(steel, f.nation) == s0 * 0.97f && need(steel, f.other) == s0, "T4r Energy Security: a building draws x0.97 power for the holder alone");
+        fixture g = make_fixture();
+        const auto es = [&](const char* id) {
+            for (int i = 0; i < io::es::node_count; ++i)
+                if (std::string_view(io::es::nodes[static_cast<std::size_t>(i)].id) == id)
+                    g.w.nation_tech[g.nation].es_held.set(static_cast<std::size_t>(i));
+        };
+        const auto need_g = [&](const building_component& b) { return building_power_need(g.w, band, b, 1.0f, g.nation); };
+        es("ES-PR-OA-A2");
+        check(d0 > 0.0f && need_g(data) == d0 * 0.9f && need_g(steel) == s0 && need_g(elec) == e0, "T4s Hyperscale Cooling: a Data Centre draws x0.90, no other building");
+        es("ES-PR-IP-C2");
+        check(e0 > 0.0f && need_g(elec) == e0 * 0.9f && need_g(steel) == s0, "T4t Solar Electrolysis: an Electrolysis Plant draws x0.90, no other building");
+    }
+
+    // --- Tax yield -------------------------------------------------------------
+    {
+        const auto taxed = [&](const char* id) {
+            fixture f = make_fixture();
+            f.w.current_econ_tick = k_campaign_settle_ticks + 1;
+            for (const entity_id n : { f.nation, f.other })
+            {
+                f.w.nations.at(n).treasury = 10000.0f;
+                (void)add_building(f.w, n, add_tile(f.w, f.body, n), building_type::extraction_site, 0, false, 0.5f);
+            }
+            if (id != nullptr) hold(f.w, f.nation, id);
+            const std::unordered_map<entity_id, corp_cash_flow> flows;
+            const std::map<std::pair<entity_id, entity_id>, float> contention;
+            apply_budget(f.w, reg, flows, contention);
+            return std::pair<float, float>{ f.w.state_ledger[f.nation].taxes, f.w.state_ledger[f.other].taxes };
+        };
+        const auto bare = taxed(nullptr), held = taxed("DG-NE-OR-A2"); // Social Insurance: +3%
+        std::printf("     wage tax: holder %.5f -> %.5f, rival %.5f -> %.5f\n", bare.first, held.first, bare.second, held.second);
+        check(bare.first > 0.0f && held.first == bare.first * 1.03f && held.second == bare.second,
+              "T4u Social Insurance: the wage tax comes back x1.03 for the holder alone");
+    }
+}
+
+/// T4 (live) — power through the whole tick: every building of a holder draws x0.98 of what it
+/// draws with nothing held, and one no nation holds the node for draws the same.
+void rows_t4_live(const world& opened, const recipe_registry& reg)
+{
+    std::map<entity_id, std::int64_t> count;
+    for (const auto& [bid, b] : opened.buildings) ++count[owner_nation_of(opened, bid)];
+    entity_id holder = null_entity;
+    for (const auto& [n, c] : count)
+        if (opened.nations.count(n) != 0 && (holder == null_entity || c > count[holder])) holder = n;
+    world bare = opened, held = opened;
+    hold(held, holder, "DG-PR-EN-T1"); // Fuel Economy I: -2%
+    const economy_report a = run_economy_step(bare, reg), b = run_economy_step(held, reg);
+    std::map<entity_id, float> need;
+    for (const building_report& r : a.buildings) if (r.power_need > 0.0f) need[r.building] = r.power_need;
+    int mine = 0, others = 0, wrong = 0;
+    for (const building_report& r : b.buildings)
+    {
+        const auto it = need.find(r.building);
+        if (it == need.end()) continue;
+        const bool ours = owner_nation_of(held, r.building) == holder;
+        (ours ? mine : others) += 1;
+        if (r.power_need != (ours ? it->second * 0.98f : it->second)) ++wrong;
+    }
+    // The door's quote prices the same draw: a steel mill at every market centre on the holder's ground.
+    site_quote_context ca = make_site_quote_context(bare, reg, &a);
+    site_quote_context cb = make_site_quote_context(held, reg, &a);
+    int quoted = 0, off = 0;
+    for (const auto& [t, n] : opened.tile_to_nation)
+    {
+        if (quoted >= 20) break;
+        if (n != holder) continue;
+        const site_quote qa = quote_site(bare, reg, ca, t, building_type::extraction_site, resource_type::iron_ore, 0, 1.0f);
+        if (!(qa.profit.power_cost > 0.0f)) continue;
+        const site_quote qb = quote_site(held, reg, cb, t, building_type::extraction_site, resource_type::iron_ore, 0, 1.0f);
+        ++quoted;
+        if (std::fabs(qb.profit.power_cost / qa.profit.power_cost - 0.98f) > 0.002f) ++off;
+    }
+    std::printf("  T4 live: %d quotes with a power bill, %d not x0.98\n", quoted, off);
+    check(quoted > 0 && off == 0, "T4x the door's quote bills the holder's power x0.98 too");
+    std::printf("  T4 live: %d of the holder's buildings and %d others drew power, %d off\n", mine, others, wrong);
+    check(mine > 0 && others > 0 && wrong == 0, "T4v the tick bills the holder's buildings x0.98 power and every other building the same");
+}
+
 /// T2 (live) — logistics_cost through its real read site, price_trade_leg, on
 /// a generated world (a hand fixture cannot route a leg). The corp's home nation
 /// holds Freight Practice I (-1% logistics cost): an overland leg costs x0.99;
@@ -1873,6 +2172,7 @@ bool rows_t2_live(std::uint32_t seed, bool overland_rows)
         }
         check(quoted, "T2z the door quotes the wind turbine as running, buying nothing, selling at the post");
         rows_quote_running(w, reg);
+        rows_t4_live(w, reg); // BL-1966
     }
 
     const logistics_nodes nodes = collect_logistics_nodes(w);
@@ -3316,6 +3616,7 @@ int main(int argc, char** argv)
         reg.load_from_lua(lua);
         rows_t1(reg);
         rows_t2(reg);
+        rows_t4(reg); // BL-1966
         rows_r6(reg);
         rows_es_surfaces(reg); // BL-1613
         // BL-1432 review: Alarm's capability factors are authored as the level

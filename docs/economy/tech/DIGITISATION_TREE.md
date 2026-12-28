@@ -89,13 +89,13 @@ smaller (Ben, 2026-12-28)**: +1% a travel node and +2% at the mastery, since it 
 |---|---|---|
 | Extraction | +1% throughput at every extraction building | Resource Base, +2% |
 | Processing | +1% throughput at every processing building | Industrial Depth, +2% |
-| Energy | −2% fuel draw at every building | Energy Security, −3% |
+| Energy | −2% power draw at every building | Energy Security, −3% |
 | Markets & Orbit | +2% trade capacity at every Marketplace | Market Depth, +3% |
 | Freight | −2% logistics cost | Logistics Backbone, −3% |
-| Force | +2% strength for every unit | Combined Arms, +3% |
+| Force | +2% strength for every land unit and air wing | Combined Arms, +3% |
 | Air & Signals | Airframe Works and Drone Works +1% throughput | Air Power, +2% |
 | Naval | +2% strength for every ship | Sea Power, +3% |
-| Order | −2% unrest in every province | Civic Trust, −3% |
+| Order | −2% Discontent in every province | Civic Trust, −3% |
 | Accord | −2% Alarm toward you | Diplomatic Standing, −3% |
 
 **No joints.** Nothing sits between two branches (`../RESEARCH.md` § Links require).
@@ -111,7 +111,7 @@ The tree carries Era 1's red herrings — technologies whose cost is the Alarm t
 | **Inverse herring** — looks aggressive, stabilises | *Survivable Forces* |
 | **Legibility trap** — the capability is fine; being seen to hold it is the cost | *Civil Nuclear Power* (Energy), softened by *Reactor Safety* |
 | **Interdependence severer** — autarky that cuts the ties holding Alarm down | *Import Substitution*, paired with *Free-Trade Accords* (Accord) |
-| **Domestic destabiliser** — order now, unrest later | *Mass Surveillance*, paired with *Mass Television* (Order) |
+| **Domestic destabiliser** — order now, Discontent later | *Mass Surveillance*, paired with *Mass Television* (Order) |
 
 ## No placeholders
 
@@ -300,17 +300,17 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 
 | Id | Node | Tier | Ring | Advantage | Requires |
 |---|---|---|---|---|---|
-| `DG-PR-EN-T1` | Fuel Economy I | travel | 1 | -2% fuel draw at every building | — (open) |
+| `DG-PR-EN-T1` | Fuel Economy I | travel | 1 | -2% power draw at every building | — (open) |
 | `DG-PR-EN-A1` | Pipeline Networks | minor | 1 | fuel logistics cost -10% | Fuel Economy I |
 | `DG-PR-EN-A` | Catalytic Cracking | major | 2 | Fuel Refineries +10% throughput | Pipeline Networks |
-| `DG-PR-EN-T3` | Fuel Economy II | travel | 2 | -2% fuel draw at every building | Catalytic Cracking |
-| `DG-PR-EN-T5` | Fuel Economy III | travel | 2 | -2% fuel draw at every building | Catalytic Cracking |
+| `DG-PR-EN-T3` | Fuel Economy II | travel | 2 | -2% power draw at every building | Catalytic Cracking |
+| `DG-PR-EN-T5` | Fuel Economy III | travel | 2 | -2% power draw at every building | Catalytic Cracking |
 | `DG-PR-EN-B1` | Reactor Safety | minor | 3 | each Nuclear Plant raises rivals’ Alarm by 1 instead of 2 | Fuel Economy II |
 | `DG-PR-EN-B2` | Uranium Enrichment | minor | 3 | Nuclear Plant throughput +25% | Fuel Economy II |
 | `DG-PR-EN-B` | Civil Nuclear Power | major | 4 | unlocks the Nuclear Plant: powers 4 province buildings with no fuel draw. Trap: each one raises every rival’s Alarm toward you by 2 | Reactor Safety + Uranium Enrichment |
 | `DG-PR-EN-C1` | Cryogenic Storage | minor | 3 | propellant holding losses -50%; Propellant Plants +3% throughput | Fuel Economy III |
 | `DG-PR-EN-C` | Propellant Synthesis | major | 4 | propellant throughput +10% | Cryogenic Storage |
-| `DG-PR-EN-M` | Energy Security | mastery | 4 | -3% fuel draw at every building; Battery Works may make lithium-ion cells; Drone Works may make battery-electric drones | Civil Nuclear Power + Propellant Synthesis |
+| `DG-PR-EN-M` | Energy Security | mastery | 4 | -3% power draw at every building; Battery Works may make lithium-ion cells; Drone Works may make battery-electric drones | Civil Nuclear Power + Propellant Synthesis |
 | `DG-PR-EN-Q` | Propellant at Scale | quest | 4 | propellant throughput +5%. **Deed:** a propellant plant fully staffed for 24 months. **Keys next age:** In-Situ Propellant | Propellant Synthesis |
 | `DG-PR-EN-W` | Wind Power | major | 2 | unlocks the Wind Turbine: land power with no fuel; unlocks the Solar Panel Works and the Solar Array: power from panels and batteries, with no fuel chain | Fuel Economy II + Fuel Economy III |
 
@@ -372,15 +372,15 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 
 | Id | Node | Tier | Ring | Advantage | Requires |
 |---|---|---|---|---|---|
-| `DG-NE-OR-T1` | Civil Service I | travel | 1 | -2% unrest in every province | — (open) |
+| `DG-NE-OR-T1` | Civil Service I | travel | 1 | -2% Discontent in every province | — (open) |
 | `DG-NE-OR-A2` | Social Insurance | minor | 1 | tax yield +3% | Civil Service I |
-| `DG-NE-OR-A` | Welfare State | major | 2 | unrest -10% in every province; wage floor +5% (a cost) | Social Insurance |
-| `DG-NE-OR-T3` | Civil Service II | travel | 2 | -2% unrest in every province | Welfare State |
-| `DG-NE-OR-T5` | Civil Service III | travel | 2 | -2% unrest in every province | Welfare State |
-| `DG-NE-OR-B1` | Opinion Polling | minor | 3 | unrest forecast 6 months ahead | Civil Service II |
-| `DG-NE-OR-Ba` | Mass Television | major (pair) | 4 | tax yield +10%; unrest -15%; assimilation +20% | Opinion Polling |
-| `DG-NE-OR-Bb` | Mass Surveillance | major (pair) | 4 | unrest -30% now, but the unrest floor rises 5 points a year. Destabiliser | Opinion Polling |
-| `DG-NE-OR-M` | Civic Trust | mastery | 4 | -3% unrest in every province | Mass Television or Mass Surveillance |
+| `DG-NE-OR-A` | Welfare State | major | 2 | Discontent -10% in every province; wage floor +5% (a cost) | Social Insurance |
+| `DG-NE-OR-T3` | Civil Service II | travel | 2 | -2% Discontent in every province | Welfare State |
+| `DG-NE-OR-T5` | Civil Service III | travel | 2 | -2% Discontent in every province | Welfare State |
+| `DG-NE-OR-B1` | Opinion Polling | minor | 3 | Discontent forecast 6 months ahead | Civil Service II |
+| `DG-NE-OR-Ba` | Mass Television | major (pair) | 4 | tax yield +10%; Discontent -15%; assimilation +20% | Opinion Polling |
+| `DG-NE-OR-Bb` | Mass Surveillance | major (pair) | 4 | Discontent -30% now, but its floor rises 5 points a year. Destabiliser | Opinion Polling |
+| `DG-NE-OR-M` | Civic Trust | mastery | 4 | -3% Discontent in every province | Mass Television or Mass Surveillance |
 | `DG-NE-OR-Q` | Broad Consensus | quest | 4 | tax yield +5%. **Deed:** unrest below the floor in every province for 24 months. **Keys next age:** Settlement Charters | Mass Television or Mass Surveillance |
 
 ### Military — what the nation can field, on land, in the air and at sea
@@ -389,15 +389,15 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 
 | Id | Node | Tier | Ring | Advantage | Requires |
 |---|---|---|---|---|---|
-| `DG-ST-FO-T1` | Drill & Training I | travel | 1 | +2% strength for every unit | — (open) |
+| `DG-ST-FO-T1` | Drill & Training I | travel | 1 | +2% strength for every land unit and air wing | — (open) |
 | `DG-ST-FO-A1` | Armoured Carriers | minor | 1 | land unit upkeep -5%; opens protected trucks, the truck-mounted air-defence carrier and spaced light armour | Drill & Training I |
 | `DG-ST-FO-A2` | Early Warning Radar | minor | 1 | home-province defence +10%; opens search radar (air-defence fire control) | Drill & Training I |
 | `DG-ST-FO-A` | Mechanised Divisions | major | 2 | unlocks mechanised infantry; every land unit +20% strength; opens the autocannon fighting vehicle and the light-armour autocannon | Armoured Carriers + Early Warning Radar |
-| `DG-ST-FO-T3` | Drill & Training II | travel | 2 | +2% strength for every unit | Mechanised Divisions |
-| `DG-ST-FO-T5` | Drill & Training III | travel | 2 | +2% strength for every unit | Mechanised Divisions |
-| `DG-ST-FO-B2` | Precision Munitions | minor | 3 | units +10% strength when attacking; opens guided shells, laser-guided and guided bombs, and drone guided missiles; opens the radar-laid howitzer (artillery gun): counter-battery radar finds hostile artillery in range and answers it first | Fire-and-Forget Missiles |
+| `DG-ST-FO-T3` | Drill & Training II | travel | 2 | +2% strength for every land unit and air wing | Mechanised Divisions |
+| `DG-ST-FO-T5` | Drill & Training III | travel | 2 | +2% strength for every land unit and air wing | Mechanised Divisions |
+| `DG-ST-FO-B2` | Precision Munitions | minor | 3 | land units +10% strength when attacking; opens guided shells, laser-guided and guided bombs, and drone guided missiles; opens the radar-laid howitzer (artillery gun): counter-battery radar finds hostile artillery in range and answers it first | Fire-and-Forget Missiles |
 | `DG-ST-FO-B` | Airmobile Forces | major | 4 | unit movement +50% along reach; opens the dedicated attack helicopter (helicopter airframe) | Precision Munitions |
-| `DG-ST-FO-M` | Combined Arms | mastery | 4 | +3% strength for every unit | Airmobile Forces |
+| `DG-ST-FO-M` | Combined Arms | mastery | 4 | +3% strength for every land unit and air wing | Airmobile Forces |
 | `DG-ST-FO-Q` | Proven Readiness | quest | 2 | muster time -20%. **Deed:** every home province held through a war, or a war won. **Keys next age:** Space Force | Mechanised Divisions |
 | `DG-ST-FO-D1` | Assault Rifles | minor | 2 | opens the assault rifle (infantry, motorised and mechanised weapon); opens the flak vest (infantry, motorised and mechanised armour) | Drill & Training II |
 | `DG-ST-FO-D` | Anti-Tank Missiles | major | 2 | opens the wire-guided anti-tank missile (infantry and motorised weapon, helicopter armament) | Assault Rifles |

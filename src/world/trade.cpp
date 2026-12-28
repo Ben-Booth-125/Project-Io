@@ -1,4 +1,5 @@
 #include "trade.hpp"
+#include "nation_tech.hpp" // BL-1966: nation_scalar
 
 #include "embargo.hpp"         // BL-1418: embargo_refuses (ranking and dispatch skip a closed border)
 #include "market_clearing.hpp" // market_for_tile, shelf_admits, posted_price
@@ -48,6 +49,14 @@ float building_trade_points(const recipe_registry& reg, const building_component
     return (std::isfinite(pts) && pts > 0.0f) ? pts : 0.0f;
 }
 
+float building_trade_points(const world& w, const recipe_registry& reg, const building_component& b,
+                            entity_id nation, float contention, bool upkeep_met)
+{
+    const float pts = building_trade_points(reg, b, contention, upkeep_met);
+    return b.type == building_type::planetary_marketplace
+        ? nation_scalar(w, nation, modifier_subject::marketplace_trade_points, effect_target{}, pts) : pts;
+}
+
 std::map<entity_id, float> market_trade_points(const world& w, const recipe_registry& reg,
                                                const economy_report* report, entity_id corp)
 {
@@ -78,7 +87,7 @@ std::map<entity_id, float> market_trade_points(const world& w, const recipe_regi
                 contention = cont->second;
             met = report->upkeep_unmet.count(bid) == 0;
         }
-        const float p = building_trade_points(reg, bit->second, contention, met);
+        const float p = building_trade_points(w, reg, bit->second, corp, contention, met);
         if (p > 0.0f)
             out[mid] += p;
     }

@@ -1759,10 +1759,12 @@
    "authority_doc": "docs/economy/LOGISTICS.md",
    "files": [
     "tools/verify/base_harness.cpp",
-    "tools/verify/nation_tech_harness.cpp"
+    "tools/verify/nation_tech_harness.cpp",
+    "tools/verify/air_combat_harness.cpp",
+    "tools/verify/sea_theatre_harness.cpp"
    ],
    "title": "Two economy harness rows fail on the sprint 79 base: base_harness R1b and nation_tech_harness T2p/T2r",
-   "design": "Found 2026-12-12 by the sprint 79 gate; both fail identically at merge base 720784da8 (built and run there), so neither is multiplayer work. base_harness R1b: \"with no hub the same mine extracts 12.00: a base makes no points of its own, as no city does\" fails (30/31). nation_tech_harness T2p \"Route Planning I: the holder's corp prices an overland leg x0.98\" and T2r \"a ported leg discounts its haul, never its port handling\" fail. WORK: find the commit that moved each (bisect on main), fix the cause or bring Ben the re-pin with the cause. Never weaken a row to pass."
+   "design": "Found 2026-12-12 by the sprint 79 gate; both fail identically at merge base 720784da8 (built and run there), so neither is multiplayer work. base_harness R1b: \"with no hub the same mine extracts 12.00: a base makes no points of its own, as no city does\" fails (30/31). nation_tech_harness T2p \"Route Planning I: the holder's corp prices an overland leg x0.98\" and T2r \"a ported leg discounts its haul, never its port handling\" fail. WORK: find the commit that moved each (bisect on main), fix the cause or bring Ben the re-pin with the cause. Never weaken a row to pass. ADDED 2026-12-28 (BL-1966 gate, the same on 0213b71fd before that work): air_combat_harness and sea_theatre_harness crash early (exit 0xC0000409): every hire they stage is refused with result 3, then a missing id is read, so most of their rows never run. Waiving kit research does not cure it. nation_tech_harness also fails ES9d-ES9g; tax_discontent T6/T7, campaign_battle C5, state_industry S2/S3/S7/S8d, unit_upkeep U14 and world_determinism R3.6 fail on the same base."
   },
   {
    "status": "complete",
@@ -3017,7 +3019,7 @@
    "requires": [],
    "author": "Ben (2026-12-28); filed by Claude",
    "category": "Economy",
-   "status": "designed",
+   "status": "complete",
    "priority": "A",
    "difficulty": 4,
    "id": "BL-1966",
@@ -3158,7 +3160,7 @@
     "src/world/nation_tech.cpp"
    ],
    "title": "Dead techs, the rest: the remaining unread Digitisation nodes, with the Nuclear Plant",
-   "design": "Ben, 2026-12-28: fix dead techs before adding new ones. The Nuclear Plant is a building the game lacks, and Civil Nuclear Power opens nothing without it; its design is owed. The rest wait on one or two levers each: roads, launch and pad cost, muster time, tariffs, sentiment, Alarm. DONE WHEN: the Digitisation store declares no node wholly unread. Plan: docs/research/TECH_AGES_PLAN.md § 4.1."
+   "design": "Ben, 2026-12-28: fix dead techs before adding new ones. The Nuclear Plant is a building the game lacks, and Civil Nuclear Power opens nothing without it; its design is owed. The rest wait on one or two levers each: roads, launch and pad cost, muster time, tariffs, sentiment, Alarm. DONE WHEN: the Digitisation store declares no node wholly unread. Plan: docs/research/TECH_AGES_PLAN.md § 4.1. FROM BL-1966 (dead techs, first half; 2026-12-28): 18 nodes are still wholly unread, six of them quests (BL-1967, trim the quests). Mass Surveillance is one: its relief (-30%) and its rising floor go in together, and the floor needs a saved figure, so it follows the merge of BL-1934 (Discontent per province); NR-1464. Second effects still unread on live nodes: Welfare State wage floor, Mass Television assimilation, Mechanised Divisions unit unlock, Packet Networks holding cost."
   },
   {
    "glyph": "~",

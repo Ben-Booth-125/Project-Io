@@ -58,6 +58,12 @@ inline bool is_trade_building(building_type t)
 float building_trade_points(const recipe_registry& reg, const building_component& b,
                             float contention, bool upkeep_met);
 
+/// BL-1966: the same for a building of @p nation, whose held nodes scale what a MARKETPLACE makes
+/// (subject `marketplace_trade_points`; a Port's points are not touched). What the tick sums and
+/// the building's card prints.
+float building_trade_points(const world& w, const recipe_registry& reg, const building_component& b,
+                            entity_id nation, float contention, bool upkeep_met);
+
 /// The trade points @p corp's trade buildings make, PER MARKET (Ben,
 /// 2026-10-10, NR-1018: each building makes its points for the market it
 /// stands in), ascending market id. With @p report, this tick's labour

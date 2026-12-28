@@ -349,7 +349,29 @@ float discontent_output_scalar(const world& w, entity_id tile, const tax_params&
     const auto nit = w.nations.find(tn->second);
     if (nit == w.nations.end())
         return 1.0f;
-    return 1.0f - discontent_penalty(nit->second.discontent, p);
+    return 1.0f - discontent_penalty(discontent_reading(w, nit->first, nit->second.discontent), p);
+}
+
+float discontent_reading(const world& w, entity_id nation, float held)
+{
+    return std::clamp(nation_scalar(w, nation, modifier_subject::discontent, effect_target{}, held), 0.0f, 1.0f);
+}
+
+float nation_discontent(const world& w, entity_id nation)
+{
+    const auto it = w.nations.find(nation);
+    return it == w.nations.end() ? 0.0f : discontent_reading(w, nation, it->second.discontent);
+}
+
+float nation_discontent_forecast(const world& w, entity_id nation, const tax_params& p, int months)
+{
+    const auto it = w.nations.find(nation);
+    if (it == w.nations.end())
+        return 0.0f;
+    float d = it->second.discontent;
+    for (int m = 0; m < months; ++m)
+        d = discontent_after_quarter(d, it->second.tax_tier, p); // one econ tick: a month
+    return discontent_reading(w, nation, d);
 }
 
 

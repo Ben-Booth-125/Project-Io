@@ -1,4 +1,5 @@
 #include "sea_combat.hpp"
+#include "nation_tech.hpp" // BL-1966: ship_tech_permille
 
 #include "battle_system.hpp"   // BL-1531: a landing opens the ordinary battle
 #include "fronts.hpp"          // BL-1531: a landing occupies what it enters
@@ -151,6 +152,11 @@ int ship_strength_permille(const sea_ship& s)
     const int64_t hp = std::max<int64_t>(0, s.hp_ppm) * 1000 / k_ship_hp_full;
     return static_cast<int>(hp * std::max(0, s.morale_permille) / 1000
                             * std::max(0, s.supply_factor_permille) / 1000);
+}
+
+int ship_strength_permille(const world& w, const sea_ship& s)
+{
+    return static_cast<int>(int64_t{ship_strength_permille(s)} * ship_tech_permille(w, s.owner) / 1000);
 }
 
 // ---------------------------------------------------------------------------
@@ -800,7 +806,7 @@ std::map<entity_id, int64_t> side_detection(const world& w, const recipe_registr
     for (const presence& pc : ships)
     {
         const sea_ship& s = w.ships.at(pc.ship);
-        int64_t d = static_cast<int64_t>(ship_stats(reg, s).detection) * ship_strength_permille(s) / 1000
+        int64_t d = static_cast<int64_t>(ship_stats(reg, s).detection) * ship_strength_permille(w, s) / 1000
                     * pc.weight / 1000;
         // Raised only on station: a patrol in transit reads as any other ship.
         if (s.mission == sea_mission::patrol && on_station(w, s))
@@ -813,7 +819,7 @@ std::map<entity_id, int64_t> side_detection(const world& w, const recipe_registr
             || !std::binary_search(wg.provinces.begin(), wg.provinces.end(), province_id))
             continue;
         const int64_t rp = static_cast<int64_t>(wing_stats(reg, wg).recon)
-                           * wing_strength_permille(reg, wg) / 1000
+                           * wing_strength_permille(w, reg, wg) / 1000
                            / static_cast<int64_t>(wg.provinces.size());
         if (rp > 0)
         {
@@ -834,7 +840,7 @@ int64_t surface_force(const world& w, const recipe_registry& reg, const sea_ship
         || (s.mission != sea_mission::patrol && s.mission != sea_mission::escort
             && s.mission != sea_mission::blockade))
         return 0;
-    return static_cast<int64_t>(ship_stats(reg, s).attack) * ship_strength_permille(s) / 1000 * weight / 1000;
+    return static_cast<int64_t>(ship_stats(reg, s).attack) * ship_strength_permille(w, s) / 1000 * weight / 1000;
 }
 
 /// The market a prize of @p raider's lands on: its nation's nearest own port within its class's
@@ -1093,7 +1099,7 @@ std::vector<interception_record> raid_convoys(world& w, const recipe_registry& r
     const sea_params& sp = reg.military().sea;
     const uint64_t seed = static_cast<uint64_t>(w.provinces.seed);
     const auto force = [&](const sea_ship& s, const presence& pc) {
-        return static_cast<int64_t>(ship_stats(reg, s).attack) * ship_strength_permille(s) / 1000
+        return static_cast<int64_t>(ship_stats(reg, s).attack) * ship_strength_permille(w, s) / 1000
                * pc.weight / 1000;
     };
 
@@ -1536,7 +1542,7 @@ sea_day_tick run_sea_day(world& w, const recipe_registry& reg, int day_tick)
                     targets.push_back(pt);
             if (targets.empty())
                 continue;
-            const int64_t budget = static_cast<int64_t>(as.attack) * ship_strength_permille(a) / 1000
+            const int64_t budget = static_cast<int64_t>(as.attack) * ship_strength_permille(w, a) / 1000
                                    * pa.weight / 1000 / static_cast<int64_t>(targets.size());
             for (const presence* pt : targets)
             {
@@ -1572,7 +1578,7 @@ sea_day_tick run_sea_day(world& w, const recipe_registry& reg, int day_tick)
             const air_wing_stats ws = wing_stats(reg, wg);
             const int64_t budget = static_cast<int64_t>(ws.soft + ws.hard)
                                    * sp.bomb_hp_per_hit_permille / 1000
-                                   * wing_strength_permille(reg, wg) / 1000
+                                   * wing_strength_permille(w, reg, wg) / 1000
                                    * scale / 1000 * (1000 + bonus) / 1000
                                    / static_cast<int64_t>(wg.provinces.size())
                                    / static_cast<int64_t>(targets.size());

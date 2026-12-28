@@ -33,6 +33,7 @@
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
 #include "world/fronts.hpp"
+#include "world/nation_tech.hpp" // BL-1966
 #include "world/province.hpp"
 #include "world/recipe_registry.hpp"
 #include "world/unit_designs.hpp"
@@ -203,6 +204,14 @@ int depth(const world& w, const front& f, entity_id t)
 
 } // namespace
 
+/// BL-1966: @p nation holds the Digitisation node @p id.
+void hold(world& w, entity_id nation, const char* id)
+{
+    for (std::size_t i = 0; i < io::dg::nodes.size(); ++i)
+        if (std::string(io::dg::nodes[i].id) == id)
+            w.nation_tech[nation].held.set(i);
+}
+
 int main()
 {
     std::printf("=== artillery (BL-1643) ===\n");
@@ -306,6 +315,26 @@ int main()
         }
         std::printf("      20 days' damage (men x 1000 + readiness): shells %d, precision %d\n", dmg[0], dmg[1]);
         check(dmg[1] > dmg[0] && dmg[0] > 0, "A4a precision shells do more than shells");
+    }
+
+    // =====================================================================
+    std::printf("\nA4b - technology scales a strike (BL-1966)\n");
+    {
+        int dmg[2] = {0, 0};
+        for (int p = 0; p < 2; ++p)
+        {
+            fixture f; build(f);
+            add_unit(f, f.A, 5, 3, land_class::artillery);
+            const entity_id t = add_unit(f, f.B, 5, 5, land_class::infantry);
+            f.w.corp_hostile_pairs.insert({f.A, f.B});
+            if (p == 1)
+                hold(f.w, f.A, "DG-ST-FO-A"); // Mechanised Divisions: +20%, land units
+            for (int d = 0; d < 20; ++d)
+                run_artillery_day(f.w, reg, none);
+            dmg[p] = damage(f.w, t, 500);
+        }
+        std::printf("      20 days' damage: bare %d, holder %d\n", dmg[0], dmg[1]);
+        check(dmg[0] > 0 && dmg[1] > dmg[0], "A4b the holder's battery does more");
     }
 
     // =====================================================================

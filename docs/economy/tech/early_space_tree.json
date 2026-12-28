@@ -397,9 +397,11 @@
    "advantage": "Electrolysis Plant power draw -10%",
    "effects": [
     {
-     "kind": "unread",
-     "what": "Electrolysis Plant power draw -10%",
-     "waits_on": "building fuel draw"
+     "kind": "modifier",
+     "subject": "power_draw",
+     "scope": "recipe:propellant_electrolysis",
+     "op": "multiply",
+     "value": 0.9
     }
    ],
    "cost_units": 2
@@ -1557,9 +1559,11 @@
    "advantage": "Data Centre power draw -10%",
    "effects": [
     {
-     "kind": "unread",
-     "what": "Data Centre power draw -10%",
-     "waits_on": "building fuel draw"
+     "kind": "modifier",
+     "subject": "power_draw",
+     "scope": "group:Data Centre",
+     "op": "multiply",
+     "value": 0.9
     }
    ],
    "cost_units": 2
