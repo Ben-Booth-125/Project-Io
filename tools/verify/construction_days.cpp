@@ -24,6 +24,8 @@
 //       headcount gate, the tier's days, one promotion a tile, the centre rising only when
 //       the works complete, the works coming down, and an Outpost founded with people
 //       moved from the province's centre
+//   R14 A NEW SITE NEVER WAITS FOR THE MONTH (Ben, 2026-12-22): a shelf all claimed, or down
+//       to a sliver, is empty to it and imports, so it builds from the placement day
 //
 // BL-1642 (the tick is a month): a "quarter" below is one econ tick, Q = 30 days.
 // The fixture type is authored at 6 ticks (180 days), so its day figures are the
@@ -418,6 +420,36 @@ int main()
         std::printf("     tick rates %d %d, claimed %.3f against a shelf of %.3f\n", t1, t2, claimed2, left2);
         check(claimed2 <= left2 + 1e-3f && t1 > 0 && t2 > 0,
               "R8 at a tick, two sites share a short shelf and claim no more than it holds", claimed2, left2);
+    }
+
+    // R14 (Ben, 2026-12-22): two sites placed on a shelf of exactly one month's steel. The
+    // first claims all 3; the second used to pause until the tick. It builds from today, and
+    // so does a lone site on a shelf holding a sliver. Its days are owed, not free.
+    for (const float shelf : {3.0f, 0.1f})
+    {
+        scene s = make_scene(shelf, 180);
+        s.w.home_body = s.w.markets.at(s.market).body; // home: an empty shelf imports
+        entity_id last = s.site;
+        if (shelf > 1.0f)
+        {
+            last = s.w.create_entity();
+            const building_component copy = s.w.buildings.at(s.site);
+            s.w.buildings[last] = copy;
+            s.w.nations.at(s.nation).state_assets.push_back(last);
+        }
+        for (const entity_id id : {s.site, last})
+        {
+            building_component& b = s.w.buildings.at(id);
+            b.build_rate_permille = 0; b.build_paid_days = 0;
+            begin_construction_on_placement(s.w, reg, s.nation, b, false);
+            if (id == last) break;
+        }
+        advance_construction_to(s.w, reg, 5);
+        const building_component& b = s.w.buildings.at(last);
+        check(b.days_remaining == 175 && b.build_arrears_milli == 5000,
+              shelf > 1.0f ? "R14 a site on a fully claimed shelf builds 5 days in its first 5, and owes them"
+                           : "R14 a site on a shelf down to a sliver builds 5 days in its first 5, and owes them",
+              b.days_remaining, 175);
     }
 
     // R9 (Ben, 2026-10-25): A SITE CANCELLED BEFORE IT COMPLETES REFUNDS ITS CREDITS IN

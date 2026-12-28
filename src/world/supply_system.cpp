@@ -7,7 +7,7 @@
 #include "market_clearing.hpp" // processor_reservation (BL-995)
 #include "nation_tech.hpp"     // nation_scalar: logistics_cost (BL-1274)
 #include "orbital_system.hpp"
-#include "space_effects.hpp"    // BL-1586: the Navigation satellite's haul factor
+#include "space_effects.hpp"    // BL-1586: the satellite's haul factor
 #include "rocket_flights.hpp"   // BL-1923: cargo already flying to a market counts as on its way
 #include "stance.hpp"
 #include "sentiment_emitters.hpp" // BL-1458: trade_conducted at landing
@@ -121,7 +121,10 @@ void resolve_stranded_convoys(world& w, int tick, std::vector<interception_recor
         const market_component& source = w.markets.at(c.source_market);
         const bool refused = home && embargo_refuses(w, c.corp, c.source_market);
         if (home && !refused)
+        {
             w.land_goods(c.corp, c.source_market, static_cast<std::size_t>(c.cargo_resource), c.cargo_qty);
+            w.note_trade_landing(c.corp, c.source_market, static_cast<std::size_t>(c.cargo_resource), c.cargo_qty);
+        }
         if (out_cuts != nullptr)
         {
             interception_record rec;
@@ -417,6 +420,8 @@ void credit_arrived_convoys(world& w, int tick, std::vector<interception_record>
                      static_cast<std::size_t>(convoy.cargo_resource), convoy.cargo_qty);
         if (convoy.corp == null_entity)
             continue; // no trade route: routes are a corporation's record
+        w.note_trade_landing(convoy.corp, convoy.dest_market,
+                             static_cast<std::size_t>(convoy.cargo_resource), convoy.cargo_qty);
 
         // BL-1320 (TRADE.md § The trade value record): Traded in — the units a
         // trade lands here x this market's LAST RESOLVED price, the same price
@@ -476,8 +481,14 @@ void credit_arrived_convoys(world& w, int tick, std::vector<interception_record>
                 duty = std::min(duty, std::max(0.0f, onit->second.treasury));
                 if (rate > 0.0f && std::isfinite(duty) && duty > 0.0f)
                 {
+                    const float payer_before = onit->second.treasury;
+                    const float taker_before = tnit->second.treasury;
                     onit->second.treasury -= duty;
                     tnit->second.treasury += duty;
+                    w.trade_charges_this_tick[convoy.corp].tariffs_paid +=
+                        static_cast<double>(payer_before) - static_cast<double>(onit->second.treasury);
+                    w.trade_charges_this_tick[dest_nation].tariffs_in +=
+                        static_cast<double>(tnit->second.treasury) - static_cast<double>(taker_before);
                 }
             }
         }
@@ -1088,7 +1099,7 @@ convoy_leg price_trade_leg(world& w, const recipe_registry& reg,
         // only the haul part carries the trader's nation's logistics_cost
         // modifiers (BL-1274) — identity for a nation holding none.
         // BL-1505: a trader at war routes round its fronts; the leg it is refused is refused here.
-        // BL-1586: an ACTIVE Navigation satellite of the trader's nation serving
+        // BL-1586: an ACTIVE satellite of the trader's nation serving
         // this body cuts the haul part again (SPACE_ASSETS.md § Satellites);
         // 1 with none, so a world without one prices as before.
         const float nav = space_navigation_factor(w, home, src_body);
@@ -1112,7 +1123,7 @@ convoy_leg price_trade_leg(world& w, const recipe_registry& reg,
         const float weight    = qty * lp_haul_weight(static_cast<resource_type>(ri));
         const float handling  = weight * (lp_bill_loading + lp_bill_rate * q.transfer);
         const float transport = weight * lp_bill_rate * q.transport;
-        const float bill      = handling + nation_haul(transport) * nav;
+        const float bill      = (handling + nation_haul(transport) * nav) * lp_trade_haul_mult;
         if (!std::isfinite(bill) || bill < 0.0f)
             return convoy_leg{};
         leg.cost = bill;
@@ -1139,11 +1150,96 @@ convoy_leg price_market_leg(world& w, const recipe_registry& reg,
     lp_route_cache& lc = (lp_cache != nullptr) ? *lp_cache : *shared;
     lp_route_cache_prepare(w, &reg, lc);
     const lp_haul_quote q = lp_quote_trade(w, lc, party, src_market, dest_market);
-    const float cost = qty * q.per_weight;
+    const float cost = qty * q.per_weight * lp_trade_haul_mult;
     if (!q.reachable || !std::isfinite(cost) || cost < 0.0f)
         return convoy_leg{};
     leg.cost = cost;
     return leg;
+}
+
+bool market_pair_routes(world& w, const recipe_registry& reg, const logistics_nodes& nodes,
+                        entity_id src_market, entity_id dest_market, entity_id party, bool& by_rail)
+{
+    by_rail = false;
+    const auto sit = w.markets.find(src_market);
+    const auto dit = w.markets.find(dest_market);
+    if (src_market == dest_market || sit == w.markets.end() || dit == w.markets.end())
+        return false;
+    const entity_id body   = sit->second.body;
+    const entity_id origin = sit->second.centre_tile, dest = dit->second.centre_tile;
+    if (body == null_entity || dit->second.body != body || origin == null_entity || dest == null_entity)
+        return false;
+    auto& [stamp, groups] = lp_route_shared_of(w).land_groups[body];
+    if (const lp_tile_stamp now = lp_tile_stamp_of(w); groups.gw == 0 || !(stamp == now))
+    {
+        groups = label_land_legs(w, body);
+        stamp  = now;
+    }
+    const auto label = [&](const std::vector<int>& of, entity_id tile) {
+        const auto it = w.tiles.find(tile);
+        if (it == w.tiles.end() || it->second.body != body || is_water(it->second.substrate))
+            return -1; // a land leg has no end here
+        const std::size_t cell = static_cast<std::size_t>(it->second.grid_y * groups.gw + it->second.grid_x);
+        return cell < of.size() ? of[cell] : -1;
+    };
+    // Does a land leg run? The labels settle nearly every pair; the leg itself is asked for
+    // the rest, and for a trader at war, whose fronts the labels do not know.
+    const auto by_land = [&](entity_id from, entity_id to) {
+        const int a = label(groups.any_way, from);
+        if (a < 0 || a != label(groups.any_way, to))
+            return false;
+        if (party == null_entity && label(groups.both_ways, from) == label(groups.both_ways, to))
+            return true;
+        return lane_leg_path(w, party, body, from, to, leg_domain::land).reachable;
+    };
+    // LAND, then SEA, as route_intra_body offers them; any one is a route. A cheapest path
+    // that keeps to land is itself a land leg, so the land leg alone answers for both.
+    if (by_land(origin, dest))
+        return true;
+    const std::vector<entity_id> ports = body_active_port_tiles(w, body); // a copy, as the router's
+    if (ports.size() >= 2)
+    {
+        std::vector<char> on(ports.size(), 2); // port -> destination: 2 not asked yet
+        for (std::size_t i = 0; i < ports.size(); ++i)
+        {
+            if (!by_land(origin, ports[i]))
+                continue;
+            for (std::size_t j = 0; j < ports.size(); ++j)
+            {
+                if (j == i)
+                    continue;
+                if (on[j] == 2)
+                    on[j] = by_land(ports[j], dest) ? 1 : 0;
+                if (on[j] == 1 && lane_leg_path(w, party, body, ports[i], ports[j], leg_domain::sea).reachable)
+                    return true;
+            }
+        }
+    }
+    if (w.rail_track.empty())
+        return false;
+    // RAIL needs a station the source reaches by land, joined by track to another that
+    // reaches the destination. Only where such a pair stands is the router asked: it boards
+    // at one station alone, so standing is not yet a route.
+    {
+        const world::rail_network net = body_rail_network(w, body); // a copy, as the ports
+        const std::size_t n = net.stations.size();
+        std::vector<char> off(n, 0);
+        for (std::size_t j = 0; j < n; ++j)
+            off[j] = by_land(net.stations[j], dest) ? 1 : 0;
+        bool joined = false;
+        for (std::size_t i = 0; i < n && !joined; ++i)
+        {
+            bool leads = false;
+            for (std::size_t j = 0; j < n && !leads; ++j)
+                leads = j != i && off[j] && net.steps[i][j] >= 0;
+            joined = leads && by_land(origin, net.stations[i]);
+        }
+        by_rail = true; // the network was read, whatever it says
+        if (!joined)
+            return false;
+    }
+    intra_route route;
+    return route_intra_body(w, reg, nodes, party, body, origin, dest, route);
 }
 
 bool front_closes_lane(world& w, const recipe_registry& reg, const logistics_nodes& nodes,
@@ -1229,10 +1325,14 @@ bool commit_trade_shipment(world& w, const recipe_registry& reg, economy_report&
     // (`report.wants`) — a trade's buying reads to the price as any bid does.
     src.inventory[ri] = std::max(0.0f, src.inventory[ri] - send);
     report.purchases[std::make_pair(corp_id, src_market)][ri] += send;
+    report.trade_purchases[std::make_pair(corp_id, src_market)][ri] += send;
     report.wants[std::make_pair(corp_id, src_market)][ri]     += send;
     // TRADE.md § A trade, step 2: IT PAYS THE HAUL, and the goods travel as a
     // convoy for the leg's travel time (SUPPLY.md).
+    const float purse_before = *purse;
     *purse -= haul;
+    w.trade_charges_this_tick[corp_id].haul_trades +=
+        static_cast<double>(purse_before) - static_cast<double>(*purse);
 
     convoy_component c;
     c.id             = w.allocate_convoy_id();

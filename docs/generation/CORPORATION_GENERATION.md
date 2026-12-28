@@ -529,10 +529,10 @@ stood, and the generation report counts it. Roads and track
 stay as the history left them.
 
 **A Marketplace on the mill's market (Ben, 2026-11-07).** Every steel slot that stands a building
-names the market its building stands in, and a market none of the kit's Planetary Marketplaces
+names the market its building stands in, and a market none of the kit's Marketplaces
 already stands in gets one more. It goes on the free own tile in that market nearest the slot's
 building that admits it. Trade points belong to the market a trade building stands in
-(`../economy/TRADE.md` § The Planetary Marketplace), so without it a mill's steel cannot leave its
+(`../economy/TRADE.md` § The Marketplace), so without it a mill's steel cannot leave its
 own market, however dear it is elsewhere. The rule is the same for every major; what it lays
 differs only by ground. A steel slot that stood nothing names no market, a market already holding
 the kit's Marketplace gets no second one, and a market with no admitting tile gets none. The

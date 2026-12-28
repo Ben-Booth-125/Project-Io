@@ -100,11 +100,9 @@ float body_mean_habitability(const world& w, entity_id body)
     return sum / static_cast<float>(it->second.size());
 }
 
-building_opex compute_building_opex(const building_component& b,
-                                    const building_economics& e,
-                                    float contention_scalar,
-                                    float mean_hab,
-                                    float idle_floor)
+namespace {
+building_opex opex_of(const building_component& b, float maintenance, float base_wage,
+                      float contention_scalar, float mean_hab, float idle_floor)
 {
     // Labour/material cost split (BL-049).
     // Material cost: the authored idle floor (BL-739 — was a hard-coded 30%),
@@ -120,14 +118,14 @@ building_opex compute_building_opex(const building_component& b,
     // loop and every estimate that asks this function agree.
     const bool  idle          = b.decommissioned || b.ticks_remaining > 0;
     const float wt_scalar     = std::clamp(b.workforce_target / 100.0f, 0.0f, 2.0f);
-    const float material_cost = e.maintenance * idle_floor;
+    const float material_cost = maintenance * idle_floor;
     // Construction is measured in days (Ben, 2026-10-24; PRODUCTION.md): a building
     // that completed mid-quarter pays labour maintenance and wages this tick for the
     // share of the quarter it stood complete; the material floor, which a site pays
     // too, stays whole. Exactly 1.0f for every other building.
     const float share         = building_output_share(b);
     const float labour_cost   = idle ? 0.0f
-                                : (e.maintenance * wt_scalar - material_cost) * share;
+                                : (maintenance * wt_scalar - material_cost) * share;
     const float hab           = std::clamp(mean_hab, 0.1f, 2.0f);
 
     building_opex o;
@@ -139,9 +137,26 @@ building_opex compute_building_opex(const building_component& b,
     // so every pre-BL-614 wage is bit-identical.
     o.wages       = idle
                     ? 0.0f
-                    : b.workforce_assigned * contention_scalar * e.base_wage
+                    : b.workforce_assigned * contention_scalar * base_wage
                           * (1.0f + b.wage_bid) * wt_scalar * hab * share;
     return o;
+}
+} // namespace
+
+building_opex compute_building_opex(const building_component& b,
+                                    const building_economics& e,
+                                    float contention_scalar,
+                                    float mean_hab,
+                                    float idle_floor)
+{
+    return opex_of(b, e.maintenance, e.base_wage, contention_scalar, mean_hab, idle_floor);
+}
+
+building_opex compute_building_opex(const building_component& b, const recipe_registry& reg,
+                                    float contention_scalar, float mean_hab)
+{
+    return opex_of(b, reg.building_maintenance(b.type, b.target_resource, b.recipe),
+                   reg.economics(b.type).base_wage, contention_scalar, mean_hab, reg.idle_maintenance_floor());
 }
 
 void apply_budget(world& w,
@@ -242,7 +257,16 @@ void apply_budget(world& w,
             nc.upkeep_unbooked          = 0.0;
             nc.space_unbooked           = 0.0; // BL-1802: its space part, booked inside upkeep_out
 
+            // Ben, 2026-12-24 (FINANCE.md § The monthly return): haulage and import tariffs
+            // moved the treasury earlier in this tick, so they are booked here, exactly.
+            world::trade_charges charges;
+            if (const auto cit = w.trade_charges_this_tick.find(nid); cit != w.trade_charges_this_tick.end())
+                charges = cit->second;
+
             corp_budget bud;
+            bud.haulage      = static_cast<float>(charges.haulage());
+            bud.tariffs_paid = static_cast<float>(charges.tariffs_paid);
+            bud.tariffs_in   = static_cast<float>(charges.tariffs_in);
             float book_value = 0.0f;
             const bool in_pass = !nc.state_assets.empty() || rail_tiles_of.count(nid) != 0; // BL-1255: or track
             if (in_pass)
@@ -255,6 +279,8 @@ void apply_budget(world& w,
                 {
                     led.income      = fit->second.income;
                     led.expenditure = fit->second.expenditure;
+                    led.trade_sales     = std::min(fit->second.trade_sales, fit->second.income);
+                    led.trade_purchases = std::min(fit->second.trade_purchases, fit->second.expenditure);
                     delta += fit->second.income - fit->second.expenditure;
                 }
                 for (const entity_id bid : nc.state_assets)
@@ -279,9 +305,7 @@ void apply_budget(world& w,
                     if (building_labour != nullptr)
                         if (const auto bl = building_labour->find(bid); bl != building_labour->end())
                             scalar = bl->second;
-                    const building_opex opex = compute_building_opex(b, reg.economics(b.type), scalar,
-                                                                     mean_hab_of(body),
-                                                                     reg.idle_maintenance_floor());
+                    const building_opex opex = compute_building_opex(b, reg, scalar, mean_hab_of(body));
                     led.maintenance += opex.maintenance;
                     delta           -= opex.maintenance;
                     led.wages       += opex.wages;
@@ -314,6 +338,14 @@ void apply_budget(world& w,
                 led.treasury_close = nc.treasury;
                 led.committed      = 0.0f; // settled: nothing this tick is still owed
 
+                led.haul_buildings = static_cast<float>(charges.haul_buildings);
+                led.haul_trades    = static_cast<float>(charges.haul_trades);
+                led.haul_units     = static_cast<float>(charges.haul_units);
+                led.tariffs_paid   = bud.tariffs_paid;
+                led.tariffs_in     = bud.tariffs_in;
+
+                bud.trade_sales     = led.trade_sales;
+                bud.trade_purchases = led.trade_purchases;
                 bud.income      = led.income;
                 bud.expenditure = led.expenditure;
                 bud.maintenance = led.maintenance;
@@ -333,13 +365,16 @@ void apply_budget(world& w,
             qr.research    = static_cast<float>(research_out);
             qr.refunds     = refunds;
             qr.net         = static_cast<double>(nc.treasury) - static_cast<double>(opening_balance)
-                           - research_out - upkeep_out;
+                           - research_out - upkeep_out
+                           - charges.haulage() - charges.tariffs_paid + charges.tariffs_in;
             qr.balance     = nc.treasury;
             qr.holdings    = static_cast<uint32_t>(nc.state_assets.size());
             qr.book_value  = book_value;
             filed_returns.emplace(nid, qr);
         }
     }
+
+    w.trade_charges_this_tick.clear(); // booked above; an ended nation's go with it
 
     // BL-626 / BL-1407: file the returns. Ascending nation id (the map's own
     // order), one row per nation per tick, rolling retention of the last

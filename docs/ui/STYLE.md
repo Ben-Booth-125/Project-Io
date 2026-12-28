@@ -169,12 +169,15 @@ hover card. It carries, top to bottom:
 - the **branch glyph** in an amber-outlined square, beside the name (panel title) and the
   tree and branch (label);
 - the **RP cost** as a figure in amber;
-- the **advantage**, one row per effect: the figure in cyan, the subject in body type. A
+- what it **unlocks** (Ben, 2026-12-28: "rename advantage to unlocks"), grouped by theme - buildings,
+  output bonuses, military kit, station parts, satellites, spaceship parts, launch and rocket
+  bonuses, other effects, not in the game yet. A theme of one draws its row; a theme of several
+  folds into one underlined line ("6 buildings") whose hover lists them in a nested card. A row: the figure in cyan, the subject in body type. A
   multiplier within ±50% reads as a percentage (×1.25 → +25%), a larger one as a factor
   (×1.5); one modifier over a list of goods is one row naming them; a mechanic effect has
   no figure, only its sentence; an effect whose system does not exist yet draws faint;
-  a node with no effect rows shows its advantage sentence split at each ';';
-- what the node **unlocks** — the nodes whose requirements it completes.
+  a node with no effect rows shows its authored sentence split at each ';';
+- what the node **leads to** — the nodes whose requirements it completes.
 
 How the card appears, sticks and leaves is the shared card's (TOOLTIP.md); this section
 owns only what it shows and how it looks.

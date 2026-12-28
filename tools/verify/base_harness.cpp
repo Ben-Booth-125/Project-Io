@@ -503,27 +503,40 @@ void rows_mission()
         check(all, "M1", fmt("%zu refusals, each its own reason, then water, the home body, a ghost pad and another "
                              "nation's pad: nothing written", cases.size())
                              + (why.empty() ? std::string() : " FAILED:" + why));
-        // Out of range: the far body's burn against the same rocket.
+        // Out of range: a far moon of home's, against a rocket of short range.
+        recipe_registry shorter = make_reg();
+        rocket_params weak = shorter.rockets();
+        weak.range_dv = 10.0f;
+        shorter.set_rockets(weak);
         fixture g; build(g); ready(g);
-        const entity_id far = add_body(g.w, "Far", body_type::planet, null_entity, 400.0f, GW, GH, atmosphere_class::none);
+        const entity_id far = add_body(g.w, "Far", body_type::moon, g.home, 400.0f, GW, GH, atmosphere_class::none);
         const entity_id ft = add_tile(g.w, far, 1, 1, terrain_substrate::regolith, 0.0f);
         g.w.body_tile_index.clear();
         survey_map_regions(g.w, g.a, far, 99);
         survey_prospect_provinces(g.w, g.a, far, 1 << 20);
-        const lander_quote q = quote_lander(g.w, reg, g.a, g.pad, ft);
+        const lander_quote q = quote_lander(g.w, shorter, g.a, g.pad, ft);
         check(q.result == R::rejected_range && q.dv > q.range && q.range > 0.0f, "M1b",
-              fmt("a body at 400 AU: refused (%d), delta-v %.1f against a range of %.1f", static_cast<int>(q.result),
+              fmt("a moon at 400 AU: refused (%d), delta-v %.1f against a range of %.1f", static_cast<int>(q.result),
                   static_cast<double>(q.dv), static_cast<double>(q.range)));
-        // No way there: a giant has no surface node (BL-1822), so no path ends on it.
+        // Another world waits for a later age (Ben, 2026-12-28): a planet and another world's moon,
+        // mapped and prospected, are refused as technology.
         fixture h; build(h); ready(h);
-        const entity_id giant = add_body(h.w, "Giant", body_type::gas_giant, null_entity, 2.0f, GW, GH, atmosphere_class::none);
-        const entity_id gt = add_tile(h.w, giant, 1, 1, terrain_substrate::regolith, 0.0f);
+        const entity_id next = add_body(h.w, "Next", body_type::planet, null_entity, 1.5f, GW, GH, atmosphere_class::none);
+        const entity_id gt = add_tile(h.w, next, 1, 1, terrain_substrate::regolith, 0.0f);
         h.w.body_tile_index.clear();
-        survey_map_regions(h.w, h.a, giant, 99);
-        survey_prospect_provinces(h.w, h.a, giant, 1 << 20);
+        survey_map_regions(h.w, h.a, next, 99);
+        survey_prospect_provinces(h.w, h.a, next, 1 << 20);
         const lander_quote n = quote_lander(h.w, reg, h.a, h.pad, gt);
-        check(n.result == R::rejected_no_route, "M1c",
-              fmt("a body with no surface to land on: no route (%d)", static_cast<int>(n.result)));
+        const entity_id their = add_body(h.w, "Theirs", body_type::moon, next, 0.0026f, GW, GH, atmosphere_class::none);
+        const entity_id tt = add_tile(h.w, their, 1, 1, terrain_substrate::regolith, 0.0f);
+        h.w.body_tile_index.clear();
+        survey_map_regions(h.w, h.a, their, 99);
+        survey_prospect_provinces(h.w, h.a, their, 1 << 20);
+        const lander_quote o = quote_lander(h.w, reg, h.a, h.pad, tt);
+        check(n.result == R::rejected_tech_locked && o.result == R::rejected_tech_locked
+                  && offworld_base_body_open(h.w, h.a, h.moon), "M1c",
+              fmt("the home moon is open; another planet (%d) and its moon (%d) wait for a later age",
+                  static_cast<int>(n.result), static_cast<int>(o.result)));
     }
 
     // M2: the launch, to the unit.

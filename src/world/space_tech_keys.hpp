@@ -22,29 +22,25 @@ namespace space_keys {
 
 // ---- near space: the Digitisation tree ------------------------------------
 inline constexpr std::string_view dispatch                   = "space_dispatch";             // Rocketry
-inline constexpr std::string_view role_comms                 = "space_role_comms";           // Communication Satellites
-inline constexpr std::string_view role_navigation            = "space_role_navigation";      // Satellite Navigation
-inline constexpr std::string_view role_observation           = "space_role_observation";     // Thermal Imaging
-inline constexpr std::string_view role_survey                = "space_role_survey";          // Seismic Survey
-inline constexpr std::string_view astronaut_training         = "astronaut_training";         // Mass Higher Education
+inline constexpr std::string_view astronaut_training         = "astronaut_training";         // Rocketry
 inline constexpr std::string_view station_core               = "space_station_core";         // Rocketry
-inline constexpr std::string_view module_research            = "space_module_research";      // Research Culture
-inline constexpr std::string_view module_defence             = "space_module_defence";       // Integrated Air Defence
-inline constexpr std::string_view module_observatory         = "space_module_observatory";   // Scanned-Array Radar
-inline constexpr std::string_view module_power               = "space_module_power";         // Photolithography
-inline constexpr std::string_view module_habitation          = "space_module_habitation";    // Polymer Chemistry
-inline constexpr std::string_view module_life_support        = "space_module_life_support";  // Desalination
-inline constexpr std::string_view module_fuel_depot          = "space_module_fuel_depot";    // Cryogenic Storage
-inline constexpr std::string_view module_dock                = "space_module_dock";          // Gantry Cranes
-inline constexpr std::string_view module_cargo_hold          = "space_module_cargo_hold";    // Container Shipping
-inline constexpr std::string_view module_microgravity_factory = "space_module_microgravity_factory"; // Industrial Robotics
-inline constexpr std::string_view module_comms_relay         = "space_module_comms_relay";   // Packet Networks
-inline constexpr std::string_view module_market              = "space_module_market";        // Electronic Settlement
-inline constexpr std::string_view grid_7x5                   = "space_grid_7x5";             // Numerical Control
+inline constexpr std::string_view module_research            = "space_module_research";      // Orbital Stations
+inline constexpr std::string_view module_defence             = "space_module_defence";       // Orbital Stations
+inline constexpr std::string_view module_observatory         = "space_module_observatory";   // Orbital Stations
+inline constexpr std::string_view module_power               = "space_module_power";         // Orbital Stations
+inline constexpr std::string_view module_habitation          = "space_module_habitation";    // Orbital Stations
+inline constexpr std::string_view module_life_support        = "space_module_life_support";  // Orbital Stations
+inline constexpr std::string_view module_fuel_depot          = "space_module_fuel_depot";    // Orbital Stations
+inline constexpr std::string_view module_dock                = "space_module_dock";          // Orbital Stations
+inline constexpr std::string_view module_cargo_hold          = "space_module_cargo_hold";    // Orbital Stations
+inline constexpr std::string_view module_microgravity_factory = "space_module_microgravity_factory"; // Orbital Stations
+inline constexpr std::string_view module_comms_relay         = "space_module_comms_relay";   // Orbital Stations
+inline constexpr std::string_view module_market              = "space_module_market";        // Orbital Stations
+inline constexpr std::string_view grid_7x5                   = "space_grid_7x5";             // Orbital Stations
 
 // ---- far space: the Early Space tree --------------------------------------
 inline constexpr std::string_view prospecting                = "prospecting";                // Remote Prospecting
-inline constexpr std::string_view base_founding              = "base_founding";              // Off-World Bases
+inline constexpr std::string_view base_founding              = "base_founding";              // Off-World Bases: the home world's moon alone
 inline constexpr std::string_view ice_extractor              = "ice_extractor";              // Ice Extraction
 inline constexpr std::string_view electrolysis_plant         = "electrolysis_plant";         // Electrolysis Plants
 inline constexpr std::string_view tanks_standard             = "space_tanks_standard";       // Storable Propellants
@@ -76,7 +72,7 @@ inline constexpr std::string_view hull_lander = base_founding;
 
 /// The Digitisation tree's space keys, in this file's order.
 inline constexpr std::string_view near_space[] = {
-    dispatch, role_comms, role_navigation, role_observation, role_survey, astronaut_training,
+    dispatch, astronaut_training,
     station_core, module_research, module_defence, module_observatory, module_power,
     module_habitation, module_life_support, module_fuel_depot, module_dock, module_cargo_hold,
     module_microgravity_factory, module_comms_relay, module_market, grid_7x5,

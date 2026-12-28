@@ -486,8 +486,8 @@ int run_nation_research_repick(world& w, const recipe_registry& reg, bool specta
 // issued through the near-space command seam (`apply_space_command`) and
 // nothing else. In order, the first that is wanted, keyed and affordable:
 //
-//   1. comms_satellite  no comms satellite of its own (not lost) and it holds
-//                       `space_role_comms`: one to its home body's LOW orbit.
+//   1. comms_satellite  no satellite of its own (not lost) at its home body: one to
+//                       that body's LOW orbit.
 //   2. station_core     no station of its own and it holds `space_station_core`:
 //                       a core at the cheapest free orbital node of its home
 //                       body (quote order low, high, L1, L2, L4, L5; ties to the
@@ -590,7 +590,7 @@ int run_nation_space_ai(world& w, const recipe_registry& reg,
 //                   deposit on its free ground (ties lowest id), from the pad that quotes
 //                   the mission (`quote_lander`) cheapest (ties lowest id).
 //      b. ROVER     it has mapped ground left to prospect and no rover of its own there.
-//      c. SURVEY    it has none: a Survey satellite, when none of its own is there.
+//      c. SURVEY    it has none: a satellite, when none of its own is there.
 //      A rover on the ground or a satellite overhead is waited for. Each goes through
 //      `apply_space_command`. One thing a turn, read off the world: no mission is planned.
 //
@@ -616,7 +616,7 @@ enum class far_space_action : uint8_t
     refuel,
     launch_lander,  ///< BL-1927: step 3a.
     launch_rover,   ///< BL-1927: step 3b.
-    launch_survey,  ///< BL-1927: step 3c, a Survey satellite.
+    launch_survey,  ///< BL-1927: step 3c, a satellite.
 };
 
 /// Why a nation took no far-space action this quarter (the first wall it met).
@@ -637,9 +637,8 @@ enum class far_space_block : uint8_t
     boost_short,     ///< BL-1637: the pad holds too little boost for the climb.
     no_rocket,       ///< BL-1922: the pad holds no whole rocket for the raise.
     // ---- BL-1927: the base step's waits and refusals.
-    surveying,       ///< Its Survey satellite is on the way to the target, or mapping it.
+    surveying,       ///< Its satellite is on the way to the target, or mapping it.
     prospecting,     ///< Its rover is on the way to the target, or prospecting it.
-    no_survey_key,   ///< The target wants a Survey satellite and `space_role_survey` is not held.
     launch_refused,  ///< The rover's or the satellite's quote refused: `launch` says why.
     lander_refused,  ///< The mission's quote refused: `lander` says why.
 };

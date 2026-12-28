@@ -324,8 +324,7 @@ void road_cost_field(const world& w, const std::vector<entity_id>& raster, int g
 
 /// A centre's PULL: 1 unless something raises it (MARKETS.md section "The pull"). Read
 /// off the nation holding the centre as a modifier_set quantity, so it composes and is
-/// never special-cased. Nothing raises it yet - BL-1349 (a building standing on the
-/// centre) and BL-1350 (the provisional pull technologies) are the items that will.
+/// never special-cased. A held technology raises it (Trunk Dialling).
 float centre_pull(const world& w, entity_id centre_tile)
 {
     const auto nit = w.tile_to_nation.find(centre_tile);
@@ -1716,7 +1715,13 @@ void inject_endemic_demand(world& w, const recipe_registry& reg)
             const float price   = (mc.price[r] > 0.0f) ? mc.price[r] : base;
             const float elastic = std::clamp(std::pow(base / price, ed.demand_elasticity),
                                              ed.elasticity_min, ed.elasticity_max);
-            mc.demand[r] += weighted * elastic;
+            const float bid     = weighted * elastic;
+            mc.demand[r] += bid;
+            // A luxury is a household's want like any other (Ben, 2026-12-24): the people TAKE
+            // it off the shelf (draw_household_basket) and a shipper re-reads its pre-elastic
+            // weight. Until then this channel only pushed the price of a good nobody ate.
+            mc.household_bid[r]    += bid;
+            mc.household_weight[r] += weighted;
         }
     }
 }
@@ -2122,6 +2127,18 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
         }
     }
     w.landed_this_tick.clear();
+    // The trades' own share of those sales, at the same prices: a report, added to nothing.
+    for (const auto& [key, landed] : w.trade_landed_this_tick)
+    {
+        const auto fit = flows.find(key.first);
+        const auto pit = ref_price.find(key.second);
+        if (fit == flows.end() || pit == ref_price.end())
+            continue;
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (landed.quantities[r] > 0.0f)
+                fit->second.trade_sales += landed.quantities[r] * pit->second[r];
+    }
+    w.trade_landed_this_tick.clear();
 
     // --- Shelf draws billed at the POSTED price ---
     // BL-1172 (FINANCE.md § Standing-force upkeep, Ben 2026-10-03): "a draw from
@@ -2150,6 +2167,17 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
             flows[buyer].expenditure += qty * px;
             record_exchange(key.second, r, qty, px, null_entity, buyer);
         }
+    }
+
+    // The trades' own share of those purchases, at the same posted prices: a report.
+    for (const auto& [key, bought] : report.trade_purchases)
+    {
+        const auto mkit = w.markets.find(key.second);
+        if (mkit == w.markets.end())
+            continue;
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (bought[r] > 0.0f)
+                flows[key.first].trade_purchases += bought[r] * posted_price(mkit->second, r);
     }
 
     // --- Imports billed at the ceiling (MARKETS.md § An empty shelf imports) ---

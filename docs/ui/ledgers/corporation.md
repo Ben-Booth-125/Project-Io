@@ -35,12 +35,19 @@ nation fields units.
 
 **The chart is two horizontal bars sharing a left edge (Ben, 2026-11-05).** Earnings on top — what the nation's
 buildings sold, plus the tariff and the tax that return to the treasury (`NATIONS.md` § 2); every
-outflow of the nation's monthly return stacked on the bar below — **Inputs, Maintenance, Wages,
-Upkeep, Space** — each segment its own shade, naming itself and its figure on hover. **Upkeep** is the
+outflow of the nation's monthly return stacked on the bar below — **Inputs, Military goods, Launch goods, Trade
+losses, Haulage, Maintenance, Wages, Upkeep, Space** — each segment its own shade, naming itself and its figure on hover. **Military
+goods** is what the nation's Strategic Headquarters bought this month (Ben, 2026-12-23), drawn out of Inputs. **Launch goods**
+is what its Launchpads bought for boost and rockets (Ben, 2026-12-24), drawn out of Inputs likewise. **Trade is
+one figure (Ben, 2026-12-28)**: what its trades' goods sold for where they landed, less what its trades bought to
+ship, their haulage and the tariffs its cargo paid abroad. It draws as **Trade profit** on the earnings bar when
+trade made money that month and as **Trade losses** on the expenses bar when it lost money, never both, and its
+hover lists the four parts. **Tariffs** on the earnings bar is what foreign cargo paid the nation.
+**Haulage** is moving the buildings' goods and the army's supplies, and its hover splits it between the two. **Upkeep** is the
 garrison's pay (Ben, 2026-11-07). It keeps its own segment rather than folding into Wages because a
 standing cost buried inside Wages is a term nobody can tune against: the player cuts it by disbanding
-a unit, not by the labour dial. **Space** is every space charge — the upkeep of satellites, rovers, crewed
-missions, stations and space units, and the rations and depot propellant stations buy — drawn out
+a unit, not by the labour dial. **Space** is every space charge — the upkeep of satellites, rovers,
+stations and space units, and the rations and depot propellant stations buy — drawn out
 of the return's `upkeep` for the same reason (BL-1790, space upkeep
 line; `FINANCE.md` § Surfaces): the player cuts it by letting an asset go. Its hover lists each
 class's monthly sum. The former

@@ -626,7 +626,7 @@ void rule_rows(const recipe_registry& reg)
         w.markets.at(f.home_mkt).base_price[PR] = 64.0f;
         w.markets.at(f.home_mkt).base_price[SC] = 310.0f;
         check(near_to(rocket_boost_price(w, reg, f.home_pad), basket[PR] * 64.0 + basket[SC] * 310.0, 1e-2)
-                  && rocket_boost_price(w, reg, f.home_pad) > 64.0f,
+                  && rocket_boost_price(w, reg, f.home_pad) > 0.0f,
               "P1", fmt("one boost at the pad costs %.1f to replace", rocket_boost_price(w, reg, f.home_pad)));
         // A pad on another method is priced by what THAT method burns.
         w.buildings.at(f.home_pad).boost_method = 2;

@@ -261,7 +261,7 @@ enum class hire_axis : std::uint8_t
 {
     ore    = 0, ///< Metallurgy access: refined steel, then either raw ore.
     farm   = 1, ///< PROXY FOR PASTURE — food access stands in.
-    energy = 2, ///< PROXY FOR SALTPETRE/FUEL.
+    energy = 2, ///< Refined fuel, held at an SHQ (PROXY FOR SALTPETRE below the modern band).
 };
 inline constexpr std::size_t hire_axis_count = 3;
 
@@ -279,7 +279,7 @@ struct hire_axis_entry
 inline constexpr std::array<hire_axis_entry, hire_axis_count> hire_axis_table = {{
     {{resource_type::steel, resource_type::iron_ore, resource_type::iron_nickel_ore}, 3},
     {{resource_type::food_rations, resource_type::agricultural_produce}, 2},
-    {{resource_type::coal, resource_type::refined_fuel, resource_type::petroleum}, 3},
+    {{resource_type::refined_fuel}, 1}, // a vehicle runs on fuel, never coal or crude (Ben, 2026-12-28)
 }};
 
 /// @return @p axis's candidate resources in preference order.

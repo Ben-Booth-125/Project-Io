@@ -183,18 +183,20 @@ struct corp_budget
     /// by the nation step after apply_budget, like `subsidies` is credited.
     float taxes       = 0.0f;
 
-    /// BL-1922 (TRADE.md § The rocket is a good): what the nation paid its Rocket Works to
-    /// bring them up to break even, the sum of its works' rows in
-    /// `economy_report::rocket_topups`. An expense of the nation AND an income of its
-    /// works, whose costs are already in the rows above and out of the same treasury: paid
-    /// and received cancel, so `net()` does not take it a second time.
-    float rocket_topup = 0.0f;
+    /// The month's trade lines (Ben, 2026-12-24; FINANCE.md § The monthly return). Haulage
+    /// and tariffs are charges inside `net()`; trade sales and purchases are the parts of
+    /// `income` and `expenditure` the nation's trades made, so `net()` never reads them.
+    float haulage         = 0.0f;
+    float tariffs_paid    = 0.0f;
+    float tariffs_in      = 0.0f;
+    float trade_sales     = 0.0f;
+    float trade_purchases = 0.0f;
 
     /// The per-tick balance delta: income less every outflow.
     float net() const
     {
         return income + subsidies - expenditure - maintenance - wages - interest - levies - upkeep
-               - taxes;
+               - taxes - haulage - tariffs_paid + tariffs_in;
     }
 };
 
@@ -419,7 +421,7 @@ struct economy_report
     refit_tally      refit;
     int              air_recruits_refilled = 0; ///< Ben, 2026-10-31: wings refill too
 
-    /// BL-1266 (TRADE.md § The Planetary Marketplace): every building whose goods
+    /// BL-1266 (TRADE.md § The Marketplace): every building whose goods
     /// UPKEEP went unmet this tick (`run_building_upkeep`). A trade building in
     /// it makes no trade points this tick (`building_trade_points`).
     std::set<entity_id> upkeep_unmet;
@@ -728,19 +730,27 @@ struct economy_report
     /// and census read it; nothing feeds it back into the sim.
     std::vector<firm_exit_record> firm_exits;
 
-    /// BL-1922 (TRADE.md § The rocket is a good): what each nation paid each Rocket Works
-    /// this month to bring it up to break even, by building; the same amounts are its
-    /// `budgets[nation].rocket_topup`. Written once, by `book_rocket_topups` at the head
-    /// of the nation step, after the prices cleared. `rocket_topups_booked` says it was:
-    /// until then a reading of a works asks the top-up live, after it reads this.
-    std::map<entity_id, float> rocket_topups;
     /// What `run_pad_intake` drew for each nation's pads this tick, at posted prices: money the
     /// rockets' purse counts as spent (rocket_flights.cpp). Same tick only: neither saved nor read later.
     std::map<entity_id, float> pad_spend;
-    bool                       rocket_topups_booked = false;
+    /// The same draws by Launchpad (Ben, 2026-12-24): the goods it took and what they cost, both
+    /// for the pad's own card. Its nation's rows sum to `pad_spend`. Same tick only, a report.
+    struct pad_buys
+    {
+        std::array<float, resource_count> goods{};
+        std::array<float, resource_count> paid{}; ///< What each good cost; sums to `cost`.
+        float cost = 0.0f;
+    };
+    std::map<entity_id, pad_buys> pad_goods;
+    /// What stood between a nation's treasury and its pads this tick, for `forecast_pad_intake`:
+    /// the bills already drawn for goods, the SHQ's with them.
+    std::map<entity_id, float> pad_holds;
     /// BL-1868 (MARKETS.md § The one held stock): what each nation's SHQ intake drew this
     /// tick, at posted prices - its `strategic_reserve` spend (`run_shq_intake`). Same tick only.
     std::map<entity_id, float> shq_spend;
+    /// The part of `purchases` the nations' trades bought (Ben, 2026-12-24): read by the
+    /// clear into `corp_cash_flow::trade_purchases`, a report only.
+    std::map<std::pair<entity_id, entity_id>, std::array<float, resource_count>> trade_purchases;
     /// BL-1868: the intake pass's account (a reading).
     shq_intake_tick            shq_intake;
 };
@@ -797,6 +807,12 @@ void advance_refits(world& w);
 /// than the treasury can pay for.
 void run_pad_intake(world& w, const space_asset_params& sp, float reservation_mult,
                     economy_report& report, const rocket_params& rp = {});
+
+/// What @p pad would buy at next month's `run_pad_intake`, on the shelves, prices and treasury as
+/// they stand, what last month held back from the pads (@p report) held back again: the Launchpad card's forecast
+/// (Ben, 2026-12-24). A reading; it draws nothing.
+economy_report::pad_buys forecast_pad_intake(const world& w, const space_asset_params& sp, float reservation_mult,
+                                             const economy_report& report, const rocket_params& rp, entity_id pad);
 
 /// BL-1637: the goods one unit of boost is made of by boost method @p method — the
 /// basket run_pad_intake draws, exported so a registry (chain_depth's launch_draw
@@ -1408,6 +1424,11 @@ float credit_processing_outputs(world& w, const recipe_registry& reg, entity_id 
 /// `credit_processing_outputs` lands. A pure read, for a surface that says what a works makes.
 float processing_output_at(const world& w, const recipe_registry& reg, entity_id corp,
                            const recipe& rcp, std::size_t r, float outq, entity_id tile);
+
+/// THROUGHPUT (Ben, 2026-12-28): what @p owner's nation's held `processing_rate` nodes multiply
+/// a processor of @p rcp's monthly batches by - inputs and output alike; workers and power
+/// unchanged. Exactly 1.0f for a nation holding none. @p owner is a nation or any building owner.
+float processing_throughput(const world& w, entity_id owner, const recipe& rcp);
 
 /// The BL-181 per-building workforce-dial solver: the workforce target (0–200,
 /// step 25) that maximises this building's estimated net this tick against the

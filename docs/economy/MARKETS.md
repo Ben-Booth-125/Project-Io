@@ -46,6 +46,12 @@ and buyer at a market is a nation's building (Ben, 2026-10-23: there are no corp
 - **The opening stock is on the shelves.** Generation's opening stockpile — the same total it
   seeds — is placed on the shelves of the markets its owning nations' buildings sit in, each
   nation's share on its own markets (`../generation/CORPORATION_GENERATION.md` § Pass 4b).
+- **The shelves open deep (Ben, 2026-12-22).** Ben: *"market stockpiles are too small across the
+  board. They should be 5x larger."* As the settle ends, every good on every market's shelf is
+  multiplied by **5** (`price_band.handoff_shelf_mult`); a good a shelf holds none of still holds
+  none. It is done there because the settle eats a deeper stock laid at generation. A shelf has no
+  size limit, save for the grid goods, whose store is five times deeper too: **2,000** power and
+  **500** intelligence a market. Trade and spoilage then move the shelves as they always do.
 
 **What retires with the pool.** Auto-surplus and the processor reservation; the order book (standing buy
 and sell orders, and the sell order's floor); the pad's propellant reserve; opening stock held until a bid; the
@@ -99,8 +105,9 @@ owner holds; every other good stays on a shelf.
   reserve (12 small arms, 8 armoured vehicles, 6 artillery pieces). A stock already above it is
   untouched.
 - **Auto sets the army's goods at one press (Ben, 2026-12-19).** For each good the army draws: hold
-  **6 months** of it, buy at most **2 months'** worth a month, and pay at most **twice** its base
-  price, or **three times** for rations, which an army cannot go without where food is scarce. It sets once, for the army as it stands; a good the army does not draw keeps the player's
+  **6 months** of it, buy at most **2 months'** worth a month, and pay at most **twelve times** its base
+  price. **Auto pays up to twelve times base for every good (Ben, 2026-12-22):** a price tops out at five times, so Auto
+  always buys something, and the works that makes a dear good keeps a buyer. (It was twice, and three times for rations.) It sets once, for the army as it stands; a good the army does not draw keeps the player's
   setting. Tunables `auto_*` in `economy.military.shq`.
 - **It is the only source.** Every military draw comes off an SHQ's stockpile, and **no unit buys
   off a shelf** (`../military/MILITARY.md` § Carried supplies): a unit's monthly supply (food,
@@ -147,13 +154,15 @@ The defaults are a rival's, and every nation's through the settle; a player's SH
 - **Default target:** six months of the nation's army's camp draw of each good (rations, ordnance,
   fuel and kit wear, at the drain a unit in camp pays), plus the kit reserve: 12 small arms, 8
   armoured vehicles and 6 artillery pieces.
-- **Default cap:** three times the market's base price, so an SHQ buys in an ordinary market and
-  slows as the price climbs toward three times its norm.
+- **Default cap:** twelve times the market's base price (Ben, 2026-12-22: raise the SHQ's price cap), over
+  the five times a price can reach. An SHQ slows as the price climbs and never stops outright. Under a
+  lower cap, small nations could not buy their opening army's food.
 - **The opening:** each nation's SHQ opens with three months of its army's rations, ordnance and fuel,
   and the kit reserve. Nothing military opens on a shelf.
 - **The purse:** an SHQ's buying in a month spends no more than the nation's `strategic_reserve`
   share that month (a player's: its cap in units supplied, when set) and what its treasury holds
-  after the clear's other bills. A rival's rations read the treasury alone (above).
+  after the clear's other bills, and never what its funded buildings have reserved. A building's inputs
+  sit in that reservation, so they are counted once (Ben, 2026-12-24). It buys before a Launchpad does. A rival's rations read the treasury alone (above).
 - **A unit the SHQ does not reach draws nothing.** Its monthly supply is quoted over its nation's
   network from the capital; with no route it goes unfed, as a unit past its roads does.
 
@@ -288,7 +297,9 @@ still clears at home — and **a large nation therefore builds large markets**, 
 attraction everywhere at once: a pull of 2 reaches twice as far in cost terms. Two things raise it,
 both of them visible in the world — a **technology** the centre's nation holds, and a **building
 standing on the centre** (which also carries trade points, `TRADE.md`). It is a `modifier_set`
-quantity (`../META_LAYER.md`), so it composes and is read, never special-cased.
+quantity (`../META_LAYER.md`), so it composes and is read, never special-cased. The technology is
+**Trunk Dialling** (Digitisation, Markets branch): every market centre its holder's nation owns pulls
+5% harder (Ben, 2026-12-28).
 
 **Asking per tile now costs a field.** A tile's market depends on the body's roads, so
 there is no per-tile sum to evaluate: the answer comes from a field built for the whole
@@ -782,6 +793,8 @@ deadlock the goods that need it.
   that scales with **wealth** rather than headcount, flavoured by national character — so different
   nations crave different luxuries and the trade route is asymmetric by construction. This is the
   most *Trade*-shaped channel of the eight: extract where it grows, sell where the money is.
+  The craving is a household's want: the people take the goods off the shelf as they take food (Ben,
+  2026-12-24), and towns and cities also want them by headcount (`POPULATION.md` § The stratum ladder).
 
   **`trade_goods_misc` joins this basket as its fifth member (Ben, 2026-09-06).** It is a *produced*
   endemic-class good — the Potter & Weaver's and the Glassworks' output — where the other four are
@@ -1247,8 +1260,8 @@ first cuts, then measured. Three rules hold whatever the numbers:
 
 The k cap stays: spoilage is what makes k > 0 safe, not a replacement for it.
 
-Target and result are clamped to the band **[0.25×, 10×] of base**. Prices are therefore
-*anchored*: no scarcity can push a good past 10× its authored base, and no glut below a quarter
+Target and result are clamped to the band **[0.25×, 5×] of base** (Ben, 2026-12-24: the cap was 10×). Prices are therefore
+*anchored*: no scarcity can push a good past 5× its authored base, and no glut below a quarter
 of it (0.25×). Untradeable resources (`base_price ≤ 0`) keep their prior price. A resource pegged at the
 ceiling is a generation-calibration signal (background production absent or under-target — see
 `docs/generation/CORPORATION_GENERATION.md` § Pass 6), not a legitimate "lucrative fillable gap".
@@ -1288,7 +1301,14 @@ would pass again the day someone reintroduces a local copy.
 
 ### Where the ceiling comes from
 
-`ceil_mult` is **derived, not authored**. Ben's requirement (2026-08-17) is that scarcity must
+**The cap is authored at 5× (Ben, 2026-12-24), below the 10× derived here.** At 10× a seller with
+stock bought at base and sold near ten times it into every market that had run out, so trades paid
+about five times what they cost. 5× still clears
+the haulage reading below (1.69) for every neighbouring pair. It sits under the second reading
+(6, the spread of the raw tier): the scarcest cheapest raw good no longer outprices rare earth ore
+at its base price, which is accepted.
+
+`ceil_mult` was **derived, not authored**. Ben's requirement (2026-08-17) is that scarcity must
 price high enough to **cross the margin for a nearby market**, so inter-market trading is a
 day-1 fact rather than a late-game unlock. That makes the ceiling a function of the haulage the
 supply layer charges:
@@ -1322,10 +1342,10 @@ ceil > 1 + 0.69 / 1.00 = 1.69
 ```
 
 **The haulage bound does not bind the ceiling.** On the router's price the worst nearest pair
-needs 1.69, so 10.0 covers every nearest-neighbour pair with wide headroom. What demands more than
-4 is the second reading below, the spread within the ordinary raw tier (`ceil > 6`).
+needs 1.69, so 5.0 covers every nearest-neighbour pair with wide headroom. What demands more is
+the second reading below, the spread within the ordinary raw tier (`ceil > 6`).
 
-**The second, independent reading is the binding one.** The requirement's other half is that a
+**The second, independent reading is the higher one, and the cap no longer follows it.** The requirement's other half is that a
 scarce cheap good must be able to outprice an abundant dear one. Read *within a tier* — which is
 the only coherent reading, since RESOURCES.md promises margin widens *between* tiers — the
 ordinary raw tier spans 1.00 to 6.00 (`rare_earth_ore`), demanding `ceil > 6`, above the
@@ -1388,5 +1408,5 @@ to land on (`PRODUCTION.md` § Output and the shelf).
   What a shortfall against that demand does to habitability, workforce efficiency and growth is
   the habitability feedback model in `docs/economy/POPULATION.md`; RESOURCES.md § Habitability
   goods names the intended effect per good.
-- **Trade.** How goods move between markets — the Planetary Marketplace, trade points, capacity,
+- **Trade.** How goods move between markets — the Marketplace, trade points, capacity,
   auto and reserved trade — is `TRADE.md`.

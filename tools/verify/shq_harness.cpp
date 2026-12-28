@@ -289,6 +289,39 @@ int main(int argc, char** argv)
         check(pass, "P1 a line too small for both buys rations, not fuel");
     }
 
+    // ---- P2: A FUNDED BUILDING'S INPUTS ARE COUNTED ONCE (Ben, 2026-12-24: "the SHQ is never
+    // going above 0 for food rations"). They sit in the tick's reservation AND in its purchases.
+    {
+        world f = w;
+        const std::size_t ra = idx(resource_type::food_rations), st = idx(resource_type::steel);
+        float bought = -1.0f, cost = 0.0f, none = -1.0f;
+        for (const auto& [nid, nc] : w.nations)
+        {
+            const entity_id s = shq_capital_site(f, nid);
+            if (!nc.is_major || s == null_entity) continue;
+            const entity_id mid = shq_site_market(f, s);
+            market_component& m = f.markets.at(mid);
+            shq_component& q = f.shqs.at(s);
+            q.settled = true; q.target.fill(0.0f); q.cap.fill(0.0f);
+            q.target[ra] = q.stock[ra] + 1.0e5f; q.cap[ra] = 1.0e3f; m.inventory[ra] = 1.0e6f;
+            f.nations.at(nid).treasury = 1000.0f;
+            f.state_ledger[nid].committed = 700.0f;
+            economy_report rp;
+            rp.purchases[std::make_pair(nid, mid)][st] = 700.0f / posted_price(m, st);
+            world g = f;
+            economy_report rg = rp;
+            (void)run_shq_intake(f, reg, rp);
+            bought = f.shqs.at(s).intake[ra];
+            cost   = bought * posted_price(m, ra);
+            g.state_ledger[nid].committed = 1000.0f; // all of it reserved: nothing is left to spend
+            (void)run_shq_intake(g, reg, rg);
+            none = g.shqs.at(s).intake[ra];
+            break;
+        }
+        check(bought > 0.0f && cost <= 300.0f * 1.001f, "P2 an SHQ spends what the reserved buildings leave, their inputs counted once");
+        check(none == 0.0f, "P3 and nothing when the buildings have reserved the whole treasury");
+    }
+
     // ---- F: AN UNSET SHQ TAKES THE DEFAULTS, BUT NOT A PLAYER'S ----
     {
         world f = w;

@@ -10,6 +10,7 @@
 #include "world/recipe_registry.hpp"
 #include "world/sea_combat.hpp"            // BL-1532: seed_major_opening_fleets
 #include "world/market_clearing.hpp"       // BL-1551: market_for_tile
+#include "world/market_found.hpp"          // unprice_retired_goods
 #include "world/road_generation.hpp"        // BL-1347: lay_site_roads, after the stampers
 #include "world/survey_system.hpp"          // init_survey_states
 #include "world/world.hpp"
@@ -210,6 +211,7 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     //    first such reader. Ids are untouched: the filter masks, it does not
     //    remove.
     reg.set_era(campaign_band_from_world(w));
+    unprice_retired_goods(w); // Ben, 2026-12-24: what this band cannot make is not traded
 
     // 3. Author processing recipes onto the generated assets. The recipe id is
     //    a registry index, unknown at generation time, so it is assigned once
@@ -280,7 +282,7 @@ finish_campaign_result finish_campaign_world(world& w, generation_report& report
     // with no budget keeps the rows generation published.
     publish_charter_web(progress, w, out.charter);
     // BL-1268 -- THE RETROFIT (TRADE.md § Trade in generation): the history's
-    // trade record is spent on completed Planetary Marketplaces, on the markets
+    // trade record is spent on completed Marketplaces, on the markets
     // whose trade it carried, owned by the corporations chartered there. After
     // the winner's charters (the owners exist) and before the settle (which
     // trades on them); not inside the search, so no candidate is scored on them.

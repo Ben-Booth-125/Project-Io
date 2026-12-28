@@ -1,6 +1,6 @@
 -- The building card's money table draws each maintenance good as a goods row
 -- (Ben, 2026-12-15; docs/ui/SELECTION.md § The building element's layout).
--- Frames: a processor's card and a Planetary Marketplace's or Port's basket is the same path.
+-- Frames: a processor's card and a Marketplace's or Port's basket is the same path.
 --   Look for: rows for Timber and Stone directly under Maintenance, each with a
 --   quantity that is not 0.0, a price and a negative total; Haul beneath them.
 -- Asserts the card still fits with no scroll once the rows are in.

@@ -44,6 +44,8 @@ const building_report* report_row(const economy_report* report, entity_id id)
 input_short_cause input_cause_of(const world& w, const recipe_registry* reg,
                                  const building_component& b, resource_type r)
 {
+    if (grid_good_crosses_markets(static_cast<std::size_t>(r)))
+        return input_short_cause::unknown; // power is the grid's: one market's shelf is not why
     const entity_id key = market_for_tile(w, b.tile);
     const auto      mit = w.markets.find(key);
     if (mit == w.markets.end())
@@ -161,7 +163,10 @@ building_running_state classify_building_running(const world& w, const recipe_re
             s.reason = building_run_reason::deposit_spent;
         else if (unstaffed)
             s.reason = building_run_reason::labour_short;
-        else if (b.type == building_type::processing_facility && row->has_limiting)
+        // A dark mine is short of POWER, which the tick names as its limiting input. Its
+        // method's goods never idle it (it falls back to the hand rate).
+        else if (row->has_limiting && (b.type == building_type::processing_facility
+                                       || row->limiting_input == resource_type::power))
         {
             s.reason      = building_run_reason::input_short;
             s.input       = row->limiting_input;
@@ -176,10 +181,10 @@ building_running_state classify_building_running(const world& w, const recipe_re
             s.reason = (dep <= 0.0f &&
                         !placement_rules::is_depositless_site(w, b.tile, b.target_resource))
                      ? building_run_reason::no_deposit
-                     : building_run_reason::labour_short;
+                     : building_run_reason::none;
         }
-        else
-            s.reason = building_run_reason::labour_short;
+        // Staffed, supplied and still idle: no cause is claimed. It said "labour short" here
+        // (Ben, 2026-12-22: marked "no labour" at 100% workforce).
         return s;
     }
 

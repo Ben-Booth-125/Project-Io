@@ -51,6 +51,7 @@ const char* alert_cue(ui::alert_kind k)
     case ui::alert_kind::low_runway:           return nullptr;
     case ui::alert_kind::research_not_set:     return "alert_low";
     case ui::alert_kind::supplies_not_set:     return "alert_low";
+    case ui::alert_kind::upgradeable_buildings: return "alert_low";
     default:                                   return "alert_mid";
     }
 }
@@ -105,8 +106,10 @@ const char* cue_watch::press_down_cue()
 bool cue_watch::disabled_click_this_frame()
 {
     // A click on a disabled button: ImGui swallows it, but flags the item it discarded.
+    // An item an open dropdown covers carries the same flag with no hovered id: that click
+    // only closes the dropdown, so it is no refusal (Ben, 2026-12-28).
     ImGuiContext& g = *ImGui::GetCurrentContext();
-    return ImGui::IsMouseClicked(ImGuiMouseButton_Left) && g.HoveredIdIsDisabled;
+    return ImGui::IsMouseClicked(ImGuiMouseButton_Left) && g.HoveredIdIsDisabled && g.HoveredId != 0;
 }
 
 void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
@@ -228,13 +231,12 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
     if (w.current_day_tick != m_day)
     {
         m_day = w.current_day_tick;
-        std::set<entity_id> building, stalled;
+        std::set<entity_id> stalled;
         for (const auto& [id, b] : w.buildings)
         {
             if (!is_viewer_owned(w, id)) continue;
             if (b.ticks_remaining > 0)
             {
-                building.insert(id);
                 if (f.reg && ui::read_construction(w, *f.reg, b.type, b.target_resource, b.recipe, b.tile,
                                                b.state_idle, construction_days_left(b)).paused)
                 {
@@ -246,11 +248,9 @@ void cue_watch::observe(const frame_view& f, mixer& mx, std::uint64_t now_ms)
                     }
                 }
             }
-            else if (m_building.count(id) && on_canvas(w, ui, tile_body(w, b.tile)))
-                fire("construction_complete");   // was building, still exists, now done
+            // A finished building is silent (Ben, 2026-12-22: its cue is retired).
         }
-        m_building = std::move(building);
-        m_stalled  = std::move(stalled);
+        m_stalled = std::move(stalled);
 
         // A completed technology is silent (Ben, 2026-12-10: the research cue is retired).
 

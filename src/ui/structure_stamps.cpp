@@ -2171,10 +2171,9 @@ towns::work work_of(const stamp_key& k)
     }
 }
 
-/// The 3D ground's plan of raster tile @p i, tile-relative; false where the tile stands
-/// nothing with a look by ground. A pure function of the source, so the ground pass, the
-/// mesh, the trees and the height field each lay the same town.
-/// BL-1957: tile @p i's drawing - its side tiers, rivers, set, settlement and works.
+} // namespace
+
+// Its side tiers, rivers, set, settlement and works.
 bool tile_drawing(const bake_source& src, std::size_t i, tile_assets::drawing& d)
 {
     if (i >= src.cls.size() || src.set.size() != src.cls.size()
@@ -2200,6 +2199,12 @@ bool tile_drawing(const bake_source& src, std::size_t i, tile_assets::drawing& d
     return tile_assets::plan_drawing(tiers, rivers, set, scale, works, d);
 }
 
+namespace
+{
+
+/// The 3D ground's plan of raster tile @p i, tile-relative; false where the tile stands
+/// nothing with a look by ground. A pure function of the source, so the ground pass, the
+/// mesh, the trees and the height field each lay the same town.
 bool tile_plan(const bake_source& src, std::size_t i, towns::plan& out)
 {
     const std::int32_t li = i < src.inst.of_tile.size() ? src.inst.of_tile[i] : -1;
@@ -2975,6 +2980,15 @@ bool tile_drawn(const bake_source& src, std::size_t i)
 {
     tile_assets::drawing d;
     return tile_drawing(src, i, d) && d.ground;
+}
+
+bool tile_road_paths(const bake_source& src, std::size_t i, std::vector<road_path>& out)
+{
+    tile_assets::drawing d;
+    if (!tile_drawing(src, i, d) || !d.ground)
+        return false;
+    tile_assets::road_paths(d, out);
+    return true;
 }
 
 } // namespace ui::ground

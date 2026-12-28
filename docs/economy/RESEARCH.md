@@ -77,8 +77,8 @@ One tree per age, cut to one grammar (Ben, 2026-10-10). The Digitisation tree is
 Digitisation tree's quests.
 
 **Three trees in a ring, no centre.** An age's tree is three trees — *Production*, *Network*,
-*State* — each a sector of the ring, each split into **branches**: three each, and a fourth in State,
-**Naval** (Ben, 2026-11-05). Rings run from the inside
+*Military* — each a sector of the ring, each split into **branches**: three, five and three (Ben,
+2026-12-28; the third tree was State until its civil branches, Accord and Order, moved to Network). Rings run from the inside
 out and stand for depth: an outer node sits behind more of its branch. They do not price it — every
 node of a tier costs the same, wherever it stands (Ben, 2026-12-10; § Cost). There is no central
 node; every branch's first travel node is open from the start.
@@ -98,6 +98,14 @@ does not. So a branch carries three travel nodes, not six, each at the strength 
 and a minor that only repeats its major's buff at a smaller size is folded into that major. A
 branch's travel nodes carry the same buff, so a nation that walks a branch still feels it stack.
 
+**A minor that helps production raises throughput (Ben, 2026-12-28).** It makes its buildings run
+faster: a processing building works through more batches a month, taking more inputs and making more
+output in step, with the same workers and power; an extraction site draws its deposit faster. A
+minor never makes a recipe cheaper and never makes more from the same inputs. **Every other node that
+helps production raises throughput too, and by small steps (Ben, 2026-12-28)**: throughput stacks, and
+a building's wages do not grow with it, so a large stack makes a works earn more than its price
+assumes. A travel node gives 1%, a mastery 2%, a minor or a quest 3 to 5%, a major 5 to 10%.
+
 ### Links require
 
 **A link is a requirement, and a node with several requirement groups needs all of them (Ben,
@@ -108,7 +116,8 @@ members, and every group must be satisfied. So:
   the paths into it. A cluster has two minors where each minor is a choice worth making on its own,
   and one where the second would only be a smaller copy of the major. A major off the spine with no
   cluster of its own takes two paths from the branch's two arms, both of their first nodes, and
-  needs both. Wind Power is the one such major.
+  needs both. Wind Power is the one such major. Orbital Stations is the one major that needs only another
+  major, Rocketry, so a nation that can launch is one step from a working station (Ben, 2026-12-28).
 - **A mastery needs both of its branch's rim majors**, and caps the branch with its travel buff at
   one and a half times a travel node's strength.
 - Everything else hangs off one parent.
@@ -121,8 +130,7 @@ major) → two arms → a cluster at the end of each arm → its mastery. The ou
 majors of the inner, so the tree is widest at the rim.
 
 **Kit clusters lengthen the arms (Ben, 2026-11-03).** A branch that carries military kit is wider
-than the common spine — the Digitisation tree's Force holds 21 nodes, Signal & Orbit 18,
-Processing 15. Each kit cluster is one or two minors feeding a major, laid in line along an existing
+than the common spine — the Digitisation tree's Force holds 21 nodes and Air & Signals 18. Each kit cluster is one or two minors feeding a major, laid in line along an existing
 arm: its minors hang off the arm node before them, and the arm's next node hangs off its major, so
 the arm's rim cluster sits later. A kit cluster is never a pair. **Kit minors on one subject are one
 node (Ben, 2026-11-19)** — a technology's armour for the tank and for the soldier, a ship's
@@ -140,7 +148,7 @@ interdependence, order now against unrest later.
 
 ### Quests key the next age
 
-**Every branch carries one quest, at whichever cluster suits it** — not necessarily its last (Ben,
+**Every branch carries one quest, or two where it is two branches merged (Ben, 2026-12-28), at whichever cluster suits it** — not necessarily its last (Ben,
 2026-10-10). A quest needs its cluster's major, its RP cost, and a **deed**: something the nation has
 done or become, read from state the game already carries (`../META_LAYER.md`, `condition_set`).
 Holding it gives a small bonus now and **unlocks the same branch in the next age's tree**, which is

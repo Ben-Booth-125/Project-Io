@@ -710,6 +710,11 @@ void run_settle_rows(const recipe_registry& reg)
     bool per_tick_exact = true; // every filed net == that tick's measured delta
     int  per_tick_rows  = 0;
 
+    // R10 (Ben, 2026-12-24: haulage and tariffs count in the net): what this world pays for
+    // haulage is booked in the month it is paid. It ships no trades; run_trade_rows covers those.
+    bool   charges_booked = true, charges_emptied = true;
+    double haul_buildings = 0.0;
+
     for (int t = 0; t < k_past_retention_ticks; ++t)
     {
         w.current_econ_tick = t;
@@ -718,6 +723,7 @@ void run_settle_rows(const recipe_registry& reg)
         economy_report report = run_economy_step(w, reg);
         run_trades(w, reg, report); // BL-1266: the trade pass (was dispatch_convoys), before the clear
         const auto flows = clear_markets(w, reg, report);
+        const auto charges = w.trade_charges_this_tick;
 
         // BL-1407: a nation's opening is its treasury LESS an unbooked refund
         // credited outside the loop (a demolition / cancel refund lands on the
@@ -731,7 +737,18 @@ void run_settle_rows(const recipe_registry& reg)
                                  && nc.treasury == nc.refund_opening + nc.refund_unbooked;
             before[kv.first] = exact_open ? nc.refund_opening : nc.treasury - nc.refund_unbooked;
         }
-        apply_budget(w, reg, flows, report.workforce_contention);
+        std::map<entity_id, corp_budget> sink;
+        apply_budget(w, reg, flows, report.workforce_contention, &sink);
+        charges_emptied = charges_emptied && w.trade_charges_this_tick.empty();
+        for (const auto& [id, b] : sink)
+        {
+            const auto cit = charges.find(id);
+            const world::trade_charges ch = cit != charges.end() ? cit->second : world::trade_charges{};
+            charges_booked = charges_booked && b.haulage == static_cast<float>(ch.haulage())
+                          && b.tariffs_paid == static_cast<float>(ch.tariffs_paid)
+                          && b.tariffs_in == static_cast<float>(ch.tariffs_in);
+            haul_buildings += ch.haul_buildings;
+        }
         for (const auto& [id, b0] : before)
         {
             const auto cit = w.nations.find(id);
@@ -742,7 +759,12 @@ void run_settle_rows(const recipe_registry& reg)
             }
             const double d = static_cast<double>(cit->second.treasury)
                            - static_cast<double>(b0);
-            measured[id].push_back(d);
+            // The month's haulage and tariffs left the treasury before this call and are
+            // booked in the same return, so the net is the call's movement less them.
+            const auto cit2 = charges.find(id);
+            const world::trade_charges ch = cit2 != charges.end() ? cit2->second : world::trade_charges{};
+            const double want = d - ch.haulage() - ch.tariffs_paid + ch.tariffs_in;
+            measured[id].push_back(want);
 
             // ASSERTED BY REPLAYING THE ADDITION, not by differencing it, and the
             // difference is not cosmetic (NR-720, measured 2026-08-30).
@@ -771,8 +793,8 @@ void run_settle_rows(const recipe_registry& reg)
             // `net` is now the DOUBLE difference, and BOTH forms are asserted: the
             // replay, and the original `net == d` bit equality NR-720 had to drop.
             const double net_d = cit->second.returns.back().net;
-            per_tick_exact = per_tick_exact && net_d == d
-                          && static_cast<float>(static_cast<double>(b0) + net_d)
+            per_tick_exact = per_tick_exact && net_d == want
+                          && static_cast<float>(static_cast<double>(b0) + d)
                                  == cit->second.treasury;
             ++per_tick_rows;
         }
@@ -812,6 +834,9 @@ void run_settle_rows(const recipe_registry& reg)
     check(per_tick_exact && per_tick_rows > 0, "R2",
           "every filed net is EXACTLY what apply_budget added to the balance");
     std::printf("       %d filed rows replayed against the loop's own addition\n", per_tick_rows);
+
+    check(charges_booked && charges_emptied && haul_buildings > 0.0, "R10",
+          "every nation's haulage is booked in the month it was paid, once");
 
     // ...and the retained window's sum telescopes onto the same measured
     // deltas over that window, exactly. Past retention the window is TRIMMED, so
@@ -1022,8 +1047,51 @@ void run_space_rows(const recipe_registry& reg)
           "an asset its owner cannot pay books nothing");
 }
 
+/// R10 — the trade lines (Ben, 2026-12-24). A nation sells 10 units, 4 of them a trade's
+/// cargo, and buys 6, 5 of them for a trade; it has paid haulage and a tariff and been paid one.
+void run_trade_rows(const recipe_registry& reg)
+{
+    std::printf("\nR10 — haulage, tariffs and the trades' own lines\n");
+    fixture f = build_fixture(reg);
+    world&  w = f.w;
+    const entity_id   n   = f.corp_a;
+    const entity_id   mid = w.markets.begin()->first;
+    const std::size_t r   = ri(resource_type::iron_ore);
+    market_component& m   = w.markets.at(mid);
+    m.base_price[r] = m.price[r] = 2.0f;
+    economy_report report;
+    w.land_goods(n, mid, r, 10.0f);
+    w.note_trade_landing(n, mid, r, 4.0f);
+    report.purchases[std::make_pair(n, mid)][r]       = 6.0f;
+    report.trade_purchases[std::make_pair(n, mid)][r] = 5.0f;
+    const auto flows = clear_markets(w, reg, report);
+    const corp_cash_flow& fl = flows.at(n);
+    check(fl.income > 0.0f && std::fabs(fl.trade_sales - 0.4f * fl.income) < 1e-3f, "R10",
+          "a trade's cargo is its share of the sales");
+    check(fl.expenditure > 0.0f && std::fabs(fl.trade_purchases - fl.expenditure * 5.0f / 6.0f) < 1e-3f, "R10",
+          "a trade's buying is its share of the purchases");
+    check(w.landed_this_tick.empty() && w.trade_landed_this_tick.empty(), "R10", "the clear empties both landings");
+
+    w.trade_charges_this_tick[n].haul_trades    = 3.0;
+    w.trade_charges_this_tick[n].haul_buildings = 2.0;
+    w.trade_charges_this_tick[n].tariffs_paid   = 1.5;
+    w.trade_charges_this_tick[n].tariffs_in     = 0.5;
+    const double open = static_cast<double>(w.nations.at(n).treasury);
+    std::map<entity_id, corp_budget> sink;
+    apply_budget(w, reg, flows, report.workforce_contention, &sink);
+    const nation_component& nc = w.nations.at(n);
+    const corp_budget&      b  = sink.at(n);
+    check(b.haulage == 5.0f && b.tariffs_paid == 1.5f && b.tariffs_in == 0.5f, "R10", "haulage and tariffs are booked");
+    check(nc.returns.back().net == static_cast<double>(nc.treasury) - open - 5.0 - 1.5 + 0.5, "R10",
+          "the net takes haulage and tariffs once, and trade sales and purchases not a second time");
+    check(std::fabs(static_cast<double>(b.net() + b.taxes + b.taxes) - nc.returns.back().net) < 1e-2, "R10",
+          "the month's lines add up to the net");
+    check(w.trade_charges_this_tick.empty(), "R10", "the booking empties the charges");
+}
+
 int main()
 {
+    std::setvbuf(stdout, nullptr, _IONBF, 0); // a crash keeps the rows before it
     recipe_registry reg;
     author_economics(reg);
     reg.set_thresholds(/*t_full=*/1.0f, /*t_idle=*/0.2f);
@@ -1044,6 +1112,7 @@ int main()
 
     std::printf("quarterly_return — BL-626, requirement group `quarterly-return` R1-R6\n");
 
+    run_trade_rows(reg);
     run_fixture_rows(reg);
     run_save_rows(reg);
     run_settle_rows(reg);

@@ -259,8 +259,8 @@ drain** at the ground it stands on, plus what a fight, a march or a refill was d
 (the stock's **account**, paid and cleared each month). So a war's shells and a march's fuel are
 bought in the month after they are spent, and a quiet unit at full stock buys its camp drain and
 nothing more. Food takes rations, ammunition ordnance, equipment the goods of the man's **kit** —
-his class's equipment and his design's — and fuel refined fuel; a coal-burning economy can raise
-armour but not run it. The purchase is one bid on the market the unit's tile clears against, by the
+his class's equipment and his design's — and fuel refined fuel; a coal-burning economy can neither raise
+armour nor run it (Ben, 2026-12-28). The purchase is one bid on the market the unit's tile clears against, by the
 one goods path (§ Upkeep): the whole want is posted, and what the shelf holds is sold and billed to
 the nation. Each stock's **bought share** is the share of its goods the shelf sold.
 **A unit draws from its SHQ, never the shelf (Ben, 2026-12-18; `../economy/MARKETS.md` § The one held
@@ -298,15 +298,15 @@ days are the design's own numbers, not rates.
 |---|---|---|
 | `food_per_day` | `33` | The ration, per-mille a day |
 | `ammo_per_battle_day` | `50` | Spent per day fighting |
-| `equipment_attrition_per_month` | `50` | **Equipment wears 5% a month** (Ben, 2026-11-18), in peace as in war; a thirtieth a day |
+| `equipment_attrition_per_month` | `100` | **Equipment wears 10% a month** (Ben, 2026-11-18; doubled with all unit upkeep 2026-12-22), in peace as in war; a thirtieth a day |
 | `equipment_per_battle_day` | `10` | Lost per day fighting |
 | `fuel_per_day` | `2` | Burnt in camp |
 | `fuel_per_march_day` | `20` | Burnt on a day with a march order in flight, on top |
 | `fuel_per_battle_day` | `30` | Burnt on a day fighting, on top |
 | `restock_permille` | `500` | The restock, per-mille of a stock's full daily rate |
-| `food_fill_rations_per_head` | `0.00208333` | Rations one man's full food stock takes: a month's ration |
-| `ammo_fill_ordnance_per_head` | `0.0035` | Ordnance one man's full ammunition takes: twelve months of the old training fire |
-| `fuel_fill_refined_fuel_per_head` | `0.1` | Refined fuel one man's full fuel stock takes: the energy axis's hire cost per man |
+| `food_fill_rations_per_head` | `0.00416666` | Rations one man's full food stock takes: a month's ration |
+| `ammo_fill_ordnance_per_head` | `0.007` | Ordnance one man's full ammunition takes: twelve months of the old training fire |
+| `fuel_fill_refined_fuel_per_head` | `0.2` | Refined fuel one man's full fuel stock takes: the energy axis's hire cost per man |
 
 The stocks are what the round reads for supply. They are fed at the lower of the **Logistic Point
 share** granted at the unit's tile and the share the shelf sold, while `supply_factor_permille` and
@@ -1481,7 +1481,8 @@ checks, in order:
 
 The two payment legs. A **credit cost** of
 `hire_base_cost + hire_cost_per_power × row.power_mod` (economy.lua § military: 240 + 2.8 × power,
-doubled by Ben, 2026-11-19, because a large army was too quick to raise, so Levy Spear costs 240, Rifle Regiment 1304 and Rifle Infantry 1472; a ship's or aircraft's own `hire_cost` doubled with it). Plus a **flat resource draw** of 5.0 per *gated*
+**three times what it was by Ben, 2026-12-22**, units of all three theatres alike, after a doubling on
+2026-11-19, because a large army was too quick to raise; so Levy Spear costs 240, Rifle Regiment 1304 and Rifle Infantry 1472; a ship's or aircraft's own `hire_cost` moved with it). Plus a **flat resource draw** of 5.0 per *gated*
 axis, **bought** off the shelves of the markets the nation's buildings sit in, lowest market id first, at each
 shelf's posted price — a hire buys its kit like any buyer (`../economy/MARKETS.md` § The shelf
 economy).
@@ -1608,7 +1609,7 @@ graduated dial; quantity-scaled readiness is a follow-on.
 | `ore_q` | Holds any steel, iron ore or iron-nickel ore |
 | `farm_q` | Holds any food rations or agricultural produce |
 | `port_q` | Owns a `port` building anywhere |
-| `energy_q` | Holds any coal, refined fuel or petroleum |
+| `energy_q` | Holds any refined fuel, at its SHQ. Coal and crude oil never raise a vehicle unit (Ben, 2026-12-28). Every nation's default stock keeps enough for two, since an army with no vehicles draws none |
 
 **`campaign_roster_band_for(era_band)` derives the band from the campaign's own era.** It is
 fixed at no single value, and it is **not** derived from a military-capacity score — that is the
@@ -1671,6 +1672,14 @@ hold is never taken as a move:
   field, its advance onto the defended tile is an ordinary hop (§ Battles, "The field").
 - **Toward any other nation, the step is blocked.** The march re-paths around the tile; if no path
   remains, the order clears.
+
+**A march goes round another nation's land (Ben, 2026-12-22: "they should path around borders").** A
+land unit's route is solved around every tile held by a nation its own is neither hostile to nor
+friends with; an occupied tile is its occupier's. Two holders are open all the same: the nation
+whose ground the unit stands on, so it can leave, and the nation whose ground it was ordered onto. So
+a unit assigned to a front goes round a third nation, never through it. Where no way round exists the
+march is refused, `rejected_border`: a unit bound for a front stands where it is and asks again each
+day, and a hand order says another nation's land is in the way. Ships are not bound by it.
 
 A unit in a battle does not march on an order it held: that order waits until the fight releases
 it. A new march out of the fight is a break-off (§ Battles, "Breaking off"). A muster
@@ -1970,8 +1979,8 @@ moved by a decisive battle's `field_held_by`, and left untouched by a stalemate 
 battle alone can carry). **A won battle
 moves the holder only when the beaten side has no unit left anywhere in the province (Ben,
 2026-10-27)**: a battle is one tile, so beating one stack takes that tile, and the province changes
-hands when its last defending stack falls. It is deliberately
-narrow — a military fact a contract predicate can read, not a political one: `tile_to_nation` (the
+hands when its last defending stack falls. Marching in unopposed moves it too (§ Occupation). It is
+deliberately narrow — a military fact a contract predicate can read, not a political one: `tile_to_nation` (the
 territorial map) does not follow the holder in battle. It follows only at a **peace that cedes the
 province** (`../politics/RELATIONS.md` § 7, Ben 2026-10-30), and a held war goal counts toward the
 war score. Battle state survives a save under BL-536 (world snapshot save).
@@ -1985,8 +1994,14 @@ it (`../politics/RELATIONS.md` § 7) — the map colour, the province's ground, 
 the population centre, the buildings on it, its track, and what every AI reads. The tile's
 **rightful owner** is remembered beside it, and only that record tells occupied ground from owned
 ground. A front derives from the owner, which is now the occupier, so a push moves the front and can
-keep going. Battles work as they did, and the province holder stays the narrower military fact
-above: the war score reads it, never the tile.
+keep going. Battles work as they did, and the war score reads the province holder, never the tile.
+
+**Occupying most of a province holds it (Ben, 2026-12-23).** Ground walked into unopposed counts as
+ground won in a battle does. Each day, a nation that controls more than half of a province's land, with
+no unit at war with it standing there, becomes the province's holder. So an undefended goal feeds the war
+score and may be asked for at the peace. The rightful owner takes the holding back the same way, when it
+re-enters and controls most of the land again. At a peace every province held across the war goes home
+to its owner unless it was ceded, a named goal or not.
 
 What follows from the ground being the occupier's:
 
@@ -2274,10 +2289,10 @@ The authored table, `scripts/economy.lua` § `economy.military.unit_upkeep`:
 
 | Rate | Authored | Meaning |
 |---|---|---|
-| `credits_per_head` | `0.1388` | Flat wage per head per tick (quadrupled by Ben, 2026-11-19, an army being near free to keep; the goods half quadrupled with it, so the value anchor holds) |
-| `credits_per_head_per_power` | `0.0000932` | Wage scaled by the roster row's `power_mod` |
-| `goods_per_head.ordnance` | `0.00116668` | The **ordnance** draw |
-| `goods_per_head.food_rations` | `0.00833332` | The sanctioned second line |
+| `credits_per_head` | `0.092534` | Flat wage per head per tick (doubled by Ben, 2026-12-22, wage and goods alike, so the works that supply an army keep a buyer and the value anchor holds) |
+| `credits_per_head_per_power` | `0.0000621334` | Wage scaled by the roster row's `power_mod` |
+| `goods_per_head.ordnance` | `0.00233336` | The **ordnance** draw |
+| `goods_per_head.food_rations` | `0.01666664` | The sanctioned second line |
 | `supply_decay_permille` | `17` | The one decay subtraction, per tick |
 | `supply_recovery_permille` | `33` | Regained per tick while supplied |
 | `out_of_supply_reach` | `24.0` | Reach cost past which a unit is out of supply; ≤ 0 disables the trigger |

@@ -1,4 +1,5 @@
 #include "logistics.hpp"
+#include "lp_bill.hpp"       // lp_route_shared: where the hop tables are held
 #include "world_threads.hpp" // BL-1900: the process-wide worker cap
 #include "fronts.hpp" // reanchor_fronts: a bridge moves a span
 #include "war.hpp" // BL-1505: at_war
@@ -70,6 +71,23 @@ struct pq_entry
 };
 
 } // namespace
+
+/// EVERY HOP OF ONE BODY, PRICED ONCE (Ben, 2026-12-23: a faster month that moves no world).
+/// Each path flood reads the same six steps out of the same cells and used to look up both
+/// tiles and price the hop again, for every flood. Per cell and step (`flood_step`'s order):
+/// where it lands (-1: no such step), its price toward the settled cell (`flood_edge_cost`),
+/// the same with no river (the reach field's), and whether it is a bridge. A pure function
+/// of the body's tiles; derived, never saved, never hashed.
+struct flood_hop_table
+{
+    static constexpr int steps = 6;
+    int gw = 0, gh = 0;
+    std::vector<int>          to;
+    std::vector<float>        cost, dry_cost;
+    std::vector<std::uint8_t> bridge;
+    std::vector<std::uint8_t> water; ///< per cell
+    bool operator==(const flood_hop_table&) const = default;
+};
 
 float landform_logistics_cost(terrain_landform lf)
 {
@@ -520,6 +538,128 @@ std::vector<const tile_component*> flood_tile_raster(const world& w, const std::
     return cells;
 }
 
+/// Read cell @p idx's hops off its tile and its neighbours' into @p h.
+template <class TileAt>
+void read_hops(flood_hop_table& h, const TileAt& tile_at, int idx)
+{
+    const int row = idx / h.gw, col = idx % h.gw;
+    const tile_component* cur = tile_at(idx);
+    h.water[static_cast<std::size_t>(idx)] = (cur != nullptr && is_water(cur->substrate)) ? 1 : 0;
+    for (int i = 0; i < flood_hop_table::steps; ++i)
+    {
+        const std::size_t k = static_cast<std::size_t>(idx * flood_hop_table::steps + i);
+        h.to[k]       = -1;
+        h.cost[k]     = 0.0f;
+        h.dry_cost[k] = 0.0f;
+        h.bridge[k]   = 0;
+        int dc = 0, dr = 0;
+        if (cur == nullptr || !flood_step(*cur, row, i, dc, dr))
+            continue; // absent, or a diagonal with no road across it (BL-1862)
+        const int nr = row + dr;
+        if (nr < 0 || nr >= h.gh)
+            continue;
+        const int nidx = raster_idx(col + dc, nr, h.gw);
+        const tile_component* n = tile_at(nidx);
+        if (n == nullptr)
+            continue; // absent grid cell — impassable
+        h.to[k]       = nidx;
+        h.cost[k]     = flood_edge_cost(*cur, *n, nr, dc, dr);
+        h.dry_cost[k] = edge_traversal_cost(*n, *cur, hex_side_for_offset(-dc, -dr, (nr & 1) != 0),
+                                            /*read_river=*/false);
+        h.bridge[k]   = flood_edge_is_bridge(*n, nr, dc, dr) ? 1 : 0;
+    }
+}
+
+flood_hop_table build_flood_hops(const world& w, int gw, int gh, const std::vector<entity_id>& grid)
+{
+    flood_hop_table h;
+    h.gw = gw;
+    h.gh = gh;
+    const std::size_t total = static_cast<std::size_t>(gw) * static_cast<std::size_t>(gh);
+    h.to.assign(total * flood_hop_table::steps, -1);
+    h.cost.assign(total * flood_hop_table::steps, 0.0f);
+    h.dry_cost.assign(total * flood_hop_table::steps, 0.0f);
+    h.bridge.assign(total * flood_hop_table::steps, 0);
+    h.water.assign(total, 0);
+    const std::vector<const tile_component*> cells = flood_tile_raster(w, grid, gw * gh);
+    const auto tile_at = [&cells](int i) { return cells[static_cast<std::size_t>(i)]; };
+    for (int i = 0; i < gw * gh; ++i)
+        read_hops(h, tile_at, i);
+    return h;
+}
+
+/// @p body's hop table as its tiles stand: held while no cache is dropped and no road laid
+/// (`lp_tile_stamp`). Never called from a worker (it fills the cache).
+const flood_hop_table& flood_hops(world& w, entity_id body, int gw, int gh, const std::vector<entity_id>& grid)
+{
+    auto& [stamp, held] = lp_route_shared_of(w).flood_hops[body];
+    const lp_tile_stamp now = lp_tile_stamp_of(w);
+    if (held == nullptr || !(stamp == now) || held->gw != gw || held->gh != gh)
+    {
+        held  = std::make_shared<flood_hop_table>(build_flood_hops(w, gw, gh, grid));
+        stamp = now;
+    }
+    return *held;
+}
+
+/// THE FLOOD every field but a sea leg's is: Dijkstra outward from @p anchor_tc over @p h.
+/// @p land_only refuses water entered other than by a bridge (BL-1340); @p closed(cell, next)
+/// refuses a hop for its own reason (BL-1505: a warring front). The steps are tried and the
+/// labels pushed in one fixed order: which of two equal routes a cell keeps is the heap's
+/// call, so the order is part of the answer.
+template <class Closed>
+logistics_flood_field flood_over_hops(const flood_hop_table& h, const tile_component& anchor_tc,
+                                      bool land_only, const Closed& closed)
+{
+    struct entry
+    {
+        float cost;
+        int   idx;
+        bool operator>(const entry& o) const { return cost > o.cost; }
+    };
+    logistics_flood_field f;
+    const std::size_t total = static_cast<std::size_t>(h.gw) * static_cast<std::size_t>(h.gh);
+    f.dist.assign(total, 1e30f);
+    f.came_from.assign(total, -1);
+    f.crossed.assign(total, 0);
+    std::vector<char> settled(total, 0);
+    f.anchor_idx = raster_idx(anchor_tc.grid_x, anchor_tc.grid_y, h.gw);
+    f.dist[static_cast<std::size_t>(f.anchor_idx)]    = 0.0f;
+    f.crossed[static_cast<std::size_t>(f.anchor_idx)] = is_water(anchor_tc.substrate) ? 1 : 0; // BL-516
+    std::priority_queue<entry, std::vector<entry>, std::greater<entry>> pq;
+    pq.push({ 0.0f, f.anchor_idx });
+    while (!pq.empty())
+    {
+        const std::size_t idx = static_cast<std::size_t>(pq.top().idx);
+        pq.pop();
+        if (settled[idx])
+            continue;
+        settled[idx] = 1;
+        const std::size_t first = idx * flood_hop_table::steps;
+        for (std::size_t k = first; k < first + flood_hop_table::steps; ++k)
+        {
+            if (h.to[k] < 0)
+                continue;
+            const std::size_t n = static_cast<std::size_t>(h.to[k]);
+            if (settled[n])
+                continue;
+            if (land_only && h.water[n] && !h.bridge[k])
+                continue; // a land leg enters water only across a bridge (BL-1340)
+            if (closed(static_cast<int>(idx), h.to[k]))
+                continue;
+            const float nd = f.dist[idx] + h.cost[k];
+            if (nd < f.dist[n])
+            {
+                f.dist[n]      = nd;
+                f.crossed[n]   = (f.crossed[idx] || h.water[n]) ? 1 : 0;
+                f.came_from[n] = static_cast<int>(idx);
+                pq.push({ nd, h.to[k] });
+            }
+        }
+    }
+    return f;
+}
+
 /// Fetch or build the COMPLETED flood field anchored at @p anchor_tile — the
 /// full Dijkstra the pair search used to run per endpoint pair, run once and
 /// kept on `world.logistics_flood_fields` (2026-08-25 warm-start stall).
@@ -537,77 +677,9 @@ std::vector<const tile_component*> flood_tile_raster(const world& w, const std::
 /// The unconfined flood anchored at @p anchor_tc, built and returned without
 /// touching any cache: a pure function of the body's tiles, so it may run on a
 /// worker thread (rewarm_flood_fields) and give the field the lazy path would.
-logistics_flood_field build_unconfined_flood(const world& w, int gw, int gh,
-                                             const std::vector<entity_id>& grid,
-                                             const tile_component& anchor_tc)
+logistics_flood_field build_unconfined_flood(const flood_hop_table& hops, const tile_component& anchor_tc)
 {
-    logistics_flood_field f;
-    const int total = gw * gh;
-    f.dist.assign(static_cast<std::size_t>(total), 1e30f);
-    f.came_from.assign(static_cast<std::size_t>(total), -1);
-    f.crossed.assign(static_cast<std::size_t>(total), 0);
-    std::vector<char> settled(static_cast<std::size_t>(total), 0);
-
-    // Each cell's tile looked up ONCE per build rather than once per hop: the same
-    // pointer the per-hop lookup returned, so the walk is unchanged.
-    const std::vector<const tile_component*> cells = flood_tile_raster(w, grid, total);
-    const auto tile_at = [&cells](int idx) -> const tile_component* {
-        return cells[static_cast<std::size_t>(idx)];
-    };
-
-    const int ac = anchor_tc.grid_x, ar = anchor_tc.grid_y;
-    f.anchor_idx = raster_idx(ac, ar, gw);
-    f.dist[static_cast<std::size_t>(f.anchor_idx)]    = 0.0f;
-    f.crossed[static_cast<std::size_t>(f.anchor_idx)] =
-        is_water(anchor_tc.substrate) ? 1 : 0; // BL-516
-
-    std::priority_queue<pq_entry, std::vector<pq_entry>, std::greater<pq_entry>> pq;
-    pq.push({ 0.0f, ac, ar });
-
-    while (!pq.empty())
-    {
-        const pq_entry cur = pq.top();
-        pq.pop();
-        const int idx = raster_idx(cur.col, cur.row, gw);
-        if (settled[static_cast<std::size_t>(idx)])
-            continue;
-        settled[static_cast<std::size_t>(idx)] = 1;
-
-        const tile_component* cur_tc = tile_at(idx);
-        if (!cur_tc)
-            continue;
-
-        for (int i = 0; i < k_flood_steps; ++i)
-        {
-            int dc = 0, dr = 0;
-            if (!flood_step(*cur_tc, cur.row, i, dc, dr))
-                continue; // a diagonal with no road across it (BL-1862)
-            const int nr = cur.row + dr;
-            if (nr < 0 || nr >= gh)
-                continue;
-            const int nc = ((cur.col + dc) % gw + gw) % gw;
-            const int nidx = raster_idx(nc, nr, gw);
-            if (settled[static_cast<std::size_t>(nidx)])
-                continue;
-            const tile_component* n_tc = tile_at(nidx);
-            if (!n_tc)
-                continue; // absent grid cell — impassable
-
-            const float edge = flood_edge_cost(*cur_tc, *n_tc, nr, dc, dr);
-            const float nd   = f.dist[static_cast<std::size_t>(idx)] + edge;
-            if (nd < f.dist[static_cast<std::size_t>(nidx)])
-            {
-                f.dist[static_cast<std::size_t>(nidx)] = nd;
-                f.crossed[static_cast<std::size_t>(nidx)] =
-                    (f.crossed[static_cast<std::size_t>(idx)]
-                     || is_water(n_tc->substrate)) ? 1 : 0; // BL-516
-                f.came_from[static_cast<std::size_t>(nidx)] = idx;
-                pq.push({ nd, nc, nr });
-            }
-        }
-    }
-
-    return f;
+    return flood_over_hops(hops, anchor_tc, /*land_only=*/false, [](int, int) { return false; });
 }
 
 const logistics_flood_field& flood_field_for(world& w, entity_id body, entity_id anchor_tile,
@@ -619,7 +691,7 @@ const logistics_flood_field& flood_field_for(world& w, entity_id body, entity_id
     auto fit = w.logistics_flood_fields.find(key);
     if (fit == w.logistics_flood_fields.end())
         fit = w.logistics_flood_fields
-                  .emplace(key, build_unconfined_flood(w, gw, gh, grid, anchor_tc))
+                  .emplace(key, build_unconfined_flood(flood_hops(w, body, gw, gh, grid), anchor_tc))
                   .first;
     fit->second.asked = true; // bookkeeping only (rewarm_flood_fields)
     return fit->second;
@@ -1026,8 +1098,17 @@ namespace {
 /// detour is priced on exactly the edges every other path is.
 logistics_flood_field build_leg_flood(world& w, entity_id party, leg_domain domain, int gw, int gh,
                                       const std::vector<entity_id>& grid,
-                                      const tile_component& anchor_tc)
+                                      const tile_component& anchor_tc, const flood_hop_table& hops)
 {
+    if (domain == leg_domain::land)
+    {
+        if (party == null_entity)
+            return flood_over_hops(hops, anchor_tc, /*land_only=*/true, [](int, int) { return false; });
+        return flood_over_hops(hops, anchor_tc, /*land_only=*/true, [&](int from, int to) {
+            return lane_hop_closed(w, party, grid[static_cast<std::size_t>(from)], grid[static_cast<std::size_t>(to)]);
+        }); // BL-1505
+    }
+    // A SEA LEG, from here on.
     logistics_flood_field f;
     const int total = gw * gh;
     f.dist.assign(static_cast<std::size_t>(total), 1e30f);
@@ -1041,13 +1122,10 @@ logistics_flood_field build_leg_flood(world& w, entity_id party, leg_domain doma
     const auto tile_at = [&cells](int idx) -> const tile_component* {
         return cells[static_cast<std::size_t>(idx)];
     };
-    // What counts as WATER for this domain. A land leg never enters water of any
-    // kind; a sea leg sails the SEA only — ports gate on `is_coastal`, which reads
-    // is_sea, so a lake is no sea lane (a lake cell is to a sea leg what land is:
+    // What counts as WATER: a sea leg sails the SEA only — ports gate on `is_coastal`, which
+    // reads is_sea, so a lake is no sea lane (a lake cell is to a sea leg what land is:
     // somewhere it may end, never a cell it crosses).
-    const auto wet = [domain](const tile_component& t) {
-        return domain == leg_domain::sea ? is_sea(t.substrate) : is_water(t.substrate);
-    };
+    const auto wet = [](const tile_component& t) { return is_sea(t.substrate); };
 
     const int ac = anchor_tc.grid_x, ar = anchor_tc.grid_y;
     f.anchor_idx = raster_idx(ac, ar, gw);
@@ -1072,17 +1150,13 @@ logistics_flood_field build_leg_flood(world& w, entity_id party, leg_domain doma
         const bool cur_water = wet(*cur_tc);
         // A sea leg crosses land only at its two ends: a land cell that is not
         // the anchor is where a leg ENDS, never a cell it passes through.
-        if (domain == leg_domain::sea && !cur_water && idx != f.anchor_idx)
+        if (!cur_water && idx != f.anchor_idx)
             continue;
 
-        // A sea leg keeps the cardinal four (its diagonal is the port hop below); a land
-        // leg also takes a road diagonal (BL-1862).
-        const int steps = domain == leg_domain::land ? k_flood_steps : 4;
-        for (int i = 0; i < steps; ++i)
+        // The cardinal four: a sea leg's diagonal is the port hop below.
+        for (int i = 0; i < 4; ++i)
         {
-            int dc = 0, dr = 0;
-            if (!flood_step(*cur_tc, cur.row, i, dc, dr))
-                continue; // a diagonal with no road across it (BL-1862)
+            const int dc = k_flood_off_dc[i], dr = k_flood_off_dr[i];
             const int nr = cur.row + dr;
             if (nr < 0 || nr >= gh)
                 continue;
@@ -1094,9 +1168,7 @@ logistics_flood_field build_leg_flood(world& w, entity_id party, leg_domain doma
             if (!n_tc)
                 continue;
             const bool n_water = wet(*n_tc);
-            if (domain == leg_domain::land && n_water && !flood_edge_is_bridge(*n_tc, nr, dc, dr))
-                continue; // a land leg enters water only across a bridge (BL-1340)
-            if (domain == leg_domain::sea && !cur_water && !n_water)
+            if (!cur_water && !n_water)
                 continue; // the anchor port leaves by water, never overland
 
             if (party != null_entity
@@ -1126,7 +1198,6 @@ logistics_flood_field build_leg_flood(world& w, entity_id party, leg_domain doma
         // priced exactly as the unconfined flood prices it. Same node-mean edge and
         // river side rule as flood_edge_cost (the hop leaves the neighbour by the
         // side facing back, (side + 3) % 6).
-        if (domain == leg_domain::sea)
         {
             const auto& off = hex_neighbors::offsets(cur.row);
             for (int side = 0; side < 6; ++side)
@@ -1176,7 +1247,8 @@ const logistics_flood_field& leg_flood_field_for(world& w, entity_id body, entit
     auto fit = w.leg_flood_fields.find(key);
     if (fit == w.leg_flood_fields.end())
         fit = w.leg_flood_fields
-                  .emplace(key, build_leg_flood(w, null_entity, domain, gw, gh, grid, anchor_tc))
+                  .emplace(key, build_leg_flood(w, null_entity, domain, gw, gh, grid, anchor_tc,
+                                                flood_hops(w, body, gw, gh, grid)))
                   .first;
     fit->second.asked = true; // bookkeeping only (rewarm_flood_fields)
     return fit->second;
@@ -1218,6 +1290,7 @@ void rewarm_flood_fields(world& w)
         int                            gw = 0, gh = 0;
         const std::vector<entity_id>*  grid = nullptr;
         const tile_component*          anchor = nullptr;
+        const flood_hop_table*         hops = nullptr;
         logistics_flood_field          out;
         bool                           done = false;
     };
@@ -1234,6 +1307,7 @@ void rewarm_flood_fields(world& w)
             return;
         job j;
         j.body = body; j.anchor_tile = anchor_tile; j.leg = leg; j.domain = d; j.gw = gw; j.gh = gh; j.grid = &grid; j.anchor = &tit->second;
+        j.hops = &flood_hops(w, body, gw, gh, grid);
         jobs.push_back(std::move(j));
     };
     for (const auto& [body, anchor] : want_u)
@@ -1244,8 +1318,8 @@ void rewarm_flood_fields(world& w)
         return;
 
     const auto run = [&w](job& j) {
-        j.out  = j.leg ? build_leg_flood(w, null_entity, j.domain, j.gw, j.gh, *j.grid, *j.anchor)
-                       : build_unconfined_flood(w, j.gw, j.gh, *j.grid, *j.anchor);
+        j.out  = j.leg ? build_leg_flood(w, null_entity, j.domain, j.gw, j.gh, *j.grid, *j.anchor, *j.hops)
+                       : build_unconfined_flood(*j.hops, *j.anchor);
         j.done = true;
     };
     const unsigned hw = std::max(1u, std::thread::hardware_concurrency());
@@ -1381,7 +1455,8 @@ const logistics_path& lane_leg_path(world& w, entity_id party, entity_id body, e
     auto fit = w.lane_flood_fields.find(fkey);
     if (fit == w.lane_flood_fields.end())
         fit = w.lane_flood_fields
-                  .emplace(fkey, build_leg_flood(w, party, domain, gw, gh, grid, dit->second))
+                  .emplace(fkey, build_leg_flood(w, party, domain, gw, gh, grid, dit->second,
+                                                 flood_hops(w, body, gw, gh, grid)))
                   .first;
     const logistics_flood_field& field = fit->second;
     const int src_idx = raster_idx(sit->second.grid_x, sit->second.grid_y, gw);
@@ -1482,6 +1557,62 @@ const logistics_path& intra_body_leg_path(world& w, entity_id body, entity_id sr
         res.tiles = std::move(seq);
     }
     return w.leg_path_cache.emplace(key, std::move(res)).first->second;
+}
+
+land_leg_groups label_land_legs(world& w, entity_id body)
+{
+    land_leg_groups out;
+    const auto bit = w.bodies.find(body);
+    if (bit == w.bodies.end())
+        return out;
+    const int gw = bit->second.grid_width, gh = bit->second.grid_height;
+    const std::vector<entity_id>& grid = body_tile_grid(w, body);
+    if (gw <= 0 || gh <= 0 || grid.empty())
+        return out;
+    const int total = gw * gh;
+    const flood_hop_table& h = flood_hops(w, body, gw, gh, grid);
+    out.gw = gw;
+    out.gh = gh;
+    out.both_ways.resize(static_cast<std::size_t>(total));
+    for (int i = 0; i < total; ++i)
+        out.both_ways[static_cast<std::size_t>(i)] = i;
+    out.any_way = out.both_ways;
+    // A group's label is its lowest cell.
+    const auto root = [](std::vector<int>& up, int i) {
+        while (up[static_cast<std::size_t>(i)] != i)
+            i = up[static_cast<std::size_t>(i)] = up[static_cast<std::size_t>(up[static_cast<std::size_t>(i)])];
+        return i;
+    };
+    const auto join = [&root](std::vector<int>& up, int a, int b) {
+        a = root(up, a);
+        b = root(up, b);
+        up[static_cast<std::size_t>(std::max(a, b))] = std::min(a, b);
+    };
+    // flood_over_hops' one land rule: water is entered only across a bridge.
+    const auto open = [&h](std::size_t k) {
+        return h.to[k] >= 0 && (!h.water[static_cast<std::size_t>(h.to[k])] || h.bridge[k]);
+    };
+    constexpr std::size_t steps = flood_hop_table::steps;
+    for (int idx = 0; idx < total; ++idx)
+        for (std::size_t k = static_cast<std::size_t>(idx) * steps; k < (static_cast<std::size_t>(idx) + 1) * steps; ++k)
+        {
+            if (!open(k))
+                continue;
+            const int to = h.to[k];
+            join(out.any_way, idx, to);
+            for (std::size_t b = static_cast<std::size_t>(to) * steps; b < (static_cast<std::size_t>(to) + 1) * steps; ++b)
+                if (h.to[b] == idx && open(b))
+                {
+                    join(out.both_ways, idx, to);
+                    break;
+                }
+        }
+    for (int i = 0; i < total; ++i)
+    {
+        out.both_ways[static_cast<std::size_t>(i)] = root(out.both_ways, i);
+        out.any_way[static_cast<std::size_t>(i)]   = root(out.any_way, i);
+    }
+    return out;
 }
 
 const std::vector<entity_id>& body_active_port_tiles(world& w, entity_id body)
@@ -1594,8 +1725,7 @@ using reach_queue = std::priority_queue<pq_entry, std::vector<pq_entry>, std::gr
 
 /// The reach field's Dijkstra loop, run from whatever @p open holds over @p cost.
 /// body_reach_field runs it from the anchor seeds.
-void reach_settle(world& w, const std::vector<entity_id>& grid, int gw, int gh,
-                  std::vector<float>& cost, reach_queue& open)
+void reach_settle(const flood_hop_table& h, std::vector<float>& cost, reach_queue& open)
 {
     // Multi-source Dijkstra over the same 4-cardinal, column-wrapping grid the
     // A* uses, with the same edge cost: `edge_traversal_cost`, the ONE hop price.
@@ -1612,44 +1742,23 @@ void reach_settle(world& w, const std::vector<entity_id>& grid, int gw, int gh,
     {
         const pq_entry cur = open.top();
         open.pop();
-        const int cur_idx = raster_idx(cur.col, cur.row, gw);
+        const int cur_idx = raster_idx(cur.col, cur.row, h.gw);
         if (cur.cost > cost[static_cast<std::size_t>(cur_idx)])
             continue;
 
-        const int row = cur.row;
-        const int col = cur.col;
-        const auto cur_tc = w.tiles.find(grid[static_cast<std::size_t>(cur_idx)]);
-        if (cur_tc == w.tiles.end())
-            continue;
-
-        // The cardinal four, then the road diagonals (BL-1862) where a road crosses them.
-        for (int d = 0; d < k_flood_steps; ++d)
+        // The cardinal four, then the road diagonals (BL-1862) where a road crosses them; each
+        // hop priced n -> settled as every flood prices it, less its river.
+        const std::size_t first = static_cast<std::size_t>(cur_idx) * flood_hop_table::steps;
+        for (std::size_t k = first; k < first + flood_hop_table::steps; ++k)
         {
-            int ddc = 0, ddr = 0;
-            if (!flood_step(cur_tc->second, row, d, ddc, ddr))
+            const int nidx = h.to[k];
+            if (nidx < 0)
                 continue;
-            const int nrow = row + ddr;
-            if (nrow < 0 || nrow >= gh) // rows do not wrap; columns do
-                continue;
-            const int nidx = raster_idx(col + ddc, nrow, gw);
-            const entity_id ntid = grid[static_cast<std::size_t>(nidx)];
-            if (ntid == null_entity)
-                continue;
-            const auto n_tc = w.tiles.find(ntid);
-            if (n_tc == w.tiles.end())
-                continue;
-
-            // The hop n -> settled, priced as every flood prices it: the side read off
-            // the neighbour facing back (the reverse of this offset, at the neighbour's
-            // own row parity), so a crossing between them is read once.
-            const int side = hex_side_for_offset(-ddc, -ddr, (nrow & 1) != 0);
-            const float edge = edge_traversal_cost(n_tc->second, cur_tc->second, side,
-                                                   /*read_river=*/false);
-            const float next = cur.cost + edge;
+            const float next = cur.cost + h.dry_cost[k];
             if (next < cost[static_cast<std::size_t>(nidx)])
             {
                 cost[static_cast<std::size_t>(nidx)] = next;
-                open.push(pq_entry{ next, nidx % gw, nidx / gw });
+                open.push(pq_entry{ next, nidx % h.gw, nidx / h.gw });
             }
         }
     }
@@ -1700,7 +1809,7 @@ const std::vector<float>& body_reach_field(world& w, entity_id body)
         open.push(pq_entry{ 0.0f, i % gw, i / gw });
     }
 
-    reach_settle(w, grid, gw, gh, cost, open);
+    reach_settle(flood_hops(w, body, gw, gh, grid), cost, open);
 
     return w.body_reach_cost.emplace(body, std::move(cost)).first->second;
 }
@@ -2932,6 +3041,14 @@ void set_logistics_road_lay_hook(void (*hook)(world&))
     g_road_lay_audit_hook = hook;
 }
 
+road_lay_batch::road_lay_batch(world& w) : m_w(w) { ++lp_route_shared_of(w).road_batches; }
+
+road_lay_batch::~road_lay_batch()
+{
+    if (--lp_route_shared_of(m_w).road_batches == 0)
+        rewarm_flood_fields(m_w);
+}
+
 void invalidate_logistics_caches_after_road(world& w, entity_id tile_a, entity_id tile_b,
                                             const tile_component& old_a,
                                             const tile_component& old_b)
@@ -3068,12 +3185,34 @@ void invalidate_logistics_caches_after_road(world& w, entity_id tile_a, entity_i
     // ---- Untouched: the port set (buildings), the rail networks (track, stations,
     // cuts) and the ports' sea fields (lanes and ports) read no road at all.
 
+    // ---- The hop table: a hop reads its two ends, so only the crossing's ends and the
+    // cells that step onto them are read again. Every other table is untouched. Only a table
+    // that stood right up to THIS lay (one count of the catchment's) is kept.
+    const lp_tile_stamp stood{w.logistics_cache_generation, w.catchment_generation - 1};
     bump_logistics_cache_generation(w); // BL-1195: the UI's lane cache re-reads on this
+    for (auto& [b, entry] : lp_route_shared_of(w).flood_hops)
+    {
+        auto& [stamp, held] = entry;
+        if (held == nullptr || !(stamp == stood) || (b == body && (held->gw != gw || held->gh != gh)))
+            continue; // already stale: built afresh when next asked for
+        if (b == body)
+            for (const int end : {ia, ib})
+            {
+                read_hops(*held, tile_new, end);
+                const int row = end / gw, col = end % gw;
+                for (int dr = -1; dr <= 1; ++dr)
+                    for (int dc = -1; dc <= 1; ++dc)
+                        if (row + dr >= 0 && row + dr < gh)
+                            read_hops(*held, tile_new, raster_idx(col + dc, row + dr, gw));
+            }
+        stamp = lp_tile_stamp_of(w);
+    }
 
     // The dropped fields the sim was reading, rebuilt now on worker threads rather than
     // one at a time by whoever asks next (rewarm_flood_fields: the same fields, bit for
-    // bit; only the wait moves).
-    rewarm_flood_fields(w);
+    // bit; only the wait moves). A batch of lays rebuilds once, at its end.
+    if (lp_route_shared_of(w).road_batches == 0)
+        rewarm_flood_fields(w);
 
     if (g_road_lay_audit_hook != nullptr)
         g_road_lay_audit_hook(w);
@@ -3122,13 +3261,35 @@ logistics_cache_audit_result audit_logistics_caches(world& w)
         gh = bit->second.grid_height;
         return gw > 0 && gh > 0;
     };
+    // The hop tables: each body's read off its tiles afresh, the held one compared with it,
+    // and every field below rebuilt on the fresh one.
+    std::map<entity_id, flood_hop_table> hops;
+    const auto fresh_hops = [&](entity_id body, int gw, int gh) -> const flood_hop_table& {
+        auto it = hops.find(body);
+        if (it == hops.end())
+            it = hops.emplace(body, build_flood_hops(w, gw, gh, body_tile_grid(w, body))).first;
+        return it->second;
+    };
+    for (const auto& [body, entry] : lp_route_shared_of(w).flood_hops)
+    {
+        int gw = 0, gh = 0;
+        if (entry.second == nullptr || !(entry.first == lp_tile_stamp_of(w)) || !body_dims(body, gw, gh))
+            continue;
+        ++r.fields;
+        if (!(*entry.second == fresh_hops(body, gw, gh)))
+        {
+            ++r.mismatches;
+            if (r.first_bad.empty())
+                r.first_bad = "hop table body " + std::to_string(body);
+        }
+    }
     for (const auto& [key, f] : w.logistics_flood_fields)
     {
         int gw = 0, gh = 0;
         const auto tit = w.tiles.find(key.second);
         if (!body_dims(key.first, gw, gh) || tit == w.tiles.end()) { ++r.mismatches; continue; }
         const logistics_flood_field fresh =
-            build_unconfined_flood(w, gw, gh, body_tile_grid(w, key.first), tit->second);
+            build_unconfined_flood(fresh_hops(key.first, gw, gh), tit->second);
         ++r.fields;
         if (!same_field(f, fresh))
         {
@@ -3145,7 +3306,8 @@ logistics_cache_audit_result audit_logistics_caches(world& w)
         if (!body_dims(std::get<0>(key), gw, gh) || tit == w.tiles.end()) { ++r.mismatches; continue; }
         const logistics_flood_field fresh =
             build_leg_flood(w, null_entity, static_cast<leg_domain>(std::get<2>(key)), gw, gh,
-                            body_tile_grid(w, std::get<0>(key)), tit->second);
+                            body_tile_grid(w, std::get<0>(key)), tit->second,
+                            fresh_hops(std::get<0>(key), gw, gh));
         ++r.fields;
         if (!same_field(f, fresh))
         {

@@ -33,10 +33,26 @@ constexpr const char* k_balance_title = "Balance";
 void space_detail_lines(const corp_rollups& r, char* out, std::size_t n)
 {
     std::snprintf(out, n,
-                  "Satellites, rovers, crewed missions: %.1f a month\nStations: %.1f a month\n"
+                  "Satellites and rovers: %.1f a month\nStations: %.1f a month\n"
                   "Space units: %.1f a month\nRations and depot propellant: %.1f a month",
                   static_cast<double>(r.space_assets), static_cast<double>(r.space_stations),
                   static_cast<double>(r.space_units), static_cast<double>(r.space_supply));
+}
+
+/// The Haulage segment's hover lines: whose goods were moved.
+void haul_detail_lines(const corp_rollups& r, char* out, std::size_t n)
+{
+    std::snprintf(out, n, "Your buildings' goods: %.1f a month\nYour army's supplies: %.1f a month",
+                  static_cast<double>(r.haul_buildings), static_cast<double>(r.haul_units));
+}
+
+/// The Trade profit / Trade losses segment's hover lines: the four figures it nets.
+void trade_detail_lines(const corp_rollups& r, char* out, std::size_t n)
+{
+    std::snprintf(out, n, "Sold where it landed: +%.1f\nBought to ship: -%.1f\nHaulage: -%.1f\nTariffs paid abroad: -%.1f\n"
+                          "Goods still on the road count when they land.",
+                  static_cast<double>(r.budget.trade_sales), static_cast<double>(r.budget.trade_purchases),
+                  static_cast<double>(r.haul_trades), static_cast<double>(r.budget.tariffs_paid));
 }
 
 /// The Balance card's body: the two bars, the quarter's net, and the force line. ONE builder with TWO hosts — the resting ledger column and the
@@ -55,8 +71,13 @@ void balance_body(const corp_rollups& r)
     // BL-1790: the Space segment's hover card, one line per class.
     char space_detail[256];
     space_detail_lines(r, space_detail, sizeof space_detail);
+    char haul_detail[192];
+    haul_detail_lines(r, haul_detail, sizeof haul_detail);
+    char trade_detail[256];
+    trade_detail_lines(r, trade_detail, sizeof trade_detail);
     const balance_columns c = build_balance_columns(r.budget, r.refunds, r.tax_income, r.research,
-                                                    r.space_booked(), space_detail);
+                                                    r.space_booked(), space_detail, r.military_goods, haul_detail,
+                                                    r.launch_goods, r.haul_trades, trade_detail);
 
     const ImVec2 p  = ImGui::GetCursorScreenPos();
     const float  cw = ImGui::GetContentRegionAvail().x;
@@ -266,14 +287,37 @@ std::size_t corp_card_count()
 }
 
 balance_columns build_balance_columns(const corp_budget& b, float refunds, float tax_income, float research,
-                                      float space, const char* space_detail)
+                                      float space, const char* space_detail, float military_goods,
+                                      const char* haul_detail, float launch_goods, float trade_haul,
+                                      const char* trade_detail)
 {
     balance_columns c;
 
     // Earnings. Subsidies are the one inflow that is not market income
     // (BL-537), so they are their own segment when a nation paid any, and
     // absent otherwise — which leaves the ordinary case a plain single bar.
-    c.earnings[c.earning_count++] = {b.income, palette::positive, "Income", nullptr};
+    // TRADE IS ONE FIGURE (Ben, 2026-12-28): its sales (inside `income`) less its purchases
+    // (inside `expenditure`), its haul and the tariffs it paid - Trade profit on this bar when
+    // that is money made, Trade losses on the other when it is money lost.
+    const auto part_of = [](float v, float whole) {
+        return std::clamp(std::isfinite(v) ? v : 0.0f, 0.0f, std::max(0.0f, whole));
+    };
+    const float sales_part = part_of(b.trade_sales, b.income);
+    // The SHQs' purchases are billed inside `expenditure` (Ben, 2026-12-23), and drawn out of it likewise.
+    const float mil_part  = part_of(military_goods, b.expenditure);
+    const float buys_part = part_of(b.trade_purchases, b.expenditure - mil_part);
+    const float haul_part = part_of(trade_haul, b.haulage);
+    const float trade_net = sales_part - buys_part - haul_part - b.tariffs_paid;
+    c.earnings[c.earning_count++] = {b.income - sales_part, palette::positive, "Income",
+                                     "What your buildings sold this month"};
+    if (trade_net > 0.0f)
+        c.earnings[c.earning_count++] =
+            {trade_net, IM_COL32(95, 190, 170, 255), "Trade profit",
+             trade_detail != nullptr ? trade_detail : "What your trades made this month, after every cost"};
+    if (b.tariffs_in > 0.0f)
+        c.earnings[c.earning_count++] =
+            {b.tariffs_in, IM_COL32(200, 185, 110, 255), "Tariffs",
+             "Import tariffs other nations paid you this month"};
     if (b.subsidies > 0.0f)
         c.earnings[c.earning_count++] =
             {b.subsidies, IM_COL32(120, 190, 255, 255), "Subsidies", nullptr};
@@ -304,8 +348,18 @@ balance_columns build_balance_columns(const corp_budget& b, float refunds, float
     // BL-1790 / BL-1802: every space charge is booked inside `upkeep` with the garrison's pay; it is
     // drawn as its own segment and taken out of Upkeep, so the column still totals.
     const float space_part = std::clamp(std::isfinite(space) ? space : 0.0f, 0.0f, std::max(0.0f, b.upkeep));
-    const charts::stack_segment all[9] = {
-        {b.expenditure, IM_COL32(205, 120, 95, 255),  "Inputs",      nullptr},
+    // The Launchpads' goods are drawn out of Inputs too (Ben, 2026-12-24).
+    const float pad_part = part_of(launch_goods, b.expenditure - mil_part - buys_part);
+    const charts::stack_segment all[13] = {
+        {b.expenditure - mil_part - buys_part - pad_part, IM_COL32(205, 120, 95, 255), "Inputs", nullptr},
+        {-trade_net,    IM_COL32(95, 165, 150, 255),  "Trade losses",
+         trade_detail != nullptr ? trade_detail : "What your trades lost this month, after every cost"},
+        {b.haulage - haul_part, IM_COL32(120, 140, 175, 255), "Haulage",
+         haul_detail != nullptr ? haul_detail : "What moving your goods cost this month"},
+        {mil_part,      IM_COL32(135, 155, 95, 255),  "Military goods",
+         "What your Strategic Headquarters bought for your army this month"},
+        {pad_part,      IM_COL32(125, 150, 200, 255), "Launch goods",
+         "What your Launchpads bought for boost and rockets this month"},
         {b.maintenance, IM_COL32(200, 170, 95, 255),  "Maintenance", nullptr},
         {b.wages,       IM_COL32(160, 115, 200, 255), "Wages",       nullptr},
         {b.interest,    IM_COL32(200, 110, 160, 255), "Interest",    nullptr},
@@ -348,6 +402,14 @@ bool fill_nation_rollups(const world& w, entity_id nation, corp_rollups& r)
         r.budget.maintenance = led.maintenance;
         r.budget.wages       = led.wages;
         r.tax_income         = led.taxes;
+        r.budget.trade_sales     = led.trade_sales;
+        r.budget.trade_purchases = led.trade_purchases;
+        r.haul_buildings         = led.haul_buildings;
+        r.haul_trades            = led.haul_trades;
+        r.haul_units             = led.haul_units;
+        r.budget.haulage         = led.haul_buildings + led.haul_trades + led.haul_units;
+        r.budget.tariffs_paid    = led.tariffs_paid;
+        r.budget.tariffs_in      = led.tariffs_in;
         // BL-1539: the nation-step debits, so the net is the money left. Between ticks
         // these are this quarter's; the next return books them.
         r.budget.upkeep      = static_cast<float>(nit->second.upkeep_unbooked);
@@ -421,10 +483,15 @@ corp_rollups derive_corp_rollups(const world& w, const recipe_registry& reg,
     // state ledger (`world::state_ledger`): sales, the inputs and upkeep goods it
     // bought, maintenance, wages, and the tax that returns to the treasury.
     if (fill_nation_rollups(w, corp, r))
+    {
+        if (const auto it = report.shq_spend.find(corp); it != report.shq_spend.end())
+            r.military_goods = it->second;
+        if (const auto it = report.pad_spend.find(corp); it != report.pad_spend.end())
+            r.launch_goods = it->second;
         return r;
+    }
 
     // BL-1407: no corporation exists; an actor that is not a nation has no books.
-    (void)report;
     return r;
 }
 

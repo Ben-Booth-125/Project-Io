@@ -98,7 +98,7 @@ local function hire_at(tile)
     verify.set_balance(verify.player_balance() + LOAN)
     verify.grant_stock("iron_ore", 50)
     verify.grant_stock("agricultural_produce", 50)
-    verify.grant_stock("coal", 50)
+    verify.grant_stock("refined_fuel", 50)
     -- lib.lua's hire_onto_base: a hire spends its class's establishment in recruits
     -- (BL-1748), which the base makes a quarter at a time, so it waits for them.
     local r, why = hire_onto_base(tile)

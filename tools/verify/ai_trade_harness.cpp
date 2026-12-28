@@ -1,7 +1,7 @@
 // Headless harness (BL-1267): a rival sets its own trades — the scorer's trade
 // candidate family under the AI_OPPONENT.md § 11 grant (Ben, 2026-10-10).
 //
-//   T1 PIN      a rival with a Planetary Marketplace and a profitable route pins
+//   T1 PIN      a rival with a Marketplace and a profitable route pins
 //               the route the shared ranking (`rank_trade_routes`, the one auto
 //               trade spends by) names best, with points capped at
 //               `trade_pin_share` of the points it makes; one pin per evaluation.
@@ -413,7 +413,7 @@ run_record run_sequence(world& w, const recipe_registry& reg, bool verbose)
 
 /// T6 (Ben, 2026-10-10, NR-1013; AI_OPPONENT.md § 11): a rival holding ground
 /// in a market where it has NO trade building, with a margin route leaving that
-/// market, proposes a Planetary Marketplace build there. The rival is the
+/// market, proposes a Marketplace build there. The rival is the
 /// lowest-id non-player corporation with a home nation and such a market; the
 /// route is rigged as T1's is.
 void run_marketplace_build(world& w, const recipe_registry& reg)
@@ -540,7 +540,7 @@ void run_marketplace_build(world& w, const recipe_registry& reg)
     rig_spare(w, true, 1.0e6f);
     // Ben, 2026-11-15 (see T1): the Marketplace candidate runs for a rival nation.
     check(proposes(w, true), "a rival NATION with a margin route, spare goods, upkeep and Logistic Points "
-                             "builds a Planetary Marketplace in that market (Ben, 2026-11-15)");
+                             "builds a Marketplace in that market (Ben, 2026-11-15)");
 }
 
 } // namespace

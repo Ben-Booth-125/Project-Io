@@ -74,6 +74,18 @@ inline std::uint8_t kind_of(terrain_substrate sub, terrain_cover cov, bool warm,
     }
 }
 
+/// The set @p k becomes on a space body: no set with turf, bushes, fields or
+/// woods in its paint or its drawings (Ben, 2026-12-28).
+inline std::uint8_t lifeless_set(std::uint8_t k)
+{
+    switch (k)
+    {
+    case k_crags: case k_gullies: return k_mesas;
+    case k_fields: case k_savanna: case k_oldwood: case k_jungle: case k_pools: return k_craters;
+    default: return k;
+    }
+}
+
 /// The draw-time detail texture a set's ground takes (0 vegetation, 1 forest, 2 arid, 3 rock).
 inline int detail_family(std::uint8_t k)
 {
@@ -268,6 +280,18 @@ constexpr rgb ink(std::uint32_t v, float k = 0.64f)
     return { static_cast<float>((v >> 16) & 255u) * k, static_cast<float>((v >> 8) & 255u) * k, static_cast<float>(v & 255u) * k };
 }
 inline rgb lerp3(const rgb& a, const rgb& b, float t) { return { mixf(a.r, b.r, t), mixf(a.g, b.g, t), mixf(a.b, b.b, t), mixf(a.water, b.water, t) }; }
+/// @p c with no green in it: an olive or a green goes brown, a teal goes grey, and a grey, a
+/// tan or a blue stays. What a space body's ground and boulders are drawn in.
+inline rgb without_green(rgb c)
+{
+    const float top = std::max({ c.r, c.g, c.b, 1.0f });
+    const float sat = (top - std::min({ c.r, c.g, c.b })) / top;
+    c.g = std::min(c.g, std::max(c.b, c.r * (1.0f - 0.35f * sat)));
+    if (c.g > c.r)
+        c.g = std::min(c.g, 0.5f * (c.r + c.b));
+    return c;
+}
+
 inline rgb scale(const rgb& a, float k) { return { a.r * k, a.g * k, a.b * k, a.water }; }
 
 /// Grassland. Where a point lies in the patchwork: its field, the way to the field's edge.
@@ -659,8 +683,8 @@ inline rgb paint_jungle(const group& g, float w)
 /// Marsh. @c f over @c line is open water.
 struct marsh_look { float line; rgb a, b, water; };
 inline constexpr marsh_look k_marsh_look[k_looks] = {
-    { 0.52f, ink(0x9a8a4a), ink(0xb7a25c), { 26, 44, 48 } }, { 0.58f, ink(0x5a7036), ink(0x7c8a42), { 24, 38, 33 } },
-    { 0.55f, ink(0x9a6038), ink(0xb47850), { 30, 44, 40 } }, { 0.50f, ink(0x74866a), ink(0x9aa684), { 22, 46, 52 } } };
+    { 0.59f, ink(0x9a8a4a), ink(0xb7a25c), { 26, 44, 48 } }, { 0.63f, ink(0x5a7036), ink(0x7c8a42), { 24, 38, 33 } },
+    { 0.61f, ink(0x9a6038), ink(0xb47850), { 30, 44, 40 } }, { 0.58f, ink(0x74866a), ink(0x9aa684), { 22, 46, 52 } } };
 inline float marsh_at(const group& g) { return fbm(g.x * 1.15f, g.y * 1.15f, g.seed + 131u, 4); }
 inline rgb paint_pools(const group& g, float w)
 {

@@ -414,3 +414,33 @@ do
 end
 
 verify.expect_no_clipping("tile_card")
+
+-- THE LIST AND THE CARD READ ONE NET (Ben, 2026-12-22: "the net in the tile building list and
+-- the building card don't match up"). Every open row on the player's tiles, pressed: the Net
+-- the row showed is the Net its card's Money column draws, word for word.
+do
+    local compared, stacks = 0, 0
+    by_tile, order = group()
+    for _, t in ipairs(order) do
+        if by_tile[t].player and compared < 40 then
+            local c = show_tile(by_tile[t].x, by_tile[t].y)
+            for i, row in ipairs(c.buttons) do
+                if row.open and row.detail:find("/ mo", 1, true) and i <= 6 then
+                    show_tile(by_tile[t].x, by_tile[t].y)
+                    verify.click(row.x, row.y)
+                    verify.frames(3)
+                    local e = card()
+                    if e.is_expanded and e.net ~= "" then
+                        compared = compared + 1
+                        if row.count > 1 then stacks = stacks + 1 end
+                        verify.expect(e.net == row.detail,
+                                      string.format("'%s' reads one Net: list '%s', card '%s'",
+                                                    row.label, row.detail, e.net))
+                    end
+                end
+            end
+        end
+    end
+    print(string.format("tile_card: compared %d list Nets with their cards (%d stacked)", compared, stacks))
+    verify.expect(compared > 0, "at least one list Net was compared with its card")
+end

@@ -518,7 +518,10 @@ if you can build 60 buildings, whether they are 5 of one type and 5 of another, 
 type"*). The shape, from `province.hpp`:
 
     sustain_units(province) = pop_factor × Σ over land tiles of habitability_t × (1 + road_level_t / 3)
-    ceiling(province)       = max(1, round(k_province_buildings_per_sustain_unit × sustain_units))
+    land room(province)     = max(20, round(k_province_buildings_per_sustain_unit × sustain_units))
+
+Infrastructure, research and population centres add to the land room, and twenty is its floor (Ben,
+2026-12-22): `../economy/PRODUCTION.md` § The province building ceiling owns the full formula.
 
 Area is the number of terms; habitability is each tile's weight; infrastructure is the road
 multiplier spanning exactly [1, 2] over the road ladder's own domain (`k_road_ladder_max` = 3);

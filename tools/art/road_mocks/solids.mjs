@@ -17,7 +17,7 @@ function line(p, u, i) { // u: plot units per file unit
     case 'gable': case 'hip': Object.assign(s, { kind: KIND[p.t], hw: L(p.hw), hd: L(p.hd), h: L(p.h), rh: L(p.rh), eave: L(p.eave ?? .008) }); break;
     case 'cyl': Object.assign(s, { kind: KIND.cyl, cap: CAP[p.cap ?? 'flat'] ?? 0, hw: L(p.r), hd: L(p.r2 ?? p.r), h: L(p.h), rh: L(p.rh ?? (p.r2 ?? p.r)), eave: 1, storey: 0 }); break;
     case 'dome': Object.assign(s, { kind: KIND.cyl, cap: 1, hw: L(p.r), hd: L(p.r), h: .004 / u, rh: L(p.h), eave: 1 }); s.wall = s.roof; break;
-    case 'beam': Object.assign(s, { kind: KIND.beam, x: L(p.a[0]), y: L(p.a[1]), z0: L(p.a[2]), x2: L(p.b[0]), y2: L(p.b[1]), z2: L(p.b[2]), w: 2 * L(p.w), rim: p.wz != null ? 2 * L(p.wz) : 0, rot: 0, storey: 0 }); s.roof = s.wall; break;
+    case 'beam': Object.assign(s, { kind: KIND.beam, x: L(p.a[0]), y: L(p.a[1]), z0: L(p.a[2]), x2: L(p.b[0]), y2: L(p.b[1]), z2: L(p.b[2]), w: 2 * L(p.w), cap: p.wild ? 1 : 0, rim: p.wz != null ? 2 * L(p.wz) : 0, rot: 0, storey: 0 }); s.roof = s.wall; break;
     case 'tree': Object.assign(s, { kind: KIND.tree, cap: TREE[p.kind] ?? 0, hw: L(p.r), h: (i * 0.6180339887) % 1, rot: 0, storey: 0 }); break;
     default: return null;
   }

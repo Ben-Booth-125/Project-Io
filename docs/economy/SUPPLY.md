@@ -85,7 +85,7 @@ The route is the cheaper bill of the road walk and a hub route (road → station
 road, or road → port → sea → port → road); each leg takes its own cut, and a hub's handling is billed
 with the loading, never cut. The per-mode rates, the port and station handling fees and the
 logistics-node discount below **do not price a same-body shipment**: distance is billed once. The
-trading nation's `logistics_cost` modifiers and a Navigation satellite scale the bill's transport
+trading nation's `logistics_cost` modifiers and a satellite over the body scale the bill's transport
 part. The route below still decides whether a convoy can run between two markets, which legs and
 ports it travels, how long it takes and where it can be cut.
 
@@ -182,7 +182,7 @@ without reaching a shelf.
    replaces the per-mode haul (Ben, 2026-12-06, sprint 76 form). A space leg pays its own lane
    price instead. The trading nation's treasury is charged when the shipment leaves; a trader that
    cannot cover the haul and the purchase ships nothing. Trade points remain the owner's capacity
-   (`TRADE.md` § The Planetary Marketplace).
+   (`TRADE.md` § The Marketplace).
 4. **It travels as a convoy** on the lane its router chose, seen and interdicted along it.
 5. **It lands and sells at the destination** on arrival, at that tick's clearing price, and pays
    any import duty at a border (`MARKETS.md` § Tariffs).

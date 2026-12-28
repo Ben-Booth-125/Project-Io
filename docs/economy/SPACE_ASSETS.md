@@ -2,7 +2,7 @@
 
 > **Settles:** what makes an asset a space asset rather than a building · the near-space classes ·
 > who launches them · the orbital graph, its nodes, links and thrust cost · orbital slots · how an
-> asset is launched, placed and kept · satellite roles and what each does · astronauts · what a
+> asset is launched, placed and kept · what a satellite does · astronauts · what a
 > station is, how its modules are fitted and what each module does · comms
 > coverage.
 > **Not here:** fixed surface installations and their recipes (PRODUCTION) · when each class and
@@ -30,15 +30,15 @@ made them.
 
 The near-space classes:
 
-- **Satellites** — uncrewed orbital instruments, each with one **role** (§ Satellites).
+- **Satellites** — uncrewed orbital instruments; one kind, doing several jobs (§ Satellites).
 - **Rovers** — uncrewed surface units landed on another body; they move and **prospect** its mapped
   ground off any nation's tile grid (`../ui/DISCOVERY.md` § Mapping, then prospecting).
-- **Crewed missions** — a crew sent to a body and returned, first to the home world's moon.
 - **Station cores** and **station modules** — crewed orbital platforms (§ Space stations).
 - **Launch infrastructure** — the ground side: launch sites, tracking stations and the industry that
   makes rockets and propellant. These are buildings (PRODUCTION) that a space asset requires.
 
-**Upkeep** is paid each month; an asset unpaid decays and is lost. It counts inside the nation's
+**Upkeep** is paid each month, a few credits for a satellite to more for a crewed station (data;
+Ben, 2026-12-28: cut to about a quarter); an asset unpaid decays and is lost. It counts inside the nation's
 net (`FINANCE.md` § The monthly return; Ben, 2026-11-07).
 
 ## The orbital graph (Ben, 2026-11-10)
@@ -54,7 +54,7 @@ is never saved — only which node an asset occupies is.
 |---|---|
 | **Surface** | The body's ground. Not a node an orbital asset may occupy. A gas or ice giant has none: it is orbit-only (`../generation/PLANETOLOGY.md` § The system's size), so nothing lands there. |
 | **Low orbit** | Close and cheap to reach from the surface; the most room. |
-| **High orbit** | The far, stable orbit — on a home world, where the comms and observation satellites want to be. Scarce. |
+| **High orbit** | The far, stable orbit — on a home world, where a home satellite wants to be. Scarce. |
 
 Every **planet–moon pair** and every **star–planet pair** adds four **Lagrange points**:
 
@@ -108,7 +108,7 @@ place two nations compete for room in space — a Trade question before it is a 
 ## Launching (Ben, 2026-11-10)
 
 **A launch needs a staffed Launchpad of the nation's** (the home body's, unless another is named),
-and the nation must hold the **Rocketry** technology (`RESEARCH.md`; the Digitisation tree's `DG-NE-SO-B`).
+and the nation must hold the **Rocketry** technology (`RESEARCH.md`; the Digitisation tree's `DG-NE-MK-D`).
 
 **A launch may rise from any working pad of the nation's** (Ben, 2026-12-03; BL-1807 (pad
 selector)). The home pad is the default; a launch named to another body's pad spends that pad's
@@ -132,9 +132,10 @@ build's cost. Never for the player's nation.
 **A staffed Launchpad makes boost.** Boost is the launch capacity a pad has banked: the goods of a
 launch, already bought and readied. The pad is a processor (PRODUCTION): each day it buys
 `spacecraft_components` and `propellant` off **its own market's shelf**, at the market's price,
-paid from its nation's treasury, and turns them into boost. The recipe holds the two goods in the
-ratio a launch burns them, so a launch costs the same goods it always did; what changes is *when*
-they are bought: a little every day, not a whole lot at once.
+paid from its nation's treasury, and turns them into boost. They are bought a little every day, not
+a whole lot at once. **A pad makes little boost and a launch spends little** (Ben, 2026-12-28: boost and
+launch costs both cut ten times): at full rate the first method makes 15 boost a month from 10
+propellant and 5 spacecraft components, and a satellite's launch to low orbit spends about 9.
 
 **The draw is steady and visible.** The pad's intake is a daily input like any processor's, so
 its market sees a standing want and prices it (`MARKETS.md` § Demand channels), and plants are
@@ -168,10 +169,10 @@ opened by the Early Space tree, and one burns propellant alone, for a base that 
 
 | Method | A unit of boost takes | Boost a day | Opened by |
 |---|---|---|---|
-| Expendable stages | ⅓ spacecraft components + ⅔ propellant | 2.5 | Rocketry |
-| Dense propellants | 0.25 spacecraft components + 0.75 propellant | 3.0 | Storable Propellants |
-| Propellant only | 1.25 propellant | 2.5 | Electrolysis Plants |
-| Reusable stages | 0.1 spacecraft components + 0.7 propellant | 4.0 | Reusable Boosters |
+| Expendable stages | 0.333 spacecraft components + 0.667 propellant | 0.5 | Rocketry |
+| Dense propellants | 0.25 spacecraft components + 0.75 propellant | 0.6 | Storable Propellants |
+| Propellant only | 1.25 propellant | 0.5 | Electrolysis Plants |
+| Reusable stages | 0.10 spacecraft components + 0.70 propellant | 0.8 | Reusable Boosters |
 
 Each later one costs fewer credits a unit than the first. **A pad whose owner does not hold a method's
 technology runs the first**, so a pad taken in war falls back to it.
@@ -182,8 +183,12 @@ tank, a refuel — is bought off the shelf when it is wanted. The pad draws for
 every nation alike, the player's included: it is a
 building's input, not a decision.
 
+**A satellite, a rover, a station core and a station module launch free of credits**
+(Ben, 2026-12-24: the rocket and the boost already pay for the launch). Their upkeep stands, and a crew
+still comes out of the astronaut pool.
+
 **A launch is refused whole** — the world is not touched — when the nation has no staffed pad, lacks
-the technology, cannot pay its launch cost, the pad holds too little boost for the path or no whole
+the technology, the pad holds too little boost for the path or no whole
 rocket (`TRADE.md` § The rocket is a good), the class may not go to that node, or the node has no free slot.
 
 ## Satellites (Ben, 2026-11-10)
@@ -192,16 +197,18 @@ rocket (`TRADE.md` § The rocket is a good), the class may not go to that node, 
 it is lost; a satellite is never moved. Where it serves is chosen once, at launch, and a nation
 that wants a satellite elsewhere launches another.
 
-**A satellite has one role**, chosen at launch:
+**There is one satellite, and it does every job** (Ben, 2026-12-28: "merge them all including survey").
+Nothing is chosen at launch but the orbit, and nothing is retasked. **Rocketry unlocks it**: a nation
+cannot launch without that technology, so no second one gates the satellite.
 
-| Role | What it does while active |
+| Job | What an active satellite does for its owner |
 |---|---|
-| **Comms** | Puts its body's nodes inside its owner's comms coverage (§ Comms coverage). With the *Communication Satellites* technology, it also lifts the activity fog on every market its owner trades with. |
-| **Navigation** | Cuts its owner's logistics cost on the body it orbits. |
-| **Observation** | Lifts the vision fog over the body it orbits, for its owner. |
-| **Survey** | **Maps** the body it orbits, for its owner: four regions every three months, in raster order (`../ui/DISCOVERY.md` § Mapping, then prospecting). |
+| **Comms** | Puts its body's nodes inside its owner's comms coverage (§ Comms coverage), and lifts the activity fog on every market its owner trades with. |
+| **Navigation** | Cuts its owner's logistics cost on the body it orbits. A second satellite there cuts no more. |
+| **Observation** | Lifts the vision fog over the body it orbits. |
+| **Survey** | **Maps** the body it orbits: four regions every three months, in raster order (`../ui/DISCOVERY.md` § Mapping, then prospecting), and quickens its owner's rovers there. Several satellites add up. |
 
-**A role works from where the satellite sits.** A satellite's body is the body whose node it
+**It works from where the satellite sits.** A satellite's body is the body whose node it
 occupies; an L-point satellite serves the pair's smaller body.
 
 ## Astronauts (Ben, 2026-11-10)
@@ -212,11 +219,16 @@ one astronaut among a hundred gates nothing.
 
 **Astronauts are trained on the ground** by an **Astronaut Training Centre**, a building
 (PRODUCTION) that turns its staffed workforce into astronauts at a fixed rate per month, up to a
-pool cap.
+pool cap. The Network tree's *Rocketry* opens it, and both build lists then offer it (Ben,
+2026-12-28).
 
-**A crewed asset takes its astronauts with it.** A station core, a crewed module or a crewed mission
+**A crewed asset takes its astronauts with it.** A station core or a crewed module
 draws its crew from the pool at launch, and is refused when the pool is short. Crew on a lost
-asset are lost with it.
+asset are lost with it. A station core takes one. Every surface that launches
+something shows what it takes beside how many are ready (Ben, 2026-12-28).
+
+**There are no crewed missions (Ben, 2026-12-28).** They did nothing but earn two one-off research
+grants, so the class and both grants are retired. Crews go up in stations and space units.
 
 ## Space stations (Ben, 2026-11-10)
 
@@ -277,12 +289,12 @@ yields less further out.
 ## Comms coverage (Ben, 2026-12-02)
 
 **Orders and data reach space at once** (Ben, 2026-12-02, NR-1284: signal delay is retired whole).
-No order waits for a signal, and a Research module, an Observation satellite or a Survey satellite
+No order waits for a signal, and a Research module or a satellite
 earns what it earns wherever it is.
 
 **Coverage remains as reach.** A nation's coverage is its home body's low and high orbit, every node
-of a body one of its **Comms satellites** orbits, and a **Comms relay**'s node and every node one
-link from it. An Observatory maps the bodies in its owner's coverage, and a Comms satellite lifts the
+of a body one of its **satellites** orbits, and a **Comms relay**'s node and every node one
+link from it. An Observatory maps the bodies in its owner's coverage, and a satellite lifts the
 activity fog as § Satellites says. That is all coverage gates.
 
 ## Debris (Ben, 2026-11-10)
@@ -320,4 +332,6 @@ fixed amount each month (`../military/SPACE_FLEETS.md`).
 ## Open
 
 **The Market module's trade link** waits on space convoys (`../military/SPACE_FLEETS.md`). Until
-convoys move between orbit and the surface, a Market module is fitted but has nothing to clear.
+convoys move between orbit and the surface, a Market module is fitted but has nothing to clear, and a
+**Cargo hold** has nothing to hold. **Neither is offered in the module list or on
+the tech card until it does something (Ben, 2026-12-28)**; one already fitted says so on its hover.

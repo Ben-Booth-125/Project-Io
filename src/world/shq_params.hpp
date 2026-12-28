@@ -14,12 +14,15 @@ struct shq_params
     float default_months = 6.0f;
     /// A good's default price cap, x its base price. The intake buys the whole gap at a price
     /// of nothing and none at the cap, so at the base price it buys (1 - 1/mult) of the gap.
-    float default_cap_mult = 3.0f;
+    float default_cap_mult = 12.0f;
     /// Each kit good's default target also holds this many units at the capital's SHQ - the
     /// opening's arms reserve, kept topped up (`seed_arms_reserve` lays it down at generation).
     float kit_reserve_small_arms       = 12.0f;
     float kit_reserve_armoured_vehicles = 8.0f;
     float kit_reserve_artillery_pieces  = 6.0f;
+    /// Refined fuel on top of the army's draw: two vehicle units' raising (`hire_axis_cost` each).
+    /// A nation with no vehicles draws no fuel, so without it none could raise its first.
+    float kit_reserve_refined_fuel      = 10.0f;
     /// The opening's months of consumables (rations, ordnance, refined fuel) laid on the SHQ
     /// at generation beside the arms reserve, so no army opens hungry. NR-1440: the opening
     /// reserve opens on the SHQ stockpiles.
@@ -33,6 +36,6 @@ struct shq_params
     /// Rations take their own cap: an army goes hungry where food is scarce and dear.
     float auto_months     = 6.0f;
     float auto_buy_months = 2.0f;
-    float auto_cap_mult   = 2.0f;
-    float auto_cap_mult_rations = 3.0f;
+    float auto_cap_mult   = 12.0f;
+    float auto_cap_mult_rations = 12.0f;
 };

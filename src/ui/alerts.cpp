@@ -72,6 +72,9 @@ const char* alert_why(alert_kind k)
     case alert_kind::units_low_supply:
         return "These units hold less food, or fuel, than their refill can keep up with, so the stock\n"
                "is draining: a unit whose food runs out starves. Opens Military.";
+    case alert_kind::upgradeable_buildings:
+        return "These buildings can be upgraded, and you can pay for at least one now.\n"
+               "Opens the list in the Buildings tab.";
     case alert_kind::rocket_lost:
         return "Destroyed on its way by a hostile armed unit.\nOpens Convoys, which says where.";
     }
@@ -92,6 +95,11 @@ void open_answer(alert_kind k, ui_state& ui)
     case alert_kind::deposit_exhausted:
         ui.show_construction_panel = true;
         ui.construction.panel_view = 1; // Buildings
+        break;
+    case alert_kind::upgradeable_buildings:
+        ui.show_construction_panel = true;
+        ui.construction.panel_view = 1; // Buildings
+        ui.construction_ui.aim_upgrades = true;
         break;
     case alert_kind::construction_stalled:
         ui.show_construction_panel = true;
@@ -134,7 +142,7 @@ std::string counted(int n, const char* one, const char* many)
 std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
                                      const std::vector<float>& balance_history,
                                      const economy_report& report,
-                                     int rockets_lost, int landers_lost)
+                                     int rockets_lost, int landers_lost, int upgradeable)
 {
     std::vector<alert_drawn> out;
     const entity_id nation = viewing_nation(w);
@@ -235,6 +243,9 @@ std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
     if (tp.manual_asked > tp.reserve_used + 1e-3f)
         add(alert_kind::trades_exceed_points, "Trades exceed trade points");
 
+    if (upgradeable > 0) // last: an offer, not a problem
+        add(alert_kind::upgradeable_buildings, counted(upgradeable, "building can upgrade", "buildings can upgrade"));
+
     return out;
 }
 
@@ -255,7 +266,15 @@ void draw_alert_strip(const world& w, const recipe_registry& reg,
         for (const ui_state::rocket_loss_note& n : ui.rocket.losses)
             if (n.unread)
                 ++(n.lander ? landers : rockets);
-        cached       = read_alerts(w, reg, balance_history, report, rockets, landers);
+        // The upgrade read asks the placement rules of every owned building, so it is read once
+        // a second or so, whatever the clock speed.
+        static int upgrade_frame = -1000, upgradeable = 0;
+        if (frame - upgrade_frame >= 60 || frame < upgrade_frame)
+        {
+            upgradeable   = affordable_upgrades(w, reg, report, ui);
+            upgrade_frame = frame;
+        }
+        cached       = read_alerts(w, reg, balance_history, report, rockets, landers, upgradeable);
         cached_day   = w.current_day_tick;
         cached_frame = frame;
     }

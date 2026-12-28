@@ -10,7 +10,9 @@
 #include "style.hpp"
 
 #include "../world/digitisation_tree_data.hpp"
+#include "../world/recipe_registry.hpp" // a method's building name on the tech card
 #include "../world/space_tech_keys.hpp" // BL-1613: the gate's Rocketry key
+#include "../world/unit_designs.hpp"    // a kit item's name on the tech card
 
 #include <imgui.h>
 
@@ -39,7 +41,7 @@ constexpr float kDeg = kPi / 180.0f;
 // Layout — the approved render (Ben's design session, 2026-10-10)
 // ---------------------------------------------------------------------------
 // Three tree sectors — Production centred at the top (-90), angles growing
-// clockwise on screen — of three, three and four branch wedges 34 degrees apart,
+// clockwise on screen — of three, four and three branch wedges 34 degrees apart,
 // with no centre node (the constants below). Along a branch's
 // angle `a`, in BASE radius units (scaled to the canvas):
 //
@@ -60,9 +62,9 @@ constexpr float kDeg = kPi / 180.0f;
 //
 // The layout is a pure function of the store's ids, so it is computed once.
 
-// Ten branches on the ring: Production 3, Network 3, State 4 (DIGITISATION_TREE.md § Naval).
+// Ten branches on the ring: Production 3, Network 4, Military 3 (DIGITISATION_TREE.md § The three trees).
 // Inside a tree they sit kBranchStep apart; the three tree boundaries share what is left.
-constexpr int   kTreeFirstBranch[4] = {0, 3, 6, 10};
+constexpr int   kTreeFirstBranch[4] = {0, 3, 7, 10};
 static_assert(kTreeFirstBranch[3] == dg::branch_count, "the ring's sectors name every branch");
 constexpr float kBranchStep    = 34.0f;
 constexpr float kTreeGap       = (360.0f - 7.0f * kBranchStep) / 3.0f;
@@ -141,7 +143,7 @@ float rel_angle(float ang, float ref)
 /// The ring layout of one age's tree (RESEARCH.md § The shape of an age's tree: every
 /// age's tree shares one grammar, so both draw on one ring). @p angle_of gives a
 /// branch's axis in degrees; @p spread scales every angular offset off that axis (a
-/// cluster's minors, a pair, the two arms) - 1 for the Digitisation ring's ten narrow
+/// cluster's minors, a pair, the two arms) - 1 for the Digitisation ring's eleven narrow
 /// wedges, wider where a tree has fewer branches and each wedge more room. Radii, the
 /// arm depths, quests and joints are the same rules whatever the tree.
 template <class Node, std::size_t N, class IndexOf, class AngleOf, class FindNode>
@@ -689,13 +691,34 @@ void outward_text(ImDrawList* dl, ImFont* font, float size, ImVec2 at, float ang
 // ---------------------------------------------------------------------------
 // The tech card (BL-1783; docs/ui/STYLE.md § 7) - the head both ages' hover
 // cards share: ID plate and tier marks, the tree glyph beside the name, the RP
-// cost, the advantage one row per effect, and what the node unlocks.
+// cost, what the node unlocks grouped by theme, and the nodes it leads to.
 // ---------------------------------------------------------------------------
 
 constexpr float kTechCardWidthPx = 320.0f; ///< The tech card's width, UI px (the shared card is 200).
 constexpr int   kCardMaxRing     = 4;      ///< Cost rings run 1..4, inside out.
 
-/// One advantage row: the figure (cyan) and what it moves (body type).
+/// What an effect is about: the tech card folds a theme of several rows into one line
+/// (Ben, 2026-12-28; STYLE.md § 7).
+enum class unlock_theme : std::uint8_t { buildings, output, kit, station, ships, launch, other, unbuilt };
+
+/// A theme's name in the plural, as its folded line reads it.
+const char* theme_name(unlock_theme t)
+{
+    switch (t)
+    {
+        case unlock_theme::buildings:  return "buildings";
+        case unlock_theme::output:     return "output bonuses";
+        case unlock_theme::kit:        return "pieces of military kit";
+        case unlock_theme::station:    return "station parts";
+        case unlock_theme::ships:      return "spaceship parts";
+        case unlock_theme::launch:     return "launch and rocket bonuses";
+        case unlock_theme::other:      return "other effects";
+        case unlock_theme::unbuilt:    return "not in the game yet";
+    }
+    return "";
+}
+
+/// One unlock row: the figure (cyan) and what it moves (body type).
 struct advantage_row
 {
     std::string figure;
@@ -703,6 +726,7 @@ struct advantage_row
     bool        unread = false; ///< The system it moves is not built: drawn faint.
     std::string key;            ///< A modifier's subject key, so a list scope's rows fold into one.
     std::string scope;          ///< That modifier's scope, as the subject names it.
+    unlock_theme theme = unlock_theme::other;
 };
 
 /// What the tech card's head shows, read off either age's node.
@@ -716,7 +740,7 @@ struct card_head
     const char*                tree_key = ""; ///< "PR" / "NE" / "ST"; "" for a joint.
     std::string                lineage;     ///< "PRODUCTION · EXTRACTION".
     std::vector<advantage_row> rows;
-    std::vector<std::string>   unlocks;
+    std::vector<std::string>   leads_to;
 };
 
 std::string upper(std::string s)
@@ -811,9 +835,66 @@ advantage_row split_prose(const std::string& what)
     return {"", what};
 }
 
+/// The theme of one effect: by its kind, then by its subject or mechanic key.
+unlock_theme theme_of(dg::effect_kind kind, std::string_view key)
+{
+    const auto starts = [&](std::string_view p) { return key.substr(0, p.size()) == p; };
+    switch (kind)
+    {
+        case dg::effect_kind::unlock_recipe:
+        case dg::effect_kind::unlock_structure: return unlock_theme::buildings;
+        case dg::effect_kind::unlock_kit:       return unlock_theme::kit;
+        case dg::effect_kind::unread:           return unlock_theme::unbuilt;
+        default: break;
+    }
+    if (kind == dg::effect_kind::modifier)
+    {
+        if (key == "processing_yield" || key == "processing_rate" || key == "extraction_rate")
+            return unlock_theme::output;
+        return starts("rocket_") || starts("flight_") ? unlock_theme::launch : unlock_theme::other;
+    }
+    if (starts("space_module_") || starts("space_grid_") || starts("space_station_"))
+        return unlock_theme::station;
+    if (starts("space_boost_"))
+        return unlock_theme::launch;
+    if (starts("space_hull_") || starts("space_drive_") || starts("space_tanks_") || starts("space_arm")
+        || starts("space_debris_"))
+        return unlock_theme::ships;
+    if (key == "offshore_drilling" || key == "ice_extractor" || key == "electrolysis_plant"
+        || key == "orbital_defence_battery" || key == "astronaut_training")
+        return unlock_theme::buildings;
+    return unlock_theme::other;
+}
+
+/// A kit item's name from the land, air or ship catalogue; its key's last part if none lists it.
+std::string kit_name(const char* id)
+{
+    for (const kit_item& k : kit_catalogue())
+        if (std::strcmp(k.id, id) == 0)
+            return k.name;
+    for (const air_kit_item& k : air_kit_catalogue())
+        if (std::strcmp(k.id, id) == 0)
+            return k.name;
+    for (const ship_kit_item& k : ship_kit_catalogue())
+        if (std::strcmp(k.id, id) == 0)
+            return k.name;
+    return pretty_key(id);
+}
+
+/// The building a method opens, by the name the build lists give it: "Computerised Mill (Steel Mill)".
+std::string method_name(const recipe_registry& reg, const char* recipe_key)
+{
+    const std::uint16_t id = reg.recipe_id(recipe_key);
+    const recipe*       r  = reg.get_recipe(id);
+    if (r == nullptr)
+        return pretty_key(recipe_key);
+    const std::string& name = reg.building_name(id);
+    return r->group.empty() || r->group == name ? name : name + " (" + r->group + ")";
+}
+
 /// One effect row of either age's `effects` table (the two generated structs share a shape).
 template <class Effect>
-advantage_row row_of(const Effect& e)
+advantage_row row_of(const recipe_registry& reg, const Effect& e)
 {
     const auto kind = static_cast<dg::effect_kind>(e.kind);
     if (kind == dg::effect_kind::modifier)
@@ -822,24 +903,34 @@ advantage_row row_of(const Effect& e)
         const std::string scope = pretty_scope(e.scope);
         if (!scope.empty())
             subject += " \xC2\xB7 " + scope;
-        return {modifier_figure(static_cast<int>(e.op) == 0, e.value), subject, false, e.subject, scope};
+        return {modifier_figure(static_cast<int>(e.op) == 0, e.value), subject, false, e.subject, scope,
+                theme_of(kind, e.subject)};
     }
+    if (kind == dg::effect_kind::unlock_recipe)
+        return {"", method_name(reg, e.target), false, "", "", unlock_theme::buildings};
+    if (kind == dg::effect_kind::unlock_kit)
+        return {"", kit_name(e.target), false, "", "", unlock_theme::kit};
     advantage_row r = split_prose(e.what != nullptr && e.what[0] != '\0' ? e.what : pretty_key(e.target));
     r.unread = kind == dg::effect_kind::unread;
+    r.theme  = theme_of(kind, e.target != nullptr ? e.target : "");
     if (r.figure.empty() && r.unread)
         r.figure = "\xC2\xB7"; // an unread row is prose; a mechanic has no figure (STYLE.md § 7)
     return r;
 }
 
-/// The advantage rows of the node holding effect rows [begin, end); the prose split on ';'
+/// The unlock rows of the node holding effect rows [begin, end); the prose split on ';'
 /// when the store gives the node no machine rows.
 template <class Effects>
-std::vector<advantage_row> rows_of(const Effects& effects, int begin, int end, const char* advantage)
+std::vector<advantage_row> rows_of(const recipe_registry& reg, const Effects& effects, int begin, int end, const char* advantage)
 {
     std::vector<advantage_row> rows;
     for (int k = begin; k < end && k < static_cast<int>(effects.size()); ++k)
     {
-        advantage_row r = row_of(effects[static_cast<std::size_t>(k)]);
+        // The two station modules nothing reads yet are not offered, so not promised (Ben, 2026-12-28).
+        const char* const target = effects[static_cast<std::size_t>(k)].target;
+        if (target != nullptr && (space_keys::module_cargo_hold == target || space_keys::module_market == target))
+            continue;
+        advantage_row r = row_of(reg, effects[static_cast<std::size_t>(k)]);
         // A list scope is one store row per member: the same figure on the same subject
         // reads as one row naming every member.
         if (!rows.empty() && !r.key.empty() && !r.scope.empty() && rows.back().key == r.key
@@ -874,7 +965,7 @@ std::vector<advantage_row> rows_of(const Effects& effects, int begin, int end, c
 /// The nodes whose requirement groups name node @p i: the ones it completes a group of.
 /// A travel node reads "(travel)" after its name.
 template <class Nodes, class Tier>
-std::vector<std::string> unlocks_of(const Nodes& nodes, int i, Tier travel)
+std::vector<std::string> leads_to_of(const Nodes& nodes, int i, Tier travel)
 {
     std::vector<std::string> out;
     for (const auto& n : nodes)
@@ -903,7 +994,7 @@ void tree_glyph(ImDrawList* dl, ImVec2 c, float r, const char* tree, ImU32 col)
 /// A font, or the current one when the face is missing.
 ImFont* face(ImFont* f) { return f != nullptr ? f : ImGui::GetFont(); }
 
-/// A section label ("ADVANTAGE") in the label face, mute.
+/// A section label ("UNLOCKS") in the label face, mute.
 void card_label(const char* text)
 {
     ImGui::PushFont(face(font_label()));
@@ -911,6 +1002,68 @@ void card_label(const char* text)
     ImGui::TextUnformatted(text);
     ImGui::PopStyleColor();
     ImGui::PopFont();
+}
+
+/// One unlock row at the cursor: the figure in cyan, the subject in body type.
+void draw_unlock_row(const advantage_row& r)
+{
+    const float rx = ImGui::GetCursorPosX();
+    ImGui::PushFont(face(font_figure()));
+    ImGui::PushStyleColor(ImGuiCol_Text, style::cyan);
+    ImGui::TextUnformatted(r.figure.c_str());
+    ImGui::PopStyleColor();
+    ImGui::PopFont();
+    ImGui::SameLine(rx + px(58.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, r.unread ? style::faint : style::ink);
+    ImGui::TextWrapped("%s", r.subject.c_str());
+    ImGui::PopStyleColor();
+}
+
+/// What the node unlocks, by theme (Ben, 2026-12-28): a theme of one row draws that row; a
+/// theme of several draws one underlined line with its count, whose rows open in a nested
+/// tooltip. The card takes no pointer (hover_card.hpp), so the hover is read off the line's rect.
+void draw_unlocks(const std::vector<advantage_row>& rows)
+{
+    for (int t = 0; t <= static_cast<int>(unlock_theme::unbuilt); ++t)
+    {
+        const auto theme = static_cast<unlock_theme>(t);
+        std::vector<const advantage_row*> of;
+        for (const advantage_row& r : rows)
+            if (r.theme == theme)
+                of.push_back(&r);
+        if (of.empty())
+            continue;
+        if (of.size() == 1)
+        {
+            draw_unlock_row(*of.front());
+            continue;
+        }
+        advantage_row line;
+        line.figure = std::to_string(of.size());
+        line.subject = theme_name(theme);
+        line.unread  = theme == unlock_theme::unbuilt;
+        const ImVec2 p0   = ImGui::GetCursorScreenPos();
+        const float  full = ImGui::GetContentRegionAvail().x;
+        draw_unlock_row(line);
+        const ImVec2 lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
+        ImGui::GetWindowDrawList()->AddLine({lo.x, hi.y}, {lo.x + ImGui::CalcTextSize(line.subject.c_str()).x, hi.y},
+                                            style::mute, 1.0f);
+        if (ImGui::IsMouseHoveringRect(p0, {p0.x + full, hi.y + px(2.0f)}, false) && ImGui::BeginTooltip())
+        {
+            // The card is itself a tooltip window, and one made later than this one draws over it.
+            ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+            ImGui::Dummy({px(280.0f), 0.0f}); // the wrap width the rows read
+            card_label(upper(line.subject).c_str());
+            for (const advantage_row* r : of)
+            {
+                if (r->figure.empty())
+                    ImGui::TextWrapped("%s", r->subject.c_str());
+                else
+                    draw_unlock_row(*r);
+            }
+            ImGui::EndTooltip();
+        }
+    }
 }
 
 /// Draws the tech card's head (STYLE.md § 7) at the cursor, the full content width.
@@ -996,34 +1149,19 @@ void draw_card_head(const card_head& h)
         ImGui::PopFont();
     }
 
-    // --- the advantage, one row per effect: the figure in cyan, the subject in body type
-    ImGui::Spacing();
-    card_label("ADVANTAGE");
-    {
-        const float col = px(58.0f);
-        for (const advantage_row& r : h.rows)
-        {
-            const float rx = ImGui::GetCursorPosX();
-            ImGui::PushFont(face(font_figure()));
-            ImGui::PushStyleColor(ImGuiCol_Text, style::cyan);
-            ImGui::TextUnformatted(r.figure.c_str());
-            ImGui::PopStyleColor();
-            ImGui::PopFont();
-            ImGui::SameLine(rx + col);
-            ImGui::PushStyleColor(ImGuiCol_Text, r.unread ? style::faint : style::ink);
-            ImGui::TextWrapped("%s", r.subject.c_str());
-            ImGui::PopStyleColor();
-        }
-    }
-
-    // --- what it unlocks
+    // --- what it unlocks, by theme
     ImGui::Spacing();
     card_label("UNLOCKS");
+    draw_unlocks(h.rows);
+
+    // --- the nodes it leads to
+    ImGui::Spacing();
+    card_label("LEADS TO");
     {
         std::string list;
-        for (const std::string& u : h.unlocks)
+        for (const std::string& u : h.leads_to)
             list += (list.empty() ? "" : ", ") + u;
-        ImGui::PushStyleColor(ImGuiCol_Text, h.unlocks.empty() ? style::faint : style::ink);
+        ImGui::PushStyleColor(ImGuiCol_Text, h.leads_to.empty() ? style::faint : style::ink);
         ImGui::TextWrapped("%s", list.empty() ? "Nothing further on its line." : list.c_str());
         ImGui::PopStyleColor();
     }
@@ -1032,7 +1170,7 @@ void draw_card_head(const card_head& h)
 
 /// The hover card's body for node @p i: the tech card's head (STYLE.md § 7), then the
 /// node's notes and the nation's state below the rule.
-void hover_body(const world& w, const research_params& p, const nation_view& v, int i)
+void hover_body(const world& w, const recipe_registry& reg, const research_params& p, const nation_view& v, int i)
 {
     const dg::node& n = node_at(i);
     card_head h;
@@ -1049,8 +1187,8 @@ void hover_body(const world& w, const research_params& p, const nation_view& v, 
     }
     else
         h.lineage = "DIGITISATION \xC2\xB7 JOINT";
-    h.rows    = rows_of(dg::effects, n.effect_begin, n.effect_end, n.advantage);
-    h.unlocks = unlocks_of(dg::nodes, i, dg::tier::travel);
+    h.rows    = rows_of(reg, dg::effects, n.effect_begin, n.effect_end, n.advantage);
+    h.leads_to = leads_to_of(dg::nodes, i, dg::tier::travel);
     draw_card_head(h);
     if (n.is_placeholder)
     {
@@ -1701,6 +1839,17 @@ int draw_dg_ring(const world& w, ui_state& s, ImDrawList* dl, const foldout_rect
         outward_text(dl, font, ImGui::GetFontSize(), at(a, kLabelRadius), a, palette::research_accent,
                      dg::branches[static_cast<std::size_t>(b)].name, 0.35f, placed_labels);
     }
+    // The rim's majors count as taken, so an arm of several majors never prints a name over one.
+    for (int i = 0; i < dg::node_count; ++i)
+    {
+        const dg::node& n = node_at(i);
+        if (!is_major(n) || n.ring != 4)
+            continue;
+        const node_place& pl = L[static_cast<std::size_t>(i)];
+        const ImVec2 c = at(pl.ang, pl.r);
+        const float  r = node_radius(n, k);
+        placed_labels.emplace_back(ImVec2{c.x - r, c.y - r}, ImVec2{c.x + r, c.y + r});
+    }
     for (int i = 0; i < dg::node_count; ++i)
     {
         const dg::node& n = node_at(i);
@@ -1792,7 +1941,7 @@ int draw_dg_ring(const world& w, ui_state& s, ImDrawList* dl, const foldout_rect
 // centre, In-Situ Propellant at the top, depth running outward by the Digitisation
 // ring's own rules through the same compute_ring_layout (travel, the first cluster,
 // its major, the two arms by depth, the mastery on the rim, a quest beside its
-// requirement). A wedge here is 120 degrees where a Digitisation branch has 34, so
+// requirement). A wedge here is 120 degrees where a Digitisation branch has 32, so
 // every offset off a branch's axis is kEsSpread times wider. A pure function of the
 // store, computed once.
 
@@ -1983,7 +2132,7 @@ std::string es_refusal_reason(const world& w, const research_params& p, const es
     return {};
 }
 
-void es_hover_body(const world& w, const research_params& p, const es_view& v, int i)
+void es_hover_body(const world& w, const recipe_registry& reg, const research_params& p, const es_view& v, int i)
 {
     const es::node& n = es_at(i);
     card_head h; // the tech card's head (STYLE.md § 7), as the Digitisation card draws it
@@ -2000,8 +2149,8 @@ void es_hover_body(const world& w, const research_params& p, const es_view& v, i
     }
     else
         h.lineage = "EARLY SPACE \xC2\xB7 JOINT";
-    h.rows    = rows_of(es::effects, n.effect_begin, n.effect_end, n.advantage);
-    h.unlocks = unlocks_of(es::nodes, i, es::tier::travel);
+    h.rows    = rows_of(reg, es::effects, n.effect_begin, n.effect_end, n.advantage);
+    h.leads_to = leads_to_of(es::nodes, i, es::tier::travel);
     draw_card_head(h);
     ImGui::PushStyleColor(ImGuiCol_Text, palette::text_secondary);
     ImGui::TextWrapped("%s", es_requires_line(n).c_str());
@@ -2377,8 +2526,9 @@ void draw_age_tabs(const world& w, const research_params& p, ui_state& s, const 
 
 } // namespace
 
-void draw_tech_tree_panel(const world& w, const research_params& p, ui_state& s)
+void draw_tech_tree_panel(const world& w, const recipe_registry& reg, ui_state& s)
 {
+    const research_params& p = reg.research();
     if (!s.show_tech_tree)
     {
         s.tech_tree_node_screen.clear();
@@ -2439,7 +2589,9 @@ void draw_tech_tree_panel(const world& w, const research_params& p, ui_state& s)
     dl->ChannelsMerge();
     ImGui::End();
 
-    // --- the shared hover card: glance, then stick (TOOLTIP.md § The model)
+    // --- the shared hover card: glance, then stick (TOOLTIP.md § The model). It sticks sooner than
+    // the shared card and shows its wheel, since its unlock lines are there to be hovered.
+    constexpr float kTechCardStickSec = 1.0f;
     const float dt = s.fixed_frame_clock ? kVerifyFrameSeconds
                                          : std::min(io.DeltaTime, kHoverMaxFrameSeconds);
     if (s.tech_tree_hover_stuck)
@@ -2464,7 +2616,7 @@ void draw_tech_tree_panel(const world& w, const research_params& p, ui_state& s)
         }
         else if (hovered >= 0)
             s.tech_tree_hover_secs += dt;
-        if (hovered >= 0 && s.tech_tree_hover_secs >= kHoverStickDelaySec - kHoverThresholdEpsilon)
+        if (hovered >= 0 && s.tech_tree_hover_secs >= kTechCardStickSec - kHoverThresholdEpsilon)
         {
             s.tech_tree_hover_stuck   = true;
             s.tech_tree_card_anchor_x = io.MousePos.x;
@@ -2481,9 +2633,12 @@ void draw_tech_tree_panel(const world& w, const research_params& p, ui_state& s)
         ImVec2 mn, mx;
         draw_hover_card(anchor, [&] {
             if (early_space)
-                es_hover_body(w, p, ev, node);
+                es_hover_body(w, reg, p, ev, node);
             else
-                hover_body(w, p, v, node);
+                hover_body(w, reg, p, v, node);
+            draw_freeze_wheel(s.tech_tree_hover_stuck ? 1.0f
+                                                      : (s.tech_tree_hover_secs - kHoverAppearDelaySec)
+                                                            / (kTechCardStickSec - kHoverAppearDelaySec));
         }, &mn, &mx, kTechCardWidthPx); // the tech card is wider than the shared card (STYLE.md § 7)
         s.tech_tree_card_min_x = mn.x;
         s.tech_tree_card_min_y = mn.y;

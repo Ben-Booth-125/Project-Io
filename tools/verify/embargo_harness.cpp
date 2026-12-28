@@ -155,7 +155,7 @@ entity_id tile_at(world& w, entity_id body, int c, int r)
 }
 
 /// convoy_command.cpp's fixture: one 32x4 plains body, a source market at (0,0) and a
-/// destination at (0,3); B holds a staffed Planetary Marketplace in the source's
+/// destination at (0,3); B holds a staffed Marketplace in the source's
 /// catchment. The destination's centre is A's ground; every other tile goes to the
 /// lp_fixture nation, which makes the source's Logistic Points.
 scenario make_scenario()

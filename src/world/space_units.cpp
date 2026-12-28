@@ -41,15 +41,15 @@ constexpr space_good none() { return {rt::spacecraft_components, 0.0f}; }
 /// interface) and sea's capital ship (360): the light hulls 90, the crewed Lander
 /// 135, the Frigate 180, the Cruiser 360.
 const std::array<space_hull_spec, space_hull_count> k_hulls{{
-    {"Hauler",  10.0f,  20.0f, 1,  400.0f / 3.0f, true,  space_keys::hull_hauler,
+    {"Hauler",  10.0f,  20.0f, 1,  140.0f / 3.0f, true,  space_keys::hull_hauler,
      {g(rt::spacecraft_components, 10.0f), g(rt::alloys, 4.0f), none()}, 90},
-    {"Lander",   8.0f,  15.0f, 2,  500.0f / 3.0f, true,  space_keys::hull_lander,
+    {"Lander",   8.0f,  15.0f, 2,  175.0f / 3.0f, true,  space_keys::hull_lander,
      {g(rt::spacecraft_components, 8.0f), g(rt::alloys, 4.0f), none()}, 135},
-    {"Tug",      8.0f,  20.0f, 1,  400.0f / 3.0f, true,  space_keys::hull_tug,
+    {"Tug",      8.0f,  20.0f, 1,  140.0f / 3.0f, true,  space_keys::hull_tug,
      {g(rt::spacecraft_components, 8.0f), g(rt::machinery, 4.0f), none()}, 90},
-    {"Frigate", 14.0f,  40.0f, 3,  900.0f / 3.0f, true,  space_keys::hull_frigate,
+    {"Frigate", 14.0f,  40.0f, 3,  315.0f / 3.0f, true,  space_keys::hull_frigate,
      {g(rt::spacecraft_components, 14.0f), g(rt::alloys, 8.0f), none()}, 180},
-    {"Cruiser", 40.0f, 120.0f, 8, 1000.0f, false, space_keys::hull_cruiser,
+    {"Cruiser", 40.0f, 120.0f, 8,  350.0f, false, space_keys::hull_cruiser,
      {g(rt::spacecraft_components, 40.0f), g(rt::alloys, 30.0f), g(rt::computers, 10.0f)}, 360},
 }};
 
@@ -979,9 +979,9 @@ std::vector<entity_id> space_armed_units_at(const world& w, entity_id nation, or
 }
 
 bool space_quote_lot(const world& w, const space_unit_params& p, entity_id market,
-                     const std::array<float, resource_count>& lot, float* credits)
+                     const std::array<float, resource_count>& lot, float* credits, entity_id shq_nation)
 {
-    const lot_quote q = quote_lot(w, p, market, lot);
+    const lot_quote q = quote_lot(w, p, market, lot, shq_nation);
     if (credits != nullptr)
         *credits = q.credits;
     return q.shelf_ok;

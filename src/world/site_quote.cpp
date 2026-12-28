@@ -21,11 +21,14 @@ namespace
 constexpr std::size_t power_r = static_cast<std::size_t>(resource_type::power);
 }
 
-site_quote_context make_site_quote_context(world& w, const recipe_registry& reg, const economy_report* report)
+site_quote_context make_site_quote_context(world& w, const recipe_registry& reg, const economy_report* report,
+                                           bool next_month)
 {
     site_quote_context cx;
     cx.reach   = make_input_reach(w, reg);
-    cx.pending = pending_plant_output(w, reg);
+    cx.reach.standing_only = next_month;
+    if (!next_month)
+        cx.pending = pending_plant_output(w, reg);
     // This quarter's production: a plant that made nothing supplies nothing. Without
     // a quarter to read (the first frame of a campaign) producers count at nominal.
     if (report != nullptr && !report->buildings.empty())
@@ -407,12 +410,5 @@ site_quote quote_site(world& w, const recipe_registry& reg, site_quote_context& 
     // the plant runs, so a starved quote carries them too. The capital's free source draws none.
     if (q.profit.has_data && !(running != nullptr && capital_free_source(w, self)))
         charge_upkeep_goods(q.profit, w, reg, tile, type);
-    // BL-1922: the Rocket Works' top-up, on the whole quote. A starved works runs nothing,
-    // so its nation pays nothing for it.
-    q.profit.topup = 0.0f;
-    if (type == building_type::processing_facility && q.profit.has_data && !q.starved)
-        if (const auto nit = w.tile_to_nation.find(tile); nit != w.tile_to_nation.end())
-            q.profit.topup = rocket_works_topup(w, reg.rockets(), nit->second, w.tiles.at(tile).body, reg.get_recipe(recipe_id),
-                                                q.profit.net(), q.profit.revenue > 0.0f);
     return q;
 }

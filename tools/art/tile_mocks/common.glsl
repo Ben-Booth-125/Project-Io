@@ -1,6 +1,8 @@
 // Tile-set mocks: helpers shared by every mock's ground() (see render.mjs).
 // World: 1 unit = a hex's radius, x east, y south. Two groups of the mocked type (k = 0, 1).
 uniform float uSeed; uniform int uBase;
+uniform float uExport; // 1 in the shipped export, whose plants stand and are never paint (0 in the mocks)
+vec4 gPlant = vec4(0.); // a plant the export stands as a solid: its dome at p, its radius, its cell's hash, 1
 const float PI = 3.14159265, S3 = 1.7320508;
 float h1(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }

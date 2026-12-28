@@ -139,8 +139,8 @@ void aircraft(ImDrawList* dl, ImVec2 c, float r, ImU32 fill, bool outlined)
     dl->AddConvexPolyFilled(tail, 4, fill);
 }
 
-// Market-stall silhouette — the Planetary Marketplace marker (BL-1266/BL-1269;
-// TRADE.md § The Planetary Marketplace). An awning — a trapezoid flaring out over
+// Market-stall silhouette — the Marketplace marker (BL-1266/BL-1269;
+// TRADE.md § The Marketplace). An awning — a trapezoid flaring out over
 // its counter — on a narrower stall block, both FILLED and outlined like every
 // building glyph, with a dark counter line across the block. The flared awning is
 // what no other marker has: it never reads as the port's triangle, the hub's
@@ -1226,6 +1226,7 @@ void building(ImDrawList* dl, ImVec2 centre, float r, building_type type,
         case building_type::bunker:               shield(dl, centre, r, fill);    break; // BL-1426: the shield until a glyph is drawn; told apart by its concrete colour
         case building_type::airbase:              aircraft(dl, centre, r, fill, true); break; // BL-1450: its own glyph, the aircraft
         case building_type::research_institute:   research(dl, centre, r, fill);  break; // BL-332
+        case building_type::astronaut_training_centre: population(dl, centre, r, fill); break; // BL-1585: people, in its visor blue
         // BL-615: education pair reuses the research glyph family until the
         // icon vocabulary gives them their own (ICONS.md owns that call).
         case building_type::schooling:            research(dl, centre, r, fill);  break; // BL-615
@@ -2865,6 +2866,49 @@ void stat(ImDrawList* dl, ImVec2 c, float r, stat_glyph which, ImU32 col)
             dl->AddLine(P(0.40f, -0.10f), P(-0.35f, 0.65f), col, t);
             break;
         }
+        case stat_glyph::power:
+        {
+            const ImVec2 v[6] = {P(0.25f, -0.95f), P(-0.60f, 0.15f), P(-0.05f, 0.15f),
+                                 P(-0.25f, 0.95f), P(0.60f, -0.20f), P(0.05f, -0.20f)};
+            dl->AddPolyline(v, 6, col, ImDrawFlags_Closed, t);
+            break;
+        }
+        case stat_glyph::crew:
+        {
+            dl->AddCircle(P(0.0f, -0.45f), r * 0.40f, col, 14, t);
+            dl->PathArcTo(P(0.0f, 0.90f), r * 0.75f, 3.14159f, 6.28318f, 14);
+            dl->PathStroke(col, ImDrawFlags_Closed, t);
+            break;
+        }
+        case stat_glyph::crew_room:
+        {
+            dl->AddLine(P(-0.90f, -0.60f), P(-0.90f, 0.80f), col, t);
+            dl->AddLine(P(0.90f, 0.05f), P(0.90f, 0.80f), col, t);
+            dl->AddLine(P(-0.90f, 0.42f), P(0.90f, 0.42f), col, t);
+            dl->AddLine(P(-0.20f, 0.05f), P(0.90f, 0.05f), col, t);
+            dl->AddCircle(P(-0.52f, 0.02f), r * 0.24f, col, 12, t);
+            break;
+        }
+        case stat_glyph::life_support:
+        {
+            dl->PathLineTo(P(0.0f, -0.95f));
+            dl->PathBezierCubicCurveTo(P(0.25f, -0.45f), P(0.68f, -0.10f), P(0.68f, 0.32f));
+            dl->PathBezierCubicCurveTo(P(0.68f, 1.15f), P(-0.68f, 1.15f), P(-0.68f, 0.32f));
+            dl->PathBezierCubicCurveTo(P(-0.68f, -0.10f), P(-0.25f, -0.45f), P(0.0f, -0.95f));
+            dl->PathStroke(col, ImDrawFlags_None, t);
+            dl->PathArcTo(P(0.0f, 0.32f), r * 0.36f, 0.3f, 1.5f, 6);
+            dl->PathStroke(col, ImDrawFlags_None, t);
+            break;
+        }
+        case stat_glyph::boost:
+        {
+            const ImVec2 v[5] = {P(0.0f, -0.95f), P(0.34f, -0.40f), P(0.34f, 0.40f), P(-0.34f, 0.40f), P(-0.34f, -0.40f)};
+            dl->AddPolyline(v, 5, col, ImDrawFlags_Closed, t);
+            dl->AddLine(P(0.34f, 0.0f), P(0.72f, 0.55f), col, t);
+            dl->AddLine(P(-0.34f, 0.0f), P(-0.72f, 0.55f), col, t);
+            dl->AddLine(P(0.0f, 0.58f), P(0.0f, 0.95f), col, t);
+            break;
+        }
     }
 }
 
@@ -2883,66 +2927,7 @@ ImU32 half_alpha(ImU32 c)
 
 } // namespace
 
-void satellite_role(ImDrawList* dl, ImVec2 c, float r, space_satellite_role role, ImU32 colour)
-{
-    const float th = std::max(1.0f, r * 0.22f);
-    switch (role)
-    {
-        case space_satellite_role::comms:
-        {
-            // A feed dot low-left, two signal arcs opening up-right from it.
-            const ImVec2 o{ c.x - r * 0.55f, c.y + r * 0.55f };
-            dl->AddCircleFilled(o, std::max(1.0f, r * 0.25f), colour, 8);
-            constexpr float a0 = -1.5707963f, a1 = 0.0f; // up, round to the right
-            dl->PathArcTo(o, r * 0.75f, a0, a1, 8);
-            dl->PathStroke(colour, ImDrawFlags_None, th);
-            dl->PathArcTo(o, r * 1.30f, a0, a1, 10);
-            dl->PathStroke(colour, ImDrawFlags_None, th);
-            break;
-        }
-        case space_satellite_role::navigation:
-        {
-            // A four-point compass star, filled as four convex kites.
-            const float in = r * 0.28f;
-            const ImVec2 pts[8] = {
-                { c.x, c.y - r }, { c.x + in, c.y - in }, { c.x + r, c.y }, { c.x + in, c.y + in },
-                { c.x, c.y + r }, { c.x - in, c.y + in }, { c.x - r, c.y }, { c.x - in, c.y - in },
-            };
-            for (int i = 0; i < 4; ++i)
-                dl->AddQuadFilled(c, pts[(2 * i + 7) % 8], pts[2 * i], pts[2 * i + 1], colour);
-            break;
-        }
-        case space_satellite_role::observation:
-        {
-            // An eye: a lens of two arcs round a filled pupil.
-            const float rr   = r * 1.25f;
-            const float dy   = std::sqrt(std::max(0.0f, rr * rr - r * r));
-            const float half = std::atan2(r, dy);
-            dl->PathArcTo({ c.x, c.y + dy }, rr, -1.5707963f - half, -1.5707963f + half, 10);
-            dl->PathStroke(colour, ImDrawFlags_None, th);
-            dl->PathArcTo({ c.x, c.y - dy }, rr, 1.5707963f - half, 1.5707963f + half, 10);
-            dl->PathStroke(colour, ImDrawFlags_None, th);
-            dl->AddCircleFilled(c, std::max(1.0f, r * 0.34f), colour, 10);
-            break;
-        }
-        case space_satellite_role::survey:
-        {
-            // A lens up-left with a handle to the lower right.
-            const ImVec2 lc{ c.x - r * 0.25f, c.y - r * 0.25f };
-            const float  lr = r * 0.55f;
-            dl->AddCircle(lc, lr, colour, 12, th);
-            dl->AddLine({ lc.x + lr * 0.72f, lc.y + lr * 0.72f }, { c.x + r * 0.85f, c.y + r * 0.85f },
-                        colour, th * 1.3f);
-            break;
-        }
-        case space_satellite_role::none:
-        default:
-            dl->AddCircleFilled(c, std::max(1.0f, r * 0.3f), colour, 8);
-            break;
-    }
-}
-
-void satellite_marker(ImDrawList* dl, ImVec2 c, float r, space_satellite_role role, ImU32 fill,
+void satellite_marker(ImDrawList* dl, ImVec2 c, float r, ImU32 fill,
                       bool in_transit)
 {
     const ImU32 col = in_transit ? half_alpha(fill) : fill;
@@ -2959,7 +2944,15 @@ void satellite_marker(ImDrawList* dl, ImVec2 c, float r, space_satellite_role ro
     dl->AddCircleFilled(c, r + 1.0f, outline, 16);
     dl->AddCircleFilled(c, r, IM_COL32(18, 20, 26, 235), 16);
     dl->AddCircle(c, r, col, 16, std::max(1.0f, r * 0.16f));
-    satellite_role(dl, c, r * 0.58f, role, col);
+    // A dish: a feed dot low-left, two signal arcs opening up-right from it.
+    const float  g  = r * 0.58f, th = std::max(1.0f, g * 0.22f);
+    const ImVec2 o{ c.x - g * 0.55f, c.y + g * 0.55f };
+    dl->AddCircleFilled(o, std::max(1.0f, g * 0.25f), col, 8);
+    for (const float a : { 0.75f, 1.30f })
+    {
+        dl->PathArcTo(o, g * a, -1.5707963f, 0.0f, 10); // up, round to the right
+        dl->PathStroke(col, ImDrawFlags_None, th);
+    }
 }
 
 void station_marker(ImDrawList* dl, ImVec2 c, float r, ImU32 fill, bool in_transit)

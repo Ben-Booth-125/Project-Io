@@ -103,6 +103,8 @@ struct freeze_state
 
 freeze_state g_freeze;
 
+} // namespace
+
 /// The freeze's progress wheel at the tooltip's top-right corner: a faint ring the dwell
 /// fills clockwise from twelve o'clock, @p frac of the way; full once frozen. Drawn over the
 /// current window, so call it inside the tooltip, after its content.
@@ -123,8 +125,6 @@ void draw_freeze_wheel(float frac)
     dl->PathArcTo(c, r, kTop, kTop + frac * 6.2831853f, 24);
     dl->PathStroke(ImGui::GetColorU32(ImGuiCol_Text), ImDrawFlags_None, th);
 }
-
-} // namespace
 
 bool freezable_tooltip(const char* id, float dt, const std::function<void()>& content)
 {

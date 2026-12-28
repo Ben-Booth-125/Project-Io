@@ -147,7 +147,7 @@ measure_market_completeness(world& w, const recipe_registry& reg,
 // THE DEFAULTS LIVE HERE, ONCE. `landscape_score_params` initialises from these
 // constants rather than restating them, so the search and the census read the
 // same band unless a caller says otherwise. The band is not a verdict: 4.0 sits
-// deliberately inside the authored price band of [0.25x, 10x], and where the
+// deliberately inside the authored price band of [0.25x, 5x], and where the
 // line belongs is Ben's to set — this measure REPORTS, it does not gate.
 
 constexpr double k_balance_household_per_head = 1.0;

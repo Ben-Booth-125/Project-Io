@@ -38,8 +38,9 @@
 #include "world/logistic_points.hpp" // lp_source_network, unit_supply_draw_tile: the lens marks and dashes
 #include "world/lp_bill.hpp"         // BL-1843: lp_cover_map, lp_bill_status_of - the bill the lens surfaces
 #include "world/market_clearing.hpp" // market_for_tile (Scarcity catchment, prices)
+#include "world/construction.hpp"
 #include "world/placement_rules.hpp"
-#include "world/space_effects.hpp"   // BL-1586: the Observation satellite's vision lift
+#include "world/space_effects.hpp"   // BL-1586: the satellite's vision lift
 #include "wing_card.hpp"          // BL-1450: the wing right-click assignment
 #include "ship_card.hpp"          // BL-1534: the ship right-click order
 #include "world/air_combat.hpp"     // BL-1450: wings, their airbase tile
@@ -2422,7 +2423,7 @@ void update_body_vision(world& w, ui_state& state, double now_days)
     // your buildings are always visible.
     flood(player_building_tiles, 2, state.permanent_vision);
 
-    // BL-1586 (SPACE_ASSETS.md § Satellites): an ACTIVE Observation satellite of the
+    // BL-1586 (SPACE_ASSETS.md § Satellites): an ACTIVE satellite of the
     // player's serving this body, its node in comms coverage, lifts the vision fog
     // over the whole body. The survey fog is untouched; this is the reach fog only.
     if (space_observation_lifts_vision(w, viewing_seat(w), body))
@@ -5540,8 +5541,27 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                         default: return route_r * k_road_width_road; // a Road; rail at a Road's weight
                     }
                 };
+                // A DRAWN TILE'S ROADS ARE ITS DRAWING'S (Ben, 2026-12-22: the lens "should use the
+                // updated road pathways"): the ground there is a tile drawing, whose arms meet each
+                // side at its midpoint, so the lens strokes those arms and not the route pieces.
+                static std::vector<ui::ground::road_path> drawn_roads;
+                drawn_roads.clear();
+                const bool drawn = ui::ground::tile_road_paths(*lens_src, ri, drawn_roads);
+                for (const ui::ground::road_path& rp : drawn_roads)
+                {
+                    if (rp.tier == ui::ground::k_route_rail || rp.x.size() < 2)
+                        continue; // the cover is the ROAD's (BL-1843)
+                    static std::vector<ImVec2> pts;
+                    pts.clear();
+                    for (std::size_t q = 0; q < rp.x.size(); ++q)
+                        pts.push_back({ cx + rp.x[q] * piece_px, cy + rp.y[q] * piece_px });
+                    out->AddPolyline(pts.data(), static_cast<int>(pts.size()), colour_of(rp.tier),
+                                     ImDrawFlags_None, thick_of(rp.tier));
+                    if (rp.ends_inside) // a junction or a dead end reads rounded, not cut
+                        out->AddCircleFilled(pts.back(), std::max(1.0f, thick_of(rp.tier) * 0.5f), colour_of(rp.tier));
+                }
                 const int first = lens_src->route_first[ri];
-                const int count = lens_src->route_count[ri];
+                const int count = drawn ? 0 : lens_src->route_count[ri];
                 for (int j = 0; j < count; ++j)
                 {
                     const std::size_t pi = static_cast<std::size_t>(first + j);
@@ -6060,6 +6080,20 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 {
                     const int pf = lens_src->route_first[ci], pn = lens_src->route_count[ci];
                     own = mix(own, static_cast<std::uint64_t>(pn) + 0x7A0ull);
+                    // A drawn tile strokes its drawing's arms: its side tiers, and whether works
+                    // stand there (the plot form bends the arms), decide them.
+                    if (ci < lens_src->road_sides.size() && ci < lens_src->inst.of_tile.size())
+                    {
+                        const std::int32_t li = lens_src->inst.of_tile[ci];
+                        std::uint64_t at = lens_src->road_sides[ci];
+                        if (li >= 0)
+                        {
+                            const auto& ti = lens_src->inst.list[static_cast<std::size_t>(li)];
+                            at |= (static_cast<std::uint64_t>(ti.n_stacks > 0) << 20)
+                                | (static_cast<std::uint64_t>(ti.settlement.subject) << 24);
+                        }
+                        own = mix(own, at + 0xD4A0ull);
+                    }
                     for (int j = 0; j < pn && pf >= 0; ++j)
                     {
                         const std::size_t pi = static_cast<std::size_t>(pf + j);
@@ -8790,7 +8824,12 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             // BL-1406: the player's actor is named, so the own-ground gate (NATIONS.md
             // § Own ground) and the tech gate turn the ghost red before the click.
             state.max_logistics_reach, viewing_seat(w),
-            reg.placement_gate_for(state.construction.type, state.construction.pending_recipe));
+            reg.placement_gate_for(state.construction.type, state.construction.pending_recipe),
+            site_queues_here(w, hovered_tile), // a busy tile queues the order, so it is no refusal
+            /*assume_road=*/false,
+            // an upgrade takes the place of the building it trades in, so a full tile takes it
+            quoted_trade_in(w, reg, hovered_tile, state.construction.type, state.construction.target,
+                            state.construction.pending_recipe) != null_entity);
         const ImU32 ghost_col = pr ? palette::positive : palette::negative;
 
         // BL-429: only the extraction target is known here (armed placement mode

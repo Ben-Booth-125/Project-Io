@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // rocket_works_harness — BL-1922: the Rocket Works, the pads' rocket store, the boost
-// methods, a rocket per launch, the top-up, and what technology does to a rocket.
+// methods, a rocket per launch, its own net, and what technology does to a rocket.
 //
 // docs/economy/TRADE.md § Trade between bodies: rockets; SPACE_ASSETS.md § Boost;
 // PRODUCTION.md (Launchpad, Rocket Works). Runs on the SHIPPED recipes, prices and dials
@@ -13,10 +13,9 @@
 //      and an index past the table refused; a pad whose nation lacks the key
 //   L  every launch class and a unit's raise: refused whole without a rocket, and taking
 //      exactly one with it
-//   T  the top-up: break even exactly, never more, nothing once the pads are full, nothing
-//      for a profit, an idle works or another recipe; every reader of a works' net
-//   E  live months: the works runs, loses, is topped up, is never counted a loser; once
-//      the pads are full it is a loser like any other
+//   T  no top-up (Ben, 2026-12-25): a works' net is its own, with room on the pads or none, in
+//      every reader of it
+//   E  live months: a works that loses is counted a loser like any other building
 //   S  the rocket's stats move with held technology
 //
 // Build: bash tools/verify/build_lua_harness.sh rocket_works_harness   (run from the repo root)
@@ -311,7 +310,7 @@ int main()
                   && out == rc->outputs[RO] && rc->inputs[SC] > 0.0f && rc->inputs[ix(rt::alloys)] > 0.0f
                   && rc->inputs[ix(rt::machinery)] > 0.0f && rc->inputs[ix(rt::computers)] > 0.0f,
               "W2", "group Rocket Works, Rocketry's key, rockets alone out of components, alloys, machinery and computers");
-        check(base[RO] >= 1500.0f && base[RO] <= 2500.0f, "W3", fmt("a rocket's base price %.0f is 1,500 to 2,500", base[RO]));
+        check(base[RO] >= 125.0f && base[RO] <= 250.0f, "W3", fmt("a rocket's base price %.0f is 125 to 250 (Ben, 2026-12-24: a six-year payback, then rockets four to a batch's one)", base[RO]));
         fixture f;
         build(f, reg, base);
         entity_id mine = null_entity, theirs = null_entity;
@@ -338,10 +337,16 @@ int main()
         mkt.inventory[RO] = 100.0f;
         economy_report rep;
         run_pad_intake(w, sp, rm, rep, rp);
-        const float want = rp.pad_storage - 1.5f;
+        const float want = rp.pad_buys_per_month; // a month's buying, less than the room (Ben, 2026-12-25)
         check(row_of(rep.wants, f.a, f.market, RO) == want && row_of(rep.purchases, f.a, f.market, RO) == want
-                  && pad.rockets == rp.pad_storage && near(100.0f - mkt.inventory[RO], want),
+                  && want < rp.pad_storage - 1.5f && near(pad.rockets, 1.5f + want) && near(100.0f - mkt.inventory[RO], want),
               "P1", fmt("a pad holding 1.5 wants, draws and is billed %.1f, and holds %.1f", want, pad.rockets));
+        pad.rockets = rp.pad_storage - 0.4f;
+        economy_report last;
+        run_pad_intake(w, sp, rm, last, rp);
+        check(near(row_of(last.purchases, f.a, f.market, RO), 0.4f) && near(pad.rockets, rp.pad_storage), "P1b",
+              "with room for 0.4 it buys 0.4, never past its store");
+        pad.rockets = rp.pad_storage;
         economy_report full;
         const float shelf1 = mkt.inventory[RO];
         run_pad_intake(w, sp, rm, full, rp);
@@ -352,19 +357,19 @@ int main()
         mkt.inventory[RO] = 0.7f;
         economy_report sh;
         run_pad_intake(w, sp, rm, sh, rp);
-        check(near(pad.rockets, 0.7f) && row_of(sh.wants, f.a, f.market, RO) == rp.pad_storage
+        check(near(pad.rockets, 0.7f) && row_of(sh.wants, f.a, f.market, RO) == rp.pad_buys_per_month
                   && mkt.inventory[RO] >= 0.0f && near(row_of(sh.purchases, f.a, f.market, RO), 0.7f),
-              "P3", fmt("a shelf of 0.7 gives 0.7 (a part rocket); the whole %.0f stays wanted", rp.pad_storage));
+              "P3", fmt("a shelf of 0.7 gives 0.7 (a part rocket); the whole month's %.0f stays wanted", rp.pad_buys_per_month));
         mkt.inventory[RO] = 100.0f;
 
         pad.rockets = 0.0f;
         const float price = posted_price(mkt, RO);
-        w.nations.at(f.a).treasury = 1.5f * price;
+        w.nations.at(f.a).treasury = 0.5f * price;
         economy_report part;
         run_pad_intake(w, sp, rm, part, rp);
-        check(near(pad.rockets, 1.5f) && near(row_of(part.wants, f.a, f.market, RO), 1.5f)
+        check(near(pad.rockets, 0.5f) && near(row_of(part.wants, f.a, f.market, RO), 0.5f)
                   && row_of(part.purchases, f.a, f.market, RO) * price <= w.nations.at(f.a).treasury * 1.0001f,
-              "P4", fmt("a treasury of 1.5 rockets bids for and buys %.2f, never more than it can pay", pad.rockets));
+              "P4", fmt("a treasury of half a rocket bids for and buys %.2f, never more than it can pay", pad.rockets));
 
         pad.rockets = 0.0f;
         w.nations.at(f.a).treasury = 0.0f;
@@ -377,10 +382,10 @@ int main()
         // What this month's other buying already took is not spent twice.
         w.nations.at(f.a).treasury = 1.0e6f;
         economy_report busy;
-        busy.purchases[{f.a, f.market}][SC] = (1.0e6f - 2.0f * price) / posted_price(mkt, SC);
+        busy.purchases[{f.a, f.market}][SC] = (1.0e6f - 0.5f * price) / posted_price(mkt, SC);
         run_pad_intake(w, sp, rm, busy, rp);
-        check(near(pad.rockets, 2.0f, 0.01f), "P6",
-              fmt("with all but two rockets' credits already spent this month it buys %.2f", pad.rockets));
+        check(near(pad.rockets, 0.5f, 0.01f), "P6",
+              fmt("with all but half a rocket's credits already spent this month it buys %.2f", pad.rockets));
 
         check(w.buildings.at(f.pad_b).rockets == 0.0f && row_of(rep.wants, f.b, f.market, RO) == 0.0f, "P7",
               "a nation without Rocketry never bids");
@@ -407,18 +412,20 @@ int main()
         h.w.markets.at(h.market).inventory[PR] = 0.0f;
         economy_report r;
         run_pad_intake(h.w, sp, rm, r, rp);
-        check(h.w.buildings.at(h.pad).boost == 0.0f && h.w.buildings.at(h.pad).rockets == rp.pad_storage, "P9",
-              "a pad that can bank no boost still fills with rockets");
+        check(h.w.buildings.at(h.pad).boost == 0.0f && h.w.buildings.at(h.pad).rockets == rp.pad_buys_per_month, "P9",
+              "a pad that can bank no boost still buys rockets");
     }
 
     // ---- M boost methods ----------------------------------------------------
     std::printf("--- M boost methods ---\n");
     {
         struct expect { float comp, prop, per_day; const char* key; };
-        const expect want[] = {{sp.boost_components_share, 1.0f - sp.boost_components_share, 2.5f, ""},
-                               {0.25f, 0.75f, 3.0f, "space_boost_dense"},
-                               {0.0f, 1.25f, 2.5f, "space_boost_propellant_only"},
-                               {0.10f, 0.70f, 4.0f, "space_boost_reusable"}};
+        const float  gs = sp.boost_goods_scale; // Ben, 2026-12-28: whole goods, a tenth of the boost
+        check(gs == 1.0f, "M0", "a boost takes a whole unit of goods");
+        const expect want[] = {{sp.boost_components_share * gs, (1.0f - sp.boost_components_share) * gs, 0.5f, ""},
+                               {0.25f * gs, 0.75f * gs, 0.6f, "space_boost_dense"},
+                               {0.0f, 1.25f * gs, 0.5f, "space_boost_propellant_only"},
+                               {0.10f * gs, 0.70f * gs, 0.8f, "space_boost_reusable"}};
         check(std::size(want) == k_boost_method_count, "M0", fmt("%d methods", static_cast<int>(k_boost_method_count)));
         const float cost0 = want[0].comp * base[SC] + want[0].prop * base[PR];
         for (uint8_t m = 0; m < k_boost_method_count; ++m)
@@ -481,7 +488,7 @@ int main()
         economy_report r;
         run_pad_intake(f.w, sp, rm, r, rp);
         check(method() == 3 && pad_boost_method(f.w, f.a, f.w.buildings.at(f.pad)) == 0
-                  && near(f.w.buildings.at(f.pad).boost, 2.5f * k_econ_tick_days),
+                  && near(f.w.buildings.at(f.pad).boost, sp.boost_per_day * k_econ_tick_days),
               "M5", "a pad set to a method its holder has no key for runs method 0");
     }
 
@@ -492,10 +499,10 @@ int main()
         const space_unit_params up{};
         // Each tries its launch; true when it went. @p no_rocket: refused for want of a rocket.
         using launch = std::function<bool(fixture&, bool& no_rocket)>;
-        const auto asset = [&](space_asset_class c, bool to_moon, orbital_node_kind k, space_satellite_role role) -> launch {
-            return [&sp, c, to_moon, k, role](fixture& f, bool& no_rocket) {
+        const auto asset = [&](space_asset_class c, bool to_moon, orbital_node_kind k) -> launch {
+            return [&sp, c, to_moon, k](fixture& f, bool& no_rocket) {
                 const orbital_node n{to_moon ? f.moon : f.home, k};
-                const space_launch_quote q = launch_space_asset(f.w, sp, f.a, c, n, role);
+                const space_launch_quote q = launch_space_asset(f.w, sp, f.a, c, n);
                 no_rocket = q.result == space_launch_result::rejected_no_rocket && !q.rocket_ready;
                 return q.result == space_launch_result::launched && q.rocket_ready;
             };
@@ -509,9 +516,8 @@ int main()
             return o.result == space_unit_result::ok;
         };
         const std::vector<std::pair<std::string, launch>> classes = {
-            {"satellite", asset(space_asset_class::satellite, false, orbital_node_kind::low_orbit, space_satellite_role::comms)},
-            {"rover", asset(space_asset_class::rover, true, orbital_node_kind::surface, space_satellite_role::none)},
-            {"crewed mission", asset(space_asset_class::crewed_mission, false, orbital_node_kind::low_orbit, space_satellite_role::none)},
+            {"satellite", asset(space_asset_class::satellite, false, orbital_node_kind::low_orbit)},
+            {"rover", asset(space_asset_class::rover, true, orbital_node_kind::surface)},
             {"station core", [&](fixture& f, bool& n) {
                  return station(found_station(f.w, sp, stp, f.a, {f.home, orbital_node_kind::high_orbit}), n); }},
             {"station module", [&](fixture& f, bool& n) {
@@ -549,67 +555,25 @@ int main()
         }
     }
 
-    // ---- T the top-up -------------------------------------------------------
-    std::printf("--- T the top-up ---\n");
+    // ---- T a works' net is its own ------------------------------------------
+    // (Ben, 2026-12-25): the nation covers no loss of a Rocket Works; every reader takes its
+    // own month, and room on the pads changes none of them.
+    std::printf("--- T no top-up ---\n");
     {
-        fixture f;
+        fixture f, g; // g: the same world with full pads
         build(f, reg, base);
-        world& w = f.w;
-        building_component& pad = w.buildings.at(f.pad);
-        w.markets.at(f.market).price[RO] = 0.4f * base[RO]; // a works at this price loses
-        const auto untopped = [](const building_profit& b) { return b.net() - b.topup; };
-
-        economy_report rep = month(f, 0.5f, rid);
-        const building_profit fast = estimate_building_profit(w, reg, rep, f.works);
-        const building_profit read = estimate_building_reading(w, reg, rep, f.works);
-        check(untopped(fast) < -1.0f && std::fabs(fast.net()) < 0.01f && near(fast.topup, -untopped(fast))
-                  && untopped(read) < untopped(fast) && std::fabs(read.net()) < 0.01f,
-              "T1", fmt("a works losing %.1f (%.1f with its maintenance goods) is topped up to a net of %.3f",
-                        -untopped(fast), -untopped(read), read.net()));
-
-        const std::uint64_t h0 = w.state_hash(0);
-        book_rocket_topups(w, reg, rep);
-        const float booked = rep.rocket_topups.count(f.works) ? rep.rocket_topups.at(f.works) : 0.0f;
-        check(booked > 1.0f && near(booked, read.topup) && rep.budgets.at(f.a).rocket_topup == booked
-                  && rep.budgets.at(f.a).net() == 0.0f && w.state_hash(0) == h0,
-              "T2", fmt("the month books %.1f to the works and the same to its nation; no credit moves", booked));
-        pad.rockets = rp.pad_storage; // the pads fill after the booking
-        check(std::fabs(estimate_building_reading(w, reg, rep, f.works).net()) < 0.01f, "T3",
-              "the booked month reads the same after the pads fill");
-        economy_report next = month(f, 0.5f, rid);
-        check(estimate_building_profit(w, reg, next, f.works).topup == 0.0f, "T4", "pads full: the live reading is the loss");
-        book_rocket_topups(w, reg, next);
-        check(next.rocket_topups.empty() && next.budgets.at(f.a).rocket_topup == 0.0f
-                  && estimate_building_reading(w, reg, next, f.works).net() < -1.0f,
-              "T4b", "with every pad full the nation pays nothing and the loss stands");
-        pad.rockets = rp.pad_storage - 0.01f;
-        check(std::fabs(estimate_building_profit(w, reg, month(f, 0.5f, rid), f.works).net()) < 0.01f, "T5",
-              "a hundredth of a rocket of room is room");
-        pad.rockets = 0.0f;
-
-        w.markets.at(f.market).price[RO] = 2.0f * base[RO];
-        const building_profit rich = estimate_building_profit(w, reg, month(f, 0.5f, rid), f.works);
-        check(rich.net() > 1.0f && rich.topup == 0.0f, "T6", fmt("a works earning %.1f gets nothing", rich.net()));
-        w.markets.at(f.market).price[RO] = 0.4f * base[RO];
-        check(estimate_building_reading(w, reg, month(f, 0.0f, rid), f.works).topup == 0.0f, "T7",
-              "a works that made nothing gets nothing");
-        check(rocket_works_topup(w, rp, f.a, f.home, reg.get_recipe(reg.recipe_id("spacecraft_components")), -50.0f, true) == 0.0f
-                  && rocket_works_topup(w, rp, f.b, f.home, rc, -50.0f, true) == 0.0f
-                  && rocket_works_topup(w, rp, f.a, f.home, rc, -50.0f, true) == 50.0f
-                  && rocket_works_topup(w, rp, f.a, f.star, rc, -50.0f, true) == 0.0f,
-              "T8", "another recipe, and a nation without Rocketry, get nothing; a loss of 50 is paid 50");
-
-        // The forecasts, beside a world whose only difference is full pads.
-        fixture g;
         build(g, reg, base);
-        g.w.markets.at(g.market).price[RO] = 0.4f * base[RO];
         g.w.buildings.at(g.pad).rockets = rp.pad_storage;
+        for (fixture* x : {&f, &g})
+            x->w.markets.at(x->market).price[RO] = 0.4f * base[RO]; // a works at this price loses
+        const auto read = [&](fixture& x) { return estimate_building_reading(x.w, reg, month(x, 0.5f, rid), x.works).net(); };
+        check(read(f) < -1.0f && read(f) == read(g), "T1",
+              fmt("a losing works reads its own loss, %.1f with room on the pads and %.1f with none", read(f), read(g)));
         const auto forecast = [&](fixture& x) {
-            return estimate_prospective_profit(x.w, reg, x.t(5, 1), building_type::processing_facility, rt::rockets, rid);
+            return estimate_prospective_profit(x.w, reg, x.t(5, 1), building_type::processing_facility, rt::rockets, rid).net();
         };
-        const building_profit fa = forecast(f), fg = forecast(g);
-        check(std::fabs(fa.net()) < 0.01f && fa.topup > 1.0f && fg.net() < -1.0f && fg.topup == 0.0f, "T9",
-              fmt("the build forecast reads break even (%.3f) with room and %.1f with none", fa.net(), fg.net()));
+        check(forecast(f) < -1.0f && forecast(f) == forecast(g), "T2",
+              fmt("the build forecast is the loss too: %.1f and %.1f", forecast(f), forecast(g)));
         const auto quote = [&](fixture& x) {
             // The grid's power, so the quote is not starved by it: the fixture's plants are not the subject.
             site_quote_context cx = make_site_quote_context(x.w, reg, nullptr);
@@ -617,21 +581,16 @@ int main()
                 held = 1.0e6f;
             return quote_site(x.w, reg, cx, x.t(5, 1), building_type::processing_facility, rt::rockets, rid, 1.0f);
         };
-        const site_quote qa = quote(f), qg = quote(g);
-        check(!qa.starved && !qg.starved && std::fabs(qa.profit.net()) < 0.01f && qa.profit.topup > 1.0f
-                  && qg.profit.net() < -1.0f && qg.profit.topup == 0.0f,
-              "T10", fmt("the site quote reads %.3f with room, %.1f with none (starved %d of %d)", qa.profit.net(),
-                         qg.profit.net(), qa.starved ? 1 : 0, static_cast<int>(qa.short_of)));
-
+        const site_quote qf = quote(f), qg = quote(g);
+        check(!qf.starved && !qg.starved && qf.profit.net() < -1.0f && qf.profit.net() == qg.profit.net(), "T3",
+              fmt("and the site quote: %.1f and %.1f", qf.profit.net(), qg.profit.net()));
         const auto dial = [&](fixture& x) {
             market_component& m = x.w.markets.at(x.market);
             m.supply[RO] = 20.0f; // glutted: the forecast price is the floor
             m.demand[RO] = 0.0f;
             return solve_workforce_target(x.w, reg, x.w.buildings.at(x.works), 1.0f);
         };
-        const int da = dial(f), dg = dial(g);
-        check(da == workforce_target_max && dg == 0, "T11",
-              fmt("the workforce dial staffs a topped-up works %d%%, and one with full pads %d%%", da, dg));
+        check(dial(f) == 0 && dial(g) == 0, "T4", "the workforce dial stands a losing works down, room or none");
     }
 
     // ---- E live months ------------------------------------------------------
@@ -663,32 +622,14 @@ int main()
                     return b.output_quantity;
             return -1.0f;
         };
-        bool topped = true, ran = true;
-        float made = 0.0f, paid = 0.0f;
-        int streak = 0;
-        for (int t = 1; t <= 4; ++t)
+        bool ran = true;
+        for (int t = 1; t <= 3; ++t)
         {
             const economy_report rep = step(t, 0.0f);
-            const building_profit p = estimate_building_reading(w, reg, rep, f.works);
-            made = out_of(rep);
-            paid = p.topup;
-            streak = std::max(streak, static_cast<int>(w.buildings.at(f.works).loss_streak));
-            ran = ran && made > 0.0f;
-            topped = topped && p.topup > 0.0f && std::fabs(p.net()) < 0.01f
-                  && rep.budgets.at(f.a).rocket_topup == p.topup;
+            ran = ran && out_of(rep) > 0.0f && estimate_building_reading(w, reg, rep, f.works).net() < -1.0f;
         }
-        check(ran && topped && streak == 0, "E1",
-              fmt("four losing months with room: it ran (%.3f rockets), was paid %.1f, read zero, and counted %d months of loss",
-                  made, paid, streak));
-        bool bare = true;
-        for (int t = 5; t <= 7; ++t)
-        {
-            const economy_report rep = step(t, rp.pad_storage);
-            bare = bare && out_of(rep) > 0.0f && rep.rocket_topups.empty() && rep.budgets.at(f.a).rocket_topup == 0.0f
-                && estimate_building_reading(w, reg, rep, f.works).net() < -1.0f;
-        }
-        check(bare && w.buildings.at(f.works).loss_streak == 3, "E2",
-              fmt("three more with the pads full: no top-up, and %d months of loss counted",
+        check(ran && w.buildings.at(f.works).loss_streak == 3, "E1",
+              fmt("three losing months with room on the pad: it ran, read its loss, and counted %d months of loss",
                   static_cast<int>(w.buildings.at(f.works).loss_streak)));
     }
 

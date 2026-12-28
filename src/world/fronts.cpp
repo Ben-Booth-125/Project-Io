@@ -887,6 +887,8 @@ bool occupy_on_entry(world& w, entity_id nation, uint16_t type, entity_id tile, 
     {
         w.tile_rightful_owner.erase(tile);
         transfer_tiles(w, holder, rightful, { tile }, /*reanchor_first=*/false);
+        // Most of it back in its owner's hands and no enemy left in it: the province is its own.
+        settle_province_holder(w, w.provinces.province_of(tile), /*to_rightful=*/true);
     }
     ++w.territory_generation;
     return true;
@@ -1030,7 +1032,7 @@ std::vector<entity_id> front_push_tiles(world& w, const recipe_registry& reg, co
                 out[m] = r.t;
                 break;
             }
-            if (res != corp_command_result::rejected_terrain)
+            if (res != corp_command_result::rejected_terrain && res != corp_command_result::rejected_border)
                 break;
         }
     }
@@ -1599,7 +1601,7 @@ front_step advance_fronts(world& w, const recipe_registry& reg)
                         done = true;
                         break;
                     }
-                    if (res != corp_command_result::rejected_terrain)
+                    if (res != corp_command_result::rejected_terrain && res != corp_command_result::rejected_border)
                         break; // unreachable and the like: hold (which asks the same of its slot)
                 }
                 // Nothing left to push onto, or no target reachable: hold the slot

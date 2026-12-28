@@ -151,11 +151,11 @@ void draw_convoys_ledger(const world& w, ui_state& s, bool& open)
         }
     }
 
-    // BL-1830 (rover journey progress; convoys.md § Space journeys): the nation's rovers
-    // travelling to another body, read day by day. They head the list: a space journey
+    // BL-1830 (rover journey progress; convoys.md § Space journeys): everything the
+    // nation has launched and not yet landed (Ben, 2026-12-28), read day by day. They head the list: a space journey
     // runs months where a convoy runs days, and the row has no press to sit beside.
     std::vector<space_journey_row> journeys =
-        space_asset_journeys(w, viewing_nation(w), space_asset_class::rover);
+        space_asset_journeys(w, viewing_nation(w));
     // BL-1925: the nation's rockets and Landers head them.
     const std::size_t n_rockets = [&] {
         std::vector<space_journey_row> rockets = rocket_journeys(w, viewing_nation(w));

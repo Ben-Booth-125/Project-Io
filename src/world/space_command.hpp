@@ -45,7 +45,7 @@ class recipe_registry;
 /// The verbs. Append-only: the value travels on the wire.
 enum class space_verb : uint8_t
 {
-    launch           = 0,  ///< cls (satellite / rover / crewed_mission), role (satellites), node.
+    launch           = 0,  ///< cls (satellite / rover), node.
     found_station    = 1,  ///< node.
     fit_module       = 2,  ///< subject = station, slot, module.
     remove_module    = 3,  ///< subject = station, slot.
@@ -54,7 +54,7 @@ enum class space_verb : uint8_t
     save_template    = 6,  ///< name, layout.
     delete_template  = 7,  ///< name.
     upgrade_station  = 8,  ///< subject = station.
-    retask_satellite = 9,  ///< subject = satellite asset, role.
+    retask_satellite = 9,  ///< RETIRED (Ben, 2026-12-28): one satellite does every job. Refused.
     move_satellite   = 10, ///< subject = satellite asset, node.
     // BL-1601 (NATIONS.md § Off-world bases), appended:
     // RETIRED (BL-1924): a Lander mission founds a base (`launch_lander`). The slots stay,
@@ -96,7 +96,6 @@ struct space_command
     entity_id nation    = null_entity;
     uint8_t   verb      = 0;
     uint8_t   cls       = 0;                     ///< launch: a space_asset_class.
-    uint8_t   role      = 0;                     ///< launch (satellites) / retask: a space_satellite_role.
     entity_id node_body = null_entity;           ///< launch / found_station / move_satellite.
     uint8_t   node_kind = 0;                     ///< an orbital_node_kind.
     entity_id subject   = null_entity;           ///< A station or a satellite asset.
@@ -131,7 +130,7 @@ struct space_command_outcome
     space_command_result   result    = space_command_result::rejected_invalid;
     space_launch_result    launch    = space_launch_result::rejected_invalid;  ///< launch / move / a station launch.
     station_result         station   = station_result::rejected_invalid;       ///< station verbs.
-    satellite_order_result satellite = satellite_order_result::rejected_invalid; ///< retask / move.
+    satellite_order_result satellite = satellite_order_result::rejected_invalid; ///< move (retask: retired).
     entity_id              asset     = null_entity; ///< The asset launched / moved / retasked.
     entity_id              station_id = null_entity; ///< The station acted on or founded.
     int                    fitted    = 0;           ///< apply_template: slots launched into.

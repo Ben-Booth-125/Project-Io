@@ -153,6 +153,10 @@ three constants in `hover_card.hpp` and the hover state in `ui_state.hpp`
   between the anchor and the card drawn above it), so a long line can be read
   to its end without the card sliding away.
 
+**The tech card sticks sooner and shows it (Ben, 2026-12-28).** Its unlock lines open tooltips of
+their own, so it sticks after 1 s of hover rather than 2.5 s, and carries the freezable tooltip's
+progress wheel (§ The freezable tooltip): full once the card holds still.
+
 **Z-order is constant across both phases.** The window carries
 `ImGuiWindowFlags_NoInputs` plus the `Tooltip` flag: it draws above every other
 window but never captures the pointer, so canvas hover/click always resolves to

@@ -13,7 +13,7 @@ Any owned entity with economic or military value: a building, installation, unit
 Any discrete celestial object in the simulation — planet, moon, asteroid, or station. Bodies are the primary unit of territorial control and the locations where resources are extracted, colonies are built, and conflict occurs.
 
 **Survey**
-The action that reveals a body's tile surface and deposit richness bands. A body starts **unsurveyed** (`survey_phase::hidden`) — only its type, orbital position, and grid size are known. A nation reveals it in two steps: it **maps** the ground from orbit (a Survey satellite at one of the body's nodes, or a station Observatory with the body in comms coverage), one **survey band** at a time in deterministic raster order, then **prospects** it on the ground (an active rover), one province at a time, until it is **surveyed**. Nothing is bought: there is no survey fee. The home planet starts surveyed. This is the **geographic fog**; contrast **Activity fog**. See `docs/SYSTEMS.md` § Exploration.
+The action that reveals a body's tile surface and deposit richness bands. A body starts **unsurveyed** (`survey_phase::hidden`) — only its type, orbital position, and grid size are known. A nation reveals it in two steps: it **maps** the ground from orbit (a satellite at one of the body's nodes, or a station Observatory with the body in comms coverage), one **survey band** at a time in deterministic raster order, then **prospects** it on the ground (an active rover), one province at a time, until it is **surveyed**. Nothing is bought: there is no survey fee. The home planet starts surveyed. This is the **geographic fog**; contrast **Activity fog**. See `docs/SYSTEMS.md` § Exploration.
 
 **Rocket**
 A made good that carries cargo between bodies. A Launchpad stores rockets; each flight wears a share of one out, and every other launch uses one up (`docs/economy/TRADE.md` § Trade between bodies: rockets). Not a space unit: it has no design and no fleet. The **Hauler** hull it replaces is retired (Ben, 2026-12-15).
@@ -346,11 +346,11 @@ A nation's one military stockpile, at its capital, and the buying of military su
 **Shelf**
 A market's own inventory of goods for sale. Production lands on it and is paid on landing; every buyer — processor, construction site, household, trade — buys from it (`docs/economy/MARKETS.md` § The shelf economy).
 
-**Planetary Marketplace**
-The trade building: a corporation's building that makes **trade points** (`docs/economy/TRADE.md`).
+**Marketplace**
+The trade building: a nation's building that makes **trade points** (`docs/economy/TRADE.md`).
 
 **Trade points**
-An owner's capacity to move goods between markets, made by its Planetary Marketplaces each tick — a rate, never banked. Distinct from **Logistic Points**, the network's cap on what moves through a place (`docs/economy/TRADE.md`). In the history passes a **nation** earns them.
+An owner's capacity to move goods between markets, made by its Marketplaces each tick — a rate, never banked. Distinct from **Logistic Points**, the network's cap on what moves through a place (`docs/economy/TRADE.md`). In the history passes a **nation** earns them.
 
 **Trade capacity**
 The units of a resource one trade point moves per tick, authored per resource (`docs/economy/TRADE.md`).

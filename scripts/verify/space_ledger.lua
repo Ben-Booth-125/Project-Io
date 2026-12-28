@@ -3,7 +3,7 @@
 -- 1. Slot 9 is Space: pressing it opens the ledger on Launch.
 -- 2. Launch: the class picker, the destination list (free slots only for a
 --    slot-holding class), the quote, and the Launch press - a station core to
---    the home low orbit, then a Comms satellite to the home high orbit, each
+--    the home low orbit, then a satellite to the home high orbit, each
 --    through the real press and the near-space seam.
 -- 3. Assets: one row per launched asset, with coverage.
 -- 4. Stations: the inventory - a row selects the station, and the Selection
@@ -78,17 +78,15 @@ if low then
 end
 l = led()
 check(l.launch.enabled, "the core's quote is clear: " .. tostring(l.launch.reason))
-check(l.launch_cost > 0, "the quote prices it: " .. tostring(l.launch_cost))
+check(l.launch_cost == 0, "a station core charges no credits: " .. tostring(l.launch_cost))
 verify.capture("space_ledger_launch")
 press(l.launch.x, l.launch.y)
 check(led().message == "Found station: done.", "Found station: " .. led().message)
 
--- A Comms satellite to the home high orbit (kind 2).
+-- A satellite to the home high orbit (kind 2).
 l = led()
 press(l.class_presses[1].x, l.class_presses[1].y)
 l = led()
-check(#l.role_presses == 4, "four roles drawn for a satellite")
-press(l.role_presses[1].x, l.role_presses[1].y) -- Comms
 local high = node_row(2)
 check(high ~= nil, "the home high orbit is a destination row")
 if high then press(high.x, high.y) end
@@ -249,7 +247,7 @@ if #l.pad_rows == 2 then
     check(led().pad_body == moon_row.body, "re-pressing the chosen pad keeps it (a selector)")
     -- A rover from the moon pad: the moon's own surface is no destination, the home surface is.
     l = led()
-    press(l.class_presses[4].x, l.class_presses[4].y)
+    press(l.class_presses[3].x, l.class_presses[3].y)
     local moon_surface, home_surface = false, false
     for _, n in ipairs(led().node_rows) do
         if n.kind == 0 and n.body == moon_row.body then moon_surface = true end
@@ -257,12 +255,10 @@ if #l.pad_rows == 2 then
     end
     check(not moon_surface, "from the moon pad the moon's surface is not a destination")
     check(home_surface, "from the moon pad the home surface is a destination")
-    -- A Survey satellite to the moon's low orbit, launched from the moon pad (it maps
+    -- A satellite to the moon's low orbit, launched from the moon pad (it maps
     -- the moon for § 9 below).
     l = led()
     press(l.class_presses[1].x, l.class_presses[1].y)
-    l = led()
-    press(l.role_presses[4].x, l.role_presses[4].y)
     local target = nil
     for _, n in ipairs(led().node_rows) do
         if n.kind == 1 and n.body == moon_row.body then target = n end
@@ -285,7 +281,7 @@ if #l.pad_rows == 2 then
     check(led().pad_body == fx.home_body, "the home pad chosen again")
 
     -- 9. BL-1815 (prospecting tab actions; ledgers/space.md § Prospecting: how, and
-    -- who): the Survey satellite maps the moon; nothing of the nation's is on its
+    -- who): the satellite maps the moon; nothing of the nation's is on its
     -- surface, so the moon's Prospecting row says nothing prospects there and what to
     -- send, and where it comes from.
     verify.econ_step(1)

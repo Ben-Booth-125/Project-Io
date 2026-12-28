@@ -17,30 +17,6 @@
 #include <algorithm> // std::clamp
 #include <vector>
 
-namespace
-{
-/// BL-1922: @p out's top-up row (TRADE.md § The rocket is a good) - what the month booked
-/// this works, never above the loss @p out reads; before the month is booked, what
-/// `rocket_works_topup` answers on it. Replaces any row already there.
-void charge_topup(building_profit& out, const world& w, const recipe_registry& reg, const economy_report& report,
-                  entity_id id, const building_component& b, bool ran)
-{
-    out.topup = 0.0f;
-    if (b.type != building_type::processing_facility)
-        return;
-    if (report.rocket_topups_booked)
-    {
-        if (const auto it = report.rocket_topups.find(id); it != report.rocket_topups.end())
-            out.topup = std::min(it->second, std::max(0.0f, -out.net()));
-        return;
-    }
-    const recipe* rc = reg.get_recipe(b.recipe);
-    if (rc != nullptr && rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
-        if (const auto tit = w.tiles.find(b.tile); tit != w.tiles.end())
-            out.topup = rocket_works_topup(w, reg.rockets(), owner_nation_of(w, id), tit->second.body, rc, out.net(), ran);
-}
-} // namespace
-
 building_profit estimate_building_profit(const world& w, const recipe_registry& reg,
                                          const economy_report& report, entity_id building_id)
 {
@@ -79,9 +55,7 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
         bl != report.building_labour.end())
         scalar = bl->second;
 
-    const building_opex opex = compute_building_opex(b, reg.economics(b.type), scalar,
-                                                     body_mean_habitability(w, body),
-                                                     reg.idle_maintenance_floor());
+    const building_opex opex = compute_building_opex(b, reg, scalar, body_mean_habitability(w, body));
     out.maintenance = opex.maintenance;
     out.wages       = opex.wages;
     // BL-1843: the Logistic Point bill the tick charged it - the bill pass's row, `granted`
@@ -162,7 +136,6 @@ building_profit estimate_building_profit(const world& w, const recipe_registry& 
         out.input_cost += out.power_cost;
     }
 
-    charge_topup(out, w, reg, report, building_id, b, br->output_quantity > 0.0f);
     return out;
 }
 
@@ -208,11 +181,7 @@ building_profit estimate_building_reading(const world& w, const recipe_registry&
     if (out.has_data)
     {
         if (bit != w.buildings.end())
-        {
             charge_goods(bit->second);
-            // BL-1922: again, now the maintenance goods are in the loss. It ran if it sold.
-            charge_topup(out, w, reg, report, building_id, bit->second, out.revenue > 0.0f);
-        }
         return out;
     }
 
@@ -249,37 +218,15 @@ building_profit estimate_building_reading(const world& w, const recipe_registry&
     if (const auto bl = report.building_labour.find(building_id); bl != report.building_labour.end())
         scalar = bl->second;
 
-    const building_opex opex = compute_building_opex(b, reg.economics(b.type), scalar,
-                                                     body_mean_habitability(w, body),
-                                                     reg.idle_maintenance_floor());
+    const building_opex opex = compute_building_opex(b, reg, scalar, body_mean_habitability(w, body));
     out.has_data    = true;
     out.maintenance = opex.maintenance;
     out.wages       = opex.wages;
     charge_goods(b);
-    return out; // revenue and input cost stay zero: it produced nothing to sell
-}
-
-void book_rocket_topups(const world& w, const recipe_registry& reg, economy_report& report)
-{
-    report.rocket_topups.clear();
-    report.rocket_topups_booked = false; // the readings below ask the top-up live
-    std::vector<entity_id> works;
-    for (const auto& [id, b] : w.buildings)
-        if (b.type == building_type::processing_facility)
-            if (const recipe* rc = reg.get_recipe(b.recipe);
-                rc != nullptr && rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
-                works.push_back(id);
-    std::sort(works.begin(), works.end());
-    for (const entity_id id : works)
-    {
-        const float paid = estimate_building_reading(w, reg, report, id).topup;
-        if (!(paid > 0.0f))
-            continue;
-        report.rocket_topups.emplace(id, paid);
-        if (const auto bit = report.budgets.find(owner_nation_of(w, id)); bit != report.budgets.end())
-            bit->second.rocket_topup += paid;
-    }
-    report.rocket_topups_booked = true;
+    // A Launchpad's inputs are the goods it made boost from and its rockets (Ben, 2026-12-24).
+    if (const auto pit = report.pad_goods.find(building_id); pit != report.pad_goods.end())
+        out.input_cost = pit->second.cost;
+    return out; // revenue stays zero: it produced nothing to sell
 }
 
 // --- Prospective (pre-build) estimate (BL-162) -------------------------------
@@ -364,8 +311,7 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
     // exactly — the pre-build number and the post-build Net must be the same quantity.
     const building_economics& econ = reg.economics(type);
     const building_opex opex =
-        compute_building_opex(bc, econ, 1.0f, body_mean_habitability(w, tc.body),
-                              reg.idle_maintenance_floor());
+        compute_building_opex(bc, reg, 1.0f, body_mean_habitability(w, tc.body));
     out.maintenance = opex.maintenance;
     out.wages       = opex.wages;
 
@@ -511,7 +457,9 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
     {
         if (const recipe* rcp = reg.get_recipe(recipe_id))
         {
-            const float batches = econ.base_rate * wf * building_supply_scalar(bc);
+            const auto  own     = w.tile_to_nation.find(tile_id);
+            const float batches = econ.base_rate * wf * building_supply_scalar(bc)
+                * processing_throughput(w, own != w.tile_to_nation.end() ? own->second : null_entity, *rcp);
             // TILES.md § Terrain as a throughput quantity: more output from the
             // same inputs, so the bonus lifts revenue and leaves input cost.
             const float terrain = terrain_bonus::processing_scalar(tc, rcp->group, rcp->name);
@@ -550,10 +498,5 @@ building_profit estimate_prospective_profit(const world& w, const recipe_registr
         }
     }
 
-    // BL-1922: a Rocket Works forecast at a loss is topped up by the ground's nation.
-    if (type == building_type::processing_facility)
-        if (const auto nit = w.tile_to_nation.find(tile_id); nit != w.tile_to_nation.end())
-            out.topup = rocket_works_topup(w, reg.rockets(), nit->second, w.tiles.at(tile_id).body, reg.get_recipe(recipe_id), out.net(),
-                                           out.revenue > 0.0f);
     return out;
 }

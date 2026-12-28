@@ -68,6 +68,23 @@ inline float carve_endemic_base_price(float source_price, float distance_gain, i
 /// recorded no carve pricing or @p mc stands on another body.
 bool price_market_like_carve(const world& w, market_component& mc);
 
+/// Take every retired good (`is_retired_good`; RESOURCES.md § Retired goods) off the market:
+/// its base and price go to 0 - the "not traded here" every reader already knows - at every
+/// market and in the carve's template, which prices each market founded later. Run when a
+/// campaign world is finished and when the app loads a save. Idempotent; each market is
+/// written alone, so walk order cannot reach the result.
+void unprice_retired_goods(world& w);
+
+/// A save from before rockets were made four times a batch at a quarter of the price (Ben,
+/// 2026-12-24) holds the old base: re-based to the new one, posted prices with it. A no-op on
+/// a world already on it, so a second load changes nothing.
+void reprice_old_rockets(world& w);
+
+/// A save keeps the base prices of the day it was made. Move every good whose authored price
+/// has changed since onto @p authored, each market keeping its own ratio to it (premium, endemic
+/// distance, off-world markup) and its price's ratio to base. A no-op on a current save.
+void adopt_authored_prices(world& w, const std::array<float, resource_count>& authored);
+
 /// Is @p market a standing market centred on a living MAJOR nation's capital
 /// tile? Such a market never folds and never closes.
 bool is_major_capital_market(const world& w, entity_id market);

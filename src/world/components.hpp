@@ -341,6 +341,31 @@ enum class resource_type : uint8_t
 
 static constexpr std::size_t resource_count = static_cast<std::size_t>(resource_type::count);
 
+/// THE RETIRED GOODS (Ben, 2026-12-24: "remove the resources with no production method";
+/// RESOURCES.md § Retired goods). Nothing in the campaign's band can make them, so no list
+/// names one and no market prices one. Each enumerator stays: it indexes saved per-resource
+/// arrays, and the masked ancient recipes still name it. `construction_capacity` is BL-1438's.
+constexpr bool is_retired_good(std::size_t r)
+{
+    switch (static_cast<resource_type>(r))
+    {
+    case resource_type::charcoal:
+    case resource_type::iron_blooms:
+    case resource_type::trade_goods_misc:
+    case resource_type::ceramics:
+    case resource_type::dressed_stone:
+    case resource_type::planks:
+    case resource_type::tools:
+    case resource_type::leather:
+    case resource_type::cloth:
+    case resource_type::rigging:
+    case resource_type::construction_capacity:
+        return true;
+    default:
+        return false;
+    }
+}
+
 /// BL-1422: the roster's width before the kit goods were appended (v73 and older
 /// streams carry per-resource arrays this wide; world_save.cpp reads them so).
 static constexpr std::size_t k_resource_count_pre_kit_goods = 49;
@@ -783,7 +808,7 @@ enum class building_type : uint8_t
     university          = 9, ///< BL-615: the schooling building's City-tier sibling. Same passive
                              ///< shape; placement-gated to a centre of stratum City (4) or above —
                              ///< "you can't build a university in a town" (Ben, 2026-08-25).
-    planetary_marketplace = 10, ///< BL-1266 (TRADE.md § The Planetary Marketplace): makes TRADE
+    planetary_marketplace = 10, ///< BL-1266 (TRADE.md § The Marketplace): makes TRADE
                                 ///< POINTS for its owner each tick at its staffed rate, as a processor
                                 ///< makes goods; carries a fuel and building-material upkeep (unmet:
                                 ///< no points that tick). Produces no good.

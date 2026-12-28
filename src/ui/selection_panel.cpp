@@ -247,7 +247,7 @@ void draw_survey_section(const world& w, entity_id body_id)
                 ImGui::Text("Mapped %d/%d from orbit", mapped, total);
                 ImGui::Text("Prospected %d/%d on the ground (provinces)", prospected, pt.total);
                 // The prospectors space_effects.cpp steps and their rate (BL-1820:
-                // the rule's own read, Survey satellites included).
+                // the rule's own read, satellites included).
                 const space_prospect_rate_info pri = space_prospect_rate(w, viewing_nation(w), body_id);
                 const int ground = pri.rovers;
                 // A body not yet partitioned (pt.total 0) has nothing prospected and
@@ -268,7 +268,7 @@ void draw_survey_section(const world& w, entity_id body_id)
         {
             // BL-1639: the dispatched probe is retired - a body is mapped from orbit.
             ImGui::TextDisabled("Unmapped.");
-            ImGui::TextDisabled("Map it from orbit: a Survey satellite at one of its nodes,");
+            ImGui::TextDisabled("Map it from orbit: a satellite at one of its nodes,");
             ImGui::TextDisabled("or a station Observatory with it in comms coverage.");
             break;
         }
@@ -494,10 +494,22 @@ money_forecast quote_stack_forecast(world& w, const recipe_registry& reg, site_q
         f.p.maintenance += q.profit.maintenance;
         f.p.wages       += q.profit.wages;
         f.p.haul        += q.profit.haul;
-        f.p.topup       += q.profit.topup; // BL-1925: a Rocket Works' loss its nation covers
         f.p.power_qty   += q.profit.power_qty;
         f.p.power_cost  += q.profit.power_cost;
         add_upkeep_goods(f.p, q.profit);
+        // A Launchpad's boost goods and rockets (Ben, 2026-12-24): bought, never made into a sale.
+        if (mb.type == building_type::launchpad)
+        {
+            const economy_report::pad_buys buys = forecast_pad_intake(w, reg.space_assets(),
+                                                                      reg.price_band().reservation_mult, report,
+                                                                      reg.rockets(), m);
+            f.p.input_cost += buys.cost;
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                f.in_qty[r] += buys.goods[r];
+                f.in_val[r] += buys.paid[r];
+            }
+        }
         // PRODUCTION.md § Power is an input: its row among the inputs (its cost is
         // already inside the quote's input_cost).
         {
@@ -564,6 +576,29 @@ money_forecast quote_stack_forecast(world& w, const recipe_registry& reg, site_q
     return f;
 }
 
+/// The buildings whose money reads as one with @p id's, ascending. The ONE definition:
+/// the card's Money column and the tile list's Net both sum over it, so they agree.
+std::vector<entity_id> money_stack_members(const world& w, const recipe_registry& reg, entity_id id)
+{
+    std::vector<entity_id> members;
+    const auto sb = w.buildings.find(id);
+    if (sb != w.buildings.end())
+    {
+        const building_component& bb = sb->second;
+        // A METHOD IS A BUILDING (Ben, 2026-12-17): a stack is one method's - the Steel Mills
+        // here, not the Bessemer Converter beside them; the hand-dug mines, not the Mechanised.
+        if (bb.type == building_type::processing_facility)
+            members = product_stack_members(w, reg, bb.tile, bb.recipe);
+        else
+            for (const entity_id m : placement_rules::stack_members(w, bb.tile, bb.type, bb.target_resource))
+                if (const auto mit = w.buildings.find(m); mit != w.buildings.end() && mit->second.recipe == bb.recipe)
+                    members.push_back(m);
+    }
+    if (std::find(members.begin(), members.end(), id) == members.end())
+        members = {id};
+    return members;
+}
+
 /// The forecast for the stack @p id stands in, cached UI-side: computed once per
 /// economy tick (the cache empties when the tick, the report, the building count or
 /// the logistics generation moves) and keyed on the building id. Read-only: the only
@@ -596,7 +631,7 @@ const money_forecast& building_money_forecast(world& w, const recipe_registry& r
     if (const auto it = s.by_id.find(id); it != s.by_id.end())
         return it->second;
     if (!s.cx.has_value())
-        s.cx.emplace(make_site_quote_context(w, reg, &report));
+        s.cx.emplace(make_site_quote_context(w, reg, &report, /*next_month=*/true));
     return s.by_id.emplace(id, quote_stack_forecast(w, reg, *s.cx, report, members)).first->second;
 }
 
@@ -636,22 +671,8 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     // (one building per product): every processor on a tile shares one building_type, so the
     // type-keyed stack would sum a Food Processor with the tile's other products.
     const import_makers_scope import_scope(w, reg); // one walk for every reading below
-    std::vector<entity_id> members;
+    const std::vector<entity_id> members = money_stack_members(w, reg, id);
     const auto sb = w.buildings.find(id);
-    if (sb != w.buildings.end())
-    {
-        const building_component& bb = sb->second;
-        // A METHOD IS A BUILDING (Ben, 2026-12-17): a stack is one method's - the Steel Mills
-        // here, not the Bessemer Converter beside them; the hand-dug mines, not the Mechanised.
-        if (bb.type == building_type::processing_facility)
-            members = product_stack_members(w, reg, bb.tile, bb.recipe);
-        else
-            for (const entity_id m : placement_rules::stack_members(w, bb.tile, bb.type, bb.target_resource))
-                if (const auto mit = w.buildings.find(m); mit != w.buildings.end() && mit->second.recipe == bb.recipe)
-                    members.push_back(m);
-    }
-    if (std::find(members.begin(), members.end(), id) == members.end())
-        members = {id};
     building_profit p;
     float made_sum = 0.0f; // the stack's summed output this month
     for (const entity_id m : members)
@@ -665,7 +686,6 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         p.maintenance += mp.maintenance;
         p.wages       += mp.wages;
         p.haul        += mp.haul;
-        p.topup       += mp.topup; // BL-1925
         p.power_qty   += mp.power_qty;
         p.power_cost  += mp.power_cost;
         p.method_units += mp.method_units;
@@ -674,7 +694,12 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
             rit != report.building_row.end() && rit->second < report.buildings.size())
             made_sum += report.buildings[rit->second].output_quantity;
     }
-    const int n_members = static_cast<int>(members.size());
+    // The buildings the figures are shared across: a site still building earns nothing yet, so
+    // it is not one of them (Ben, 2026-12-22).
+    const int n_members = static_cast<int>(std::count_if(members.begin(), members.end(), [&](entity_id m) {
+        const auto it = w.buildings.find(m);
+        return it != w.buildings.end() && it->second.ticks_remaining <= 0;
+    }));
     // BL-1857 (Ben, 2026-12-10): the column shows NEXT month - the stack's forecast,
     // cached once per economy tick - and last month's actuals (`p`) move to the hovers.
     // Before any forecast can be asked the column falls back to last month, said so.
@@ -748,6 +773,25 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
                                    : price_of(r);
             goods.push_back({static_cast<resource_type>(r), rec->inputs[r] * runs, unit, true, imp});
         }
+    }
+    // A Launchpad's (Ben, 2026-12-24): what its stack paid last month, its boost method's goods
+    // and its rockets named even at nothing bought (Ben, 2026-12-25).
+    else if (bb.type == building_type::launchpad)
+    {
+        std::array<float, resource_count> qty{}, paid{};
+        for (const entity_id m : members)
+            if (const auto pg = report.pad_goods.find(m); pg != report.pad_goods.end())
+                for (std::size_t r = 0; r < resource_count; ++r)
+                {
+                    qty[r]  += pg->second.goods[r];
+                    paid[r] += pg->second.paid[r];
+                }
+        const std::array<float, resource_count> basket =
+            pad_intake_basket(reg.space_assets(), pad_boost_method(w, building_owner_of(w, id).id, bb));
+        for (std::size_t r = 0; r < resource_count; ++r)
+            if (qty[r] > 0.0f || basket[r] > 0.0f || r == static_cast<std::size_t>(resource_type::rockets))
+                goods.push_back({static_cast<resource_type>(r), qty[r],
+                                 qty[r] > 0.0f ? paid[r] / qty[r] : price_of(r), true, false});
     }
     // PRODUCTION.md § Power is an input: the power the stack drew, an input row like any
     // other, at the price it was billed at.
@@ -860,9 +904,9 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
     if (label_row("Net", net_s, ui::value_colour(static_cast<double>(net))))
     {
         ImGui::BeginTooltip();
-        ImGui::Text("%s: net profit per month across the %d building%s here: revenue %s%s less expenses %s.",
+        ImGui::Text("%s: net profit per month across the %d building%s here: revenue %s less expenses %s.",
                     when, n_members, n_members == 1 ? "" : "s", fmt::credits(shown.revenue).c_str(),
-                    shown.topup > 0.0f ? (" and top-up " + cost(shown.topup)).c_str() : "", fmt::credits(exp).c_str());
+                    fmt::credits(exp).c_str());
         if (forecast)
         {
             ImGui::TextDisabled("The Build door's quote for each running building: its staffing, supply");
@@ -875,15 +919,34 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         if (forecast && p.has_data)
         {
             ImGui::Separator();
-            ImGui::TextDisabled("Last month: net %s - revenue %s,%s inputs %s, wages %s, maintenance %s and its goods %s, haul %s.",
+            ImGui::TextDisabled("Last month: net %s - revenue %s, inputs %s, wages %s, maintenance %s and its goods %s, haul %s.",
                                 fmt::rate(p.net(), "mo").c_str(), fmt::credits(p.revenue).c_str(),
-                                p.topup > 0.0f ? (" top-up " + cost(p.topup) + ",").c_str() : "",
                                 fmt::credits(p.input_cost).c_str(), fmt::credits(p.wages).c_str(),
                                 cost(p.maintenance).c_str(), cost(p.upkeep_cost).c_str(),
                                 cost(p.haul).c_str());
             ImGui::TextDisabled("Last month's expenses %s.", fmt::credits(last_exp).c_str());
         }
         ImGui::EndTooltip();
+    }
+
+    // Why a Launchpad's rocket row reads nothing (Ben, 2026-12-25): the pad's own three limits, in
+    // the order `run_pad_intake` meets them.
+    std::string no_rockets;
+    if (bb.type == building_type::launchpad && mit != w.markets.end())
+    {
+        constexpr std::size_t rk = static_cast<std::size_t>(resource_type::rockets);
+        float room = 0.0f;
+        for (const entity_id m : members)
+            if (const auto it = w.buildings.find(m); it != w.buildings.end() && rocket_pad_running(it->second))
+                room += std::max(0.0f, rocket_pad_room(it->second, reg.rockets()));
+        if (!(room > 0.0f))
+            no_rockets = "None wanted: the pad is full, or is not running.";
+        else if (!shelf_admits(mit->second, rk, reg.price_band().reservation_mult, /*off_buys=*/true))
+            no_rockets = "Too dear: over the most a pad pays.";
+        else if (!(mit->second.inventory[rk] > 0.0f))
+            no_rockets = "None on this market's shelf.";
+        else
+            no_rockets = "The treasury cannot pay for any.";
     }
 
     const auto draw_good_row = [&](const good_row& g) {
@@ -941,6 +1004,8 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
                 ImGui::TextDisabled("%s, %s last month%s", kind,
                                     g.input ? "bought" : "sold",
                                     g.imported ? " - none on the shelf, so imported at the ceiling price, 1.5x the quantity" : "");
+            if (!no_rockets.empty() && g.r == resource_type::rockets && !(g.qty > 0.0f))
+                ImGui::TextUnformatted(no_rockets.c_str());
             if (mit != w.markets.end())
                 draw_market_good_row_card(w, mid, g.r, g_market_history);
             ImGui::TextDisabled("Press to open the Market ledger at this good.");
@@ -976,23 +1041,6 @@ void draw_building_profit(const world& w, const recipe_registry& reg,
         {
             ImGui::BeginTooltip(); // appends to the formula's tooltip this frame
             last_line(-p.haul);
-            ImGui::EndTooltip();
-        }
-    }
-    // BL-1925 (TRADE.md § The rocket is a good): a Rocket Works' own row, the loss its
-    // nation makes good. Drawn at nothing too, so the player learns the rule before it pays.
-    const recipe* works = bb.type == building_type::processing_facility ? reg.get_recipe(bb.recipe) : nullptr;
-    if ((works != nullptr && works->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
-        || shown.topup > 0.0f || p.topup > 0.0f)
-    {
-        if (ui != nullptr)
-            ui->tile_card.topup = cost(shown.topup);
-        if (label_row("Rocket top-up", cost(shown.topup), plain))
-        {
-            ImGui::BeginTooltip();
-            ImGui::TextUnformatted("While a running Launchpad of yours has room for a rocket,\n"
-                                   "your nation covers this works' loss. It stops at break-even.");
-            last_line(p.topup);
             ImGui::EndTooltip();
         }
     }
@@ -1627,7 +1675,8 @@ static std::string draw_throughput_line(const world& w, const recipe_registry& r
                     at.group    = rcp->group;
                     at.recipe   = rcp->name;
                     at.resource = static_cast<int>(g);
-                    research = nation_scalar(w, nation, modifier_subject::processing_yield, at, 1.0f);
+                    research = nation_scalar(w, nation, modifier_subject::processing_yield, at, 1.0f)
+                             * processing_throughput(w, nation, *rcp);
                     break; // the recipe's first output names its yield
                 }
     }
@@ -1764,7 +1813,7 @@ void draw_haul_formula_tooltip(world& w, const recipe_registry& reg, entity_id i
 // workforce control, and this bar is the only workforce surface: the target as a
 // filled bar, the percentage to its RIGHT. Drawn by the expanded building card
 // and the Construction ledger's Buildings view. Returns the percentage as drawn.
-std::string draw_workforce_bar(const building_component& b)
+std::string draw_workforce_bar(const building_component& b, const economy_report* report, entity_id id)
 {
     const int   target = std::clamp(b.workforce_target, 0, workforce_target_max);
     char        pct[16];
@@ -1781,6 +1830,25 @@ std::string draw_workforce_bar(const building_component& b)
                           fmt::abbreviate(static_cast<double>(b.workforce_assigned) * k_workers_per_labour_unit).c_str());
     ImGui::SameLine();
     ImGui::TextUnformatted(pct);
+    // The bar is what the building ASKS for; what came is the month's grant. Said only where it
+    // fell short, so "no labour" and a full bar are never left to contradict each other
+    // (Ben, 2026-12-22).
+    if (report != nullptr && b.ticks_remaining <= 0 && !b.decommissioned && b.workforce_assigned > 0.0f)
+        if (const auto it = report->building_labour.find(id);
+            it != report->building_labour.end() && it->second < 0.995f)
+        {
+            const int got = static_cast<int>(std::floor(std::clamp(it->second, 0.0f, 1.0f) * 100.0f));
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(got < 50 ? palette::negative
+                                                                       : IM_COL32(225, 180, 90, 255)),
+                               it->second > 0.0f && got == 0 ? "Under 1%% of those workers came last month."
+                                                             : got == 0 ? "None of those workers came last month."
+                                                                        : "%d%% of those workers came last month.", got);
+            ImGui::PopTextWrapPos();
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Its province has too few workers, or the nation too few trained ones,\n"
+                                  "for every building that asks. The best-paid jobs fill first, then the oldest.");
+        }
     return pct;
 }
 
@@ -3227,6 +3295,7 @@ struct production_stack
 {
     building_type          type  = building_type::none;
     int                    makes = -1;          ///< Target index / recipe id; -1 = not keyed (closed or makes nothing).
+    int                    method = -1;         ///< An extraction site's method: a method is a building (Ben, 2026-12-17).
     entity_id              owner = null_entity; ///< owner_corp_of the members.
     bool                   open  = false;       ///< Viewer's own, or spectator god view.
     std::vector<entity_id> members;             ///< Ascending id.
@@ -3273,7 +3342,10 @@ std::vector<production_stack> tile_stacks(const world& w, entity_id tile, bool g
         if (key.open)
         {
             if (b.type == building_type::extraction_site)
-                key.makes = static_cast<int>(b.target_resource);
+            {
+                key.makes  = static_cast<int>(b.target_resource);
+                key.method = static_cast<int>(b.recipe);
+            }
             else if (b.type == building_type::processing_facility)
                 key.makes = (b.recipe == no_recipe) ? -1 : static_cast<int>(b.recipe);
         }
@@ -3281,7 +3353,7 @@ std::vector<production_stack> tile_stacks(const world& w, entity_id tile, bool g
         for (std::size_t k = 0; k < stacks.size(); ++k)
         {
             const production_stack& s = stacks[k];
-            if (s.type == key.type && s.makes == key.makes && s.owner == key.owner &&
+            if (s.type == key.type && s.makes == key.makes && s.method == key.method && s.owner == key.owner &&
                 s.open == key.open)
             {
                 at = k;
@@ -3307,6 +3379,8 @@ struct stack_reading
     /// net cannot be priced. The column is the number, the card is the sentence.
     std::string net_short;
     ImU32       colour = palette::text_secondary;
+    /// The net is next month's forecast; false = last month's, before a forecast exists.
+    bool        forecast = false;
     /// BL-1343: how far through its build the stack's first unfinished member is,
     /// in [0,1] — drawn as a thin bar along the button's bottom edge. Valid only
     /// with `building`.
@@ -3317,6 +3391,8 @@ struct stack_reading
     /// state mark's own explainer draws this, so the mark and the site card's
     /// status line cannot drift. `text` above is the SHORT reading the column had.
     std::string status;
+    float net     = 0.0f;  ///< The figure `net_short` prints, for the Net sort.
+    bool  has_net = false; ///< False while it builds, on a rival's, and before any figure.
 };
 
 stack_reading read_stack(const world& w, const recipe_registry& reg,
@@ -3368,24 +3444,31 @@ stack_reading read_stack(const world& w, const recipe_registry& reg,
         return out;
     }
 
-    float net  = 0.0f;
-    bool  data = false;
-    for (const entity_id m : st.members)
-    {
-        if (w.buildings.at(m).ticks_remaining > 0)
-            continue;
-        const building_profit p = estimate_building_reading(w, reg, report, m);
-        if (!p.has_data)
-            continue;
-        data = true;
-        net += p.net();
-    }
+    // The card's own Net (Ben, 2026-12-22: the list and the card disagreed): next month's
+    // forecast over the card's members, or last month's reading before one exists.
+    const entity_id              first   = st.members.front();
+    const std::vector<entity_id> members = money_stack_members(w, reg, first);
+    const money_forecast& fc = building_money_forecast(const_cast<world&>(w), reg, report, first, members);
+    float net  = fc.has ? fc.p.net() : 0.0f;
+    bool  data = fc.has;
+    out.forecast = fc.has;
+    if (!fc.has)
+        for (const entity_id m : members)
+        {
+            const building_profit p = estimate_building_reading(w, reg, report, m);
+            if (!p.has_data)
+                continue;
+            data = true;
+            net += p.net();
+        }
     if (!data)
     {
         out.text      = "\xe2\x80\x94 / mo";
         out.net_short = "\xe2\x80\x94";
         return out;
     }
+    out.net       = net;
+    out.has_net   = true;
     out.text      = fmt::rate(net, "mo");
     out.net_short = fmt::signed_delta(static_cast<double>(net));
     out.colour    = ui::value_colour(static_cast<double>(net));
@@ -3430,7 +3513,9 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
     constexpr ImGuiTableFlags flags = ImGuiTableFlags_RowBg
                                     | ImGuiTableFlags_NoPadInnerX
                                     | ImGuiTableFlags_SizingFixedFit
-                                    | ImGuiTableFlags_ScrollY;
+                                    | ImGuiTableFlags_ScrollY
+                                    | ImGuiTableFlags_Sortable | ImGuiTableFlags_SortTristate
+                                    | ImGuiTableFlags_NoSavedSettings;
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {construction_grid::pad, style.CellPadding.y});
     // SIX columns (BL-1368 correction): the seventh was declared and never
     // filled, so the state mark sat in the net column and a 12 px column trailed
@@ -3447,18 +3532,50 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
     // A HEADED GRID (Ben, 2026-11-24: "rework the existing buildings list to be more of a
     // grid, with number owned in its own column, dropping the 'x'"): the count is its own
     // column, Here, a plain number on every row.
-    const float here_w = ImGui::CalcTextSize("Here").x + ui::px(8.0f);
+    // SORTABLE (Ben, 2026-12-28): a header press sorts, a second reverses, a third returns
+    // to the tile's own order, which is also how the table opens.
+    const float here_w = ImGui::CalcTextSize("Here").x + ui::px(16.0f); // room for the sort arrow
     // A small gap between glyph and name (Ben, 2026-12-03): the glyph draws at the column's
     // left, so the extra width falls between it and the text.
-    ImGui::TableSetupColumn("##glyph",  ImGuiTableColumnFlags_WidthFixed, construction_grid::glyph + ui::px(4.0f));
-    ImGui::TableSetupColumn("Building", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-    ImGui::TableSetupColumn("Here",     ImGuiTableColumnFlags_WidthFixed, here_w);
-    ImGui::TableSetupColumn("##makes",  ImGuiTableColumnFlags_WidthFixed, construction_grid::makes);
-    ImGui::TableSetupColumn("Net",      ImGuiTableColumnFlags_WidthFixed, construction_grid::bar);
-    ImGui::TableSetupColumn("##state",  ImGuiTableColumnFlags_WidthFixed, construction_grid::state);
+    constexpr ImGuiTableColumnFlags fixed = ImGuiTableColumnFlags_WidthFixed;
+    ImGui::TableSetupColumn("##glyph",  fixed | ImGuiTableColumnFlags_NoSort, construction_grid::glyph + ui::px(4.0f));
+    ImGui::TableSetupColumn("Building", ImGuiTableColumnFlags_WidthStretch, 1.0f, 0);
+    ImGui::TableSetupColumn("Here",     fixed | ImGuiTableColumnFlags_PreferSortDescending, here_w, 1);
+    ImGui::TableSetupColumn("##makes",  fixed | ImGuiTableColumnFlags_NoSort, construction_grid::makes);
+    ImGui::TableSetupColumn("Net",      fixed | ImGuiTableColumnFlags_PreferSortDescending, construction_grid::bar, 2);
+    ImGui::TableSetupColumn("##state",  fixed | ImGuiTableColumnFlags_NoSort, construction_grid::state);
     chrome::headers_row();
 
-    for (std::size_t si = 0; si < stacks.size(); ++si)
+    // Every row's name and reading, read before the order that sorts by them.
+    std::vector<std::string>   names;
+    std::vector<stack_reading> readings;
+    std::vector<std::size_t>   order;
+    for (std::size_t i = 0; i < stacks.size(); ++i)
+    {
+        const building_component& b = w.buildings.at(stacks[i].members.front());
+        names.push_back(stacks[i].open ? building_group_name(w, reg, b) : std::string(building_type_name(b.type)));
+        readings.push_back(read_stack(w, reg, report, stacks[i]));
+        order.push_back(i);
+    }
+    if (const ImGuiTableSortSpecs* ss = ImGui::TableGetSortSpecs(); ss != nullptr && ss->SpecsCount > 0)
+    {
+        const int  col  = static_cast<int>(ss->Specs[0].ColumnUserID);
+        const bool desc = ss->Specs[0].SortDirection == ImGuiSortDirection_Descending;
+        std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+            if (col == 0)
+                return desc ? names[b] < names[a] : names[a] < names[b];
+            if (col == 1)
+            {
+                const std::size_t na = stacks[a].members.size(), nb = stacks[b].members.size();
+                return desc ? na > nb : na < nb;
+            }
+            if (readings[a].has_net != readings[b].has_net)
+                return readings[a].has_net; // a figure before a dash, either way
+            return readings[a].has_net && (desc ? readings[a].net > readings[b].net : readings[a].net < readings[b].net);
+        });
+    }
+
+    for (const std::size_t si : order)
     {
         const production_stack&   st    = stacks[si];
         const entity_id           first = st.members.front();
@@ -3474,9 +3591,8 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
 
         // Open: the group name ("Steel foundry"), which names the recipe.
         // Closed: the public building TYPE only.
-        const std::string name = st.open ? building_group_name(w, reg, b0)
-                                         : std::string(building_type_name(b0.type));
-        const stack_reading rd = read_stack(w, reg, report, st);
+        const std::string&   name = names[si];
+        const stack_reading& rd   = readings[si];
 
         ImGui::TableNextRow(ImGuiTableRowFlags_None, row_h);
         ImGui::PushID(static_cast<int>(si));
@@ -3573,7 +3689,7 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
             "net", net_p, construction_grid::bar,
             rd.building ? std::string("It earns nothing yet: it is still being built.")
             : !st.open  ? std::string("A rival's books are private, so the column is a dash.")
-                        : "Earns " + rd.text + " at today's local prices.",
+                        : (rd.forecast ? "Next month: " : "Last month: ") + rd.text + " net, the same figure as its card.",
             rd.building ? 0u : rd.colour));
 
         // ── Column 5: the state mark ──
@@ -3646,7 +3762,7 @@ void draw_tile_building_grid(const world& w, const recipe_registry& reg,
 /// discount it gives. Reads only; never an invented figure.
 std::string building_method_line(const world& w, const recipe_registry& reg,
                                  const economy_report& report, entity_id bid,
-                                 const building_component& b, std::string* market_out = nullptr)
+                                 const building_component& b, std::string* detail_out = nullptr)
 {
     char buf[160];
     switch (b.type)
@@ -3687,8 +3803,8 @@ std::string building_method_line(const world& w, const recipe_registry& reg,
                 std::snprintf(buf, sizeof buf, "Makes %.1f trade points / mo", static_cast<double>(pts));
             else
                 std::snprintf(buf, sizeof buf, "Makes trade points for %s", market.c_str());
-            if (market_out != nullptr)
-                *market_out = market;
+            if (detail_out != nullptr)
+                *detail_out = "For the " + market + " market.";
             return buf;
         }
         case building_type::inland_logistics_hub:
@@ -3707,14 +3823,38 @@ std::string building_method_line(const world& w, const recipe_registry& reg,
             return "Fires each day at hostile ships in this body's low orbit";
         case building_type::missile_silo: // BL-1643
             return "Fires long-range and nuclear missiles 90 tiles";
+        case building_type::astronaut_training_centre: // BL-1585
+        {
+            static std::string line;
+            line = "Trains " + std::to_string(reg.stations().astronauts_per_centre)
+                 + " astronauts every three months, up to "
+                 + std::to_string(reg.stations().astronaut_cap_per_centre) + " a centre";
+            return line.c_str();
+        }
         case building_type::centre_works: // BL-1776
             return "Raises this tile's settlement one tier when it completes";
         case building_type::research_institute:
-            return "Makes research points for its nation";
+        case building_type::university:
+        {
+            // Its own figure (Ben, 2026-12-24); a rival's stays unsaid, as its method does.
+            const bool uni = b.type == building_type::university;
+            if (!is_viewer_owned(w, bid))
+                return uni ? "Makes research points and adds to its nation's qualification score"
+                           : "Makes research points for its nation";
+            if (detail_out != nullptr)
+                *detail_out = uni ? "It also adds to your nation's qualification score."
+                                  : "They go to your nation's research.";
+            const bool  site = b.ticks_remaining > 0;
+            const float pts  = site ? research_points_per_building(w, reg.research(), viewing_nation(w), b.type)
+                                    : building_research_points(w, reg.research(), bid);
+            if (!(pts > 0.0f))
+                return "No research points: not running";
+            std::snprintf(buf, sizeof buf, "%s %.0f research points / mo", site ? "Will make" : "Makes",
+                          static_cast<double>(pts));
+            return buf;
+        }
         case building_type::schooling:
             return "Adds to its nation's qualification score";
-        case building_type::university:
-            return "Makes research points and adds to its nation's qualification score";
         default:
             return building_type_name(b.type);
     }
@@ -3977,6 +4117,126 @@ void draw_building_recipe_rows(const world& w, const recipe_registry& reg, const
     ImGui::PopStyleVar();
 }
 
+/// One building the selected one could be traded in for (PRODUCTION.md § Upgrades are buildings).
+struct card_upgrade
+{
+    std::uint16_t recipe = no_recipe;
+    std::string   name;
+    float         capex = 0.0f; ///< What is left to pay after the trade-in.
+    bool          claimed = false; ///< Every building here is already being traded in.
+    std::string   refusal;      ///< Why it cannot be ordered now, "" when it can.
+};
+
+/// Every next tier of finished building @p b, open or not: the Build door's own gates, so the
+/// header's press never offers what the door would refuse.
+std::vector<card_upgrade> card_upgrades(const world& w, const recipe_registry& reg, const ui_state& ui,
+                                        const building_component& b)
+{
+    std::vector<card_upgrade> out;
+    const entity_id actor = viewing_seat(w);
+    const auto consider = [&](std::uint16_t m) {
+        if (!reg.is_upgrade_method(b.type, m) || !reg.is_upgrade_of(m, b.recipe))
+            return;
+        const recipe* rc = reg.get_recipe(m);
+        if (rc == nullptr || rc->retired)
+            return;
+        card_upgrade u;
+        u.recipe = m;
+        building_component better = b;
+        better.recipe = m;
+        u.name  = building_group_name(w, reg, better);
+        u.capex = construction_capex(w, reg, b.tile, b.type, b.target_resource, m);
+        if (!recipe_offered(w, reg, actor, m))
+        {
+            const std::string_view node = recipe_unlock_node_name(rc->name);
+            u.refusal = node.empty() ? std::string("Not available yet.")
+                                     : "Needs the " + std::string(node) + " technology.";
+        }
+        else if (b.type == building_type::processing_facility && !recipe_runs_at_tile(w, *rc, b.tile))
+            u.refusal = "It cannot run on this ground.";
+        else if (quoted_trade_in(w, reg, b.tile, b.type, b.target_resource, m) == null_entity)
+        {
+            u.claimed = true;
+            u.refusal = "An upgrade is already ordered here.";
+        }
+        else if (const auto pr = placement_rules::can_place_in_world(
+                     w, b.tile, b.type, b.target_resource, ui.max_logistics_reach, actor,
+                     reg.placement_gate_for(b.type, m), site_queues_here(w, b.tile), /*assume_road=*/false,
+                     /*trading_in=*/true);
+                 !pr.ok())
+            u.refusal = pr.message();
+        else if (const float held = purse_room_of(w, actor); held < u.capex)
+            u.refusal = "Can't afford it: it costs " + fmt::credits(static_cast<double>(u.capex))
+                      + " and the treasury holds " + fmt::credits(static_cast<double>(held)) + ".";
+        out.push_back(std::move(u));
+    };
+    if (b.type == building_type::extraction_site)
+        for (const std::uint16_t m : reg.extraction_methods())
+            consider(m);
+    else if (b.type == building_type::processing_facility)
+        for (int i = 0; i < reg.play_recipe_count(b.type); ++i)
+            consider(reg.recipe_id(reg.play_recipe_at(b.type, i).name));
+    return out;
+}
+
+/// The hover of one upgrade: what it becomes, what is left to pay, and what stops it.
+std::string card_upgrade_text(const world& w, const recipe_registry& reg, const building_component& b,
+                              const card_upgrade& u, int count)
+{
+    if (u.claimed) // no building is left to trade in, so the full price would mislead
+        return "Upgrade to " + u.name + "\n" + u.refusal;
+    std::string s = "Upgrade to " + u.name + ": " + fmt::credits(static_cast<double>(u.capex)) + " after the trade-in";
+    const auto mats = quoted_build_cost(w, reg, b.tile, b.type, b.target_resource, u.recipe);
+    for (std::size_t m = 0; m < resource_count; ++m)
+        if (mats[m] > 0.0f)
+        {
+            char qty[64];
+            std::snprintf(qty, sizeof qty, "\n%.0f %s", static_cast<double>(mats[m]),
+                          resource_name(static_cast<resource_type>(m)));
+            s += qty;
+        }
+    if (!u.refusal.empty())
+        return s + "\n" + u.refusal;
+    return s + (count > 1 ? "\nThe oldest one here is traded in, and works until the new one is built."
+                          : "\nThis one works until the new one is built.");
+}
+
+/// The Upgrade press beside a building's name. One next tier orders at once; several open a list.
+void draw_card_upgrade(const world& w, const recipe_registry& reg, ui_state& ui, const building_component& b,
+                       const std::vector<card_upgrade>& ups, int count)
+{
+    const auto order = [&](const card_upgrade& u) { // the Build door's own path
+        ui.construction.pending_tile       = b.tile;
+        ui.construction.pending_type       = b.type;
+        ui.construction.pending_target     = b.target_resource;
+        ui.construction.pending_recipe     = u.recipe;
+        ui.construction.pending_keeps_tile = true;
+        ui.construction.last_message.clear();
+    };
+    const bool one = ups.size() == 1;
+    ImGui::BeginDisabled(one && !ups.front().refusal.empty());
+    const bool press = ImGui::SmallButton("Upgrade##building_upgrade");
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", one ? card_upgrade_text(w, reg, b, ups.front(), count).c_str()
+                                    : "Choose what to upgrade to");
+    if (press && one)
+        order(ups.front());
+    else if (press)
+        ImGui::OpenPopup("##building_upgrades");
+    if (ImGui::BeginPopup("##building_upgrades"))
+    {
+        for (const card_upgrade& u : ups)
+        {
+            if (ImGui::MenuItem(u.name.c_str(), nullptr, false, u.refusal.empty()))
+                order(u);
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("%s", card_upgrade_text(w, reg, b, u, count).c_str());
+        }
+        ImGui::EndPopup();
+    }
+}
+
 void draw_expanded_building_card(world& w, const recipe_registry& reg,
                                  const economy_report& report, ui_state& ui, entity_id tile_id,
                                  entity_id bid, const std::vector<production_stack>& stacks)
@@ -4011,15 +4271,26 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
         if (count > 1)
             std::snprintf(cnt, sizeof cnt, " \xc3\x97%d", count);
         const float cnt_w = cnt[0] ? ImGui::CalcTextSize(cnt).x : 0.0f;
+        std::vector<card_upgrade> ups;
+        if (mine && b.ticks_remaining <= 0)
+            ups = card_upgrades(w, reg, ui, b);
+        const ImGuiStyle& st    = ImGui::GetStyle();
+        const float       up_w  = ups.empty() ? 0.0f
+                                              : ImGui::CalcTextSize("Upgrade").x + 2.0f * st.FramePadding.x + st.ItemSpacing.x;
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(palette::selection));
         fit_text(text_box::table_cell, "selection.building.title", name.c_str(),
-                 std::max(ui::px(24.0f), ImGui::GetContentRegionAvail().x - cnt_w
+                 std::max(ui::px(24.0f), ImGui::GetContentRegionAvail().x - cnt_w - up_w
                                          - pin_header_reserve())); // BL-1695: clear of the pin
         ImGui::PopStyleColor();
         if (cnt[0])
         {
             ImGui::SameLine(0.0f, 0.0f);
             ImGui::TextDisabled("%s", cnt);
+        }
+        if (!ups.empty())
+        {
+            ImGui::SameLine();
+            draw_card_upgrade(w, reg, ui, b, ups, count);
         }
         ui.tile_card.title = name + cnt;
     }
@@ -4211,26 +4482,26 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
                                    | ImGuiTableFlags_NoSavedSettings;
     if (!ImGui::BeginTable("##building_card_cols", 2, cols))
         return;
-    // BL-1925 (SELECTION.md § The Launchpad's card): a pad's settings need the width its
-    // four money rows do not.
+    // BL-1925 (SELECTION.md § The Launchpad's card): a pad's settings need more width
+    // than another building's production column.
     const bool my_pad = mine && b.type == building_type::launchpad;
-    ImGui::TableSetupColumn("##production", ImGuiTableColumnFlags_WidthStretch, my_pad ? 1.35f : 0.85f);
-    ImGui::TableSetupColumn("##money", ImGuiTableColumnFlags_WidthStretch, my_pad ? 0.9f : 1.4f);
+    ImGui::TableSetupColumn("##production", ImGuiTableColumnFlags_WidthStretch, my_pad ? 1.1f : 0.85f);
+    ImGui::TableSetupColumn("##money", ImGuiTableColumnFlags_WidthStretch, my_pad ? 1.15f : 1.4f);
     ImGui::TableNextRow();
 
     // ── Production: what does it make, and is it running? ──
     ImGui::TableSetColumnIndex(0);
     {
-        std::string       market;
-        const std::string method = building_method_line(w, reg, report, bid, b, &market);
+        std::string       detail;
+        const std::string method = building_method_line(w, reg, report, bid, b, &detail);
         // A METHOD IS A BUILDING (Ben, 2026-12-17): the card names the method as text;
         // no building changes its method.
         if (!my_pad) // a pad's section says what it does
         {
             fit_text(text_box::table_cell, "selection.building.method", method.c_str(),
                      std::max(ui::px(24.0f), ImGui::GetContentRegionAvail().x));
-            if (!market.empty() && ImGui::IsItemHovered())
-                ImGui::SetTooltip("%s\nFor the %s market.", method.c_str(), market.c_str());
+            if (!detail.empty() && ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s\n%s", method.c_str(), detail.c_str());
         }
         ui.tile_card.method = method;
     }
@@ -4245,8 +4516,8 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
         ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 2.0f);
         ImGui::TextDisabled("Workforce");
         ImGui::SameLine();
-        ui.tile_card.workforce = draw_workforce_bar(b);
-        draw_pad_card_section(w, reg, ui, bid);
+        ui.tile_card.workforce = draw_workforce_bar(b, &report, bid);
+        draw_pad_card_section(w, reg, report, ui, bid);
     }
     else if (mine)
     {
@@ -4256,7 +4527,7 @@ void draw_expanded_building_card(world& w, const recipe_registry& reg,
         ImGui::Dummy({0.0f, ImGui::GetTextLineHeight() * 0.6f});
         ImGui::TextDisabled("Workforce");
         ImGui::SameLine();
-        ui.tile_card.workforce = draw_workforce_bar(b);
+        ui.tile_card.workforce = draw_workforce_bar(b, &report, bid);
         // BL-1643 (MILITARY.md § Missiles): a silo is a launcher - the missile section, its
         // magazine, targets and Fire, sits on its building card.
         if (b.type == building_type::missile_silo)
@@ -5316,14 +5587,15 @@ static void draw_tile_logistics(world& w, const recipe_registry& reg, const econ
 // column and the action grid retargeted to it (§ Multi-building tiles).
 // The preview and the province card never move between the two states.
 /// FOUND A MARKET (BL-1841; MARKETS.md § Markets are founded and closed): on a tile
-/// carrying a population centre, the Build here column's first press founds a market
+/// carrying a population centre, a press in the Build here heading founds a market
 /// centred on it. The press is never hidden on such a tile: it dims and its hover card
 /// says why, in `found_market_check`'s own order, then the payment legs the seam runs
 /// after it (the goods on the shelves, their price bound inside the purse room). The
-/// materials line under it reads need against held, a short good in the loss colour.
+/// materials, need against held, stand on the hover card alone (Ben, 2026-12-28), so the
+/// rows below keep the height. It draws @p h tall, ending at @p right in the window.
 /// It issues `corp_verb::found_market` through `pending_order_commands`, the path every
 /// ledger press takes; nothing here writes the world.
-void draw_found_market_press(const world& w, ui_state& ui, entity_id tile_id)
+void draw_found_market_press(const world& w, ui_state& ui, entity_id tile_id, float right, float h)
 {
     entity_id centre = null_entity; // the lowest id standing on the tile: order-free
     for (const auto& [cid, ct] : w.population_centre_tile)
@@ -5374,8 +5646,11 @@ void draw_found_market_press(const world& w, ui_state& ui, entity_id tile_id)
         pending = pending || (c.verb == corp_verb::found_market && c.subject == centre);
     const bool enabled = why.empty() && !pending;
 
+    const float bw = ImGui::CalcTextSize("Found market").x + ui::px(10.0f);
+    ImGui::SameLine(std::max(0.0f, right - bw));
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ui::px(5.0f), 0.0f});
     ImGui::BeginDisabled(!enabled);
-    if (ImGui::Button("Found market", {-FLT_MIN, 0.0f}) && enabled)
+    if (ImGui::Button("Found market", {bw, h}) && enabled)
     {
         corp_command cmd;
         cmd.corp    = viewing_seat(w); // re-pointed to the nation by app::player_command
@@ -5384,28 +5659,12 @@ void draw_found_market_press(const world& w, ui_state& ui, entity_id tile_id)
         ui.pending_order_commands.push_back(cmd);
     }
     ImGui::EndDisabled();
+    ImGui::PopStyleVar();
     const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
-
-    // The materials, need against held: "40 Steel  80 Timber  120 Stone".
-    const ImVec4 neg = ImGui::ColorConvertU32ToFloat4(palette::negative);
-    bool first = true;
-    for (std::size_t g = 0; g < resource_count; ++g)
-    {
-        if (!(goods[g] > 0.0f))
-            continue;
-        const resource_type res = static_cast<resource_type>(g);
-        const bool short_ = corp_stockpile_total(w, nation, res) < goods[g];
-        if (!first)
-            ImGui::SameLine(0.0f, ImGui::GetFontSize() * 0.5f);
-        first = false;
-        char b[64];
-        std::snprintf(b, sizeof b, "%.0f %s", static_cast<double>(goods[g]), resource_name(res));
-        if (short_) ImGui::TextColored(neg, "%s", b);
-        else        ImGui::TextDisabled("%s", b);
-    }
 
     if (hovered)
     {
+        const ImVec4 neg = ImGui::ColorConvertU32ToFloat4(palette::negative);
         ImGui::BeginTooltip();
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
         ImGui::TextUnformatted(why.empty() ? "Found a market centred here. Its catchment is the ground around it."
@@ -5468,6 +5727,8 @@ void draw_tile_build_here(world& w, const recipe_registry& reg, ui_state& ui, en
         const bool  any    = !list.rows.empty();
         const bool  primed = any && !building_underway;
         const float door   = line_h + ui::px(4.0f);
+        // FOUND A MARKET (BL-1841): on a tile carrying a population centre, left of the door.
+        draw_found_market_press(w, ui, tile_id, ImGui::GetWindowContentRegionMax().x - door - ui::px(6.0f), door);
         ImGui::SameLine(std::max(0.0f, ImGui::GetWindowContentRegionMax().x - door));
         const ImVec2 cp = ImGui::GetCursorScreenPos();
         if (primed)
@@ -5510,9 +5771,6 @@ void draw_tile_build_here(world& w, const recipe_registry& reg, ui_state& ui, en
                 ImGui::SetTooltip("No road reaches this tile. Open the construction ledger at its roads.\n"
                                   "A road is laid out from a tile that has one, toward its neighbour.");
         }
-
-    // FOUND A MARKET (BL-1841): on a tile carrying a population centre.
-    draw_found_market_press(w, ui, tile_id);
 
     // THE SEARCH BOX (Ben, 2026-11-25: "let's put a search box at the top"): narrows the
     // rows to names holding the text, any case. It filters the view only.
@@ -6934,12 +7192,14 @@ void draw_selection_content(world& w, const recipe_registry& reg,
         return;
     }
 
-    // BL-1926 (SELECTION.md § The body element): the survey section, then Launch Lander
-    // beside it, then the facts. Unfolded, the order takes the facts' room for its price.
+    // BL-1926 (SELECTION.md § The body element): the survey section, then Launch Satellite
+    // and Launch Lander beside it, then the facts. Unfolded, the order takes the facts' room for its price.
     if (kind == selection_kind::body)
     {
-        clear_lander_rows(ui);
-        if (lander_offered(w, ui.selected_entity))
+        if (!ui.fleet.found_in_ledger)
+            clear_lander_rows(ui);
+        const bool lander = lander_offered(w, ui.selected_entity);
+        if (lander || satellite_offered(w, ui.selected_entity))
         {
             const entity_id body = ui.selected_entity;
             const auto column = [&](const char* id, float width, auto&& draw) {
@@ -6952,11 +7212,21 @@ void draw_selection_content(world& w, const recipe_registry& reg,
             const float room = bar_w - style.ItemSpacing.x * 2.0f;
             column("##body_survey", room * 0.28f, [&] { draw_selection_action(w, reg, ui, kind); });
             ImGui::SameLine();
-            column("##body_lander", room * 0.36f, [&] { draw_lander_orders(w, reg, ui, body); });
+            // Two orders share the column: each folds in place, and unfolded takes it whole.
+            const bool lander_open = ui.fleet.found_armed && !ui.fleet.found_in_ledger;
+            const bool sat_open    = ui.fleet.sat_armed;
+            column("##body_lander", room * 0.36f, [&] {
+                if (!lander_open)
+                    draw_satellite_orders(w, reg, ui, body);
+                if (lander && !sat_open)
+                    draw_lander_orders(w, reg, ui, body);
+            });
             ImGui::SameLine();
             column("##body_right", 0.0f, [&] {
-                if (ui.fleet.found_armed)
+                if (lander_open)
                     draw_lander_price(w, reg, ui, body);
+                else if (sat_open)
+                    draw_satellite_price(w, reg, ui, body);
                 else
                     draw_selection_facts(w, reg, report, ui, kind);
             });
@@ -7027,7 +7297,7 @@ std::string build_material_line(const world& w, const recipe_registry& reg, enti
 /// `building_method_line` uses, in the future tense a candidate needs; a second set
 /// of words for the same types is how a door and a card come to describe different
 /// buildings.
-std::string candidate_effect_line(const recipe_registry& reg, building_type type,
+std::string candidate_effect_line(const world& w, const recipe_registry& reg, building_type type,
                                   resource_type target, std::uint16_t recipe_id)
 {
     char buf[160];
@@ -7070,14 +7340,24 @@ std::string candidate_effect_line(const recipe_registry& reg, building_type type
             return "Fires each day at hostile ships in this body's low orbit";
         case building_type::missile_silo: // BL-1643
             return "Fires long-range and nuclear missiles 90 tiles";
+        case building_type::astronaut_training_centre: // BL-1585
+        {
+            static std::string line;
+            line = "Trains " + std::to_string(reg.stations().astronauts_per_centre)
+                 + " astronauts every three months, up to "
+                 + std::to_string(reg.stations().astronaut_cap_per_centre) + " a centre";
+            return line.c_str();
+        }
         case building_type::centre_works: // BL-1776
             return "Raises this tile's settlement one tier when it completes";
         case building_type::research_institute:
-            return "Makes research points for its nation";
+        case building_type::university:
+            std::snprintf(buf, sizeof buf, "Makes %.0f research points a month%s",
+                          static_cast<double>(research_points_per_building(w, reg.research(), viewing_nation(w), type)),
+                          type == building_type::university ? " and adds to your nation's qualification score" : "");
+            return buf;
         case building_type::schooling:
             return "Adds to its nation's qualification score";
-        case building_type::university:
-            return "Makes research points and adds to its nation's qualification score";
         default:
             return building_type_name(type);
     }
@@ -7110,23 +7390,27 @@ stack_room candidate_stack_room(const world& w, const recipe_registry& reg, enti
 {
     stack_room out;
     out.shared  = (type != building_type::extraction_site);
-    out.of_type = placement_rules::buildings_on_tile(w, tile_id, type, target);
+    const int on_deposit = placement_rules::buildings_on_tile(w, tile_id, type, target); // every method shares it
+    out.of_type = on_deposit;
     // A processing row is a RECIPE GROUP, not a type (BL-434), so counting the
     // type would tell an Alloy row that the Bloomery beside it is one of its own.
     // Count what the row actually offers: buildings the player would call by the
     // row's own name, which is what `building_group_name` answers.
-    if (type == building_type::processing_facility)
+    // A mine's method is a building too: a Farm row never counts the Mechanised Farms.
+    if (type == building_type::processing_facility || type == building_type::extraction_site)
     {
         out.of_type = 0;
         for (const auto& [bid, b] : w.buildings)
         {
             (void)bid;
-            if (b.tile == tile_id && b.type == type && building_group_name(w, reg, b) == row_name)
+            if (b.tile == tile_id && b.type == type
+                && (type != building_type::extraction_site || b.target_resource == target)
+                && building_group_name(w, reg, b) == row_name)
                 ++out.of_type;
         }
     }
     out.here    = out.shared ? placement_rules::non_extraction_buildings_on_tile(w, tile_id)
-                             : out.of_type;
+                             : on_deposit;
     out.cap     = placement_rules::stack_capacity(tile, type, target);
     return out;
 }
@@ -7172,6 +7456,19 @@ std::string candidate_refusal(const world& w, entity_id tile_id,
                               const placement_rules::placement_result& pr, const stack_room& sr)
 {
     char buf[200];
+    // Orders already queued take their room too, so a refusal counts them.
+    const uint32_t own_pid = w.provinces.province_of(tile_id);
+    int queued_tile = 0, queued_province = 0;
+    for (const world::queued_build& q : w.build_queue)
+    {
+        if (q.tile == tile_id)
+            ++queued_tile;
+        if (own_pid != 0 && w.provinces.province_of(q.tile) == own_pid)
+            ++queued_province;
+    }
+    const auto with_queue = [](const std::string& s, int n) {
+        return n > 0 ? s + ", with " + std::to_string(n) + " queued" : s;
+    };
     if (pr.reason == placement_rules::placement_reason::slot_full)
     {
         if (sr.shared)
@@ -7182,7 +7479,7 @@ std::string candidate_refusal(const world& w, entity_id tile_id,
             std::snprintf(buf, sizeof buf,
                           "Full: this deposit supports %d site%s, and %d work%s it",
                           sr.cap, sr.cap == 1 ? "" : "s", sr.here, sr.here == 1 ? "s" : "");
-        return buf;
+        return with_queue(buf, queued_tile);
     }
     if (pr.reason == placement_rules::placement_reason::province_full)
     {
@@ -7195,7 +7492,7 @@ std::string candidate_refusal(const world& w, entity_id tile_id,
                           "The province is full: %d buildings standing of the %d this land "
                           "sustains - improve it, or build elsewhere",
                           standing, ceiling);
-            return buf;
+            return with_queue(buf, queued_province);
         }
     }
     return pr.message();
@@ -7386,7 +7683,7 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
                          reg.building_name(rid), rid});
     }
     cands.push_back({building_type::port,                 resource_type::iron_ore, "Port"});
-    cands.push_back({building_type::planetary_marketplace, resource_type::iron_ore, "Planetary Marketplace"}); // BL-1269
+    cands.push_back({building_type::planetary_marketplace, resource_type::iron_ore, "Marketplace"}); // BL-1269
     cands.push_back({building_type::launchpad,            resource_type::iron_ore, "Launchpad"});
     cands.push_back({building_type::inland_logistics_hub, resource_type::iron_ore, "Truck Depot"}); // BL-149
     cands.push_back({building_type::military_base,        resource_type::iron_ore, "Military Base"});        // BL-325 S1
@@ -7395,6 +7692,7 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
     cands.push_back({building_type::orbital_defence_battery, resource_type::iron_ore, "Orbital Defence Battery"}); // BL-1599: fire at hostile ships in low orbit
     cands.push_back({building_type::missile_silo,         resource_type::iron_ore, "Missile Silo"});         // BL-1643: the long-range launcher
     cands.push_back({building_type::research_institute,   resource_type::iron_ore, "Research Institute"});   // BL-332
+    cands.push_back({building_type::astronaut_training_centre, resource_type::iron_ore, "Astronaut Training Centre"}); // Ben, 2026-12-28: opened by Rocketry
     cands.push_back({building_type::schooling,            resource_type::iron_ore, "Schooling"});            // Ben, 2026-11-07: any centre (the gate says where)
     cands.push_back({building_type::university,           resource_type::iron_ore, "University"});           // Ben, 2026-11-07: a City or above
     // CENTRE PROMOTION (Ben, 2026-11-25: "add promotion to the construct ledger, with a
@@ -7460,18 +7758,22 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
     for (candidate& c : cands)
         c.category = construction_fold_of(reg, c.type, c.recipe); // the finder's own mapping
 
+    // A tile whose site still builds QUEUES the press (PRODUCTION.md § The build queue; Ben,
+    // 2026-12-28), gated as an order is, exactly as the tile card's list and the finder gate it.
+    const bool queueing = site_queues_here(w, tile_id);
     for (candidate& c : cands)
     {
         // BL-344: the player's own corp is named, so a tech-gated type reads as
         // "Locked - not researched" in the ledger rather than offering a Build
         // button that construct_building would then refuse.
         // An upgrade over the tier below trades that building in, and takes no room of its own.
-        const entity_id trades = trade_in_building(w, reg, tile_id, c.type, c.target, c.recipe);
+        const entity_id trades = queueing ? quoted_trade_in(w, reg, tile_id, c.type, c.target, c.recipe)
+                                          : trade_in_building(w, reg, tile_id, c.type, c.target, c.recipe);
         c.pr = placement_rules::can_place_in_world(w, tile_id, c.type, c.target,
                                                   ui.max_logistics_reach,
                                                   actor, // BL-1406: own ground + tech
                                                   reg.placement_gate_for(c.type, c.recipe),
-                                                  /*queueing=*/false, /*assume_road=*/false,
+                                                  queueing, /*assume_road=*/false,
                                                   /*trading_in=*/trades != null_entity);
         // A promotion row other than the tile's next rung: held already, or a rung ahead.
         if (c.tier > 0)
@@ -7490,7 +7792,7 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         // The row's own identity: its building's name (a method is a building, BL-1931).
         c.room      = candidate_stack_room(w, reg, tile_id, tile, c.type, c.target, c.name);
         c.materials = build_material_line(w, reg, tile_id, c.type, c.target, c.recipe);
-        c.effect    = candidate_effect_line(reg, c.type, c.target, c.recipe);
+        c.effect    = candidate_effect_line(w, reg, c.type, c.target, c.recipe);
         if (trades != null_entity)
             c.effect += "; trades in the " + building_group_name(w, reg, w.buildings.at(trades))
                       + " here, which works on until this is built";
@@ -7652,6 +7954,85 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
     ui.construction_ui.row_h  = row_h;
     ui.construction_ui.line_h = ImGui::GetTextLineHeight();
 
+    // What a row's building would take and make here in a month: the amounts behind the
+    // row's own estimate, so the table and the bar are one reading. Draws nothing for a
+    // building with no recipe.
+    const auto recipe_table = [&](const candidate& c) {
+        std::vector<std::pair<resource_type, float>> in, out;
+        const auto tile = w.tiles.find(tile_id);
+        const auto mit  = w.markets.find(market_for_tile(w, tile_id));
+        if (tile == w.tiles.end())
+            return;
+        const float full  = 1.0f / std::max(0.01f, construction_initial_workforce(c.type)); // the quote runs at opening staff
+        if (const recipe* rc = c.type == building_type::processing_facility ? reg.get_recipe(c.recipe) : nullptr;
+            rc != nullptr)
+        {
+            const auto  own     = w.tile_to_nation.find(tile_id);
+            const float batches = reg.economics(c.type).base_rate * std::clamp(lp_cover, 0.0f, 1.0f)
+                * processing_throughput(w, own != w.tile_to_nation.end() ? own->second : null_entity, *rc);
+            const float terrain = terrain_bonus::processing_scalar(tile->second, rc->group, rc->name);
+            for (std::size_t r = 0; r < resource_count; ++r)
+            {
+                if (rc->inputs[r] > 0.0f)
+                    in.emplace_back(static_cast<resource_type>(r), rc->inputs[r] * batches);
+                if (rc->outputs[r] > 0.0f)
+                    out.emplace_back(static_cast<resource_type>(r), rc->outputs[r] * batches * terrain);
+            }
+        }
+        else if (c.type == building_type::extraction_site && c.profit.has_data && mit != w.markets.end())
+        {
+            if (const recipe* m = reg.extraction_method(c.recipe); m != nullptr)
+                for (std::size_t r = 0; r < resource_count; ++r)
+                    if (m->inputs[r] > 0.0f)
+                        in.emplace_back(static_cast<resource_type>(r), m->inputs[r] * c.profit.method_units * full);
+            const std::size_t t = static_cast<std::size_t>(c.target);
+            const float price = mit->second.price[t] > 0.0f ? mit->second.price[t] : mit->second.base_price[t];
+            if (price > 0.0f)
+                out.emplace_back(c.target, c.profit.revenue / price * full);
+        }
+        if (in.empty() && out.empty())
+            return;
+        if (c.profit.power_qty > 0.0f
+            && std::none_of(in.begin(), in.end(), [](const auto& g) { return g.first == resource_type::power; }))
+            in.emplace_back(resource_type::power, c.profit.power_qty * full);
+
+        ImGui::Spacing();
+        if (!ImGui::BeginTable("##recipe", 3, ImGuiTableFlags_NoPadInnerX | ImGuiTableFlags_BordersInnerH))
+            return;
+        ImGui::TableSetupColumn("##pip", ImGuiTableColumnFlags_WidthFixed, construction_grid::makes + ui::px(4.0f));
+        ImGui::TableSetupColumn("##good", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+        ImGui::TableSetupColumn("##qty", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("+0000.00").x);
+        const auto rows = [&](const char* head, const char* sign, const auto& goods) {
+            if (goods.empty())
+                return;
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextDisabled("%s", head);
+            ImGui::TableSetColumnIndex(2);
+            ImGui::TextDisabled("a month");
+            for (const auto& [good, qty] : goods)
+            {
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                const ImVec2 p = ImGui::GetCursorScreenPos();
+                const float  h = ImGui::GetTextLineHeight();
+                icons::resource(ImGui::GetWindowDrawList(), {p.x + construction_grid::makes * 0.5f, p.y + h * 0.5f},
+                                construction_grid::makes * 0.42f, good);
+                ImGui::Dummy({construction_grid::makes, h});
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextWrapped("%s", resource_name(good));
+                ImGui::TableSetColumnIndex(2);
+                ImGui::Text(qty < 1.0f ? "%s%.2f" : "%s%.1f", sign, static_cast<double>(qty));
+            }
+        };
+        rows("Takes", "-", in);
+        rows("Makes", "+", out);
+        ImGui::EndTable();
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("At 100%% staffing.");
+        ImGui::PopTextWrapPos();
+    };
+
     ImDrawList* cdl = ImGui::GetWindowDrawList();
     for (const candidate& c : cands)
     {
@@ -7720,6 +8101,8 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         cells.push_back(construction_cell(
             "name", gp, construction_grid::glyph + construction_grid::pad * 2.0f + name_w,
             c.category + " building on this tile."));
+        // THE RECIPE, AS A TABLE (Ben, 2026-12-28): on the building's own cell.
+        cells.back().body = [&]() { recipe_table(c); };
 
         // ── Column 2: THE COST IN CREDITS, abbreviated ──
         // The figure `construction_capex` prices and the gate charges — the flat
@@ -7786,7 +8169,7 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
         }
         else
         {
-        ImGui::TextDisabled("%d/%d", c.room.shared ? c.room.here : c.room.of_type, c.room.cap);
+        ImGui::TextDisabled("%d/%d", c.room.here, c.room.cap);
         // WHICH CAP the figure counts against - the half "2/4" cannot say, and the
         // reason this column needs an explainer of its own at all.
         cells.push_back(construction_cell(
@@ -7941,6 +8324,10 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
                 std::snprintf(abuf, sizeof abuf,
                               "Can't afford it: the press charges %d cr and the balance is short.",
                               static_cast<int>(c.capex));
+            else if (queueing)
+                std::snprintf(abuf, sizeof abuf,
+                              "A site is building here: this waits, and starts when the tile is free. "
+                              "Its flat cost leaves the treasury now and returns if you cancel.");
             else
                 std::snprintf(abuf, sizeof abuf,
                               "Starts the build here and charges the %d cr now.",

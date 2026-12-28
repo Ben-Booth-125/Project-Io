@@ -759,7 +759,7 @@ std::map<entity_id, nation_budget> score_national_budgets(const world& w,
 //
 //   direct  what holding the node does for THIS nation:
 //     extraction_rate   each home extraction site the scope matches x (factor - 1) x E(ext)
-//     processing_yield  each home processing facility, its output goods' (factor - 1)
+//     processing_yield, processing_rate  each home processing facility, its output goods' (factor - 1)
 //                       averaged over the outputs (one building counts once) x E(proc)
 //     logistics_cost    each home producer of a matched good, (1 - factor) averaged the
 //                       same way (one building counts once) x E(log)
@@ -1031,6 +1031,7 @@ double direct_relief(const scorer_ctx& c, int n)
             at.recipe   = rc->name;
             at.resource = static_cast<int>(r);
             yield += static_cast<double>(node_scalar_at(n, modifier_subject::processing_yield, at)) - 1.0;
+            yield += static_cast<double>(node_scalar_at(n, modifier_subject::processing_rate, at)) - 1.0; // throughput
             effect_target lt;
             lt.resource = static_cast<int>(r);
             haul += 1.0 - static_cast<double>(node_scalar_at(n, modifier_subject::logistics_cost, lt));
@@ -1148,6 +1149,7 @@ double es_direct_relief(const scorer_ctx& c, int n)
             at.recipe   = rc->name;
             at.resource = static_cast<int>(r);
             yield += static_cast<double>(early_space_node_scalar_at(n, modifier_subject::processing_yield, at)) - 1.0;
+            yield += static_cast<double>(early_space_node_scalar_at(n, modifier_subject::processing_rate, at)) - 1.0;
             ++nout;
         }
         if (nout > 0)
@@ -1558,12 +1560,12 @@ space_ai_pick choose_space_action(const world& w, const recipe_registry& reg, en
         return pick;
     }
     // What it already holds, ascending id.
-    bool      has_comms = false;
+    bool      has_sat = false;
     entity_id station   = null_entity;
     for (const auto& [id, a] : w.space_assets)
         if (a.owner == nation && a.state != space_asset_state::lost && a.cls == space_asset_class::satellite
-            && a.role == space_satellite_role::comms)
-            has_comms = true;
+            && a.node.body == home)
+            has_sat = true;
     for (const auto& [id, st] : w.stations)
         if (st.owner == nation)
         {
@@ -1578,12 +1580,12 @@ space_ai_pick choose_space_action(const world& w, const recipe_registry& reg, en
             wall = b;
     };
 
-    // ---- 1. a comms satellite to the home low orbit -----------------------
-    if (!has_comms && nation_has_mechanic(w, nation, space_keys::role_comms))
+    // ---- 1. a satellite to the home low orbit -----------------------------------
+    if (!has_sat)
     {
         const orbital_node node{home, orbital_node_kind::low_orbit};
         const space_launch_quote q =
-            quote_space_launch(w, sp, nation, space_asset_class::satellite, node, space_satellite_role::comms);
+            quote_space_launch(w, sp, nation, space_asset_class::satellite, node);
         const float up = sp.upkeep[static_cast<std::size_t>(space_asset_class::satellite)];
         if (q.result != space_launch_result::launched)
         {
@@ -1757,7 +1759,6 @@ int run_nation_space_ai(world& w, const recipe_registry& reg, std::vector<space_
                 case space_ai_action::comms_satellite:
                     c.verb = static_cast<uint8_t>(space_verb::launch);
                     c.cls  = static_cast<uint8_t>(space_asset_class::satellite);
-                    c.role = static_cast<uint8_t>(space_satellite_role::comms);
                     break;
                 case space_ai_action::station_core:
                     c.verb = static_cast<uint8_t>(space_verb::found_station);
@@ -1968,7 +1969,7 @@ base_reach base_target(const world& w, const recipe_registry& reg, entity_id nat
     std::vector<entity_id> bodies;
     for (const auto& [bid, b] : w.bodies)
         if (bid != home && survey_knowledge_applies(w, bid) && bound.count(bid) == 0
-            && offworld_base_capital(w, nation, bid) == null_entity)
+            && offworld_base_capital(w, nation, bid) == null_entity && offworld_base_body_open(w, nation, bid))
             bodies.push_back(bid);
     std::sort(bodies.begin(), bodies.end());
 
@@ -2033,12 +2034,12 @@ entity_id richest_site(const world& w, const std::vector<offworld_base_site>& si
     return best;
 }
 
-/// Does @p nation have an asset of @p cls (a satellite of role @p role) at @p body, or on
+/// Does @p nation have an asset of @p cls at @p body, or on
 /// its way there? A lost one counts for nothing.
-bool asset_serves(const world& w, entity_id nation, space_asset_class cls, space_satellite_role role, entity_id body)
+bool asset_serves(const world& w, entity_id nation, space_asset_class cls, entity_id body)
 {
     for (const auto& [id, a] : w.space_assets) // any-of
-        if (a.owner == nation && a.cls == cls && a.role == role && a.node.body == body
+        if (a.owner == nation && a.cls == cls && a.node.body == body
             && a.state != space_asset_state::lost)
             return true;
     return false;
@@ -2093,18 +2094,12 @@ bool choose_base_step(const world& w, const recipe_registry& reg, entity_id nati
         return true;
     }
 
-    // ---- b. THE ROVER, c. THE SURVEY SATELLITE: one launch, priced as the near pick's are. ----
+    // ---- b. THE ROVER, c. THE SATELLITE, to map the ground: one launch, priced as the near pick's are. ----
     const bool rover = t.to_prospect;
     const space_asset_class    cls  = rover ? space_asset_class::rover : space_asset_class::satellite;
-    const space_satellite_role role = rover ? space_satellite_role::none : space_satellite_role::survey;
-    if (asset_serves(w, nation, cls, role, t.body))
+    if (asset_serves(w, nation, cls, t.body))
     {
         why = rover ? far_space_block::prospecting : far_space_block::surveying;
-        return false;
-    }
-    if (!rover && !nation_has_mechanic(w, nation, space_keys::role_survey))
-    {
-        why = far_space_block::no_survey_key;
         return false;
     }
     space_asset_params sp = reg.space_assets();
@@ -2117,7 +2112,7 @@ bool choose_base_step(const world& w, const recipe_registry& reg, entity_id nati
     for (std::size_t i = 0; i < (rover ? 1u : 2u); ++i)
     {
         const orbital_node node{t.body, kinds[i]};
-        const space_launch_quote q = quote_space_launch(w, sp, nation, cls, node, role, from);
+        const space_launch_quote q = quote_space_launch(w, sp, nation, cls, node, from);
         pick.launch = q.result;
         if (q.result == space_launch_result::rejected_no_slot)
             continue;
@@ -2457,7 +2452,6 @@ int run_nation_far_space_ai(world& w, const recipe_registry& reg, std::vector<fa
                 c.nation    = n;
                 c.verb      = static_cast<uint8_t>(space_verb::launch);
                 c.cls       = static_cast<uint8_t>(rover ? space_asset_class::rover : space_asset_class::satellite);
-                c.role      = static_cast<uint8_t>(rover ? space_satellite_role::none : space_satellite_role::survey);
                 c.node_body = pick.to.body;
                 c.node_kind = static_cast<uint8_t>(pick.to.kind);
                 c.from_body = rocket_pad_body(w, n, pick.pad);

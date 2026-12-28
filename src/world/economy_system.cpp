@@ -44,6 +44,7 @@
 #include <limits>
 #include <tuple>
 #include <map>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -552,11 +553,29 @@ building_report run_extraction(world& w, const recipe_registry& reg,
     return rep;
 }
 
+} // namespace
+
+float processing_throughput(const world& w, entity_id owner, const recipe& rcp)
+{
+    effect_target at;
+    at.group  = rcp.group;
+    at.recipe = rcp.name;
+    for (std::size_t r = 0; r < resource_count; ++r)
+        if (rcp.outputs[r] > 0.0f)
+        {
+            at.resource = static_cast<int>(r); // the first output names the recipe's good
+            break;
+        }
+    return nation_scalar(w, owner_home_nation(w, owner), modifier_subject::processing_rate, at, 1.0f);
+}
+
+namespace {
+
 /// A processor's full-run batch count — the one expression run_processing and
 /// BL-1209's processor pre-pass both read, so the pre-pass claims exactly the
 /// need the draw will meet. Same operand order as before the split (float).
-float processing_batches_full(const recipe_registry& reg, const building_component& b,
-                              float contention)
+float processing_batches_full(const world& w, const recipe_registry& reg, entity_id owner,
+                              const building_component& b, float contention)
 {
     const float effective_workforce = b.workforce_assigned * contention;
     // Apply the player's workforce target (0–200 % of nominal capacity).
@@ -564,8 +583,10 @@ float processing_batches_full(const recipe_registry& reg, const building_compone
     // BL-641: an under-supplied facility runs badly — the same scalar the
     // extraction path folds in, from the same helper. Exactly 1.0f while the
     // building is fully supplied, so a zero-rate world is bit-identical.
+    const recipe* rcp  = reg.get_recipe(b.recipe);
+    const float   rate = rcp != nullptr ? processing_throughput(w, owner, *rcp) : 1.0f;
     return reg.economics(building_type::processing_facility).base_rate * effective_workforce * wt_scalar
-           * building_supply_scalar(b);
+           * building_supply_scalar(b) * rate;
 }
 
 /// BL-1209 — one processor's turn at a contended shelf (`plan_short_shelves`):
@@ -798,7 +819,7 @@ building_report run_processing(world& w, const recipe_registry& reg,
     rep.body = body;
 
     const recipe* rcp = reg.get_recipe(b.recipe);
-    const float batches_full = processing_batches_full(reg, b, contention);
+    const float batches_full = processing_batches_full(w, reg, corp, b, contention);
 
     // BL-1265: a processor with no market under it has no shelf to buy from or
     // land on, so it cannot run. A RETIRED recipe slot (BL-1438: an old save's
@@ -971,7 +992,7 @@ bool top_up_processing(world& w, const recipe_registry& reg, entity_id corp,
     if (rep.run >= 1.0f || market_id == null_entity)
         return false;
     const recipe* rcp = reg.get_recipe(b.recipe);
-    const float batches_full = processing_batches_full(reg, b, contention);
+    const float batches_full = processing_batches_full(w, reg, corp, b, contention);
     if (rcp == nullptr || rcp->retired || !(batches_full > 0.0f))
         return false;
     market_component& mc = w.markets.at(market_id);
@@ -1075,7 +1096,7 @@ void audit_processing_shelves(const world& w, const recipe_registry& reg, const 
         const recipe* rcp = reg.get_recipe(b.recipe);
         if (mid == null_entity || rcp == nullptr)
             continue;
-        const float bf = processing_batches_full(reg, b, labour_for(rep.building, rep.corp, building_body(w, b)));
+        const float bf = processing_batches_full(w, reg, rep.corp, b, labour_for(rep.building, rep.corp, building_body(w, b)));
         if (!(bf > 0.0f))
             continue;
         const market_component& mc = w.markets.at(mid);
@@ -1249,18 +1270,6 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
 
     const auto tit = w.tiles.find(b.tile);
 
-    // BL-1922 (TRADE.md § The rocket is a good): a Rocket Works that loses while its
-    // nation's pads have room is topped up to break even, so no staffing of it reads as
-    // a loss the dial should cut.
-    const recipe* const works_rc = b.type == building_type::processing_facility ? reg.get_recipe(b.recipe) : nullptr;
-    entity_id works_nation = null_entity;
-    entity_id works_body   = null_entity;
-    if (works_rc != nullptr && works_rc->outputs[static_cast<std::size_t>(resource_type::rockets)] > 0.0f)
-        if (const auto nit = w.tile_to_nation.find(b.tile); nit != w.tile_to_nation.end())
-        {
-            works_nation = nit->second;
-            works_body   = w.tiles.at(b.tile).body;
-        }
     // What else of a method site's stack draws on the same inputs (0 for a hand-dug site).
     const float stack_beside = b.type == building_type::extraction_site && reg.extraction_method(b.recipe) != nullptr
         ? extraction_stack_root(w, reg, b.tile, b.target_resource, &b) : 0.0f;
@@ -1277,8 +1286,7 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
         // Ben, 2026-10-24: `contention` (labour_for) already carries a mid-quarter
         // completion's output share, so the probe must not apply it a second time.
         probe.output_share_permille = 1000;
-        const building_opex opex = compute_building_opex(probe, e, contention, hab,
-                                                         reg.idle_maintenance_floor());
+        const building_opex opex = compute_building_opex(probe, reg, contention, hab);
 
         float revenue = 0.0f, input_cost = 0.0f;
         if (b.type == building_type::extraction_site && tit != w.tiles.end())
@@ -1320,9 +1328,11 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
                 // output the tick credits. Inputs are drawn per batch, unscaled.
                 const auto  tt       = w.tiles.find(b.tile);
                 const float terrain  = tt == w.tiles.end() ? 1.0f : terrain_bonus::processing_scalar(tt->second, rcp->group, rcp->name);
-                const float batches  = e.base_rate * eff * wts;
+                const auto  owner_it = w.tile_to_nation.find(b.tile);
+                const float speed    = processing_throughput(w, owner_it != w.tile_to_nation.end() ? owner_it->second : null_entity, *rcp);
+                const float batches  = e.base_rate * eff * wts * speed;
                 const float runs     = batches * terrain;
-                const float runs_now = e.base_rate * eff * now * terrain;
+                const float runs_now = e.base_rate * eff * now * speed * terrain;
                 for (std::size_t r = 0; r < resource_count; ++r)
                 {
                     if (rcp->outputs[r] > 0.0f)
@@ -1342,9 +1352,7 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
         }
 
         const float net = revenue - input_cost - opex.maintenance - opex.wages;
-        return works_nation == null_entity
-            ? net
-            : net + rocket_works_topup(w, reg.rockets(), works_nation, works_body, works_rc, net, wt > 0 && eff > 0.0f);
+        return net;
     };
 
     // BL-1322 (PRODUCTION.md § Workforce target and the auto-solver, Ben
@@ -1355,9 +1363,7 @@ int solve_workforce_target(world& w, const recipe_registry& reg,
     for (int wt = 0; wt <= workforce_target_max; wt += (grid_step > 0 ? grid_step : workforce_dial_grid))
     {
         const float net = net_at(wt);
-        // A topped-up works comes to the same nothing at every staffing: then the fullest,
-        // which fills the pads soonest. Any other building keeps the least staffing that ties.
-        if (net > best_net || (works_nation != null_entity && net == best_net)) { best_net = net; best_wt = wt; }
+        if (net > best_net) { best_net = net; best_wt = wt; }
     }
 
     if (out_gain)
@@ -1955,23 +1961,41 @@ void begin_construction_on_placement(world& w, const recipe_registry& reg, entit
             m = &mit->second;
     const std::array<float, resource_count> claimed = construction_claims_on(w, reg, mid);
     const float res_mult = reg.price_band().reservation_mult;
+    const auto row = reg.site_build_cost(b);
+    // A SITE DOES NOT WAIT FOR ITS FIRST MONTH TO TURN (Ben, 2026-12-22: "they should build
+    // over daily ticks"). A shelf whose stock is all claimed, or too near it to serve this
+    // site, is an empty shelf to it - and an empty shelf imports, so it never held a site up.
+    // What it builds is owed and drawn at the tick, as every day's materials are.
+    std::optional<market_component> bare;
+    auto spent_shelf_imports = [&](std::size_t r) {
+        if (!bare.has_value())
+            bare = *m;
+        const float held = bare->inventory[r];
+        bare->inventory[r] = 0.0f;
+        const bool yes = shelf_imports_now(w, reg, *bare, r);
+        bare->inventory[r] = held;
+        return yes;
+    };
     auto avail = [&](std::size_t r) {
         if (m != nullptr && shelf_imports_now(w, reg, *m, r))
             return std::numeric_limits<float>::max(); // MARKETS.md § An empty shelf imports
         return (m != nullptr && construction_admits(*m, r, res_mult)) // over the ceiling buys
                    ? std::max(0.0f, m->inventory[r] - claimed[r]) : 0.0f;
     };
-    const auto row = reg.site_build_cost(b);
     float rate = 1.0f;
     for (std::size_t r = 0; r < resource_count; ++r)
     {
         const float need = row[r] / duration * qf;
-        if (need > 0.0f)
-            rate = std::min(rate, avail(r) / need);
+        if (!(need > 0.0f))
+            continue;
+        const float share = avail(r) / need;
+        if ((share < pause_below || share <= 0.0f) && m != nullptr && spent_shelf_imports(r))
+            continue;
+        rate = std::min(rate, share);
     }
     rate = std::clamp(rate, 0.0f, 1.0f);
     if (rate < pause_below || rate <= 0.0f)
-        return; // paused: it waits for the tick, owing nothing
+        return; // paused: a material it cannot have at all; it waits for the tick, owing nothing
     b.build_rate_permille = std::clamp(static_cast<int>(std::lround(rate * 1000.0f)), 1, 1000);
     b.build_paid_days     = days;
 }
@@ -2258,10 +2282,10 @@ void advance_refits(world& w)
 // Ascending nation id, each nation's pads ascending id.
 //
 // BL-1922 (TRADE.md § The rocket is a good): AND THE ROCKETS. The same pads bid for
-// every rocket they have room for, whether or not the nation has a use for one, and
-// draw what the shelf holds and the treasury can spare. Rockets are dear and no
-// launch waits on the last of them, so this draw also leaves what the tick's funded
-// buildings are committed to (`state_uncommitted_treasury`).
+// every rocket they have room for, up to a month's buying (`pad_buys_per_month`), whether or not the nation has a use for one, and
+// draw what the shelf holds and the treasury can pay for, on the same terms as the
+// boost: what the tick's funded buildings have reserved is not held back, even when
+// that takes the month's net below zero (Ben, 2026-12-25).
 std::array<float, resource_count> pad_intake_basket(const space_asset_params& sp, uint8_t method)
 {
     std::array<float, resource_count> basket{};
@@ -2269,6 +2293,83 @@ std::array<float, resource_count> pad_intake_basket(const space_asset_params& sp
         if (g.qty > 0.0f)
             basket[static_cast<std::size_t>(g.resource)] += g.qty;
     return basket;
+}
+
+economy_report::pad_buys forecast_pad_intake(const world& w, const space_asset_params& sp, float res_mult,
+                                             const economy_report& report, const rocket_params& rp, entity_id pad)
+{
+    // `run_pad_intake` below, read rather than run: the nation's pads in the same order, each
+    // leaving the shelf and the treasury what it did not take.
+    economy_report::pad_buys out;
+    const auto pit = w.buildings.find(pad);
+    if (pit == w.buildings.end() || !research_age_open(w))
+        return out;
+    const entity_id n   = building_owner_of(w, pad).id;
+    const auto      nit = w.nations.find(n);
+    if (nit == w.nations.end() || !nation_has_mechanic(w, n, space_keys::dispatch))
+        return out;
+    // Last month's bills stand in for next month's.
+    const auto  hold     = report.pad_holds.find(n);
+    const float treasury = nit->second.treasury;
+    float purse = std::max(0.0f, treasury - (hold != report.pad_holds.end() ? hold->second : 0.0f));
+
+    std::map<std::pair<entity_id, std::size_t>, float> taken;
+    std::vector<entity_id> pads(nit->second.state_assets.begin(), nit->second.state_assets.end());
+    std::sort(pads.begin(), pads.end());
+    const float cap = std::isfinite(sp.boost_cap) ? std::max(0.0f, sp.boost_cap) : 0.0f;
+    for (const entity_id bid : pads)
+    {
+        const auto bit = w.buildings.find(bid);
+        if (bit == w.buildings.end() || !rocket_pad_running(bit->second))
+            continue;
+        const building_component& b   = bit->second;
+        const entity_id           mid = market_for_tile(w, b.tile);
+        const auto                mit = w.markets.find(mid);
+        if (mit == w.markets.end())
+            continue;
+        const market_component& m = mit->second;
+        economy_report::pad_buys row;
+        const auto shelf = [&](std::size_t r) {
+            const auto t = taken.find({mid, r});
+            return shelf_admits(m, r, res_mult, /*off_buys=*/true)
+                       ? std::max(0.0f, m.inventory[r] - (t != taken.end() ? t->second : 0.0f)) : 0.0f;
+        };
+        const auto take = [&](std::size_t r, float q) {
+            if (!(q > 1.0e-6f) || !std::isfinite(q))
+                return;
+            const float paid = q * posted_price(m, r);
+            taken[{mid, r}] += q;
+            row.goods[r]    += q;
+            row.paid[r]     += paid;
+            row.cost        += paid;
+            purse = std::max(0.0f, purse - paid);
+        };
+        const uint8_t method = pad_boost_method(w, n, b);
+        const float   intake = std::min(boost_method_at(sp, method).per_day * static_cast<float>(k_econ_tick_days),
+                                        cap - b.boost);
+        if (intake > 0.0f)
+        {
+            const std::array<float, resource_count> basket = pad_intake_basket(sp, method);
+            float run = 1.0f, bill = 0.0f;
+            for (std::size_t r = 0; r < resource_count; ++r)
+                if (basket[r] > 0.0f)
+                {
+                    run   = std::min(run, shelf(r) / (intake * basket[r]));
+                    bill += intake * basket[r] * posted_price(m, r);
+                }
+            if (bill > 0.0f && std::isfinite(bill))
+                run = std::min(run, purse / bill);
+            for (std::size_t r = 0; r < resource_count; ++r)
+                if (basket[r] > 0.0f)
+                    take(r, intake * basket[r] * run);
+        }
+        constexpr std::size_t rk = static_cast<std::size_t>(resource_type::rockets);
+        if (const float price = posted_price(m, rk); price > 0.0f && std::isfinite(price))
+            take(rk, std::min({rocket_pad_want(b, rp), purse / price, shelf(rk)}));
+        if (bid == pad)
+            return row;
+    }
+    return out;
 }
 
 void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, economy_report& report,
@@ -2302,6 +2403,7 @@ void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, econ
                     committed += it->second[r] * posted_price(pm->second, r);
         }
         float pads_spent = 0.0f; // of `committed`, what this pass drew
+        report.pad_holds[n] = committed;
         std::vector<entity_id> pads(nc.state_assets.begin(), nc.state_assets.end());
         std::sort(pads.begin(), pads.end());
         for (const entity_id bid : pads)
@@ -2322,13 +2424,12 @@ void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, econ
             // still bids for them).
             const auto bid_rockets = [&]() {
                 const std::size_t r    = static_cast<std::size_t>(resource_type::rockets);
-                const float       room = rocket_pad_room(b, rp);
+                const float       room = rocket_pad_want(b, rp); // a month's buying at most
                 if (!(room > 0.0f))
                     return; // a full pad stops bidding
                 const bool admitted = shelf_admits(m, r, res_mult, /*off_buys=*/true);
                 const float price   = posted_price(m, r);
-                const float purse   = std::max(0.0f, std::min(nc.treasury - committed,
-                                                              state_uncommitted_treasury(w, n) - pads_spent));
+                const float purse   = std::max(0.0f, nc.treasury - committed);
                 if (!(price > 0.0f) || !std::isfinite(price))
                     return;
                 // THE BID IS BACKED BY MONEY: the room, or what of it the treasury can pay
@@ -2346,6 +2447,10 @@ void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, econ
                 report.purchases[std::make_pair(n, mid)][r] += drawn;
                 committed  += drawn * price;
                 pads_spent += drawn * price;
+                auto& row = report.pad_goods[bid];
+                row.goods[r] += drawn;
+                row.paid[r]  += drawn * price;
+                row.cost     += drawn * price;
                 b.rockets   = std::min(rp.pad_storage, b.rockets + drawn);
             };
 
@@ -2387,6 +2492,7 @@ void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, econ
                 continue;
             }
             auto& bought = report.purchases[std::make_pair(n, mid)];
+            auto& row    = report.pad_goods[bid];
             for (const auto& [r, q] : need)
             {
                 const float drawn = std::min(q * run, std::max(0.0f, m.inventory[r]));
@@ -2394,6 +2500,9 @@ void run_pad_intake(world& w, const space_asset_params& sp, float res_mult, econ
                     continue;
                 m.inventory[r] -= drawn;
                 bought[r] += drawn;
+                row.goods[r] += drawn;
+                row.paid[r]  += drawn * posted_price(m, r);
+                row.cost     += drawn * posted_price(m, r);
             }
             committed  += bill * run;
             pads_spent += bill * run;
@@ -3549,7 +3658,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 if (body == null_entity || rcp == nullptr || market_id == null_entity)
                     continue;
                 const float batches_full =
-                    processing_batches_full(reg, b, labour_for(building_id, corp, body));
+                    processing_batches_full(w, reg, corp, b, labour_for(building_id, corp, body));
                 if (!(batches_full > 0.0f))
                     continue;
                 const market_component& mc = w.markets.at(market_id);
@@ -4086,11 +4195,15 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
         if (float* purse = purse_of(w, owner); purse != nullptr && owed > 0.0f)
         {
             const float from_reserve = std::min(owed, reserve);
+            const float purse_before = *purse;
             *purse -= from_reserve;
             const float above = std::min(owed - from_reserve, std::max(0.0f, purse_room_ungated_of(w, owner)));
             if (above > 0.0f)
                 *purse -= above;
             paid = from_reserve + above;
+            if (paid > 0.0f)
+                w.trade_charges_this_tick[owner].haul_buildings +=
+                    static_cast<double>(purse_before) - static_cast<double>(*purse);
         }
         row.granted = paid;
         if (paid > 0.0f) // rule 6, "Surfaced": the bill is a line of the state ledger
@@ -4515,15 +4628,16 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
     run_building_upkeep(w, reg, report);
     phase_stamp(13); // building_upkeep
 
-    // BL-1637: the staffed pads' intake - drawn now, billed at this tick's clear.
-    run_pad_intake(w, reg.space_assets(), reg.price_band().reservation_mult, report, reg.rockets());
-
     // BL-1868 (MARKETS.md § The one held stock): THE SHQ INTAKE - each Strategic Headquarters
     // buys toward its targets off its own shelf under its caps, paid by the strategic_reserve
     // line and billed at this tick's clear. After every draw this step makes (the units' supply
     // above included), so the month's draws roll into `drawn_last` here and the stockpile it
     // leaves is what the next month's draws find.
     report.shq_intake = run_shq_intake(w, reg, report, spectating);
+
+    // BL-1637: the staffed pads' intake - drawn now, billed at this tick's clear. After the SHQ:
+    // an army eats before a pad banks boost (Ben, 2026-12-24).
+    run_pad_intake(w, reg.space_assets(), reg.price_band().reservation_mult, report, reg.rockets());
 
     // BL-1427 (fronts): re-anchor once more at the tick's end, after everything
     // that can move a border or kill a unit, so a save taken between ticks holds
@@ -5956,7 +6070,12 @@ void bill_unit_supplies(world& w, const recipe_registry& reg, const std::vector<
                 if (charge && paid > 0.0f)
                 {
                     if (float* purse = purse_of(w, c.nation); purse != nullptr)
+                    {
+                        const float purse_before = *purse;
                         *purse -= paid; // a sink: paid to nobody
+                        w.trade_charges_this_tick[c.nation].haul_units +=
+                            static_cast<double>(purse_before) - static_cast<double>(*purse);
+                    }
                     w.state_ledger[c.nation].haul += paid; // rule 6, "Surfaced"
                 }
             }
@@ -6224,8 +6343,9 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
                     u.order = movement_order{}; // the unit's own tile is gone — nothing to recompute from
                     break;
                 }
+                const auto round = border_wall(w, u.type, u.owner, u.position, u.order.dest, wall);
                 const std::vector<entity_id> rp =
-                    march_path(w, cur_it->second.body, u.position, u.order.dest, {}, &wall, &mil, &u);
+                    march_path(w, cur_it->second.body, u.position, u.order.dest, {}, &round, &mil, &u);
                 ++out.recomputed;
                 if (rp.size() < 2)
                 {
@@ -6278,9 +6398,10 @@ unit_march_tick run_unit_march(world& w, const recipe_registry& reg, int day_tic
                 // (or none whose next step is clear) the order clears.
                 ++out.recomputed;
                 ++out.blocked;
+                const auto round = border_wall(w, u.type, u.owner, u.position, u.order.dest, wall);
                 const std::vector<entity_id> rp =
                     march_path(w, cur_it->second.body, u.position, u.order.dest, blocked_for(u.owner),
-                               &wall, &mil, &u);
+                               &round, &mil, &u);
                 if (rp.size() < 2 || foreign_holder(rp[1], u.owner, false) != null_entity)
                 {
                     u.order = movement_order{};
@@ -6431,6 +6552,7 @@ military_day_result run_military_day(world& w, const recipe_registry& reg, int d
     // may end and release them).
     const std::set<entity_id> fought = units_in_live_battles(w);
     out.battles = run_battles(w, reg, day_tick);
+    settle_occupied_holders(w); // Ben, 2026-12-23: ground walked into unopposed takes its province
     // BL-1430 (MILITARY.md § Sea): the ships' day, on the same step. Nothing it does reaches
     // a land unit, so its place among the land passes decides nothing about them.
     out.sea = run_sea_day(w, reg, day_tick);

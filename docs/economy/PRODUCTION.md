@@ -240,9 +240,9 @@ building types.
 sustain_units = pop_factor × Σ over the province's land tiles of
                                 habitability_t × (1 + road_level_t / 3)
 
-land room     = max(1, round(k × sustain_units × research)),   k = 12.6468 / 30
+land room     = max(20, round(k × sustain_units × research)),   k = 12.6468 / 30
 ceiling       = land room + round(10 × infrastructure buildings × infrastructure research)
-                          + 2 × Σ(scale of each unrazed population centre in the province)
+                          + 5 × Σ(scale of each unrazed population centre in the province)
 ```
 
 * **Area** is the number of terms in the sum — a bigger province sustains more by being bigger.
@@ -262,7 +262,7 @@ aggregate 12.6468** (spread 28.36% of the mean) under the single tile caps; `k` 
 **The ceiling is cut by thirty, and research and infrastructure raise it (Ben, 2026-11-22).**
 Ben: *"29000 seems an unreachable ceiling so it's useless."* Offered `k` / 100 and `k` / 30, he took
 thirty. The measured `k` below stays the anchor and the divisor is his ruling. At the handoff the
-major capitals read about 40 to 1,100, and most small rural provinces hold one building.
+major capitals read about 40 to 1,100.
 
 * **Research.** The province's owner (the plurality of its claimed tiles, ties to the lower nation
   id) lends its held `province_ceiling` nodes to the land room: Deep-Shaft Mining ×1.5 in the
@@ -273,8 +273,11 @@ major capitals read about 40 to 1,100, and most small rural provinces hold one b
   room, so a full province can always take the depot that opens it up: it is admitted while the
   province stands under its ceiling plus the base grant.
 
-* **Population centres (Ben, 2026-12-10).** Each population centre in the province grants a flat
-  **2 × its scale**: a village adds 2, a scale-5 centre 10. The grant sits on top of the land room,
+* **Every land province holds at least twenty buildings (Ben, 2026-12-22):** *"increase the building cap
+  to 20, and increase the amount gained from settlements."* The least room was one, so a rural province
+  filled at once.
+* **Population centres (Ben, 2026-12-10; raised 2026-12-22).** Each population centre in the province grants a flat
+  **5 × its scale**: a village adds 5, a scale-5 centre 25. The grant sits on top of the land room,
   outside the cut of thirty and the research multiplier, which both stand. A razed centre adds
   nothing. A town is where a province's buildings gather, so its tier buys room directly.
 
@@ -470,7 +473,7 @@ belong here rather than there:
   off a starting nation's tick-one menu is the availability of its inputs, not a refusal.
 - It is `machinery`'s **second** consumer, after the heavy spacecraft route below. A single
   consumer is one revert away from orphaning a good.
-- Its `base_price` (155.8) is **derived**, not authored — what its cheapest route needs under
+- Its `base_price` (49.8) is **derived**, not authored — what its cheapest route needs under
   § The recipe margin anchor, the larger of the two bands' needs — and it should be
   re-derived rather than re-guessed if either input's price moves.
 
@@ -502,19 +505,11 @@ first consumer.
 
 | Inputs | Output | Era |
 |--------|--------|-----|
-| Spacecraft components ×2 + alloys ×2 + machinery ×1 + computers ×1 | Rockets ×0.1 | 1, with Rocketry |
+| Spacecraft components ×0.35 + alloys ×0.35 + machinery ×0.175 + computers ×0.175 | Rockets ×0.1 | 1, with Rocketry |
 
-A batch is a tenth of a rocket, so a whole one takes 20 components, 20 alloys, 10 machinery and 10
-computers. One works takes about what one Spacecraft Assembly Plant makes, and finishes a rocket in
-about two months. Its buyers are the Launchpads, and its nation tops it up to break even while they
-have room (`TRADE.md` § The rocket is a good).
-
-**The top-up is an entry on both sides of one treasury.** A nation and its works share their money, so
-the payment moves no credit: the works' books show it as a row that brings the month's net to zero, and
-the nation's books show the same amount as an expense. What the top-up changes is every *decision* that
-reads the works' net: the loss streak that idles a building, the workforce dial, the build forecast, the
-site finder and the rivals' build scorer all read a losing works as break-even while the pads have room.
-With every pad full it is a loser like any other.
+A batch is a tenth of a rocket, so a whole one takes 3.5 components, 3.5 alloys, 1.75 machinery and
+1.75 computers. One works finishes about one rocket every two months (Ben, 2026-12-25). Its buyers are the Launchpads, and it earns only
+what they pay (`TRADE.md` § The rocket is a good): a works that loses is a loser like any other.
 
 #### In-situ and premium routes
 
@@ -581,17 +576,12 @@ can still lose under glut.
   authored constant at workforce target 100; goods upkeep is the band's per-type basket valued at
   base. This is BL-740's anchor stated once for extraction and processing alike.
 
-**The building rule caps the top tiers (Ben, 2026-11-25).** At `k = 1` a recipe's profit grows with
-the value of its inputs, so an advanced or heavy building would earn far more than § What a building
-costs and earns allows at its band's top. Ben chose to **cut those goods' prices** rather than lift
-their buildings' costs or their upkeep. So an advanced or heavy good whose anchor route, at `k = 1`,
-would need a building above its band's top is priced instead so that route earns twice the band's
-top over its window. Its anchor route then clears `alternate_profit_over_marginal`, not
-`profit_over_marginal`. Every other route to it must still clear the alternate margin, so where a
-second route would lose, the price is set at that route's break-even instead. A basic good is never
-cut: one whose rule cost falls below its band has its building priced lower, at the rule cost.
-The derivation is `tools/session/building_price_rule.lua`, and `tools/verify/recipe_margin` is
-the check.
+**The building rule sets the price (Ben, 2026-12-24).** Every good is priced so its anchor route pays
+its building back on time (§ What a building costs and earns), and never below the break-even of
+another route to it. Where that is less than `k = 1` asks, as it is for the advanced and heavy goods,
+the anchor route clears `alternate_profit_over_marginal` instead; those goods are listed in
+`recipe_margin_anchor.rule_priced`. The derivation is `tools/session/building_price_rule.lua`, and
+`tools/verify/recipe_margin` is the check.
 
 **The anchor route.** A good with several in-band routes is priced off its **cheapest** — the
 lowest marginal cost per unit of primary output — and that route must clear `profit_over_marginal`.
@@ -676,8 +666,8 @@ Infrastructure buildings affect logistical or economic capacity rather than extr
 
 | Building | Function | Era |
 |----------|----------|-----|
-| Port | A sea-lane node for shipments on the body, and a maker of **trade points** for its owner (`TRADE.md` § The Planetary Marketplace); coastal placement (`is_coastal`) | 0 |
-| Planetary Marketplace | Makes **trade points** for its owner each tick at its staffed rate — the capacity a trade spends to move goods between markets (`building_type::planetary_marketplace`; `TRADE.md` owns the rule). Cost and maintenance in `economy.buildings.planetary_marketplace`. | any |
+| Port | A sea-lane node for shipments on the body, and a maker of **trade points** for its owner (`TRADE.md` § The Marketplace); coastal placement (`is_coastal`) | 0 |
+| Marketplace | Makes **trade points** for its owner each tick at its staffed rate — the capacity a trade spends to move goods between markets (`building_type::planetary_marketplace`; `TRADE.md` owns the rule). Cost and maintenance in `economy.buildings.planetary_marketplace`. | any |
 | Launchpad | The door to space: where goods leave a body and arrive on it (`TRADE.md` § Trade between bodies: rockets). Banks **boost** by a production method and stores **rockets** (`SPACE_ASSETS.md` § Boost) | 0 (built), 1 (operational) |
 | Truck Depot | Land-mode logistics node (`building_type::inland_logistics_hub`, BL-149): its tile joins the population-centre set that discounts the A\* haul cost of any intra-body convoy routed through it (LOGISTICS.md). The player-placeable counterpart to a city's free-hub discount — extends the cheap land network out to remote sites. Produces nothing (0 workforce); cost in `economy.buildings.inland_logistics_hub`. | 0 |
 | Military Base | Unit muster building (`building_type::military_base`, BL-325). Produces nothing, staffs at zero, and is deliberately **not** a supply anchor — military reach IS the economic reach field. `docs/military/MILITARY.md`. | any |
@@ -701,11 +691,11 @@ a per-tick rate not a stock, a cap not a price, the node half only. There is no 
 Storage Depot building; a shelf holds unbounded quantities, and the constraint on moving goods is
 the network.
 
-**Trade buildings carry upkeep in goods (Ben, 2026-10-10).** A Planetary Marketplace and a Port
+**Trade buildings carry upkeep in goods (Ben, 2026-10-10).** A Marketplace and a Port
 each buy **fuel and building materials** off their own market's shelf every tick, as any building
 upkeep is bought — charcoal, timber and stone in the ancient band, refined fuel, timber and stone
 in the industrial (`economy.building_upkeep.goods`). A trade building whose upkeep goes unmet
-makes no trade points that tick (`TRADE.md` § The Planetary Marketplace).
+makes no trade points that tick (`TRADE.md` § The Marketplace).
 
 **The Launchpad is the physical gate to space.** Every launch, and every rocket that arrives, passes
 through one. A staffed pad is a processor whose product is **boost**, made by the production method
@@ -714,8 +704,7 @@ for more up to its storage cap (`TRADE.md` § The rocket is a good). See **`docs
 the Era 1→2 transition.
 
 **The Rocket Works makes rockets** (Ben, 2026-12-15) from spacecraft components, alloys, machinery and
-computers. It opens with Rocketry. Its nation tops it up to break even while the nation's pads want
-rockets (`TRADE.md` § The rocket is a good).
+computers. It opens with Rocketry, and lives on the rockets it sells (`TRADE.md` § The rocket is a good).
 
 *Save-format note.* Appending a `resource_type` value renumbers nothing but changes the length of
 every per-resource array; every such array is sized off `resource_count`, so the append costs a
@@ -740,7 +729,7 @@ What a building's labour and maintenance cost the treasury each tick is
 `workforce_target`** (0–100 %), set by the game (below).
 
 **Infrastructure staffs to full and stays there (Ben, 2026-10-26).** Every building that is not
-a producer — port, truck depot, railway station, Planetary Marketplace, launchpad, military
+a producer — port, truck depot, railway station, Marketplace, launchpad, military
 base, research institute, schooling, university — is authored at full employment, the internal
 maximum 200 (shown 100 %), by generation and by construction alike (`default_workforce_target`).
 No solver or dial moves it: the auto-solver steps producers only, and a rival's `set_workforce`
@@ -763,7 +752,7 @@ On top of the assigned fraction sits a **workforce target** (`building_component
 **An input is priced at what the draw pays (Ben, 2026-10-08; BL-1232, power plants per grid).**
 The solver values each input at its market's **posted price** — the price the draw is billed at
 (`FINANCE.md` § the ceiling: a draw reads and pays the posted price) — never at a forecast from
-this tick's listings alone, which reads a stocked shelf with little listed as a good at the 10×
+this tick's listings alone, which reads a stocked shelf with little listed as a good at the 5×
 cap. Measured: a power plant paying about 3.2 a unit for petroleum, with 500–660 units on its
 market's shelf, was forecast at the cap and zeroed while it netted +13 to +17 a tick. **Power is
 read on its grid:** for a building that makes or uses power, the solver reads power's supply and
@@ -832,7 +821,7 @@ At the economy tick boundary:
 3. **Transactions clear at the market.** A landing is paid at the tick's clearing price, and a
    draw off the shelf is billed at the posted price it was drawn at, against the owning nation's
    treasury. The price is resolved each Tick from the supply/demand ratio as
-   `base × √(demand/supply)`, clamped to the `[0.25×, 10×]` band and EMA-smoothed. Demand and
+   `base × √(demand/supply)`, clamped to the `[0.25×, 5×]` band and EMA-smoothed. Demand and
    supply come from real actors: population centres and the offstage economy on the demand side,
    every nation's real buildings on the supply side. See `docs/economy/MARKETS.md` for the clearing model.
 
@@ -1135,6 +1124,9 @@ commit to it) and pays the whole flat `build_cost` then; the materials follow as
   → **stretched** (up to `max_stretch ≈ 10×` the base duration); supplies less than
   `1/max_stretch` → **paused** until supply recovers.
 
+A site never waits on money: what its materials cost past the treasury drives it negative (Ben,
+2026-12-28; `FINANCE.md` § The money loop).
+
 So a build in a thin market slows or stalls rather than completing instantly, and its materials
 are paid for across the build. The front door shows the analog rate/ETA/paused status rather than a
 binary reject. Tunables live in `scripts/economy.lua` § `construction`. A build stalled for want
@@ -1142,38 +1134,55 @@ of an input registers that want as demand, so the stall is visible to the price 
 
 ### What a building costs and earns (Ben, 2026-11-25)
 
-**A building earns twice its cost over its window, at base prices.** Ben's rule: a building's
-profit takes about five years to pay for the building and make an equal profit again. The window is
-**five years for processing** and **three years for extraction**. So a processor pays back in about
-two and a half years, and a mine in about a year and a half. Profit here is the building's net at
-base prices and **full staffing**: output less inputs, wages and maintenance. A building opens below
-full staffing, so its first months read slower than the rule, and that is true. Different markets
-hold different supply, so a live site earns more or less than the rule; the rule sets the default.
+**A building pays back in six years, at base prices (Ben, 2026-12-24):** *"let's change that target to
+pays back in 6 years rather than 2-3"*. Build costs are the given, and prices are set so that a
+building's net returns its whole cost in 72 months. A mine varies by good: iron ore six years, the
+richer goods (farm produce, petroleum, copper and rare earth ores) five, the bulk ones (coal, water,
+silica) eight. This replaces the rule of 2026-11-25, twice the cost over three to six years. Net here
+is at base prices and **full staffing**: output less inputs, wages and maintenance. A building opens
+below full staffing, so its first months read slower than the rule, and that is true. Different
+markets hold different supply, so a live site earns more or less than the rule; the rule sets the
+default. A method research opens is not what prices its good, so it pays back sooner.
+
+**A nation's other monthly bills moved with prices (Ben, 2026-12-24).** Wages, maintenance, the
+haulage bill, units' pay and space upkeep are 0.35 of what they were, about what prices fell by. Cutting
+prices alone sent every nation broke. One-off credits - build costs, hiring, launches and opening
+treasuries - are unchanged, so everything a nation buys takes longer to afford.
 
 **Credits are counted so a building costs hundreds (Ben, 2026-11-25).** The whole currency is
-scaled to it: prices, wages, upkeep and treasuries together, so goods volumes are what they were. An extraction site costs **200 credits** at base
+scaled to it: prices, wages, upkeep and treasuries together, so goods volumes are what they were. An extraction site costs **265 credits** at base
 prices. Every family has a band:
 
-| Family | Cost at base prices | Window |
+| Family | Cost at base prices | Payback |
 |---|---|---|
-| Camps: stone, timber, sand, clay, peat, hides, fibre | 120-150 | 3-4 years, varying by good |
-| Extraction: ores, coal, petroleum, water, farms, crops | 200 | 2.5-4 years, varying by good |
-| Basic processing: steel, fuel, copper, food, silicon, water, power | 400-600 | 5 years |
-| Advanced processing: machinery, alloys, computers, consumer goods, medical, rare earth alloy, propellant | 800-1,200 | 5 years |
-| Heavy works: arms, vehicles, artillery, drones, airframes, hulls, ordnance, spacecraft, rockets | 1,500-2,500 | 6 years |
+| Camps: stone, timber, sand, clay, peat, hides, fibre | 105-190 | 6 years |
+| Extraction: ores, coal, petroleum, water, farms, crops | 265 | 5-8 years, varying by good |
+| Basic processing: steel, fuel, copper, food, silicon, water, power | 195-600 | 6 years |
+| Advanced processing: machinery, alloys, computers, consumer goods, medical, rare earth alloy, propellant | 450-1,200 | 6 years |
+| Heavy works: arms, vehicles, artillery, drones, airframes, hulls, ordnance, spacecraft, rockets | 2,500 | 6 years |
 
-**A band is a ceiling for the top tiers and a guide below (Ben, 2026-11-25).** An advanced or heavy
-building whose margin would earn more than its band's top allows has its good's price cut to fit (§ The
-recipe margin anchor). A building whose margin earns too little for its band, such as silicon, water
-treatment or power, is priced lower instead, at the cost the rule gives it.
+**An industry needs several mines (Ben, 2026-12-28).** *"We should tweak extraction buildings so that
+we have to build more of them. I have only two iron mines, but I'm able to supply four steel mills
+comfortably."* A hand-dug site on a median deposit makes about 6.7 of its good a month at full
+staffing, half of what it did, and costs a quarter more in credits. A fully staffed Steel Mill burns about 10.7
+iron ore a month, or 8 once upgraded, so a mill wants a mine or more of its own. Raw prices rise until the mine still pays back in
+its time, and every good made from them rises with its inputs. The ore a batch of steel takes stands:
+cutting it would have undone the change.
 
-**Processing is the better long hold.** It costs more and earns more per month, and it does not run
-out, where a mine's deposit does. So a nation that climbs the chain out-earns one that only digs.
+**Processing costs more and earns more per month**, and it does not run out, where a mine's deposit
+does. So a nation that climbs the chain out-earns one that only digs.
 
 **Heavy works turn a profit on volume (Ben, 2026-11-25).** A nation buys heavy goods to raise its own
 forces, and a works that only broke even would not be built. So a heavy works makes a **large surplus
 of goods** for its cost, and that volume is what turns its profit. A heavy works' batch makes twice
-the goods of a processor's, from twice the inputs, and its window is six years.
+the goods of a processor's, from twice the inputs. The arms works are the
+exception, below.
+
+**An arms works is small and dear (Ben, 2026-12-22).** *"Let's reduce the output of arms factories."*
+An army wears out a unit or two of each arm a month, so a works making ten could not live on one. The
+Ordnance Works and the seven kit works run a **quarter** of the heavy batch, inputs and outputs alike:
+about 2.7 goods a month at full staffing. Each good's base price is set so the works still pays back
+in six years. Spacecraft and rockets keep the heavy batch.
 
 **Buildings that earn nothing are priced by role:**
 
@@ -1187,7 +1196,7 @@ the goods of a processor's, from twice the inputs, and its window is six years.
 | Port | 600 | Missile silo | 3,000 |
 | Military base | 600 | Orbital defence battery | 4,000 |
 
-Their upkeep is about 1-2% of their cost a month.
+Their upkeep is about 0.3-0.8% of their cost a month.
 
 **The opening wait is measured, not targeted.** Every major opens on 1,000 credits (`../generation/
 NATION_GENERATION.md` § Pass 7). How long a major's kit takes to afford its first construction on
@@ -1202,8 +1211,12 @@ player builds at.
 
 **The cost lives partly in materials.** Materials are bought off the shelf at the tile market's
 price, so a nation that planned a steel chain has a real edge over one that did not, and a nation
-building hard moves the price it pays. A mine's steel is about half its bill; a camp is built of
+building hard moves the price it pays. A mine's steel is about a fifth of its bill; a camp is built of
 cheap timber and stone, so its bill is mostly its own credits.
+
+**Construction steel is a third of what it was (Ben, 2026-12-22).** A mine takes 7 steel and a processing
+building 8, every other type's steel cut alike, and the building's own credits rise by what the steel
+cost, so the whole bill stays the family's figure above. Roads, camps and upkeep are unchanged.
 
 **Searching is rewarded by the sites themselves.** A good site pays back in years and a poor one
 barely. The site finder stays open from the start (`../ui/ledgers/construction.md` § The site ledger;
@@ -1243,7 +1256,12 @@ is not the opening's brake; money and materials are (§ What a building costs an
   in ascending building id, a short shelf shared pro-rata as every shelf draw is (MARKETS.md § Price
   resolution). A site placed between ticks builds for the rest of the month at the rate the shelf
   allows less every claim already on it, so a later site reads what earlier ones left. A month's
-  claims on one shelf never exceed what it held when they were made.
+  claims on one shelf never exceed what it held when they were made, save as below.
+- **A new site never waits for the month to turn (Ben, 2026-12-22: "they should build over daily
+  ticks").** Where a shelf's stock of a material is all claimed, or what is left is too little to
+  serve the site even at the slowest rate, the shelf is empty to that site and imports as an empty
+  one does (MARKETS.md § An empty shelf imports). It builds from the placement day, and the days
+  built are owed at the tick like any others. Only a material that cannot be imported holds it.
 - **A site that owes materials waits for them.** A debt is carried only when the shelf ran short of
   it, and the month ahead reads the shelf less every debt. So a site carrying a debt in a material
   builds nothing ahead on that material until the debt is paid; it resumes at the tick that pays it.
@@ -1624,7 +1642,7 @@ the one fact that distinguishes one processor from another.
 
 | Building | Product | Methods (recipe, band) |
 |---|---|---|
-| Steel Mill | steel | **Industrial:** Smelter `steel` (root); `steel_from_iron_nickel` and In-Situ Smelter `steel_from_regolith` (variants); Bessemer Converter `steel_bessemer` (upgrade of the Smelter). **Ancient:** Bloomery Furnace `steel_bloomery` (root); Smithy `steel_from_blooms` (upgrade of the Bloomery Furnace). |
+| Steel Mill | steel | **Industrial:** Smelter `steel` (root); `steel_from_iron_nickel` and In-Situ Smelter `steel_from_regolith` (variants); Bessemer Converter `steel_bessemer` (upgrade of the Smelter), then the Computerised Mill and the AI-Run Mill, each an upgrade of the one before: one path (Ben, 2026-12-28). **Ancient:** Bloomery Furnace `steel_bloomery` (root); Smithy `steel_from_blooms` (upgrade of the Bloomery Furnace). |
 | Copper Refinery | refined copper | `refined_copper` |
 | Bloomery | iron blooms | `iron_blooms` (ancient) |
 | Toolmaker | tools | `toolmaker` (ancient) |
@@ -1659,8 +1677,11 @@ Each method of a building that a nation could run beside another — their bands
 airs do not exclude each other — is tagged in `scripts/recipes.lua`: `variant_of = "<method>"` or
 `upgrade_of = "<method>"`. At most one method of such a pair is the untagged **root**, and the loader
 refuses two untagged methods of one building that could stand side by side. The test the tags
-follow is mechanical: an upgrade's required chain depth is greater than its base's; variants share
-a required depth (`tools/verify/chain_depth.cpp`).
+follow is mechanical (`tools/verify/chain_depth.cpp`): an upgrade's required chain depth is greater than
+its base's, **or it draws all its base draws and one good more, for more of the product** (Ben, 2026-12-28).
+Variants share a required depth and draw other raws. The second half is what lets a CNC Machine Shop take a
+Machine Works' place on a full tile: *"If a building is an upgrade, we should allow it to be built even when
+our buildings are at max capacity."*
 
 - **A tier.** A product's root and its variants are its first tier. Each upgrade is one tier above
   the method it names (`recipe_registry::building_tier`).
@@ -1693,9 +1714,8 @@ later technology **spreads** them by opening authored methods on many existing b
 (Ben, 2026-12-12: *"authored production methods, bulk unlocked with tech"*). Each such method is an
 **upgrade** of the building's deepest method so far: it adds the era good as an input and makes
 more of the product per batch, so it earns more at base prices. Like every upgrade it is paid in
-place and one way. The depth test still decides the tag: where the era good sits no deeper than the
-base's own inputs, the method upgrades the building's shallower root instead, or stands as a variant
-level with its base. A good made off-recipe — orbital crystals grow in a station — reads as a raw to
+place and one way. A method that adds the era good to its base's own inputs upgrades that base, however shallow the good;
+one that swaps its base's inputs for others is a variant unless it is deeper (§ Upgrades are buildings). A good made off-recipe — orbital crystals grow in a station — reads as a raw to
 that test.
 
 **How a method is opened.** A node of either tree opens a method by `unlock_recipe`, as Wind Power
@@ -1724,7 +1744,7 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 | Fusion Cell Works | `fusion_cells` | helium-3 ×0.5 + superconductors ×0.5 → fusion cells | Helium-3 Fusion |
 | Antimatter Works | `antimatter` (placeholder) | fusion cells ×4 → antimatter ×0.05 | `antimatter_containment`, an Era 3 key no tree carries |
 
-**Methods opened on existing buildings.** Each is an upgrade where it draws a deeper input than its base and a variant where it does not (`chain_depth` R8): computers add no depth, since contact-grade computers sit one step above a raw.
+**Methods opened on existing buildings.** Each is an upgrade where it adds a good to its base's own inputs or draws a deeper one, and a variant where it swaps them at the same depth (`chain_depth` R8).
 
 | Building | Method (recipe, the method it is built on) | Adds | Output | Opened by |
 |---|---|---|---|---|
@@ -1735,7 +1755,7 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 | Drone Works | Battery-Electric Drones `drones_battery_electric` (`drones`) | batteries ×1, alloys ×0.5 | drones ×3 | Energy Security |
 | Spacecraft Assembly Plant | Nanocomposite Assembly `spacecraft_components_nano` (variant of `spacecraft_components`) | nanomaterials ×0.5, alloys ×1, computers ×2 | components ×3 | Carbon Nanotubes |
 | **The Internet** (Packet Networks) | | **computers** | | |
-| Steel Mill | Computerised Mill `steel_computerised` (`steel`) | computers ×0.02 | ×1.25 | Packet Networks |
+| Steel Mill | Computerised Mill `steel_computerised` (`steel_bessemer`) | computers ×0.02 | ×1.25 | Packet Networks |
 | Fuel Refinery | Process-Controlled Refinery `refined_fuel_process_control` (`refined_fuel`) | computers ×0.03 | ×1.25 | Packet Networks |
 | Machine Works | CNC Machine Shop `machinery_cnc` (`machinery`) | computers ×0.1 | ×1.3 | Packet Networks |
 | Alloy Works | Computer-Aided Alloying `alloys_computer_aided` (`alloys`) | computers ×0.1 | ×1.3 | Packet Networks |
@@ -1743,10 +1763,10 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 | Pharmaceutical Lab | Computational Pharmacy `medical_supplies_computational` (`medical_supplies`) | computers ×0.02 | ×1.3 | Packet Networks |
 | **Applied AI** | | **intelligence** | | |
 | Fuel Refinery, Machine Works, Alloy Works | `<product>_ai` (the building's Internet method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
-| Steel Mill | `steel_ai` (an upgrade of `steel`: it draws no deeper than the Computerised Mill, itself an upgrade) | intelligence ×0.1 | ×1.3 over the Computerised Mill | Applied AI |
-| Consumer Goods Factory, Pharmaceutical Lab | `<product>_ai` (the Internet method; a variant, level with it) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
+| Steel Mill | `steel_ai` (`steel_computerised`) | intelligence ×0.1 | ×1.3 over the Computerised Mill | Applied AI |
+| Consumer Goods Factory, Pharmaceutical Lab | `<product>_ai` (the Internet method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
 | Silicon Works, Copper Refinery, Rare Earth Refinery, Water Treatment Plant, Computer Works | `<product>_ai` (the building's deepest open method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
-| Food Processor, Ordnance Works, Spacecraft Assembly Plant | `<product>_ai` (the building's deepest open method; a variant, level with it) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
+| Food Processor, Ordnance Works, Spacecraft Assembly Plant | `<product>_ai` (the building's deepest open method) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
 | Battery Works | `batteries_ai` (Lithium-Ion) | intelligence ×0.1 | ×1.3 over its base | Applied AI |
 
 **An Applied AI method needs a Data Centre on its own market.** Intelligence is a grid good: never

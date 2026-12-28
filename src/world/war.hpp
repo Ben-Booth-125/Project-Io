@@ -389,6 +389,15 @@ war_price declaration_price(const world& w, const sentiment_params& p, entity_id
 /// rounded to the nearest integer. 0 for an unknown war.
 int war_score(const world& w, const war_record& war);
 
+/// OCCUPATION TAKES THE PROVINCE (Ben, 2026-12-23; MILITARY.md § Occupation). Province @p pid is
+/// held by whoever controls most of its land, once no unit at war with it stands there: ground
+/// walked into unopposed counts as ground won in a battle does. Moves the holder only to a nation
+/// for which @p to_rightful matches (true: the province's rightful owner, taking it back; false: an
+/// occupier). True when it moved.
+bool settle_province_holder(world& w, uint32_t pid, bool to_rightful);
+/// The day's pass: every province with an occupied tile, for its occupier. A no-op at peace.
+void settle_occupied_holders(world& w);
+
 /// A nation's war exhaustion: the larger of its residual and its exhaustion in
 /// every open war. [0, 100].
 float nation_war_exhaustion(const world& w, entity_id nation);

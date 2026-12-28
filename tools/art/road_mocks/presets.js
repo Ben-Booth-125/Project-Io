@@ -147,15 +147,21 @@ for (const [s, n] of [[1, 'none'], [2, 'end'], [3, 'straight'], [4, 't'], [5, 'b
 const LL = i => String(i).padStart(2, '0');
 export const TIER_NAMES = Object.keys(TIERS), SETS = Object.keys(SET_EDGES);
 const withSide = (E, f) => { const was = setSide({ verge: E.fill, plant: E.plant ?? null }); try { f(); } finally { setSide(was); } };
+// Savanna's scattered flat-topped trees stand as solids; the exported ground paints none (tile_mocks uExport).
+const acacias = K => K.scatter(9, 0, 0, .94, .1, (x, y) => K.tree(x, y, K.rr(.06, .095), 'acacia'), { ok: (x, y) => Math.max(Math.abs(x), Math.abs(x) / 2 + Math.abs(y) * AP) < AP - .03 });
+// The plants a set's ground scatters, standing where its mock paints them: farmland's hedges, ash's burnt trunks.
+const PLANTS = { fields: (K, L) => { for (const q of L) K.tree(q.x, q.y, q.r * .7, 'round'); },
+  ash: (K, L) => { for (const q of L) { K.beam([q.x, q.y, 0], [q.x + (q.v - .5) * .02, q.y, .07 + .07 * q.v], q.r * .42, 0x2a2422); K.parts[K.parts.length - 1].wild = 1; } } };
 // gnd_<tier>_<set>_<LL>_<open|plot>: the set's ground with the layout's roads in the tier; the plot form
 // carries the one plot, its edge and drive, the arms bent round it. Rendered by render.mjs --export.
-const gnd = (tier, set, m, withPlot, seed) => { const E = SET_EDGES[set]; return { ...base, ground: E.ground, bare: E.fill, seed, build(K) {
+const gnd = (tier, set, m, withPlot, seed) => { const E = SET_EDGES[set]; return { ...base, ground: E.ground, bare: E.fill, seed, plants: PLANTS[set], build(K) {
   const F = fitPlot(m), S = sidesOf(m);
   withSide(E, () => { if (withPlot) layTier(K, m, tier, F.j, { b: F.b, r: F.s + .04 }); else layTier(K, m, tier); });
   if (withPlot) { const front = turnAt(F, 0, .66 * F.s), P = roundRectAt(F, .74 * F.s, .66 * F.s, .1 * F.s); K.poly(P, E.fill, .55);
     if (S.length) K.line([F.j, [(F.j[0] + front[0]) / 2, (F.j[1] + front[1]) / 2], front, turnAt(F, 0, .45 * F.s)], .04, 0x8e8578, 1, { clear: 1.4 });
     E.edge(K, P, front); K.take(F.b[0], F.b[1], .9 * F.s); }
-  if (set === 'fields') country(K, m); } }; };
+  if (set === 'fields') country(K, m);
+  if (set === 'savanna') acacias(K); } }; };
 LAYOUTS.forEach((m, i) => { for (const tier of TIER_NAMES) for (const set of SETS) { if (m) presets['gnd_' + tier + '_' + set + '_' + LL(i) + '_open'] = gnd(tier, set, m, false, 21 + i); presets['gnd_' + tier + '_' + set + '_' + LL(i) + '_plot'] = gnd(tier, set, m, true, 21 + i); } });
 // The transparent layers, exported by lexport.js over the hex's square (extent 1, hex units):
 // ovl_<tier>_<set>_<LL> a tier's arms alone, laid over a lower tier's drawing or over a river;

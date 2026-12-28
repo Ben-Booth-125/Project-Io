@@ -12,6 +12,7 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <map>
 #include <queue>
 #include <tuple>
 
@@ -41,25 +42,32 @@ int cell_step(int gw, int gh, int cell, int d, int& out_dc, int& out_dr)
     return nr * gw + nc;
 }
 
-centre_step_table build_steps(const world& w, const std::vector<entity_id>& raster, int gw, int gh)
+centre_step_table build_steps(const world& w, const std::vector<entity_id>& raster, int gw, int gh, entity_id body)
 {
     const std::size_t n = static_cast<std::size_t>(gw) * static_cast<std::size_t>(gh);
     centre_step_table t;
+    t.body = body;
     t.gw = gw;
     t.gh = gh;
     t.price.assign(n, std::array<float, 6>{-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f});
     t.to.assign(n, std::array<int, 6>{-1, -1, -1, -1, -1, -1});
     t.roaded.assign(n, std::array<std::uint8_t, 6>{0, 0, 0, 0, 0, 0});
     t.road_index.assign(n, -1);
+    // Each cell's tile and its off-road price, read once: six neighbours ask for each.
+    std::vector<const tile_component*> tile(n, nullptr);
+    std::vector<float>                 off(n, 0.0f);
     for (std::size_t cell = 0; cell < n && cell < raster.size(); ++cell)
+        if (raster[cell] != null_entity)
+            if (const auto it = w.tiles.find(raster[cell]); it != w.tiles.end())
+            {
+                tile[cell] = &it->second;
+                off[cell]  = k_offroad_leg_per_tile * tile_traversal_cost(it->second);
+            }
+    for (std::size_t cell = 0; cell < n; ++cell)
     {
-        const entity_id from_id = raster[cell];
-        if (from_id == null_entity)
+        if (tile[cell] == nullptr)
             continue;
-        const auto fit = w.tiles.find(from_id);
-        if (fit == w.tiles.end())
-            continue;
-        const tile_component& from = fit->second;
+        const tile_component& from = *tile[cell];
         if (max_road_tier(from) != 0)
         {
             t.road_index[cell] = static_cast<int>(t.road_cells.size());
@@ -69,20 +77,14 @@ centre_step_table build_steps(const world& w, const std::vector<entity_id>& rast
         {
             int dc = 0, dr = 0;
             const int nb = cell_step(gw, gh, static_cast<int>(cell), k, dc, dr);
-            if (nb < 0 || static_cast<std::size_t>(nb) >= n || static_cast<std::size_t>(nb) >= raster.size())
-                continue;
-            const entity_id to_id = raster[static_cast<std::size_t>(nb)];
-            if (to_id == null_entity)
-                continue;
-            const auto tit = w.tiles.find(to_id);
-            if (tit == w.tiles.end())
+            if (nb < 0 || static_cast<std::size_t>(nb) >= n || tile[static_cast<std::size_t>(nb)] == nullptr)
                 continue;
             const int side = hex_side_for_offset(dc, dr, (from.grid_y & 1) != 0);
             const bool road = side >= 0 && road_tier_on_side(from, side) != 0;
             if (k >= 4 && !road)
                 continue; // a road diagonal is a step only across a road (BL-1862)
-            const float step = road ? edge_traversal_cost(from, tit->second, side, /*read_river=*/false)
-                                    : k_offroad_leg_per_tile * tile_traversal_cost(tit->second);
+            const float step = road ? edge_traversal_cost(from, *tile[static_cast<std::size_t>(nb)], side, /*read_river=*/false)
+                                    : off[static_cast<std::size_t>(nb)];
             if (!(step > 0.0f))
                 continue;
             t.price[cell][static_cast<std::size_t>(k)]  = step;
@@ -144,6 +146,236 @@ void flood(const std::vector<entity_id>& raster, const centre_step_table& st,
             }
         }
     }
+}
+
+/// THE REPAIR of one dense walk (Ben, 2026-12-23: month tick speed). @p cost, @p prev,
+/// @p via and @p origin hold `flood`'s answer over @p was from @p old_seeds; on return they
+/// hold, bit for bit, its answer over @p now from @p seeds. @p changed lists the cells whose
+/// steps differ between the tables.
+///
+/// WHY IT IS EXACT. Every step costs more than nothing, so the flood pops cells in (cost,
+/// tile id) order and its answer is a function of the table and the seeds alone: a cell's
+/// cost is the least of its seed and each neighbour's cost plus the step; a cell at its
+/// seed's cost has no predecessor; and any other's predecessor is, of the neighbours that
+/// give its cost, the one popped first. The repair restores the costs, then reads the
+/// predecessors back by that rule wherever an input to it moved.
+void repair_flood(const std::vector<entity_id>& raster, const centre_step_table& was,
+                  const centre_step_table& now, const std::vector<int>& changed,
+                  const std::vector<std::pair<int, float>>& old_seeds,
+                  const std::vector<std::pair<int, float>>& seeds, std::vector<float>& cost,
+                  std::vector<int>& prev, std::vector<std::uint8_t>& via, std::vector<int>* origin)
+{
+    const std::size_t n = now.price.size();
+    const auto at = [](int c) { return static_cast<std::size_t>(c); };
+
+    // A cell's own seed: its least cost, the first seed on a tie (flood's rule).
+    std::map<int, std::pair<float, int>> seed_at;
+    for (std::size_t s = 0; s < seeds.size(); ++s)
+    {
+        const int c = seeds[s].first;
+        if (c < 0 || at(c) >= n || !(seeds[s].second < k_inf))
+            continue;
+        const auto it = seed_at.find(c);
+        if (it == seed_at.end())
+            seed_at.emplace(c, std::make_pair(seeds[s].second, static_cast<int>(s)));
+        else if (seeds[s].second < it->second.first)
+            it->second = {seeds[s].second, static_cast<int>(s)};
+    }
+
+    // Per-cell marks for this call only: a stamp, so nothing is cleared between calls.
+    static thread_local std::vector<std::uint32_t> mark_moved, mark_read;
+    static thread_local std::uint32_t stamp = 0;
+    if (mark_moved.size() < n || stamp == std::numeric_limits<std::uint32_t>::max())
+    {
+        mark_moved.assign(std::max(n, mark_moved.size()), 0);
+        mark_read.assign(std::max(n, mark_read.size()), 0);
+        stamp = 0;
+    }
+    ++stamp;
+    std::vector<int> moved; // cells whose cost is, or may be, no longer the prior's
+    const auto move = [&](int c) {
+        if (mark_moved[at(c)] == stamp)
+            return false;
+        mark_moved[at(c)] = stamp;
+        moved.push_back(c);
+        return true;
+    };
+
+    // 1. WHAT LOST ITS WALK: a cell whose own step in, or own seed, got dearer or went, and
+    // every cell walked through it.
+    for (const auto& [c, v] : old_seeds)
+    {
+        if (c < 0 || at(c) >= n || prev[at(c)] >= 0 || !std::isfinite(cost[at(c)]))
+            continue;
+        const auto it = seed_at.find(c);
+        if (it == seed_at.end() || it->second.first > cost[at(c)])
+            move(c);
+    }
+    for (const int c : changed)
+        for (std::size_t k = 0; k < static_cast<std::size_t>(k_steps); ++k)
+        {
+            const int nb = was.to[at(c)][k];
+            if (nb < 0 || prev[at(nb)] != c)
+                continue;
+            float step = k_inf;
+            for (std::size_t j = 0; j < static_cast<std::size_t>(k_steps); ++j)
+                if (now.to[at(c)][j] == nb && now.price[at(c)][j] > 0.0f)
+                    step = std::min(step, now.price[at(c)][j]);
+            if (cost[at(c)] + step > cost[at(nb)])
+                move(nb);
+        }
+    for (std::size_t i = 0; i < moved.size(); ++i) // grows as it is walked
+        for (const int nb : was.to[at(moved[i])])
+            if (nb >= 0 && prev[at(nb)] == moved[i])
+                move(nb);
+    const std::size_t lost = moved.size();
+    for (std::size_t i = 0; i < lost; ++i)
+    {
+        cost[at(moved[i])] = k_inf;
+        prev[at(moved[i])] = -1;
+    }
+
+    // Each step INTO @p c, by its tail: the six neighbours are the same set read either way
+    // (adjacent rows' road diagonals mirror each other), so a tail is a neighbour of @p c.
+    const auto each_in = [&](int c, const auto& fn) {
+        for (int k = 0; k < k_steps; ++k)
+        {
+            int dc = 0, dr = 0;
+            const int from = cell_step(now.gw, now.gh, c, k, dc, dr);
+            if (from < 0 || !std::isfinite(cost[at(from)]))
+                continue;
+            for (std::size_t j = 0; j < static_cast<std::size_t>(k_steps); ++j)
+                if (now.to[at(from)][j] == c && now.price[at(from)][j] > 0.0f)
+                    fn(from, j);
+        }
+    };
+
+    // 2. THE COSTS: the lost cells from their edge, then everything a cheaper step or seed
+    // reaches. The least fixed point is one value whatever order the queue takes.
+    using entry = std::pair<float, int>;
+    std::priority_queue<entry, std::vector<entry>, std::greater<entry>> pq;
+    const auto offer = [&](int c, float v) {
+        if (!(v < cost[at(c)]))
+            return;
+        cost[at(c)] = v;
+        move(c);
+        pq.emplace(v, c);
+    };
+    const auto relax_from = [&](int c, float d) {
+        for (std::size_t k = 0; k < static_cast<std::size_t>(k_steps); ++k)
+            if (now.price[at(c)][k] > 0.0f)
+                offer(now.to[at(c)][k], d + now.price[at(c)][k]);
+    };
+    for (std::size_t i = 0; i < lost; ++i)
+    {
+        const int c = moved[i];
+        float best = k_inf;
+        each_in(c, [&](int from, std::size_t j) { best = std::min(best, cost[at(from)] + now.price[at(from)][j]); });
+        offer(c, best);
+    }
+    for (const auto& [c, s] : seed_at)
+        offer(c, s.first);
+    for (const int c : changed)
+        if (std::isfinite(cost[at(c)]))
+            relax_from(c, cost[at(c)]);
+    while (!pq.empty())
+    {
+        const entry top = pq.top();
+        pq.pop();
+        if (!(top.first > cost[at(top.second)]))
+            relax_from(top.second, top.first);
+    }
+
+    // 3. THE PREDECESSORS, wherever one could have moved: the moved cells and their
+    // neighbours, the heads of a changed step, and every seeded cell. (A cell seeded before and not
+    // now either lost its walk above, or never stood on that seed.)
+    std::vector<int> read;
+    const auto reread = [&](int c) {
+        if (c < 0 || at(c) >= n || mark_read[at(c)] == stamp)
+            return;
+        mark_read[at(c)] = stamp;
+        read.push_back(c);
+    };
+    for (const int c : moved)
+    {
+        reread(c);
+        for (const int nb : now.to[at(c)])
+            reread(nb);
+    }
+    for (const int c : changed)
+        for (std::size_t k = 0; k < static_cast<std::size_t>(k_steps); ++k)
+        {
+            reread(was.to[at(c)][k]);
+            reread(now.to[at(c)][k]);
+        }
+    for (const auto& [c, s] : seed_at)
+        reread(c);
+    const auto seeded = [&](int c) -> int {
+        const auto it = seed_at.find(c);
+        return (it != seed_at.end() && it->second.first == cost[at(c)]) ? it->second.second : -1;
+    };
+    for (const int c : read)
+    {
+        int           best     = -1;
+        std::uint8_t  best_via = 0;
+        if (std::isfinite(cost[at(c)]) && seeded(c) < 0)
+            each_in(c, [&](int from, std::size_t j) {
+                if (cost[at(from)] + now.price[at(from)][j] != cost[at(c)] || from == best)
+                    return; // not the walk's step; or its tail's later slot (the first one took it)
+                if (best < 0 || std::make_pair(cost[at(from)], raster[at(from)])
+                                    < std::make_pair(cost[at(best)], raster[at(best)]))
+                {
+                    best     = from;
+                    best_via = now.roaded[at(from)][j];
+                }
+            });
+        prev[at(c)] = best;
+        via[at(c)]  = best_via;
+    }
+
+    // 4. THE SEED EACH CELL WALKS FROM, carried down the changed walks. A cell costs more
+    // than its predecessor, so by ascending cost a predecessor is always settled first.
+    if (origin == nullptr)
+        return;
+    for (const int c : read)
+        pq.emplace(cost[at(c)], c);
+    while (!pq.empty())
+    {
+        const int c = pq.top().second;
+        pq.pop();
+        const int p = prev[at(c)];
+        const int o = p >= 0 ? (*origin)[at(p)] : std::isfinite(cost[at(c)]) ? seeded(c) : -1;
+        if (o == (*origin)[at(c)])
+            continue;
+        (*origin)[at(c)] = o;
+        for (const int nb : now.to[at(c)])
+            if (nb >= 0 && prev[at(nb)] == c)
+                pq.emplace(cost[at(nb)], nb);
+    }
+}
+
+/// The cells whose steps differ between two tables of one body, ascending. Kept on the
+/// world's shared slot: every field repaired between the same two tables asks for it.
+const std::vector<int>& changed_steps(world& w, const std::shared_ptr<const centre_step_table>& was,
+                                      const std::shared_ptr<const centre_step_table>& now)
+{
+    std::vector<lp_step_change>& kept = lp_route_shared_of(w).step_changes;
+    for (const lp_step_change& e : kept)
+        if (e.was == was && e.now == now)
+            return e.cells;
+    // Only changes INTO the table in force are asked again.
+    kept.erase(std::remove_if(kept.begin(), kept.end(),
+                              [&](const lp_step_change& e) { return e.now->body == now->body && e.now != now; }),
+               kept.end());
+    lp_step_change e;
+    e.was = was;
+    e.now = now;
+    if (was != now)
+        for (std::size_t c = 0; c < now->price.size(); ++c)
+            if (was->price[c] != now->price[c] || was->to[c] != now->to[c] || was->roaded[c] != now->roaded[c])
+                e.cells.push_back(static_cast<int>(c));
+    kept.push_back(std::move(e));
+    return kept.back().cells;
 }
 
 int cell_of(const world& w, entity_id tile, entity_id body, int gw, int gh)
@@ -404,7 +636,7 @@ std::shared_ptr<const centre_step_table> centre_steps_for(world& w, entity_id bo
         && it->second.second->gw == gw && it->second.second->gh == gh)
         return it->second.second;
     std::shared_ptr<const centre_step_table> t =
-        std::make_shared<const centre_step_table>(build_steps(w, raster, gw, gh));
+        std::make_shared<const centre_step_table>(build_steps(w, raster, gw, gh, body));
     sh.steps[body] = std::make_pair(w.catchment_generation, t);
     return t;
 }
@@ -412,7 +644,8 @@ std::shared_ptr<const centre_step_table> centre_steps_for(world& w, entity_id bo
 centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
                                             const centre_hub_pricing& pricing,
                                             const std::vector<entity_id>& refused_hubs,
-                                            const centre_route_cut* cut)
+                                            const centre_route_cut* cut,
+                                            const centre_route_field* prior)
 {
     centre_route_field f;
     const auto cit = w.tiles.find(centre_tile);
@@ -452,8 +685,28 @@ centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
 
     // THE ROAD ROUTE, LEVEL 0: the catchment's own field from this centre.
     const int start = cell_of(w, centre_tile, body, gw, gh);
-    std::vector<int> unused_origin;
-    flood(raster, st, {{start, 0.0f}}, f.road, f.road_prev, f.road_via, unused_origin);
+    // A prior field of this centre is repaired rather than walked again (centre_route.hpp).
+    const std::size_t cells = st.price.size();
+    const bool repair = prior != nullptr && start >= 0 && prior->body == body && prior->centre_tile == centre_tile
+                     && prior->steps != nullptr && prior->steps->gw == gw && prior->steps->gh == gh
+                     && prior->steps->price.size() == cells && prior->road.size() == cells
+                     && prior->hub.size() == cells;
+    static const std::vector<int> k_no_change;
+    const std::vector<int>& changed = repair ? changed_steps(w, prior->steps, stp) : k_no_change;
+    if (repair)
+    {
+        f.road      = prior->road;
+        f.road_prev = prior->road_prev;
+        f.road_via  = prior->road_via;
+        if (!changed.empty())
+            repair_flood(raster, *prior->steps, st, changed, {{start, 0.0f}}, {{start, 0.0f}}, f.road, f.road_prev,
+                         f.road_via, nullptr);
+    }
+    else
+    {
+        std::vector<int> unused_origin;
+        flood(raster, st, {{start, 0.0f}}, f.road, f.road_prev, f.road_via, unused_origin);
+    }
     // LEVELS >= 1: the road-only walk over road tiles of cover >= the level (distance,
     // uncut; the factor is applied when the levels are compared).
     const int start_ri = (start >= 0) ? st.road_index[static_cast<std::size_t>(start)] : -1;
@@ -475,24 +728,34 @@ centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
     const auto consider = [&](centre_leg_kind kind, const std::vector<entity_id>& tiles,
                               const std::function<bool(std::size_t, std::size_t, float&)>& hop,
                               float per, float transfer) {
+        // Each hub's own road route to the centre, read once: every other hub pairs with it.
+        std::vector<int>                   at_cell(tiles.size(), -1);
+        std::vector<std::pair<float, int>> to_centre(tiles.size(), {k_inf, -1});
+        for (std::size_t j = 0; j < tiles.size(); ++j)
+            if (!refused(tiles[j]))
+            {
+                at_cell[j] = cell_of(w, tiles[j], body, gw, gh);
+                if (at_cell[j] >= 0)
+                    to_centre[j] = road_cut_at(f, at_cell[j]);
+            }
         for (std::size_t i = 0; i < tiles.size(); ++i)
         {
             centre_route_field::hub_entry e;
             e.kind = kind;
             e.tile = tiles[i];
-            e.cell = cell_of(w, tiles[i], body, gw, gh);
-            if (e.cell < 0 || refused(tiles[i]))
+            e.cell = at_cell[i]; // -1 when refused
+            if (e.cell < 0)
                 continue;
             float best = k_inf;
             for (std::size_t j = 0; j < tiles.size(); ++j)
             {
-                if (j == i || refused(tiles[j]))
+                const int pc = at_cell[j];
+                const std::pair<float, int>& rc = to_centre[j];
+                if (j == i || pc < 0 || !std::isfinite(rc.first))
                     continue;
-                const int pc = cell_of(w, tiles[j], body, gw, gh);
-                if (pc < 0)
-                    continue;
-                const std::pair<float, int> rc = road_cut_at(f, pc);
-                if (!std::isfinite(rc.first))
+                // THE CHEAP EXIT: the hop's haul is never negative, so this partner costs at
+                // least its road route and the transfer, and only a cheaper one is taken.
+                if (!(rc.first + transfer < best))
                     continue;
                 float len = 0.0f;
                 if (!hop(j, i, len)) // centre side j -> tile side i, the walks' orientation
@@ -558,7 +821,41 @@ centre_route_field build_centre_route_field(world& w, entity_id centre_tile,
     seeds.reserve(f.hubs.size());
     for (const auto& e : f.hubs)
         seeds.emplace_back(e.cell, e.seed);
-    flood(raster, st, seeds, f.hub, f.hub_prev, f.hub_via, f.hub_seed);
+    if (repair)
+    {
+        f.hub      = prior->hub;
+        f.hub_prev = prior->hub_prev;
+        f.hub_via  = prior->hub_via;
+        f.hub_seed = prior->hub_seed;
+        std::vector<std::pair<int, float>> old_seeds;
+        old_seeds.reserve(prior->hubs.size());
+        for (const auto& e : prior->hubs)
+            old_seeds.emplace_back(e.cell, e.seed);
+        // A hub opened or shut renumbers the entries: carry each cell's to its new number.
+        // One whose hub is gone (-1) lost its walk with it, and is read again below.
+        std::vector<int> renumbered(prior->hubs.size(), -1);
+        bool same = prior->hubs.size() == f.hubs.size();
+        for (std::size_t i = 0, j = 0; i < prior->hubs.size(); ++i) // both ascending (tile, kind)
+        {
+            const auto key = [](const centre_route_field::hub_entry& e) {
+                return std::make_tuple(e.tile, static_cast<int>(e.kind));
+            };
+            while (j < f.hubs.size() && key(f.hubs[j]) < key(prior->hubs[i]))
+                ++j;
+            if (j < f.hubs.size() && key(f.hubs[j]) == key(prior->hubs[i]))
+                renumbered[i] = static_cast<int>(j);
+            same = same && renumbered[i] == static_cast<int>(i);
+        }
+        if (!same)
+            for (int& s : f.hub_seed)
+                if (s >= 0)
+                    s = renumbered[static_cast<std::size_t>(s)];
+        if (!changed.empty() || !same || old_seeds != seeds)
+            repair_flood(raster, *prior->steps, st, changed, old_seeds, seeds, f.hub, f.hub_prev, f.hub_via,
+                         &f.hub_seed);
+    }
+    else
+        flood(raster, st, seeds, f.hub, f.hub_prev, f.hub_via, f.hub_seed);
     f.lvl_hub.resize(nlev - 1);
     f.lvl_hub_prev.resize(nlev - 1);
     f.lvl_hub_seed.resize(nlev - 1);

@@ -111,8 +111,9 @@ struct rocket_params
     float range_dv  = 48.0f; ///< The most Δv one fuelling covers: out, or out and back.
     float wear      = 0.25f; ///< The share of a rocket one flight wears out.
     /// Boost per Δv unit per unit of weight moved.
-    float boost_per_dv_weight = 0.02f;
-    float pad_storage = 4.0f; ///< The most rockets a pad stores.
+    float boost_per_dv_weight = 0.002f; // was 0.02 (Ben, 2026-12-28: a launch costs a tenth)
+    float pad_storage = 10.0f; ///< The most rockets a pad stores (Ben, 2026-12-25; was 4).
+    float pad_buys_per_month = 1.0f; ///< The most rockets a pad buys in a month (Ben, 2026-12-25).
     /// A trip must earn this share over its costs to launch on its own.
     float launch_margin = 0.1f;
     /// BL-1929: the months of life support the paying mix leaves on a shelf that feeds the
@@ -149,18 +150,8 @@ inline bool rocket_pad_fields_set(const building_component& b)
 /// BL-1922: the rockets @p b still has room for; 0 when it is not a running pad.
 float rocket_pad_room(const building_component& b, const rocket_params& p);
 
-/// BL-1922: do @p nation's pads bid for rockets now - it holds Rocketry, the research age is
-/// open, and a running pad of its ON @p body has room? Only those pads can draw what a works
-/// there lists; a pad on another body is no reason to keep one running.
-bool nation_pads_want_rockets(const world& w, entity_id nation, entity_id body, const rocket_params& p);
-
-/// BL-1922 - THE TOP-UP (TRADE.md § The rocket is a good): what @p nation pays a building on
-/// @p body running @p rc whose month comes to @p net, so that it breaks even. 0 unless @p rc makes
-/// rockets, it ran this month (@p ran), it lost, and a pad of its nation on that body still has room.
-/// Never above the loss. PURE, and the ONE definition: the realised reading, every forecast,
-/// the workforce solver and the nation's books all ask it.
-float rocket_works_topup(const world& w, const rocket_params& p, entity_id nation, entity_id body, const recipe* rc,
-                         float net, bool ran);
+/// The most of that room @p b may buy this month (`pad_buys_per_month`).
+float rocket_pad_want(const building_component& b, const rocket_params& p);
 
 /// Does @p pad hold a whole rocket?
 bool rocket_pad_has_rocket(const world& w, entity_id pad);

@@ -22,7 +22,7 @@
 // column 30 genuinely 30 tiles from A), three markets on row 0 —
 //     A (source) at column 0, N (near) at column 6, F (far) at column 30.
 // Every market's iron base price is 10; A resolves at 10. The trader holds one
-// staffed Planetary Marketplace in A's catchment (one trade point; iron's
+// staffed Marketplace in A's catchment (one trade point; iron's
 // capacity per point is far above any room here, so points never bind); (g)
 // gives it a second in F's.
 //
@@ -137,7 +137,7 @@ void set_book(scenario& s, entity_id m, float supply, float demand)
 }
 float consistent_demand(float supply, float price) { return supply * (price / k_base) * (price / k_base); }
 
-/// A corporation holding one staffed Planetary Marketplace on the body (one
+/// A corporation holding one staffed Marketplace on the body (one
 /// trade point a tick) — on row 2, off every haul's row.
 entity_id add_trader(scenario& s, int col)
 {
@@ -155,7 +155,7 @@ entity_id add_trader(scenario& s, int col)
     return c;
 }
 
-/// A second staffed Planetary Marketplace for @p corp at column @p col, row 2
+/// A second staffed Marketplace for @p corp at column @p col, row 2
 /// — NR-1018: a trade building's points pay for trades leaving the market it
 /// stands in, so trading FROM a market needs one there.
 void add_marketplace(scenario& s, entity_id corp, int col)

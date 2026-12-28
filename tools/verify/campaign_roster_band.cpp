@@ -105,7 +105,7 @@ int main()
             mc.body = body;
             mc.inventory[static_cast<std::size_t>(resource_type::steel)]        = 1000.0f;
             mc.inventory[static_cast<std::size_t>(resource_type::food_rations)] = 1000.0f;
-            mc.inventory[static_cast<std::size_t>(resource_type::coal)]         = 1000.0f;
+            mc.inventory[static_cast<std::size_t>(resource_type::refined_fuel)] = 1000.0f;
             w.markets[market] = mc;
         }
 

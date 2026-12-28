@@ -22,6 +22,8 @@ struct corp_cash_flow
 {
     float income      = 0.0f; ///< Goods sold × resolved price.
     float expenditure = 0.0f; ///< Inputs auto-bought × resolved price.
+    float trade_sales     = 0.0f; ///< The part of `income` its trades' cargo earned.
+    float trade_purchases = 0.0f; ///< The part of `expenditure` its trades bought.
 };
 
 /// Inject population demand into body markets (BL-190 ordering fix + BL-368

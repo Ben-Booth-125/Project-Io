@@ -891,7 +891,13 @@ inline constexpr int k_province_infrastructure_grant = 10;
 /// BL-1871 (Ben, 2026-12-10): buildings of room each POPULATION CENTRE grants its province
 /// per point of its scale - a village (scale 1) adds 2, a scale-5 centre 10 - flat, on top
 /// of the land room and outside the cut of 30. A razed centre adds nothing.
-inline constexpr int k_province_centre_grant_per_scale = 2;
+/// 5 since Ben, 2026-12-22 ("increase the amount gained from settlements"): a village 5, a
+/// scale-5 centre 25.
+inline constexpr int k_province_centre_grant_per_scale = 5;
+
+/// The least land room a land province has (Ben, 2026-12-22: "increase the building cap to
+/// 20"); it was one building. Research, infrastructure and centres add on top.
+inline constexpr int k_province_land_room_floor = 20;
 
 /// Whether @p t is an infrastructure building that grants its province ceiling room.
 enum class building_type : uint8_t; // components.hpp
@@ -912,7 +918,7 @@ struct province_sustain
     int   infrastructure_grant = 0;   ///< BL-1733: the room they add, after research.
     int   centre_scale        = 0;    ///< BL-1871: SUM of scale over the province's unrazed centres.
     int   centre_grant        = 0;    ///< BL-1871: k_province_centre_grant_per_scale * centre_scale.
-    int   land_ceiling        = 0;    ///< max(1, round(k * units * research_multiplier)).
+    int   land_ceiling        = 0;    ///< max(k_province_land_room_floor, round(k * units * research_multiplier)).
     int   ceiling             = 0;    ///< land_ceiling + infrastructure_grant + centre_grant on land; 0 at sea.
 };
 

@@ -1305,7 +1305,7 @@ int main()
             sa.held.set(static_cast<std::size_t>(io::dg::find_node("DG-PR-EN-A1")));
             sa.pool_milli = 137250;
             enqueue_node(m, a, io::dg::find_node("DG-PR-EX-A"));
-            enqueue_node(m, b, io::dg::find_node("DG-ST-AC-C"));
+            enqueue_node(m, b, io::dg::find_node("DG-NE-AC-C"));
             m.nation_tech[b].pool_milli = 333; // a third of an RP, held exactly
 
             world back;

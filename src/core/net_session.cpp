@@ -236,7 +236,6 @@ void put_press_record(writer& w, const net_press& p)
             const space_command& c = p.space;
             w.u8(c.verb);
             w.u8(c.cls);
-            w.u8(c.role);
             w.u32(c.node_body);
             w.u8(c.node_kind);
             w.u32(c.subject);
@@ -325,7 +324,6 @@ bool get_press_record(reader& r, net_press& out)
             space_command& c = p.space;
             c.verb      = r.u8();
             c.cls       = r.u8();
-            c.role      = r.u8();
             c.node_body = r.u32();
             c.node_kind = r.u8();
             c.subject   = r.u32();

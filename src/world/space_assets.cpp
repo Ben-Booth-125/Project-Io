@@ -17,6 +17,23 @@
 
 // BL-1327, BL-1581, BL-1582 — see space_assets.hpp for the design. This is the arithmetic.
 
+void retire_crewed_missions(world& w)
+{
+    for (auto it = w.space_assets.begin(); it != w.space_assets.end();)
+    {
+        const space_asset& a = it->second;
+        if (a.cls != space_asset_class::crewed_mission)
+        {
+            ++it;
+            continue;
+        }
+        const auto nit = w.nations.find(a.owner);
+        if (nit != w.nations.end() && a.state != space_asset_state::lost)
+            nit->second.astronauts = std::min(k_astronaut_pool_max, nit->second.astronauts + std::max(0, a.crew));
+        it = w.space_assets.erase(it);
+    }
+}
+
 bool space_launch_legal_node(space_asset_class cls, orbital_node_kind k, bool home_body)
 {
     const bool orbital = orbital_node_is_orbital(k);
@@ -26,7 +43,7 @@ bool space_launch_legal_node(space_asset_class cls, orbital_node_kind k, bool ho
         case space_asset_class::station_core:   return orbital;
         case space_asset_class::station_module: return orbital; // its station's node (stations.cpp)
         case space_asset_class::rover:          return !orbital && !home_body;
-        case space_asset_class::crewed_mission: return orbital || !home_body;
+        case space_asset_class::crewed_mission: return false; // retired (Ben, 2026-12-28)
     }
     return false;
 }
@@ -111,16 +128,16 @@ float space_launch_boost(const space_asset_params& p, space_asset_class cls, dou
 namespace
 {
 /// BL-1922 - THE LATER BOOST METHODS (SPACE_ASSETS.md § Boost), method 1 first; method 0 is
-/// the dials'. First cut, in-band. At base prices method 0 costs 29.8 credits a boost, these
-/// 26.9, 22.8 and 18.1. Appended, never reordered: a saved pad holds the index.
+/// the dials'. Quantities before `boost_goods_scale`. First cut, in-band. Each costs fewer
+/// credits a boost than the one before. Appended, never reordered: a saved pad holds the index.
 constexpr boost_method k_later_boost_methods[] = {
     {"Dense propellants", space_keys::boost_dense,
-     {{{resource_type::spacecraft_components, 0.25f}, {resource_type::propellant, 0.75f}}}, 3.0f},
+     {{{resource_type::spacecraft_components, 0.25f}, {resource_type::propellant, 0.75f}}}, 0.6f},
     // Propellant alone: an off-world base that cracks its own ice needs nothing shipped in.
     {"Propellant only", space_keys::boost_propellant_only,
-     {{{resource_type::propellant, 1.25f}, {}}}, 2.5f},
+     {{{resource_type::propellant, 1.25f}, {}}}, 0.5f},
     {"Reusable stages", space_keys::boost_reusable,
-     {{{resource_type::spacecraft_components, 0.10f}, {resource_type::propellant, 0.70f}}}, 4.0f},
+     {{{resource_type::spacecraft_components, 0.10f}, {resource_type::propellant, 0.70f}}}, 0.8f},
 };
 static_assert(std::size(k_later_boost_methods) + 1 == k_boost_method_count
               && k_boost_method_count - 1 <= k_boost_method_max);
@@ -128,13 +145,19 @@ static_assert(std::size(k_later_boost_methods) + 1 == k_boost_method_count
 
 boost_method boost_method_at(const space_asset_params& p, uint8_t index)
 {
+    const float scale = std::isfinite(p.boost_goods_scale) ? std::max(0.0f, p.boost_goods_scale) : 0.0f;
     if (index > 0 && index < k_boost_method_count)
-        return k_later_boost_methods[index - 1u];
+    {
+        boost_method later = k_later_boost_methods[index - 1u];
+        for (boost_good& g : later.goods)
+            g.qty *= scale;
+        return later;
+    }
     const float share = std::isfinite(p.boost_components_share)
         ? std::clamp(p.boost_components_share, 0.0f, 1.0f) : 0.0f;
     boost_method m;
     m.name    = "Expendable stages";
-    m.goods   = {{{resource_type::spacecraft_components, share}, {resource_type::propellant, 1.0f - share}}};
+    m.goods   = {{{resource_type::spacecraft_components, share * scale}, {resource_type::propellant, (1.0f - share) * scale}}};
     m.per_day = std::isfinite(p.boost_per_day) ? std::max(0.0f, p.boost_per_day) : 0.0f;
     return m;
 }
@@ -216,25 +239,6 @@ float heliocentric_au(const world& w, entity_id body)
     return 0.0f;
 }
 
-/// The key a satellite role needs; empty for `none`.
-std::string_view role_key(space_satellite_role r)
-{
-    switch (r)
-    {
-        case space_satellite_role::comms:       return space_keys::role_comms;
-        case space_satellite_role::navigation:  return space_keys::role_navigation;
-        case space_satellite_role::observation: return space_keys::role_observation;
-        case space_satellite_role::survey:      return space_keys::role_survey;
-        case space_satellite_role::none:        break;
-    }
-    return {};
-}
-
-bool role_in_range(space_satellite_role r)
-{
-    return static_cast<std::size_t>(r) < space_satellite_role_count;
-}
-
 /// The path's quarters, days over `days_per_quarter` rounded down, clamped in
 /// float before the cast.
 int32_t path_quarters(const space_asset_params& p, double days, int32_t cap)
@@ -256,15 +260,14 @@ float space_heliocentric_au(const world& w, entity_id body)
 
 space_launch_quote quote_space_launch(const world& w, const space_asset_params& p,
                                       entity_id nation, space_asset_class cls,
-                                      orbital_node node, space_satellite_role role,
+                                      orbital_node node,
                                       entity_id from_body)
 {
     space_launch_quote q;
     // Untrusted-input discipline: the enum values are range-checked as values,
     // so a caller passing a cast integer is refused, not indexed out of bounds.
     if (static_cast<std::size_t>(cls) >= space_asset_class_count
-        || static_cast<int>(node.kind) >= orbital_node_kind_count || !role_in_range(role)
-        || (cls == space_asset_class::satellite) == (role == space_satellite_role::none))
+        || static_cast<int>(node.kind) >= orbital_node_kind_count)
     {
         q.result = space_launch_result::rejected_invalid;
         return q;
@@ -307,11 +310,9 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
         au = std::fabs(heliocentric_au(w, node.body) - heliocentric_au(w, home));
     }
 
-    // BL-1582: the gate. Rocketry for every class; the role's key for a
-    // satellite; the core's key for a station core. (Module and upgrade keys:
+    // BL-1582: the gate. Rocketry for every class; the core's key for a station core. (Module and upgrade keys:
     // stations.cpp, before it calls the launch.)
     if (!nation_has_mechanic(w, nation, space_keys::dispatch)
-        || (cls == space_asset_class::satellite && !nation_has_mechanic(w, nation, role_key(role)))
         || (cls == space_asset_class::station_core && !nation_has_mechanic(w, nation, space_keys::station_core)))
     {
         q.result = space_launch_result::rejected_tech_locked;
@@ -359,7 +360,9 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
     const int32_t floor_q = p.travel_quarters[ri] + static_cast<int32_t>(extra_c);
     q.travel_quarters = std::max(floor_q, path_quarters(p, path.days, cap + p.travel_quarters[ri]));
 
-    q.credits = p.launch_cost[ci] + p.credits_per_dv * static_cast<float>(path.dv);
+    // A class with no base charge flies free of credits (Ben, 2026-12-24): its rocket and boost pay.
+    q.credits = p.launch_cost[ci] == 0.0f ? 0.0f
+                                          : p.launch_cost[ci] + p.credits_per_dv * static_cast<float>(path.dv);
     q.boost   = space_launch_boost(p, cls, path.dv);
     if (!std::isfinite(q.credits) || q.credits < 0.0f || q.travel_quarters < 0
         || !std::isfinite(p.upkeep[ci]) || p.upkeep[ci] < 0.0f || !std::isfinite(q.boost))
@@ -380,7 +383,7 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
         return q;
     }
     q.cost = q.credits;
-    if (!(nit->second.treasury >= q.cost))
+    if (q.cost > 0.0f && !(nit->second.treasury >= q.cost)) // a free launch needs no treasury
     {
         q.result = space_launch_result::rejected_insufficient_treasury;
         return q;
@@ -391,11 +394,11 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
 
 space_launch_quote launch_space_asset(world& w, const space_asset_params& p,
                                       entity_id nation, space_asset_class cls,
-                                      orbital_node node, space_satellite_role role,
+                                      orbital_node node,
                                       entity_id from_body)
 {
     const int econ_tick = w.current_econ_tick; // the tick about to run (header)
-    space_launch_quote q = quote_space_launch(w, p, nation, cls, node, role, from_body);
+    space_launch_quote q = quote_space_launch(w, p, nation, cls, node, from_body);
     if (q.result != space_launch_result::launched)
         return q; // rejected whole: nothing above wrote to `w`
 
@@ -406,7 +409,6 @@ space_launch_quote launch_space_asset(world& w, const space_asset_params& p,
     a.cls   = cls;
     a.node  = node;
     a.dest  = {node.body, space_slot_of(node.kind)};
-    a.role  = role;
     a.state = space_asset_state::in_transit;
     a.launch_tick  = econ_tick;
     a.arrival_tick = econ_tick + q.travel_quarters;
@@ -425,45 +427,6 @@ space_launch_quote launch_space_asset(world& w, const space_asset_params& p,
     w.space_assets.emplace(a.id, a);
     q.asset = a.id;
     return q;
-}
-
-satellite_order retask_satellite(world& w, entity_id nation, entity_id asset, space_satellite_role role)
-{
-    satellite_order r;
-    if (!role_in_range(role) || role == space_satellite_role::none)
-        return r; // rejected_invalid
-    if (w.nations.count(nation) == 0)
-    {
-        r.result = satellite_order_result::rejected_unknown_nation;
-        return r;
-    }
-    const auto ait = w.space_assets.find(asset);
-    if (ait == w.space_assets.end())
-    {
-        r.result = satellite_order_result::rejected_unknown_asset;
-        return r;
-    }
-    space_asset& a = ait->second;
-    if (a.owner != nation)
-    {
-        r.result = satellite_order_result::rejected_not_owner;
-        return r;
-    }
-    if (a.cls != space_asset_class::satellite)
-        return r; // rejected_invalid
-    if (a.state == space_asset_state::lost || a.role == role)
-    {
-        r.result = satellite_order_result::rejected_state;
-        return r;
-    }
-    if (!nation_has_mechanic(w, nation, role_key(role)))
-    {
-        r.result = satellite_order_result::rejected_tech_locked;
-        return r;
-    }
-    a.role = role;
-    r.result = satellite_order_result::ok;
-    return r;
 }
 
 satellite_order quote_move_satellite(const world& w, const space_asset_params& p, entity_id nation,
@@ -573,4 +536,25 @@ void run_space_asset_step(world& w, const space_asset_params& p, int econ_tick,
     }
     if (out != nullptr)
         *out = r;
+}
+
+void cap_old_pad_boost(world& w, const space_asset_params& p)
+{
+    const float cap = std::isfinite(p.boost_cap) ? std::max(0.0f, p.boost_cap) : 0.0f;
+    for (auto& [id, b] : w.buildings)
+    {
+        (void)id;
+        b.boost = std::min(b.boost, cap);
+    }
+}
+
+void cut_old_space_upkeep(world& w, const space_asset_params& p)
+{
+    for (auto& [id, a] : w.space_assets)
+    {
+        (void)id;
+        const std::size_t c = static_cast<std::size_t>(a.cls);
+        if (c < p.upkeep.size())
+            a.upkeep = std::min(a.upkeep, p.upkeep[c]);
+    }
 }

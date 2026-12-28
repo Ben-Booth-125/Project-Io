@@ -293,6 +293,8 @@ struct bake_source
     std::vector<float> jitter;          ///< Per-tile hash jitter in [-1, 1].
     std::vector<std::uint8_t> cover;    ///< terrain_cover per tile — feeds the close-tier feature stamps.
     std::vector<std::uint8_t> density;  ///< cover_density per tile.
+    std::vector<std::uint8_t> treeless; ///< 1: nothing grows here: icy ground, and every tile of a space body.
+    bool lifeless = false;              ///< A space body, not the home world: no greenery is painted or drawn on it.
     std::vector<std::uint8_t> set;      ///< The tile's set (tile_sets.hpp kind); 0 on masked ground.
     // The landforms the 3D ground raises (land_forms.hpp), and the runs of which each holds
     // one: a mountain, a crater (form_*), a volcano, a salt lake (seat*).

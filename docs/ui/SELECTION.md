@@ -111,13 +111,13 @@ Each kind routes its 'go to' to the right place:
 | Selection kind | Action (hero) | Facts (muted) | 'Go to' target |
 |---|---|---|---|
 | **Tile** | Dedicated four-column band, no header row — § The tile element's layout. | | None on the band (no header row). A double-click or a pin's go-to centres the canvas on the tile (`focus_on_tile`). |
-| **Body** (planet/moon/asteroid/station/star) | Unsurveyed → its **Survey section** (how it is mapped, then mapping and prospecting progress; no press). Surveyed → **Go to surface** (descends via `focus_on_entity`). Beside either, **Launch Lander** on any body but the home world (§ The body element's order is Launch Lander). The star carries none of them. | **Commercial activity** pulse (activity fog) — see below. | Canvas: `focus_on_surface` — descend to the body's **Planetary tile surface**, the most informative rung. (Not `focus_on_body` / the orbital framing: landing on a sparse circumplanetary view reads as "nothing happened".) |
+| **Body** (planet/moon/asteroid/station/star) | Unsurveyed → its **Survey section** (how it is mapped, then mapping and prospecting progress; no press). Surveyed → **Go to surface** (descends via `focus_on_entity`). Beside either, **Launch Satellite** on any body, and **Launch Lander** on any but the home world (§ The body element's orders). The star carries none of them. | **Commercial activity** pulse (activity fog) — see below. | Canvas: `focus_on_surface` — descend to the body's **Planetary tile surface**, the most informative rung. (Not `focus_on_body` / the orbital framing: landing on a sparse circumplanetary view reads as "nothing happened".) |
 | **Building** (any) | The host tile's card with this stack expanded in place, no header row — § The building element's layout. Player-owned and rival buildings alike. | | None: the tile element draws no go-to. |
 | **Unit** | Dedicated three-column band — § The unit element's layout. | | Canvas: entity's position. |
 | **Front** (non-entity) | Its own card — § The front element. | | None: a front is selected from its line on the canvas. |
 | **Market** | § The market element. | | Canvas: `focus_on_tile` on the market's **capital** — the population centre it is named for (Ben, 2026-11-20), not its clearing `centre_tile`, which is a trade site near the city. A market no centre names lands on its centre tile; an unanchored one frames its body's surface. |
 | **Nation** | § The nation element. | | Canvas: `focus_on_tile` on the nation's **capital** (`nation_component::capital_tile`; Ben, 2026-11-20). |
-| **Space asset** (a satellite or a station) | The player's own station: § The station element, where it is managed. A rival's station or satellite: that element's incognito version. | The player's own satellite: the shared space-asset summary, the same the hover card draws: owner, role, node, state. | None: it is pressed on the Circumplanetary rung it is drawn on. A station is selected by its core's id; its modules are not selectable on their own. |
+| **Space asset** (a satellite or a station) | The player's own station: § The station element, where it is managed. A rival's station or satellite: that element's incognito version. | The player's own satellite: the shared space-asset summary, the same the hover card draws: owner, node, state. | None: it is pressed on the Circumplanetary rung it is drawn on. A station is selected by its core's id; its modules are not selectable on their own. |
 | **Space unit** (a ship; its fleet) | The player's own: **Move**, **Dock** / **Undock**, **Refuel**, **Bombard** — § The space-unit element. A rival's: none. | The fleet card's frame, for a fleet or for one ship: hull, owner, node or transit, the stat grid (hull points, Δv budget, propellant, firepower, armour, cargo), the ship rows, and on a ship's own card its fitted modules. The hover card draws the shared space-unit summary. | None: it is pressed on the Circumplanetary or Solar rung it is drawn on. |
 
 So 'go to' is itself polymorphic over the canvas rung: most kinds land on a tile, a body
@@ -243,17 +243,20 @@ a tile keep the shared header (§ Layout & chrome).
      which the competitor-visibility rule keeps private (DISCOVERY.md), so the detail names how
      many rival buildings were left out rather than folding them into the figure. Spectator god
      view counts every building, as it opens every rival card.
-   - **A grid of the tile's buildings, one row per stack** (grouped by type, what it makes, and
-     owner — `placement_rules::stack_members`; a rival's stacks group by type and owner only, since
+   - **A grid of the tile's buildings, one row per stack** (grouped by type, what it makes, an
+     extraction site's method, and owner — `placement_rules::stack_members`; a rival's stacks group by type and owner only, since
      splitting them by recipe would itself reveal the recipes). **It is a grid with a header row**
      (Ben, 2026-11-24: "rework the existing buildings list to be more of a grid, with number owned in
      its own column, dropping the 'x'"): the **type glyph** (`icons::building`), the **building
      name**, **Here** — how many of the stack stand on this tile, a plain number on every row, never
      a ×N mark — what it **makes** (a resource pip), its **Net** per month
-     (`estimate_building_profit`, the figure the Profitability page charts, coloured by sign) and
+     (coloured by sign: the stack's **Net** exactly as its card's Money column shows it, next
+     month's forecast over the same buildings, Ben, 2026-12-22) and
      the **state mark**. A **rival's** row shows glyph, name and count, its pip empty and its Net a
      dash (DISCOVERY.md, the competitor-visibility rule). A stack still under construction leaves
      Net empty, and its state mark names the good that holds it.
+   - **Building, Here and Net sort the grid** (Ben, 2026-12-28): one press sorts, a second reverses, a
+     third returns the tile's own order. A row with no figure goes last either way.
    - Running state (Understaffed, Idle and its reason) is **not** in the row. It is read on
      the building's own Status page, one press away, and in the building hover card.
    - **An unbuilt tile states *Nothing built here* positively.**
@@ -306,11 +309,12 @@ a tile keep the shared header (§ Layout & chrome).
      (`../economy/LOGISTICS.md`), so the press lays nothing itself: it takes the player to where
      roads are built.
    - **Found market** (BL-1841 (markets found and close); `../economy/MARKETS.md` § Markets are
-     founded and closed): on a tile carrying a population centre, a full-width press under the
-     heading founds a market centred on it (`found_market`). The materials stand under it at rest,
-     a short good in the loss colour. It is never hidden on such a tile: an Outpost, foreign or
+     founded and closed): on a tile carrying a population centre, a press at the right of the
+     heading, beside the ledger glyph, founds a market centred on it (`found_market`). Its costs stand
+     on its hover card alone, so the rows keep the height (Ben, 2026-12-28). It is never hidden on such a tile: an Outpost, foreign or
      occupied ground, a centre already holding a market, or short materials dim it, and its hover
-     card names the refusal, then each material against what the nation holds.
+     card names the refusal, then each material against what the nation holds, a short one in the loss
+     colour.
    - **No row** says why in the placement rules' own words: the tile's shared gate where one
      refused every building (not your nation's ground, a site already under way, no road reaches
      it, the province full, out of logistics reach), else the first building's refusal.
@@ -491,13 +495,16 @@ it frees, laid out as **two columns**, each answering one question:
   opens the Market ledger there, aimed at that market and good — a toggle, as every door is.
   No net-over-time chart (it was a placeholder curve, NR-249).
 
+**An Upgrade press stands beside the building's name (Ben, 2026-12-28).** It shows on the player's own
+finished building that has a next tier (`../economy/PRODUCTION.md` § Upgrades are buildings), and orders
+that tier here by the Build door's own path, the building traded in. Its hover gives the new building,
+what is left to pay and the goods; where the order would be refused the press is greyed and the hover says
+why (the technology it needs, the money, an upgrade already ordered). A building with several next tiers
+opens a short list. In a stack the oldest is traded in.
+
 **The table scrolls, never the card (Ben, 2026-12-15).** When it has more rows than the card has
 height, the table scrolls within its own column, under its fixed column heads and the two Net
 rows; the production column, the province card and the action rail stand still.
-
-**A Rocket Works carries one row more: Rocket top-up**, what its nation pays to cover the works' loss
-while one of its running Launchpads has room for a rocket (`../economy/TRADE.md` § The rocket is a good). It stands last, at nothing in a month that pays, its
-hover saying it stops at break-even; Net counts it, and Net's hover names it.
 
 There is no Route column (Ben, 2026-12-08): the route to the market centre rides on the Haul
 row's hover, below.
@@ -536,6 +543,9 @@ the header, owner name and the `private` row, in the first column alone.
      as `running`: its real staffing, supply and condition, its own last month taken out of
      the market), summed. Each good row is the recipe at the quoted run, at the price the
      quote set. The forecast is asked once per economy month and held until the next.
+     **A site still under construction is not in it (Ben, 2026-12-22):** it neither sells nor buys in
+     that month's market, and Net / building is shared across the standing buildings alone. The
+     Build door's own quote does count it, because a new plant opens into the market it leaves.
      **Last month's actuals are in the hovers**: the Net hover gives the whole breakdown, each
      good, wage, maintenance and haul row its own figure. A building that will not run next
      month (mothballed, still building) forecasts its upkeep alone. Before any forecast exists
@@ -557,11 +567,14 @@ the header, owner name and the `private` row, in the first column alone.
    - **The workforce row** — the building's workforce target as a **read-only bar** with the
      percentage of full employment to its right (0–100 %, the internal target ÷ 2). The game sets it, one 25 % step a month toward the
      most profitable level (`../economy/PRODUCTION.md` § Workforce target and the auto-solver);
-     the slider and the Auto control are retired (Ben, 2026-10-13).
+     the slider and the Auto control are retired (Ben, 2026-10-13). The bar is what the building
+     asks for; where fewer workers came last month, a line under it gives the share that did, so a
+     building marked *no labour* never shows only a full bar (Ben, 2026-12-22).
 
    **Every card shows its method and status line, always** — before the first month, and for
    a building with no recipe. A building with no recipe names what it does instead (a Port: the
-   trade points it makes; a depot: the haul it discounts). The profit and workforce rows are drawn
+   trade points it makes; a depot: the haul it discounts; a Research Institute or
+   University: the research points it makes a month, Ben, 2026-12-24). The profit and workforce rows are drawn
    for the player's own completed building; **a fresh campaign opens with them filled**, from the
    settle's months (`STARTUP.md` § Handoff, Ben 2026-10-13: *"the first few ticks in
    generation … pass their data to the live game"*). A building with no output still has costs:
@@ -609,17 +622,23 @@ the header, owner name and the `private` row, in the first column alone.
 
 ### The Launchpad's card
 
-The player's own Launchpad is the building card with its left column given to the pad, and wider, since
-its money table is short. The status and the workforce share the first line; then:
+The player's own Launchpad is the building card with its left column given to the pad, and wider
+than another building's. Its money table has a row for each good its boost method buys and for the
+rockets it buys, forecast for next month like any input, with last month's in the hover (Ben, 2026-12-24).
+The rockets row is always there; at none, its hover says why: a full pad, an empty shelf, or a treasury
+that cannot pay (Ben, 2026-12-25).
+The status and the workforce share the first line; then:
 
-- **Rockets** held of what the pad stores, and the **Rocket trade** door, which opens the Market
+- **Rockets** held of what the pad stores, the most it buys a month (Ben, 2026-12-28), and the **Rocket trade** door, which opens the Market
   ledger on its Rockets tab (`ledgers/market.md` § 2c) and closes it again;
-- **Boost** held of its cap, and the most it makes a day;
+- **Boost** held of its cap, and the most it makes a month (Ben, 2026-12-28);
+- **what it paid for goods last month** (Ben, 2026-12-24), its hover listing them; when it bought none,
+  the hover names what its market has none of;
 - **Rockets landing here** — **Round trip only** or **One way trip** (`../economy/TRADE.md` § The
   receiving pad's setting). The lit one holds; pressing a lit *One way trip* undoes it, back to the
   resting setting. Each hover says what happens to the rocket and what boost its launch spends;
 - **the boost method**, a list: each method's goods for one boost and their price at this market, and
-  its most boost a day. One whose technology is not held is shut and names it
+  its most boost a month. One whose technology is not held is shut and names it
   (`../economy/SPACE_ASSETS.md` § Boost).
 
 A rival's Launchpad shows none of it.
@@ -793,11 +812,14 @@ it. The Space ledger's Stations view is an inventory whose rows select a station
 1. **Left — templates over the grid.** The template row (name field, Save layout, each saved
    template's Apply and Delete) sits top left; the station's grid fills the column below it, each
    slot sized to fit the column, not drawn to scale.
-2. **Centre — the budgets.** Power, crew room, life support and crew as supply against demand, the
+2. **Centre — the budgets.** Power, crew room, life support and crew as supply against demand, each a
+   tile of its glyph, its figures and a bar of the share used (Ben, 2026-12-28; `ICONS.md` § 2c), the
    node, the upkeep, and Upgrade with its quote.
 3. **Right — the module list.** Every module research has unlocked, one row each with its power, crew
    and life support, and its boost and credit quote.
 
+- **Each module's slot shows its kind's glyph** (Ben, 2026-12-28), and the module list's figure columns
+  are headed by glyphs, named on hover.
 - **The grid is drawn as it is**: 5 × 3 at first, the core in the centre slot, every other slot
   empty or holding a module. **Edge slots are marked**; a Dock or Shipyard offered for an inner slot
   is greyed with the reason. An enclosed edge module shows *idle — needs an edge slot*. **A module
@@ -1232,7 +1254,7 @@ An unsurveyed **Body**'s hero action is its **Survey section** (the survey syste
 keyed on the body's survey phase (`draw_survey_section`, called from `draw_selection_action`).
 See [DISCOVERY.md](DISCOVERY.md) for the model authority (the geographic fog this section reads).
 
-- **`hidden`** — `Unmapped.`, and how a body is mapped: a Survey satellite at one of its nodes,
+- **`hidden`** — `Unmapped.`, and how a body is mapped: a satellite at one of its nodes,
   or a station Observatory with it in comms coverage. No press: nothing is bought
   (DISCOVERY.md § Geographic fog).
 - **`scanning`** — the player's nation maps it from orbit and prospects it on the ground
@@ -1245,14 +1267,21 @@ See [DISCOVERY.md](DISCOVERY.md) for the model authority (the geographic fog thi
 
 The star carries neither the survey action nor the go-to-surface action.
 
-### The body element's order is Launch Lander (Ben, 2026-12-15)
+### The body element's orders: Launch Satellite and Launch Lander (Ben, 2026-12-15 and 2026-12-28)
+
+**Launch Satellite** stands beside the Survey section on every body but the star, the home world included. It is
+the Space ledger's own order over this one body, and both places keep it. Off, one line says what is missing:
+Rocketry, or a working Launchpad. Folded, it says how many satellites of the player's orbit here or are on the
+way. Pressed, it unfolds (a toggle) into the body's nodes, each with its free slots and the boost a launch there
+takes; a press picks one, and **Launch** beside the list gives the price, the days, or the one reason it is
+refused. It rises from the pad the Space ledger has chosen, else the home pad. One order unfolds at a time.
 
 Beside the Survey section, any body but the star and the home world offers **Launch Lander**, the
 mission that founds a base (`../politics/NATIONS.md` § Off-world bases, which owns its rules and its
 price). The element draws the simulation's own quote and its own candidate list, and decides nothing.
 
 **While it cannot be used the press is off and one plain line says what is missing**, the first of:
-the Off-World Bases technology; this body mapped from orbit; a province prospected here, and that a
+the Off-World Bases technology; a body this age opens (only the home world's moon); this body mapped from orbit; a province prospected here, and that a
 rover does that; a Launchpad of the player's on another body; the base limit, with the count held and
 the Landers on the way. A body with no ground says only that.
 

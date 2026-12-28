@@ -77,6 +77,7 @@
 #include "world/budget_system.hpp"
 #include "world/nation_step.hpp"
 #include "world/nation_tech.hpp" // goods_known_to (Ben, 2026-12-13)
+#include "world/market_found.hpp" // unprice_retired_goods (Ben, 2026-12-24)
 #include "world/construction.hpp"
 #include "world/corp_ai.hpp"
 #include "world/stance.hpp" // BL-1459: is_hostile, for the declare-and-attack
@@ -429,6 +430,7 @@ app::~app()
     // joins with the window up; this covers every path that never ran it.
     join_workers(/*on_screen=*/false);
 
+    m_audio.close_device(); // the sound stream dies before SDL_Quit frees it (crash on close)
     m_ground.shutdown(); // baked-ground textures die before their renderer
     ui::unit_art_release();
     ui::space_globe_release(); // BL-1809: the globes' textures die before their renderer
@@ -2101,6 +2103,7 @@ void app::finish_seat(bool picked)
     // nation's treasury; the series opens at today's treasury.
     m_balance_history.clear();
     m_income_history.clear();
+    m_net_history.clear();
     m_expenditure_history.clear();
     if (const float* p = purse_of(m_world, viewing_seat(m_world)); p != nullptr)
         ui::push_capped(m_balance_history, *p);
@@ -2322,6 +2325,7 @@ void app::finish_new_game()
     {
         m_balance_history.clear();
         m_income_history.clear();
+        m_net_history.clear();
         m_expenditure_history.clear();
         // BL-1407: the player's money is its nation's treasury.
         if (const float* p = purse_of(m_world, viewing_seat(m_world)); p != nullptr)
@@ -2523,6 +2527,8 @@ void app::step_economy()
             m_market_history, m_building_rank_hist };
         session_history::record_histories(m_world, m_registry, m_last_econ_report,
                                           flows, m_ui, h);
+        if (float net = 0.0f; ui::nation_operating_net(m_world, viewing_seat(m_world), net))
+            ui::push_capped(m_net_history, net);
         // Strategy readout (BL-411): consume this tick's new decision-ring
         // entries and advance the rolling window one quarter. Same recorder
         // pattern as record_histories — once per econ tick, never per frame —
@@ -2989,6 +2995,12 @@ bool app::load_game_from(const std::string& path, std::string* why_out)
     // `any` — had left in it, and a save could open on a roster its world did
     // not earn.
     m_registry.set_era(campaign_band_from_world(m_world)); // BL-1101: the one band body, on load as on a new game
+    unprice_retired_goods(m_world); // Ben, 2026-12-24: a save from before the ruling still prices them
+    reprice_old_rockets(m_world);   // and one from before rockets were made cheaper
+    adopt_authored_prices(m_world, m_worldgen_cfg.kepler_base_price); // and any price authored since
+    retire_crewed_missions(m_world); // Ben, 2026-12-28: their crews come home
+    cut_old_space_upkeep(m_world, m_registry.space_assets()); // or before space upkeep was cut
+    cap_old_pad_boost(m_world, m_registry.space_assets());    // or before boost was cut to a tenth
     // And the registry's presentation half, as load_economy runs it after its band:
     // the reach mirror the placement surfaces filter on, the works table. A
     // fresh-process load had none of them.
@@ -3013,6 +3025,7 @@ bool app::load_game_from(const std::string& path, std::string* why_out)
 
     m_balance_history     = std::move(env.balance_history);
     m_income_history      = std::move(env.income_history);
+    m_net_history.clear();
     m_expenditure_history = std::move(env.expenditure_history);
     m_market_history      = std::move(env.market_history);
     m_building_rank_hist.assign(env.building_rank_hist.begin(), env.building_rank_hist.end());
@@ -3141,6 +3154,7 @@ void app::exit_to_menu()
     m_last_corp_standings.clear();
     m_balance_history.clear();
     m_income_history.clear();
+    m_net_history.clear();
     m_expenditure_history.clear();
     m_market_history.clear();
     m_building_rank_hist.clear();
@@ -3476,7 +3490,7 @@ void app::render()
         // "introducing the shell's only gap here would read as a mistake". It was
         // the top band that carried the mistake.
         const float header_right = ui::right_chrome_left(disp);
-        ui::draw_header_panel(m_world, m_registry, m_balance_history, m_last_econ_report, header_left, header_right);
+        ui::draw_header_panel(m_world, m_registry, m_balance_history, m_net_history, m_last_econ_report, header_left, header_right);
         // The alert strip (BL-1515; LAYOUT.md § Alert strip): centred under the header.
         ui::draw_alert_strip(m_world, m_registry, m_balance_history, m_last_econ_report, m_ui,
                              header_left, header_right);
@@ -4084,6 +4098,9 @@ void app::render()
                 // BL-1455 (MILITARY.md § Terrain and the classes): the class's wall.
                 m_ui.construction.last_message = "Can't march there — its class can't cross that ground without a road.";
                 break;
+            case corp_command_result::rejected_border:
+                m_ui.construction.last_message = "Can't march there — the only way crosses another nation's land.";
+                break;
             default:
                 m_ui.construction.last_message = "Can't march there."; break;
         }
@@ -4184,7 +4201,7 @@ void app::render()
         }
         if (go)
         {
-            int marching = 0, refused = 0, walled = 0, dry = 0;
+            int marching = 0, refused = 0, walled = 0, dry = 0, shut = 0;
             for (const entity_id unit : m_ui.pending_unit_order_units)
             {
                 corp_command cmd;
@@ -4197,6 +4214,7 @@ void app::render()
                 const bool applied = mr == corp_command_result::applied;
                 (applied ? marching : refused) += 1;
                 walled += mr == corp_command_result::rejected_terrain ? 1 : 0; // BL-1455
+                shut   += mr == corp_command_result::rejected_border ? 1 : 0;
                 dry    += mr == corp_command_result::rejected_state && march_refused_for_fuel(m_world, unit)
                         ? 1 : 0; // BL-1679
                 // Unassign only once the march is accepted: a refused order leaves
@@ -4225,7 +4243,11 @@ void app::render()
                 ? std::string(walled > 0 ? "; " : " — ") + (dry == refused && marching == 0 ? "" : std::to_string(dry) + " ")
                       + "out of fuel"
                 : std::string();
-            const std::string notes = wall_note + fuel_note;
+            const std::string border_note = shut > 0
+                ? std::string(walled + dry > 0 ? "; " : " — ") + (shut == refused && marching == 0 ? "" : std::to_string(shut) + " ")
+                      + "no way round another nation's land"
+                : std::string();
+            const std::string notes = wall_note + fuel_note + border_note;
             if (marching == 0)
                 m_ui.construction.last_message = std::string(m_ui.pending_unit_order_attack
                     ? "Can't attack there" : "Can't march there") + (notes.empty() ? "." : notes);
@@ -4861,7 +4883,7 @@ void app::render()
 
     // F9 research canvas, also reachable from nav rail slot 4: the Digitisation
     // tree's ring (BL-1276) — inspect, and plan the seat's nation's queue.
-    ui::draw_tech_tree_panel(m_world, m_registry.research(), m_ui);
+    ui::draw_tech_tree_panel(m_world, m_registry, m_ui);
 
     // F11 frame-budget HUD (BL-249) — the v0.1.0 audit instrument. Drawn last so it
     // measures a full frame's worth of panels, and anchored (first use only; it is

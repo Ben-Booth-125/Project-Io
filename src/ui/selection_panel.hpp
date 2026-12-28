@@ -139,6 +139,7 @@ void draw_method_card(const world& w, const recipe_registry& reg, const std::vec
 /// filled bar of `workforce_target` over 0-200 (full at 200) with target/2 as the percentage to its right.
 /// Drawn by the expanded building card and the Construction ledger's Buildings
 /// view; writes nothing. Returns the percentage as drawn ("75%").
-std::string draw_workforce_bar(const building_component& b);
+/// Under the bar, where last month's labour fell short of what it asks for, the share that came.
+std::string draw_workforce_bar(const building_component& b, const economy_report* report, entity_id id);
 
 } // namespace ui

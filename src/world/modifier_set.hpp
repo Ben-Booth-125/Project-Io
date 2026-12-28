@@ -102,9 +102,9 @@ enum class modifier_subject : uint8_t
                          ///  `centre_pull` (market_clearing.cpp), where a tile's
                          ///  attraction is its logistics cost to a centre DIVIDED by
                          ///  that centre's pull, so a pull of 2 reaches twice as far in
-                         ///  cost terms. Nothing raises it yet: BL-1350 is the
-                         ///  provisional pull technologies and BL-1349 the building
-                         ///  standing on the centre. Appended, never inserted.
+                         ///  cost terms. Raised by Trunk Dialling (Ben, 2026-12-28); a
+                         ///  completed node that moves it moves `catchment_generation`
+                         ///  (`flow_research_queue`). Scope "all". Appended, never inserted.
     alarm_toward,        ///< BL-1432 (RELATIONS.md § 6): a multiplier on the Alarm
                          ///  OTHER nations gain toward the holder — a held "-1% Alarm
                          ///  toward you" is x0.99. WIRED: `sentiment_emitters.cpp`
@@ -137,6 +137,12 @@ enum class modifier_subject : uint8_t
     rocket_range,        ///< The Δv one fuelling covers.
     rocket_wear,         ///< The share of a rocket a flight wears out.
     flight_boost,        ///< The boost a flight costs.
+    processing_rate,     ///< THROUGHPUT (RESEARCH.md § The shape of an age's tree, Ben 2026-12-28):
+                         ///  recipe batches a processing building runs in a month - more in
+                         ///  AND more out, where processing_yield is more out of the same in.
+                         ///  WIRED: `processing_throughput` (economy_system.cpp), folded into
+                         ///  the full-run batch count. Scope: the recipe, its group, or its
+                         ///  first output good. Appended, never inserted.
     count,
 };
 

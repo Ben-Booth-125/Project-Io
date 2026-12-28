@@ -46,7 +46,11 @@ struct site_quote_context
     std::map<entity_id, float>             power_ask_of;     ///< each such building's part of the ask
 };
 /// @p report is the last quarter's: a producer that made nothing supplies nothing.
-site_quote_context make_site_quote_context(world& w, const recipe_registry& reg, const economy_report* report);
+/// @p next_month: the context asks what a RUNNING building earns next month, so a site still
+/// under construction neither sells nor buys in it (Ben, 2026-12-22). Off, it asks the build
+/// door's question - what a new plant settles at once every site now building stands.
+site_quote_context make_site_quote_context(world& w, const recipe_registry& reg, const economy_report* report,
+                                           bool next_month = false);
 
 struct site_quote
 {

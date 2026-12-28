@@ -250,6 +250,34 @@ enum class leg_domain : std::uint8_t
 const logistics_path& intra_body_leg_path(world& w, entity_id body, entity_id src_tile,
                                           entity_id dst_tile, leg_domain domain);
 
+/// While one stands, a road laid still drops every path answer it moved, but the rebuild
+/// (`rewarm_flood_fields`) waits for the last lay. Only the work moves, never an answer.
+class road_lay_batch
+{
+public:
+    explicit road_lay_batch(world& w);
+    ~road_lay_batch();
+    road_lay_batch(const road_lay_batch&)            = delete;
+    road_lay_batch& operator=(const road_lay_batch&) = delete;
+
+private:
+    world& m_w;
+};
+
+/// WHICH LAND JOINS WHICH, read off the hops a land leg may take (the land rule of
+/// `intra_body_leg_path`) with no route priced. A bridge deck may be left where it may not be
+/// entered, so a hop can run one way only; hence two labels per raster cell:
+///   both_ways: cells joined by hops open in both directions. Same label: a land leg runs.
+///   any_way:   cells joined by any hop at all. Different labels: none does.
+/// Neither says anything of the pair between (same `any_way`, different `both_ways`): ask
+/// the leg. A pure function of the body's tiles.
+struct land_leg_groups
+{
+    int              gw = 0, gh = 0;
+    std::vector<int> both_ways, any_way;
+};
+land_leg_groups label_land_legs(world& w, entity_id body);
+
 // ---------------------------------------------------------------------------
 // BL-1505 (SUPPLY.md § A lane does not cross a warring front, Ben 2026-11-05)
 // ---------------------------------------------------------------------------

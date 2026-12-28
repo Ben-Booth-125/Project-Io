@@ -67,6 +67,7 @@
 
 #include "centre_route.hpp"
 #include "components.hpp"
+#include "logistics.hpp" // land_leg_groups
 #include "world.hpp"
 
 #include <cstdint>
@@ -81,9 +82,12 @@ class recipe_registry;
 
 // --- The constants. calibrated, BL-1843 ---------------------------------------------------
 /// Credits per unit of haul weight, per haul: the loading/unloading cost. calibrated, BL-1843.
-inline constexpr float lp_bill_loading = 0.02f;
+inline constexpr float lp_bill_loading = 0.007f; // x0.35 with every price (Ben, 2026-12-24)
 /// Credits per unit of haul weight per unit of effective distance. calibrated, BL-1843.
-inline constexpr float lp_bill_rate = 0.01f;
+inline constexpr float lp_bill_rate = 0.0035f; // x0.35 with it
+/// A TRADE'S haul is the bill times this (TRADE.md § A trade; Ben, 2026-12-28: "Set to x100"):
+/// a market-to-market leg only, never a building's or a unit's own haul.
+inline constexpr float lp_trade_haul_mult = 100.0f;
 /// A truck depot's bonus per level (+50%, Ben 2026-12-06). Ruled.
 inline constexpr float lp_depot_bonus_per_level = 0.5f;
 /// A truck depot covers road tiles within this many steps along the road (Ben 2026-12-06). Ruled.
@@ -170,7 +174,7 @@ struct lp_route_cache
     centre_hub_pricing pricing;
     lp_cover_map       cover;
     /// (centre tile, refused hub tiles ascending) -> that field.
-    std::map<std::pair<entity_id, std::vector<entity_id>>, centre_route_field> fields;
+    std::map<std::pair<entity_id, std::vector<entity_id>>, std::shared_ptr<const centre_route_field>> fields;
     /// (owner, body) -> the hub tiles that owner may not use there, ascending.
     std::map<std::pair<entity_id, entity_id>, std::vector<entity_id>> refused;
     /// body -> its cut spec's road bonuses and levels (the hop factor is bound per build).
@@ -182,6 +186,11 @@ struct lp_route_cache
     /// BL-1868: (nation, unit tile, market) -> that market's haul to the unit
     /// (`lp_quote_unit_market`): one answer per cache span.
     std::map<std::tuple<entity_id, entity_id, entity_id>, lp_haul_quote> unit_market_quotes;
+    /// (source, destination market) -> the haul per unit of weight for a trader at peace, NaN
+    /// where no convoy can run the pair (trade.cpp `trade_haul_per_unit`): one answer for every
+    /// nation, over this cache's span. A pair only rail could join is not kept: the stamp does
+    /// not name the hostile units that cut track.
+    std::map<std::pair<entity_id, entity_id>, float> trade_pairs;
     /// Ben, 2026-12-08 (NR-1360): the hostile depot holders, ascending -> a view of this
     /// cache whose cover leaves their depots out (`lp_owner_view`). Built on first ask.
     std::map<std::vector<entity_id>, std::shared_ptr<lp_route_cache>> hostile_views;
@@ -194,12 +203,50 @@ struct lp_route_cache
     std::uint64_t stamp_hubs      = 0; ///< the wars, the idle track, the closed ports
 };
 
+/// The cells whose steps differ between two step tables of one body (centre_route.cpp
+/// `changed_steps`): what a field built on `was` is repaired from to stand on `now`.
+struct lp_step_change
+{
+    std::shared_ptr<const centre_step_table> was, now;
+    std::vector<int> cells; ///< ascending
+};
+
+struct flood_hop_table; // logistics.cpp: every hop of one body, priced
+
+/// What a table read off the tiles stands at. BOTH counts: generation lays roads that drop no
+/// logistics cache, and those move `catchment_generation` alone; a clear moves the other.
+struct lp_tile_stamp
+{
+    std::uint64_t logistics = 0, catchment = 0;
+    bool operator==(const lp_tile_stamp&) const = default;
+};
+inline lp_tile_stamp lp_tile_stamp_of(const world& w)
+{
+    return {w.logistics_cache_generation, w.catchment_generation};
+}
+
 /// The world's shared route caches (`world::lp_route_slot`): each body's step table,
 /// keyed on the catchment generation it was built at, and the tick's route cache.
 struct lp_route_shared
 {
     std::map<entity_id, std::pair<std::uint64_t, std::shared_ptr<const centre_step_table>>> steps;
     std::shared_ptr<lp_route_cache> tick;
+    /// THE LAST FIELD BUILT PER KEY, and the tick it was last asked in: never an answer, only
+    /// where the next build of that key starts (Ben, 2026-12-23: a road laid repairs the
+    /// fields, it does not rebuild them). The repair gives what a full build gives, so
+    /// nothing in the world can tell whether an entry was here. One unasked for two ticks is
+    /// dropped when the next tick opens.
+    std::map<std::pair<entity_id, std::vector<entity_id>>,
+             std::pair<std::shared_ptr<const centre_route_field>, int>> prior;
+    /// body -> which land joins which (`label_land_legs`), and the stamp it was read at.
+    std::map<entity_id, std::pair<lp_tile_stamp, land_leg_groups>> land_groups;
+    /// body -> every hop a path flood may take there, priced (logistics.cpp `flood_hops`), and
+    /// the stamp it stands at. A road laid re-reads its own two ends.
+    std::map<entity_id, std::pair<lp_tile_stamp, std::shared_ptr<flood_hop_table>>> flood_hops;
+    std::vector<lp_step_change> step_changes; ///< between a prior's step table and today's
+    /// Road lays in hand (`road_lay_batch`): above 0, a lay drops what it moved and leaves the
+    /// rebuild to the batch's end.
+    int road_batches = 0;
     /// The tick's span is open: from the funding gate (`lp_tick_routes(.., fresh)`) to the
     /// end of the trade pass (`lp_tick_routes_close`). Only inside it is a cache kept.
     bool open = false;

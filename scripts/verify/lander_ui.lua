@@ -63,7 +63,7 @@ for _, b in ipairs(verify.body_airs()) do
     elseif b.name ~= staged.body and other == nil then other = b.name end
 end
 verify.select_body(other)
-missing("2_not_mapped", "mapped from orbit")
+missing("2_later_age", "later age")
 
 -- ── 3. Mapped, nothing prospected ──
 verify.select_body(staged.body)

@@ -599,6 +599,9 @@ void recipe_registry::load_from_lua(lua_state& lua)
         // BL-1172: the shelf's share of supply, in ticks of demand. Absent ->
         // 0 -> listings only, the price law before the ruling.
         pb.shelf_supply_ticks = price_band->get_or("shelf_supply_ticks", pb.shelf_supply_ticks);
+        pb.handoff_shelf_mult = price_band->get_or("handoff_shelf_mult", pb.handoff_shelf_mult);
+        if (!std::isfinite(pb.handoff_shelf_mult) || pb.handoff_shelf_mult < 1.0f || pb.handoff_shelf_mult > 1000.0f)
+            throw std::runtime_error("economy.price_band.handoff_shelf_mult must be between 1 and 1000");
         m_price_band = pb;
     }
 
@@ -731,6 +734,10 @@ void recipe_registry::load_from_lua(lua_state& lua)
         maintenance_mult = op->get_or("maintenance_mult", 1.0f);
         if (!(maintenance_mult > 0.0f) || !std::isfinite(maintenance_mult))
             throw std::runtime_error("economy.operating_cost.maintenance_mult must be > 0");
+        const float rate = op->get_or("running_cost_rate", 0.0f);
+        if (!(rate >= 0.0f && rate <= 1.0f)) // false for NaN too
+            throw std::runtime_error("economy.operating_cost.running_cost_rate must be in [0, 1]");
+        m_running_cost_rate = rate;
     }
 
     sol::optional<sol::table> buildings = (*econ)["buildings"];
@@ -1078,6 +1085,7 @@ void recipe_registry::load_from_lua(lua_state& lua)
                 { "kit_reserve_small_arms",        &mp.shq.kit_reserve_small_arms, 1.0e6 },
                 { "kit_reserve_armoured_vehicles", &mp.shq.kit_reserve_armoured_vehicles, 1.0e6 },
                 { "kit_reserve_artillery_pieces",  &mp.shq.kit_reserve_artillery_pieces, 1.0e6 },
+                { "kit_reserve_refined_fuel",      &mp.shq.kit_reserve_refined_fuel, 1.0e6 },
                 { "opening_months",                &mp.shq.opening_months, 120.0 },
                 { "handoff_months",                &mp.shq.handoff_months, 120.0 },
             };

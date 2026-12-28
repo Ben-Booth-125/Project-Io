@@ -287,8 +287,7 @@ entity_id raise(fixture& f, entity_id n, space_hull h)
 /// A satellite of @p n at @p node, arrived (home orbits arrive the launch quarter).
 entity_id satellite(fixture& f, entity_id n, orbital_node node)
 {
-    const space_launch_quote q = launch_space_asset(f.w, space_asset_params{}, n, space_asset_class::satellite, node,
-                                                    space_satellite_role::comms);
+    const space_launch_quote q = launch_space_asset(f.w, space_asset_params{}, n, space_asset_class::satellite, node);
     return q.result == space_launch_result::launched ? q.asset : null_entity;
 }
 

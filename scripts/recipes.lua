@@ -20,7 +20,7 @@
 -- method of ("Steel Mill", "Power Plant", ...). One building per product (Ben,
 -- 2026-11-11): every recipe of a group makes the same primary output, and the
 -- loader refuses a group that makes two. A group's methods are tagged:
---   upgrade_of = "<recipe>"  the deeper method of that base, a step one way (an extraction
+--   upgrade_of = "<recipe>"  the deeper method of that base, or its own inputs and one more good for more out, a step one way (an extraction
 --                            method's goes both ways and costs nothing: Ben, 2026-12-16);
 --   variant_of = "<recipe>"  the same product from other raws, both ways;
 --   neither                  the group's root method.
@@ -519,6 +519,11 @@ recipes = {
     -- corp can make on tick one. It draws machinery, which gives that good a
     -- second consumer beside id 24's heavy spacecraft route.
     --
+    -- A QUARTER BATCH (Ben, 2026-12-22: reduce the output of arms factories): was steel 2.0 +
+    -- machinery 2.0 -> 2.0. Every arms works below runs a quarter of its old batch, inputs and
+    -- outputs, and its good's base_price rose so the building's net is unchanged
+    -- (tools/session/building_price_rule.lua's rule).
+    --
     -- PRICE IS DERIVED, NOT PICKED. The processing roster prices an output at a
     -- strikingly tight markup over its input basket: machinery 1.419, alloys
     -- 1.417, computers 1.415, spacecraft_components 1.443. Inputs here cost
@@ -533,8 +538,8 @@ recipes = {
         name    = "ordnance",
         era     = "industrial", -- BL-433
         group   = "Ordnance Works", -- BL-1641: the product building
-        inputs  = { steel = 2.0, machinery = 2.0 },
-        outputs = { ordnance = 2.0 },
+        inputs  = { steel = 0.5, machinery = 0.5 },
+        outputs = { ordnance = 0.5 },
         qualified_workforce = 0.25, -- BL-613: same depth tier as machinery/alloys
     },
 
@@ -890,8 +895,8 @@ recipes = {
         display_name = "Small Arms Works",
         era          = "industrial",
         group        = "Small Arms Works", -- BL-1641: the product building
-        inputs       = { steel = 2.0, machinery = 1.0 },
-        outputs      = { small_arms = 2.0 },
+        inputs       = { steel = 0.5, machinery = 0.25 },
+        outputs      = { small_arms = 0.5 },
         qualified_workforce = 0.25,
     },
     {
@@ -899,8 +904,8 @@ recipes = {
         display_name = "Armoured Vehicle Works",
         era          = "industrial",
         group        = "Armoured Vehicle Works", -- BL-1641: the product building
-        inputs       = { steel = 4.0, machinery = 2.0, alloys = 2.0 },
-        outputs      = { armoured_vehicles = 2.0 },
+        inputs       = { steel = 1.0, machinery = 0.5, alloys = 0.5 },
+        outputs      = { armoured_vehicles = 0.5 },
         qualified_workforce = 0.25,
     },
     {
@@ -908,8 +913,8 @@ recipes = {
         display_name = "Artillery Works",
         era          = "industrial",
         group        = "Artillery Works", -- BL-1641: the product building
-        inputs       = { steel = 4.0, machinery = 2.0 },
-        outputs      = { artillery_pieces = 2.0 },
+        inputs       = { steel = 1.0, machinery = 0.5 },
+        outputs      = { artillery_pieces = 0.5 },
         qualified_workforce = 0.25,
     },
     {
@@ -917,8 +922,8 @@ recipes = {
         display_name = "Guided Weapons Works",
         era          = "industrial",
         group        = "Guided Weapons Works", -- BL-1641: the product building
-        inputs       = { computers = 2.0, ordnance = 1.0 },
-        outputs      = { guided_weapons = 2.0 },
+        inputs       = { computers = 0.5, ordnance = 0.25 },
+        outputs      = { guided_weapons = 0.5 },
         qualified_workforce = 0.25,
     },
     {
@@ -926,8 +931,8 @@ recipes = {
         display_name = "Drone Works",
         era          = "industrial",
         group        = "Drone Works", -- BL-1641: the product building
-        inputs       = { computers = 2.0, alloys = 1.0 },
-        outputs      = { drones = 2.0 },
+        inputs       = { computers = 0.5, alloys = 0.25 },
+        outputs      = { drones = 0.5 },
         qualified_workforce = 0.25,
     },
     -- BL-1436 (Ben, 2026-11-03, kit tree form ruling 6): THE SIXTH KIT GOOD,
@@ -939,8 +944,8 @@ recipes = {
         display_name = "Airframe Works",
         era          = "industrial",
         group        = "Airframe Works", -- BL-1641: the product building
-        inputs       = { alloys = 2.0, machinery = 1.0, computers = 1.0 },
-        outputs      = { airframes = 2.0 },
+        inputs       = { alloys = 0.5, machinery = 0.25, computers = 0.25 },
+        outputs      = { airframes = 0.5 },
         qualified_workforce = 0.25,
     },
 
@@ -974,8 +979,8 @@ recipes = {
         display_name = "Hull Works",
         era          = "industrial",
         group        = "Hull Works", -- BL-1641: the product building
-        inputs       = { steel = 2.0, alloys = 1.0, machinery = 1.0 },
-        outputs      = { ship_hulls = 2.0 },
+        inputs       = { steel = 0.5, alloys = 0.25, machinery = 0.25 },
+        outputs      = { ship_hulls = 0.5 },
         qualified_workforce = 0.25,
     },
     -- ===== ERA GOODS, the Digitisation age (Ben, 2026-12-12; BL-1891 INTERNET_BATTERIES_SOLAR) =====
@@ -1050,8 +1055,8 @@ recipes = {
         era          = "industrial",
         group        = "Drone Works",
         variant_of   = "drones", -- level: batteries are no deeper than computers
-        inputs       = { computers = 2.0, alloys = 0.5, batteries = 1.0 },
-        outputs      = { drones = 3.0 },
+        inputs       = { computers = 0.5, alloys = 0.125, batteries = 0.25 },
+        outputs      = { drones = 0.75 },
         qualified_workforce = 0.25,
         research_opened = true,
     },
@@ -1062,9 +1067,7 @@ recipes = {
         display_name = "Computerised Mill",
         era          = "industrial",
         group        = "Steel Mill",
-        -- An upgrade of the open-hearth root, as Bessemer is: a variant may not name an upgrade,
-        -- and its required depth (2, machinery) is deeper than the root's raws.
-        upgrade_of   = "steel",
+        upgrade_of   = "steel_bessemer", -- one path (Ben, 2026-12-28): the Bessemer plus computers
         inputs       = { iron_ore = 1.5, coal = 0.5, machinery = 0.05, computers = 0.02 },
         outputs      = { steel = 1.25 },
         qualified_workforce = 0.2,
@@ -1087,7 +1090,7 @@ recipes = {
         display_name = "CNC Machine Shop",
         era          = "industrial",
         group        = "Machine Works",
-        variant_of   = "machinery", -- level: contact-grade computers sit at depth 1, as steel
+        upgrade_of   = "machinery", -- the base's own inputs and one more good (Ben, 2026-12-28)
         inputs       = { steel = 1.0, refined_copper = 1.0, computers = 0.1 },
         outputs      = { machinery = 1.3 },
         qualified_workforce = 0.3,
@@ -1098,7 +1101,7 @@ recipes = {
         display_name = "Computer-Aided Alloying",
         era          = "industrial",
         group        = "Alloy Works",
-        variant_of   = "alloys", -- level, as the CNC Machine Shop
+        upgrade_of   = "alloys", -- the base's own inputs and one more good (Ben, 2026-12-28)
         inputs       = { steel = 1.0, ree_alloy = 1.0, computers = 0.1 },
         outputs      = { alloys = 1.3 },
         qualified_workforce = 0.3,
@@ -1109,7 +1112,7 @@ recipes = {
         display_name = "Consumer Computers Line",
         era          = "industrial",
         group        = "Consumer Goods Factory",
-        variant_of   = "consumer_goods_appliances", -- level, as the Appliance Line
+        upgrade_of   = "consumer_goods_appliances", -- the base's own inputs and one more good (Ben, 2026-12-28)
         inputs       = { food_rations = 0.75, steel = 1.0, batteries = 0.25, computers = 0.15 },
         outputs      = { consumer_goods = 1.5 },
         qualified_workforce = 0.2,
@@ -1120,7 +1123,7 @@ recipes = {
         display_name = "Computational Pharmacy",
         era          = "industrial",
         group        = "Pharmaceutical Lab",
-        variant_of   = "medical_supplies", -- level, as the CNC Machine Shop
+        upgrade_of   = "medical_supplies", -- the base's own inputs and one more good (Ben, 2026-12-28)
         inputs       = { water = 1.0, agricultural_produce = 1.0, computers = 0.02 },
         outputs      = { medical_supplies = 1.3 },
         qualified_workforce = 0.35,
@@ -1149,7 +1152,7 @@ recipes = {
         display_name = "AI-Run Mill",
         era          = "industrial",
         group        = "Steel Mill",
-        upgrade_of   = "steel", -- a variant may not name an upgrade, and the AI-Run Mill is deeper than the plain one
+        upgrade_of   = "steel_computerised", -- one path (Ben, 2026-12-28): the Computerised Mill plus intelligence
         inputs       = { iron_ore = 1.5, coal = 0.5, machinery = 0.05, computers = 0.02, intelligence = 0.1 },
         outputs      = { steel = 1.625 },
         qualified_workforce = 0.3,
@@ -1194,7 +1197,7 @@ recipes = {
         display_name = "AI-Run Consumer Line",
         era          = "industrial",
         group        = "Consumer Goods Factory",
-        variant_of   = "consumer_goods_computers", -- level: its base already draws a depth-2 input (chain_depth R8b)
+        upgrade_of   = "consumer_goods_computers", -- the base's own inputs and one more good (Ben, 2026-12-28)
         inputs       = { food_rations = 0.75, steel = 1.0, batteries = 0.25, computers = 0.15, intelligence = 0.1 },
         outputs      = { consumer_goods = 1.95 },
         qualified_workforce = 0.3,
@@ -1205,7 +1208,7 @@ recipes = {
         display_name = "AI Drug Discovery",
         era          = "industrial",
         group        = "Pharmaceutical Lab",
-        variant_of   = "medical_supplies_computational", -- level, as above
+        upgrade_of   = "medical_supplies_computational", -- the base's own inputs and one more good (Ben, 2026-12-28)
         inputs       = { water = 1.0, agricultural_produce = 1.0, computers = 0.02, intelligence = 0.1 },
         outputs      = { medical_supplies = 1.69 },
         qualified_workforce = 0.45,
@@ -1249,7 +1252,7 @@ recipes = {
         display_name = "AI-Run Food Processing",
         era          = "industrial",
         group        = "Food Processor",
-        variant_of   = "food_rations", -- level, as above
+        upgrade_of   = "food_rations", -- the base's own inputs and one more good (Ben, 2026-12-28)
         inputs       = { agricultural_produce = 2.0, intelligence = 0.1 },
         outputs      = { food_rations = 1.3 },
         qualified_workforce = 0.2,
@@ -1271,9 +1274,9 @@ recipes = {
         display_name = "AI-Run Ordnance Line",
         era          = "industrial",
         group        = "Ordnance Works",
-        variant_of   = "ordnance", -- level, as above
-        inputs       = { steel = 2.0, machinery = 2.0, intelligence = 0.1 },
-        outputs      = { ordnance = 2.6 },
+        upgrade_of   = "ordnance", -- the base's own inputs and one more good (Ben, 2026-12-28)
+        inputs       = { steel = 0.5, machinery = 0.5, intelligence = 0.025 },
+        outputs      = { ordnance = 0.65 },
         qualified_workforce = 0.35,
         research_opened = true,
     },
@@ -1293,7 +1296,7 @@ recipes = {
         display_name = "AI-Designed Assembly",
         era          = "industrial",
         group        = "Spacecraft Assembly Plant",
-        variant_of   = "spacecraft_components", -- level, as above
+        upgrade_of   = "spacecraft_components", -- the base's own inputs and one more good (Ben, 2026-12-28)
         inputs       = { alloys = 3.0, computers = 2.0, intelligence = 0.1 },
         outputs      = { spacecraft_components = 2.6 },
         qualified_workforce = 0.6,
@@ -1456,15 +1459,15 @@ recipes = {
 
     -- BL-1922 (Ben, 2026-12-15; TRADE.md § The rocket is a good): THE ROCKET WORKS. Opened by
     -- Rocketry's own mechanic key, so no ground places or runs one before its nation may
-    -- launch. A batch is a tenth of a rocket: at full staff one works takes the whole output of
-    -- one Spacecraft Assembly Plant (10.67 components a month) and finishes a rocket every
-    -- eight weeks. Every Launchpad with room in its store buys it.
+    -- launch. A batch is a tenth of a rocket: at full staff one works finishes about one every
+    -- two months (Ben, 2026-12-25: "about 0.5 per month", its profit kept). The inputs are cut
+    -- until a batch at base prices earns what the 0.4 batch did, so a rocket costs no more. Every Launchpad with room in its store buys it.
     {
         name         = "rockets",
         display_name = "Rocket Works",
         era          = "industrial",
         group        = "Rocket Works",
-        inputs       = { spacecraft_components = 2.0, alloys = 2.0, machinery = 1.0, computers = 1.0 },
+        inputs       = { spacecraft_components = 0.35, alloys = 0.35, machinery = 0.175, computers = 0.175 },
         outputs      = { rockets = 0.1 },
         qualified_workforce = 0.55,
         mechanic     = "space_dispatch",
@@ -1526,7 +1529,8 @@ recipes = {
         -- Set against the import price (MARKETS.md § An empty shelf imports, about 3x base): a step
         -- fed only by imports costs half of what it adds on coal, the cheapest fuel ore, at base.
         -- At 0.002 / 0.01 it cost more than it added on coal and iron, so no mine went first.
-        inputs       = { engines = 0.001, refined_fuel = 0.004 },
+        -- Raised by 1.7 when a mine's output was halved (Ben, 2026-12-28), which keeps that half.
+        inputs       = { engines = 0.0017, refined_fuel = 0.0068 },
         research_opened = true, -- Offshore Drilling (DG-PR-EX-A; Ben, 2026-12-15)
     },
 }

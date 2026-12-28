@@ -9,7 +9,7 @@
 // stocked home shelf). Rows:
 //
 //   P1  LAUNCH: a keyed, funded rival's first pick is a comms satellite to its
-//       home low orbit, applied through the seam: one asset, role comms, the
+//       home low orbit, applied through the seam: one satellite, the
 //       treasury debited exactly the pick's quoted cost.
 //   P2  ORDER: then a station core, then modules in the target layout's order.
 //   P3  ONE A QUARTER: over twenty quarters no rival gains more than one asset
@@ -33,8 +33,8 @@
 //   G2  PER NATION: a second nation builds its own pad on the same body; a
 //       nation's second is refused launchpad_exists with the new wording.
 //   G3  NEVER THE PLAYER: the player's nation is never built for.
-//   G4  CENTRE: no centre without the astronaut-training key; with it and a
-//       completed pad, one centre follows, staffed, and no second.
+//   G4  CENTRE: no centre while the pad builds; once it is complete, one
+//       centre follows, staffed, and no second.
 //   G5  A LAUNCH FOLLOWS: with its pad complete the rival's space pick launches
 //       a comms satellite; a nation whose pad still builds meets no_launchpad.
 //   G6  WALLS: no Rocketry, the settle, a treasury short of twice the capex -
@@ -637,13 +637,12 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
         if (stage >= 2)
             survey_prospect_provinces(f.w, f.a, f.moon, 3);
     };
-    const auto give_asset = [](far_fixture& f, space_asset_class cls, space_satellite_role role, orbital_node_kind k,
+    const auto give_asset = [](far_fixture& f, space_asset_class cls, orbital_node_kind k,
                                space_asset_state state) {
         space_asset a;
         a.id    = f.w.create_entity();
         a.owner = f.a;
         a.cls   = cls;
-        a.role  = role;
         a.node  = {f.moon, k};
         a.dest  = {f.moon, space_slot_of(k)};
         a.state = state;
@@ -660,7 +659,7 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
         const std::uint64_t h0 = f.w.state_hash(0);
         const far_space_pick k = choose_far_space_action(f.w, reg, f.a, p);
         cost[s] = k.cost;
-        check(k.action == wanted[s] && k.body == f.moon && k.cost > 0.0f && f.w.state_hash(0) == h0, "R2",
+        check(k.action == wanted[s] && k.body == f.moon && (s < 2 ? k.cost == 0.0f : k.cost > 0.0f) && f.w.state_hash(0) == h0, "R2",
               fmt("stage %d wants %s (%.0f credits), and choosing writes nothing", s, names[s], k.cost));
     }
     // A wall: the pick meets it, the pass issues nothing and the world does not move.
@@ -758,27 +757,21 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
         check(choose_far_space_action(g.w, reg, g.a, p).action == fa::launch_rover, "R2",
               fmt("  one just inside it (%.1f) is", dv_to(heavy / 1.5f)));
     }
-    {
-        far_fixture f;
-        staged(f, 0);
-        space_fixture::drop_key(f.w, f.a, space_keys::role_survey);
-        wall(f, fb::no_survey_key, "nothing mapped and no survey key");
-    }
     for (const space_asset_state st : {space_asset_state::in_transit, space_asset_state::active})
     {
         far_fixture f;
         staged(f, 0);
-        give_asset(f, space_asset_class::satellite, space_satellite_role::survey, orbital_node_kind::low_orbit, st);
+        give_asset(f, space_asset_class::satellite, orbital_node_kind::low_orbit, st);
         wall(f, fb::surveying, "its own survey satellite is waited for, not doubled");
         far_fixture g;
         staged(g, 1);
-        give_asset(g, space_asset_class::rover, space_satellite_role::none, orbital_node_kind::surface, st);
+        give_asset(g, space_asset_class::rover, orbital_node_kind::surface, st);
         wall(g, fb::prospecting, "its own rover is waited for, not doubled");
     }
     {
         far_fixture f;
         staged(f, 1);
-        give_asset(f, space_asset_class::rover, space_satellite_role::none, orbital_node_kind::surface,
+        give_asset(f, space_asset_class::rover, orbital_node_kind::surface,
                    space_asset_state::lost);
         check(choose_far_space_action(f.w, reg, f.a, p).action == fa::launch_rover, "R2", "a lost rover is replaced");
     }
@@ -873,11 +866,11 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
         const building_profit est = k.tile != null_entity
             ? estimate_prospective_profit(w, reg, k.tile, building_type::processing_facility, resource_type::rockets, rid)
             : building_profit{};
-        check(est.has_data && est.topup > 0.0f && std::fabs(est.net()) < 0.01f, "R4",
-              fmt("it is built on break-even: a month forecasts a loss the top-up of %.0f covers exactly", est.topup));
+        check(est.has_data && est.net() < 0.0f, "R4",
+              fmt("it is built for the pad, not for profit: a month forecasts %.0f", est.net()));
         const bool logged = w.ai_decisions.entries.size() == decisions + 1
             && w.ai_decisions.entries.back().reason == corp_decision_reason::rocket_works
-            && w.ai_decisions.entries.back().corp == f.a && w.ai_decisions.entries.back().winning_score == 2.0f
+            && w.ai_decisions.entries.back().corp == f.a && w.ai_decisions.entries.back().winning_score == reg.rockets().pad_storage - 2.0f
             && !w.history_log.empty() && w.history_log.back().topic == history_topic::decision
             && w.history_log.back().event.find("no works supplies its Launchpad") != std::string::npos;
         check(logged, "R4", "the decision log carries it, its reason, and its score (the rockets the pad has room for)");
@@ -1588,7 +1581,7 @@ int main()
         const space_ai_pick* a0 = pick_for(q0, f.a);
         bool comms = false;
         for (const auto& [id, a] : w.space_assets)
-            if (a.owner == f.a && a.cls == space_asset_class::satellite && a.role == space_satellite_role::comms
+            if (a.owner == f.a && a.cls == space_asset_class::satellite
                 && a.node.body == f.home && a.node.kind == orbital_node_kind::low_orbit)
                 comms = true;
         const float sat_upkeep = reg.space_assets().upkeep[0];
@@ -1597,7 +1590,7 @@ int main()
                   && assets_of_nation(w, f.a) == 1,
               "P1", "a keyed, funded rival's first pick is a comms satellite to home low orbit, applied");
         // The quarter's step paid the satellite's first upkeep (travel 0: active now).
-        check(a0 != nullptr && pre.cost > 0.0f && pre.cost == a0->cost
+        check(a0 != nullptr && pre.cost == 0.0f && pre.cost == a0->cost
                   && std::fabs(w.nations.at(f.a).treasury - (ta0 - a0->cost - sat_upkeep)) < 1.0f,
               "P1", fmt("treasury debited the quote %.0f (+ upkeep %.0f): %.0f -> %.0f",
                         a0 ? a0->cost : 0.0f, sat_upkeep, ta0, w.nations.at(f.a).treasury));
@@ -1873,14 +1866,15 @@ int main()
                   "G3", "the player's nation is never built for: not_scored, hash unchanged");
         }
 
-        // G4: no centre without the key; then, key held and the pad complete, the centre follows.
-        finish(w, pad_a);
+        // G4: no centre while the pad still builds; the pad complete, the centre follows. Rocketry
+        // opens both (Ben, 2026-12-28), so a pad with no training key no longer happens.
         {
             const space_ground_pick k = score_nation_space_ground(w, greg, g.a, tick + 2);
             check(k.block == space_ground_block::nothing_wanted
                       && own_of_type(w, g.a, building_type::astronaut_training_centre) == null_entity,
-                  "G4", "a completed pad but no astronaut-training key: no centre");
+                  "G4", "a pad still building: no centre");
         }
+        finish(w, pad_a);
         space_fixture::hold_every_node(w, g.a);
         {
             // The pad is complete, so one-site-per-tile does not hold the capital tile.
@@ -1969,8 +1963,8 @@ int main()
                     b.boost = 0.0f;
         };
         const float intake = sp.boost_per_day * static_cast<float>(k_econ_tick_days);
-        const float want_c = intake * sp.boost_components_share;
-        const float want_p = intake - want_c;
+        const float want_c = intake * sp.boost_goods_scale * sp.boost_components_share;
+        const float want_p = intake * sp.boost_goods_scale - want_c;
 
         fixture f;
         build(f);
@@ -1992,11 +1986,10 @@ int main()
               "B1", fmt("every padded nation, the player's included, posts and draws %.1f components + %.1f propellant "
                         "off its own market and banks %.1f boost", want_c, want_p, intake));
 
-        // R4: the same goods per launch - a satellite to home low orbit spends the
-        // lot it used to buy, and the intake buys it in that ratio.
+        // R4: a satellite to home low orbit spends its lot's worth of boost, and the
+        // intake buys that boost in the lot's ratio (a quarter of the goods, 2026-12-24).
         const space_launch_quote sat = quote_space_launch(w, sp, f.a, space_asset_class::satellite,
-                                                          orbital_node{f.home, orbital_node_kind::low_orbit},
-                                                          space_satellite_role::comms);
+                                                          orbital_node{f.home, orbital_node_kind::low_orbit});
         const float sat_c = sat.boost * sp.boost_components_share;
         check(std::fabs(sat_c - sp.components_lot[0]) < 0.5f && std::fabs((sat.boost - sat_c)
                   - sp.propellant_per_dv[0] * static_cast<float>(sat.dv)) < 0.5f,
@@ -2023,7 +2016,7 @@ int main()
         const float da_c = row_of(rs.purchases, f.a, f.market, ci), da_p = row_of(rs.purchases, f.a, f.market, pi);
         check(std::fabs(row_of(rs.wants, f.a, f.market, ci) - want_c) < 1.0e-3f && da_c > 0.0f && da_c < want_c
                   && std::fabs(da_p / da_c - want_p / want_c) < 1.0e-3f
-                  && std::fabs(w.buildings.at(pa).boost - (da_c + da_p)) < 1.0e-3f
+                  && std::fabs(w.buildings.at(pa).boost * sp.boost_goods_scale - (da_c + da_p)) < 1.0e-3f
                   && w.markets.at(f.market).inventory[ci] >= 0.0f,
               "B4", fmt("a short shelf is drawn as far as it goes, the goods in ratio (%.2f + %.2f); the want stays whole",
                         da_c, da_p));

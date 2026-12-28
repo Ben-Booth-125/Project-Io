@@ -386,7 +386,7 @@ struct marketplace_retrofit_report
 };
 
 /// THE RETROFIT (TRADE.md § Trade in generation: "the trade points a history
-/// accumulated are consumed to retrofit Planetary Marketplaces where trade most
+/// accumulated are consumed to retrofit Marketplaces where trade most
 /// likely took place: on the markets whose trade the history carried, owned by
 /// the corporations chartered there"). Run once, by the finish, after the
 /// winner's charters are laid and before the settle (so the 1960 settle trades

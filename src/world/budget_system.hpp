@@ -50,6 +50,12 @@ building_opex compute_building_opex(const building_component& b,
                                     float mean_hab,
                                     float idle_floor);
 
+/// The same for a building as the registry prices it: its type's constant plus its running cost
+/// (`recipe_registry::building_maintenance`), at the registry's idle floor. What the tick, the
+/// quotes and the scorers all call.
+building_opex compute_building_opex(const building_component& b, const recipe_registry& reg,
+                                    float contention_scalar, float mean_hab);
+
 /// Mean population-centre habitability on a body (BL-074 helper): the average of every
 /// population centre's habitability whose tile sits on `body`, or 1.0 when the body has
 /// none. Unclamped — callers clamp as needed (compute_building_opex does).

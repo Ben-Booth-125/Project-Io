@@ -205,27 +205,30 @@ const centre_route_cut& cut_for(world& w, lp_route_cache& c, entity_id body)
     centre_route_cut cut;
     if (const std::shared_ptr<const centre_step_table> st = centre_steps_for(w, body); st != nullptr)
     {
-        const std::vector<entity_id>& raster = body_tile_grid(w, body);
         cut.road_bonus.assign(st->road_cells.size(), 0.0f);
-        for (std::size_t i = 0; i < st->road_cells.size(); ++i)
+        // Walked from the COVERED tiles, far fewer than the road's: each writes its own slot
+        // and the levels are a sorted set, so the lookup map's order is never read.
+        for (const auto& [t, bonus] : c.cover.road_bonus)
         {
-            const std::size_t cell = static_cast<std::size_t>(st->road_cells[i]);
-            if (cell >= raster.size())
+            const auto tit = w.tiles.find(t);
+            if (tit == w.tiles.end() || tit->second.body != body || !std::isfinite(bonus) || !(bonus > 0.0f))
                 continue;
-            const auto bit = c.cover.road_bonus.find(raster[cell]);
-            if (bit != c.cover.road_bonus.end() && std::isfinite(bit->second) && bit->second > 0.0f)
-                cut.road_bonus[i] = bit->second;
+            const int x = tit->second.grid_x, y = tit->second.grid_y;
+            if (x < 0 || x >= st->gw || y < 0 || y >= st->gh)
+                continue;
+            const int ri = st->road_index[static_cast<std::size_t>(y * st->gw + x)];
+            if (ri < 0)
+                continue;
+            cut.road_bonus[static_cast<std::size_t>(ri)] = bonus;
+            const auto at = std::lower_bound(cut.levels.begin(), cut.levels.end(), bonus);
+            if (at == cut.levels.end() || *at != bonus)
+                cut.levels.insert(at, bonus);
         }
-        cut.levels = cut.road_bonus;
-        std::sort(cut.levels.begin(), cut.levels.end());
-        cut.levels.erase(std::unique(cut.levels.begin(), cut.levels.end()), cut.levels.end());
-        cut.levels.erase(std::remove_if(cut.levels.begin(), cut.levels.end(), [](float v) { return !(v > 0.0f); }),
-                         cut.levels.end());
     }
     return c.cuts.emplace(body, std::move(cut)).first->second;
 }
 
-centre_route_field& field_for(world& w, lp_route_cache& c, entity_id centre_tile,
+const centre_route_field& field_for(world& w, lp_route_cache& c, entity_id centre_tile,
                               const std::vector<entity_id>& refused)
 {
     const auto key = std::make_pair(centre_tile, refused);
@@ -241,9 +244,14 @@ centre_route_field& field_for(world& w, lp_route_cache& c, entity_id centre_tile
         cut.hop_factor = [&cover](centre_leg_kind kind, entity_id from, entity_id to) {
             return lp_hop_factor(cover, kind, from, to);
         };
-        it = c.fields.emplace(key, build_centre_route_field(w, centre_tile, c.pricing, refused, &cut)).first;
+        // Repaired from the last field built for this key, whatever has moved since.
+        auto& last = lp_route_shared_of(w).prior[key];
+        last.first  = std::make_shared<const centre_route_field>(
+            build_centre_route_field(w, centre_tile, c.pricing, refused, &cut, last.first.get()));
+        last.second = w.current_econ_tick;
+        it = c.fields.emplace(key, last.first).first;
     }
-    return it->second;
+    return *it->second;
 }
 
 /// The cheaper CUT bill of the road route and the hub route read off @p f at @p tile.
@@ -510,7 +518,11 @@ std::shared_ptr<lp_route_cache> lp_tick_routes(world& w, const recipe_registry* 
     const std::uint64_t hubs = hubs_digest(w);
     const bool from_registry = reg != nullptr;
     if (fresh)
+    {
         sh.open = true; // the funding gate opens the tick's span
+        for (auto it = sh.prior.begin(); it != sh.prior.end();)
+            it = it->second.second + 2 < w.current_econ_tick ? sh.prior.erase(it) : std::next(it);
+    }
     if (!fresh && sh.open && sh.tick != nullptr && sh.tick->ready && sh.tick->stamp_tick == w.current_econ_tick
         && sh.tick->stamp_catchment == w.catchment_generation
         && sh.tick->stamp_hubs == hubs && sh.tick->from_registry == from_registry)
@@ -749,7 +761,8 @@ float lp_building_haul_weight(const world& w, const recipe_registry& reg, const 
             // run_processing's full-run batch count (economy_system.cpp processing_batches_full).
             const float wt_scalar = std::clamp(b.workforce_target / 100.0f, 0.0f, 2.0f);
             const float batches   = reg.economics(building_type::processing_facility).base_rate
-                                  * (b.workforce_assigned * labour) * wt_scalar * building_supply_scalar(b);
+                                  * (b.workforce_assigned * labour) * wt_scalar * building_supply_scalar(b)
+                                  * processing_throughput(w, owner, *rcp);
             for (std::size_t r = 0; r < resource_count; ++r)
             {
                 const float hw = lp_haul_weight(static_cast<resource_type>(r));

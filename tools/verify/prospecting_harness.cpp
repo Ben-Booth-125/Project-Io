@@ -189,7 +189,7 @@ long long landing_d(const fixture& f, uint32_t pid)
     return d;
 }
 
-entity_id stage_sat(world& w, entity_id owner, orbital_node node, space_satellite_role role)
+entity_id stage_sat(world& w, entity_id owner, orbital_node node)
 {
     const entity_id id = w.create_entity();
     space_asset a;
@@ -199,7 +199,6 @@ entity_id stage_sat(world& w, entity_id owner, orbital_node node, space_satellit
     a.dest = {node.body, space_slot::orbit};
     a.state = space_asset_state::active;
     a.node = node;
-    a.role = role;
     w.space_assets.emplace(id, a);
     return id;
 }
@@ -255,14 +254,13 @@ int prospected_count(const world& w, entity_id n, entity_id body)
     return k ? static_cast<int>(k->provinces.size()) : 0;
 }
 
-/// Alpha maps the moon with a covered Survey satellite (a Comms satellite gives
-/// the coverage); Beta maps it too; Alpha lands a rover. Six quarters.
+/// Alpha maps the moon with two satellites; Beta maps it too; Alpha lands a rover. Six quarters.
 void programme(fixture& f)
 {
-    stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
-    stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
-    stage_sat(f.w, f.b, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
-    stage_sat(f.w, f.b, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
+    stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
+    stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit});
+    stage_sat(f.w, f.b, {f.moon, orbital_node_kind::low_orbit});
+    stage_sat(f.w, f.b, {f.moon, orbital_node_kind::high_orbit});
     stage_rover(f.w, f.a, f.moon, space_asset_state::active);
     for (int t = 1; t <= 6; ++t)
         step(f.w, t);
@@ -272,8 +270,7 @@ void rows_mapping()
 {
     std::printf("\nM mapping from orbit\n");
     fixture f; build(f);
-    stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
-    stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
+    stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
     const auto r1 = step(f.w, 1);
     const body_survey_knowledge* k = survey_knowledge_of(f.w, f.a, f.moon);
     const bool raster = survey_tile_mapped(f.w, f.a, f.moon, 0, 0) && survey_tile_mapped(f.w, f.a, f.moon, 31, 7)
@@ -293,8 +290,8 @@ void rows_mapping()
           "M3", fmt("the player's view mirrors it: scanning, %d of %d, no probe schedule", s.regions_done, s.regions_total));
 
     fixture g; build(g);
-    stage_sat(g.w, g.b, {g.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
-    stage_sat(g.w, g.b, {g.moon, orbital_node_kind::high_orbit}, space_satellite_role::comms);
+    stage_sat(g.w, g.b, {g.moon, orbital_node_kind::low_orbit});
+    stage_sat(g.w, g.b, {g.moon, orbital_node_kind::high_orbit});
     step(g.w, 1);
     check(survey_knowledge_of(g.w, g.b, g.moon) != nullptr
               && g.w.bodies.at(g.moon).survey.phase == survey_phase::hidden, "M2",
@@ -410,20 +407,20 @@ void rows_prospecting()
             const space_effects_report r = month(f.w, tick);
             return std::make_pair(r.prospected_provinces, prospected_count(f.w, f.a, f.moon) - b0);
         };
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
         const auto none = prospected_in_month(10);
         check(none.first == 0 && space_prospect_rate(f.w, f.a, f.moon).rate == 0, "R1",
               "a Survey satellite with no prospector on the ground prospects nothing (rate 0)");
         f.w.space_assets.clear(); // the rows below stage their satellites one by one
         stage_rover(f.w, f.a, f.moon, space_asset_state::active);
-        stage_sat(f.w, f.b, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
+        stage_sat(f.w, f.b, {f.moon, orbital_node_kind::low_orbit});
         const auto one = prospected_in_month(11);
         check(one.first == 1 && one.second == 1 && space_prospect_rate(f.w, f.a, f.moon).rate == 1, "R1b",
               fmt("one rover, no satellite of its own (Beta's adds nothing): %d province a month", one.second));
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, space_satellite_role::survey);
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
         const auto two = prospected_in_month(12);
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit}, space_satellite_role::survey);
-        stage_sat(f.w, f.a, {f.far, orbital_node_kind::low_orbit}, space_satellite_role::survey); // another body's
+        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::high_orbit});
+        stage_sat(f.w, f.a, {f.far, orbital_node_kind::low_orbit}); // another body's
         const auto three = prospected_in_month(13);
         stage_rover(f.w, f.a, f.moon, space_asset_state::active);
         const space_prospect_rate_info ri = space_prospect_rate(f.w, f.a, f.moon);

@@ -49,7 +49,7 @@ struct station_params;
 // is still paid. Astronauts are not touched (the doc names no exposure for them).
 //
 // HEADER-ONLY for the reads, because world.cpp links alone in several harness
-// targets and its activity-fog twin must darken a Comms satellite too. The report
+// targets and its activity-fog twin must darken a satellite too. The report
 // (`run_solar_storm_report`) is solar_storm.cpp.
 // ---------------------------------------------------------------------------
 

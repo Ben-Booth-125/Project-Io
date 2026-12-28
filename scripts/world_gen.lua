@@ -26,23 +26,23 @@ world_gen = {
     kepler_market = {
         -- Starting per-resource base price on Kepler's seeded markets.
         base_price = {
-            iron_ore             = 0.833333,
-            petroleum             = 1.166667,
-            water                 = 0.5,
-            agricultural_produce  = 1.0,
-            steel                 = 5.366667,
-            refined_fuel          = 5.2,
-            food_rations          = 4.533333,
+            iron_ore             = 0.5982,
+            petroleum             = 0.7085,
+            water                 = 0.4603,
+            agricultural_produce  = 0.7085,
+            steel                 = 4.0291,
+            refined_fuel          = 2.6320,
+            food_rations          = 2.4888,
 
             -- BL-340: closing the minable-but-unsellable asymmetry. These
             -- raws had authored deposits (BL-040) but no base price, so a
             -- processing building drawing on them stalled forever.
-            coal                  = 0.666667,  -- also the steel reagent, see recipes.lua
-            silica                = 0.666667,
-            copper_ore            = 1.0,
-            rare_earth_ore        = 2.0,  -- low concentration, high base price
-            iron_nickel_ore       = 1.0,
-            platinum_group_metals = 13.333333, -- terminal: the belt's high-value trade good
+            coal                  = 0.4603,  -- also the steel reagent, see recipes.lua
+            silica                = 0.4603,
+            copper_ore            = 0.7085,
+            rare_earth_ore        = 0.7085,  -- low concentration, high base price
+            iron_nickel_ore       = 0.7085,
+            platinum_group_metals = 4.666667, -- terminal: the belt's high-value trade good
 
             -- BL-340: the processing-chain roster. Margin widens up the tiers
             -- (Tier 3 promises "widest price divergence" per RESOURCES.md) -
@@ -51,27 +51,29 @@ world_gen = {
             -- good's cheapest in-band route needs under the recipe margin anchor
             -- (PRODUCTION.md § The recipe margin anchor; tools/verify/recipe_margin
             -- is the check) - re-derive there, never nudge here.
-            silicon                = 3.2,
-            refined_copper         = 4.533333,
-            ree_alloy              = 8.533333,
-            machinery              = 17.7333,
-            alloys                 = 21.7333,
-            computers            = 13.866667,
-            spacecraft_components  = 52.877, -- the heavy route's cut (Ben, 2026-12-09, NR-1342)
+            silicon                = 1.7190,
+            refined_copper         = 2.4888,
+            ree_alloy              = 3.3221,
+            machinery              = 9.8033,
+            alloys                 = 10.6366,
+            computers            = 5.9856,
+            spacecraft_components  = 27.7231, -- the heavy route's cut (Ben, 2026-12-09, NR-1342)
 
             -- BL-368: the habitability tranche - welfare goods, not high-margin
             -- industrial products (RESOURCES.md § Habitability goods). Priced by
             -- the anchor like everything else: consumer_goods carries food_rations
             -- + steel + cloth-grade inputs, hence its size.
-            clean_water            = 2.566667,
-            consumer_goods         = 17.7333,
-            medical_supplies       = 4.666667,
+            clean_water            = 1.5888,
+            consumer_goods         = 9.8033,
+            medical_supplies       = 2.5141,
 
             -- BL-457: the military terminal good. DERIVED, not picked: what the
             -- Fabricator's route (steel + machinery) needs under the anchor. The
             -- military value anchor (unit_upkeep, economy.lua; tools/verify/
             -- value_anchor) reads this number, so a move here moves the head wage.
-            ordnance               = 29.7771,
+            -- Was 29.7771: the arms works' batch is a quarter (Ben, 2026-12-22), so the price
+            -- rose to keep the building's net a month; the kit goods below moved the same way.
+            ordnance               = 27.1741,
 
             -- Propellant has a base price (Ben, 2026-10-08; BL-1217;
             -- RESOURCES.md § What trades). Unpriced, every propellant plant
@@ -85,7 +87,7 @@ world_gen = {
             -- anchored price does. propellant_electrolysis (water x3 +
             -- refined_fuel x1, 20.85 marginal) runs only on airless bodies and
             -- clears k_alt = 0 at it. tools/verify/recipe_margin is the check.
-            propellant             = 18.2333,
+            propellant             = 8.5495,
 
             -- BL-429: the ANCIENT tier. BL-340 closed the minable-but-unsellable
             -- asymmetry for the space chain and left it wide open here — every one
@@ -96,11 +98,11 @@ world_gen = {
             -- Priced as bulk commons: cheap, heavy, worth something only in volume
             -- or after work. Stone and timber sit below iron ore (2.5) because they
             -- are everywhere; peat below both, being the poor fuel.
-            stone                  = 0.333333,
-            timber                 = 0.5,
-            sand                   = 0.333333,
-            clay                   = 0.4,
-            peat                   = 0.4,
+            stone                  = 0.2741,
+            timber                 = 0.4133,
+            sand                   = 0.2731,
+            clay                   = 0.3252,
+            peat                   = 0.3242,
 
             -- NR-257 (2026-08-16, Ben's call). Regolith had no price by design —
             -- RESOURCES.md had it "excluded from market tables", present only so
@@ -123,25 +125,25 @@ world_gen = {
             -- clears 5.1 - still the worst of the three industrial routes, which
             -- is the shape the recipe was authored for. Pricing a good is not
             -- separable from the recipes that consume it.
-            regolith               = 0.333333,
+            regolith               = 0.4603,
 
             -- The ancient intermediates. Charcoal is dearer than the timber it
             -- comes from (a burn takes days and loses mass); blooms carry the
             -- charcoal plus the ore.
-            charcoal               = 2.166667,
-            iron_blooms            = 8.2,
+            charcoal               = 1.5871,
+            iron_blooms            = 6.2877,
 
             -- BL-286's placeholder luxury, given a producer at last (the potter's
             -- and weaver's output). Priced as a modest trade good, not a treasure.
-            trade_goods_misc       = 2.666667,
+            trade_goods_misc       = 2.0567,
 
             -- BL-585/BL-586 (2026-08-24) - the wide ancient roster's first slice.
             -- Priced by the anchor off each good's only route; the old ~1.433x
             -- markup derivation is superseded (BL-744).
-            ceramics               = 2.166667,
-            dressed_stone          = 2.033333,
-            planks                 = 2.533333,
-            tools                  = 30.2,
+            ceramics               = 1.5622,
+            dressed_stone          = 1.4658,
+            planks                 = 1.9042,
+            tools                  = 22.8816,
 
             -- BL-586 slice 2 (2026-08-24) — Tannery/Weaver/Shipwright. `hides`
             -- and `fibre` are raws, priced like the ambient/endemic bulk
@@ -150,11 +152,11 @@ world_gen = {
             -- unpriced tobacco/spices/coffee/furs would be); `fibre` at the
             -- plain ambient-crop tier, alongside clay/peat. `leather`/`cloth`/
             -- `rigging` priced by the anchor off their single routes.
-            hides                  = 0.833333,  -- endemic raw, dearer than the ambient bulk floor
-            fibre                  = 0.433333,  -- ambient crop, same tier as clay/peat
-            leather                = 3.866667,
-            cloth                  = 2.266667,
-            rigging                = 12.666667,
+            hides                  = 0.4424,  -- endemic raw, dearer than the ambient bulk floor
+            fibre                  = 0.3502,  -- ambient crop, same tier as clay/peat
+            leather                = 2.91,
+            cloth                  = 1.6424,
+            rigging                = 9.2008,
 
             -- BL-708 (2026-08-31) — POWER, the grid good. It HAS a price, and
             -- that is the design's whole first claim: power clears on the market
@@ -171,13 +173,13 @@ world_gen = {
             -- price. Cheaper PER UNIT than either fuel because one unit of fuel
             -- makes about two of power: power is the divided, distributed form
             -- of the same energy, and the price says so.
-            power                  = 0.866667,
+            power                  = 0.3732,
 
             -- RETIRED SLOT: construction capacity (BL-709 priced it; the system is
             -- retired, Ben 2026-10-27, BL-1438). Nothing produces or draws it;
             -- the price stays so an old save's leftover shelf stock still reads a
             -- finite price while it spoils away. Not a sizing anchor any more.
-            construction_capacity  = 2.2,
+            construction_capacity  = 0.77,
 
             -- BL-1422 — the kit goods by kind (MILITARY.md § Land — equipment,
             -- refit and manpower). DERIVED, not picked: what each Arms Works
@@ -186,41 +188,41 @@ world_gen = {
             -- 2 x (inputs at base + 0.75 wage a batch) + the table's usual 0.1:
             -- small arms 2 x 47.35, armoured vehicles 2 x 178.95, artillery pieces
             -- 2 x 93.95, guided weapons 2 x 120.25, drones 2 x 84.85.
-            small_arms             = 20.9104,
-            armoured_vehicles      = 56.8771,
-            artillery_pieces       = 35.1438,
-            guided_weapons         = 35.4323,
-            drones                 = 31.4104,
+            small_arms             = 22.2724,
+            armoured_vehicles      = 41.8398,
+            artillery_pieces       = 31.2032,
+            guided_weapons         = 32.9144,
+            drones                 = 24.6456,
             -- BL-1436, the sixth kit good, derived the same way: airframes
             -- 2 x (85 + 30.5 + 20.8 + 0.75) + 0.1.
-            airframes              = 44.2104,
+            airframes              = 31.8728,
             -- BL-1527, the seventh kit good, derived the same way: ship hulls
             -- 2 x (16.1 + 42.5 + 30.5 + 0.75) + 0.1.
-            ship_hulls             = 31.7771,
+            ship_hulls             = 27.5908,
             -- BL-1891 (Ben, 2026-12-12), the Digitisation age's era goods, each at k = 1 on its
             -- opening route (PRODUCTION.md § The recipe margin anchor; a method research opens
             -- as an upgrade is an alternate): batteries on lead-acid, 2 x (0.5 x 4.5333 +
             -- 0.5 x 5.3667 + 0.1), so lithium-ion earns k = 2.2 on it; solar panels by the building
             -- rule (rule_priced): the Solar Panel Works earns twice the advanced band's top.
-            batteries              = 10.4,
-            solar_panels           = 16.5,
-            intelligence           = 11.3,
+            batteries              = 5.5522,
+            solar_panels           = 7.9679,
+            intelligence           = 4.7818,
             -- BL-1893 (Ben, 2026-12-12), the late Early Space chain. Orbital crystals at k = 1 on
             -- the station's Microgravity factory, which pays no wage: two of silicon a crystal,
             -- 2 x 6.4 + 0.1. Helium-3 at k = 1 on the Helium-3 Plant: 2 x (20 x 0.3333 + 0.75)
             -- + 0.1, less its half of steel. The other four by the building rule (rule_priced).
-            orbital_crystals       = 12.9,
-            superconductors        = 19.7000,
-            helium_3               = 12.25,
-            nanomaterials          = 13.5333,
-            quantum_processors     = 37.5167,
-            fusion_cells           = 23.8083,
-            antimatter             = 2061.3307, -- BL-1894: the placeholder; rule-priced so its locked works cost the band top, 1200
-            rockets                = 1941.7473, -- BL-1922: by the building rule (rule_priced), so the Rocket Works costs the heavy top, 2500
+            orbital_crystals       = 4.515,
+            superconductors        = 7.7743,
+            helium_3               = 10.6562,
+            nanomaterials          = 6.2717,
+            quantum_processors     = 14.6804,
+            fusion_cells           = 12.5007,
+            antimatter             = 1065.7647, -- BL-1894: the placeholder; rule-priced so its locked works cost the band top, 1200
+            rockets                = 228.5983, -- a quarter of 738.2072 (Ben, 2026-12-24: rockets cheaper); BL-1922: by the building rule (rule_priced), so the Rocket Works costs the heavy top, 2500
             -- BL-1867 (Ben, 2026-12-11): engines and automobiles by the building rule (rule_priced):
             -- each works earns twice the advanced band's top over its window.
-            engines                = 35.4667,
-            automobiles            = 55.6000,
+            engines                = 19.6066,
+            automobiles            = 29.9139,
         },
 
         -- Nation tradeable-resource concentration gates (BL-096): a nation
@@ -239,7 +241,7 @@ world_gen = {
         -- Endemic-good distance pricing (BL-191): cheap at the source tile,
         -- dearer by distance_gain across the globe.
         endemic = {
-            source_price  = 0.5,
+            source_price  = 0.175, -- x0.35 with every price (Ben, 2026-12-24); was 0.5
             distance_gain = 7.0,
         },
     },
@@ -251,7 +253,7 @@ world_gen = {
 
     -- BL-1268 — THE RETROFIT (docs/economy/TRADE.md § Trade in generation):
     -- after Industrialisation the history's trade record is spent on completed
-    -- Planetary Marketplaces, on the markets whose trade the history carried.
+    -- Marketplaces, on the markets whose trade the history carried.
     -- The record is the history's own (flow volume and treaty partner-years, per
     -- nation and per capital seat, 1200-1960); these rates turn it into trade
     -- points and the points into Marketplaces. PROPOSED BY MEASUREMENT, NOT

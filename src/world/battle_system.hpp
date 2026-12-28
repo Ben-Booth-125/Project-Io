@@ -421,6 +421,17 @@ bool tile_domain_blocks(const roster_row& row, const tile_component& t);
 std::function<bool(const tile_component&)>
 march_wall(uint16_t type, const std::function<bool(const tile_component&)>& class_wall_fn);
 
+/// A MARCH GOES ROUND ANOTHER NATION'S LAND (Ben, 2026-12-22; MILITARY.md § Marching):
+/// @p wall, plus every tile held by a nation @p owner is neither hostile to nor friends
+/// with. Open all the same: the ground of the nation holding @p from (a unit may leave it)
+/// and of the one holding @p dest (a march ordered onto it crosses it). @p assume_hostile
+/// is read as hostile already. A type that cannot cross land (a ship) gets @p wall back.
+/// Valid while @p w stands and its territory and stances do not move.
+std::function<bool(const tile_component&)>
+border_wall(world& w, uint16_t type, entity_id owner, entity_id from, entity_id dest,
+            const std::function<bool(const tile_component&)>& wall,
+            entity_id assume_hostile = null_entity);
+
 /// THE TERRAIN HOOK for a unit standing where it stands (BL-1455): all five effects of
 /// its tile on its class (`terrain_class_effects_for_type` at `u.position`). Neutral
 /// when the tile is unknown. The consumers outside march and battle read this:

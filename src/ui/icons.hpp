@@ -1,7 +1,7 @@
 #pragma once
 
 #include "world/components.hpp"
-#include "world/space_assets.hpp" // space_satellite_role (the satellite glyph)
+#include "world/space_assets.hpp" // the station module kinds' glyphs
 
 #include <imgui.h>
 
@@ -771,6 +771,11 @@ enum class stat_glyph : uint8_t
     supply,       ///< Upkeep met: the `supply` route pair.
     capacity,     ///< Land units a transport carries: two boxes on a deck line.
     fuel,         ///< Carried fuel (BL-1679): a jerrycan - a slant-shouldered can, a spout, a cross.
+    power,        ///< A station's power: a lightning bolt outline.
+    crew,         ///< Astronauts: a head over shoulders.
+    crew_room,    ///< Room for crew: a bunk - a mattress on two legs, a pillow at its head.
+    life_support, ///< Crew kept alive: a droplet with a highlight.
+    boost,        ///< Launch boost: a rocket - a nosed body, two fins, a flame.
 };
 
 /// Draw stat glyph @p which centred at @p centre, half-extent @p r, stroked in
@@ -783,19 +788,12 @@ enum class stat_glyph : uint8_t
 /// @param colour Stroke colour.
 void stat(ImDrawList* dl, ImVec2 centre, float r, stat_glyph which, ImU32 colour);
 
-/// BL-1590 (CIRCUMPLANETARY.md § Orbital nodes and what sits at them): a satellite
-/// ROLE's mark in @p colour inside a 2r box — comms: a feed dot under two signal
-/// arcs; navigation: a four-point compass star; observation: an eye (a lens of two
-/// arcs round a filled pupil); survey: a lens with a handle. `none` draws a dot.
-/// Built to hold at r = 4 px.
-void satellite_role(ImDrawList* dl, ImVec2 centre, float r, space_satellite_role role, ImU32 colour);
-
 /// BL-1590: a SATELLITE marker — a round dark plate of radius @p r ringed in the
-/// owner's colour (@p fill), a short solar wing out of each side, and the role's
-/// mark on the plate in that colour. @p in_transit draws it at half strength: on
+/// owner's colour (@p fill), a short solar wing out of each side, and a
+/// dish - a feed dot under two signal arcs - on the plate in that colour. @p in_transit draws it at half strength: on
 /// its way to the node, holding its slot, not yet in place.
-void satellite_marker(ImDrawList* dl, ImVec2 centre, float r, space_satellite_role role,
-                      ImU32 fill, bool in_transit = false);
+void satellite_marker(ImDrawList* dl, ImVec2 centre, float r, ImU32 fill,
+                      bool in_transit = false);
 
 /// BL-1590: a STATION marker — a filled square core in the owner's colour
 /// (@p fill) on a truss that runs out to a solar panel at each side, all outlined

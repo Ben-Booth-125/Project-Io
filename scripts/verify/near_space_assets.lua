@@ -1,5 +1,5 @@
 -- BL-1590 part 2 (circumplanetary space draw): the Circumplanetary rung draws
--- what sits at its orbital nodes - satellites (owner colour, role mark),
+-- what sits at its orbital nodes - satellites (owner colour),
 -- stations (a larger square-cored mark) and filled slot pips in the holder's
 -- colour (docs/ui/CIRCUMPLANETARY.md § Orbital nodes and what sits at them).
 --

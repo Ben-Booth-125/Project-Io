@@ -866,6 +866,10 @@ part of the cost model's delivery, and `RESOURCES.md` carries the weight per goo
 haul weight and the port's cut are set against `market_viability` and `haulage_measure` and the
 reading is reported; Ben rules on the reading, not the constants.
 
+**A trade pays a hundred times the bill (Ben, 2026-12-28).** Goods hauled from one market to another
+pay `100 × bill`; a building's own cargo and a unit's supplies pay the plain bill. Trade is meant to
+earn a little more than a typical building until the good routes are used (`TRADE.md` § A trade).
+
 **Only production cargo pays (Ben, 2026-12-06, sprint 76 form).** A building's outputs and the inputs its recipe consumes pay the
 bill; upkeep goods and construction materials bought on the shelf do not.
 

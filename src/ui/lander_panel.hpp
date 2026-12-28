@@ -10,6 +10,7 @@
 #include "world/entity.hpp"
 #include "world/offworld_base.hpp"
 
+#include <string>
 #include <vector>
 
 struct world;
@@ -31,6 +32,13 @@ const std::vector<offworld_base_site>& lander_sites(const world& w, entity_id na
 
 /// Clear the presses and site rows this element publishes (`ui.fleet`).
 void clear_lander_rows(ui_state& ui);
+
+/// The order's own pickers: the Launchpad dropdown and the landing-site list, which takes
+/// @p sites_h px (0 = the room left). Shared by the body element and the Space ledger.
+void draw_lander_pick(const world& w, const recipe_registry& reg, ui_state& ui, entity_id body, float sites_h = 0.0f);
+
+/// What stands between the player and a Lander to @p body, one plain line; "" for nothing.
+std::string lander_blocked(const world& w, const ui_state& ui, entity_id body);
 
 /// The Launch Lander column: the press (a toggle); while it cannot be used, the one line
 /// saying what is missing; unfolded, the Launchpad dropdown and the landing-site list;

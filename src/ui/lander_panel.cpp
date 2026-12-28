@@ -132,6 +132,8 @@ std::string lander_missing(const world& w, entity_id nation, entity_id body, con
 {
     if (!survey_knowledge_applies(w, body))
         return "Nothing can land here: it has no ground.";
+    if (!offworld_base_home_moon(w, nation, body))
+        return "A later age opens bases here. This age reaches only your moon.";
     if (!nation_has_mechanic(w, nation, space_keys::base_founding))
         return "Needs the Off-World Bases technology.";
     const body_survey_knowledge* k = survey_knowledge_of(w, nation, body);
@@ -216,7 +218,7 @@ std::vector<const char*> province_goods(const world& w, std::uint32_t pid)
 
 /// The landing-site list: one row per candidate province, the most habitable first. A row
 /// press picks its site (a toggle) and frames it on the body's surface canvas.
-void draw_site_list(const world& w, ui_state& ui, entity_id nation, std::vector<offworld_base_site> sites)
+void draw_site_list(const world& w, ui_state& ui, entity_id nation, std::vector<offworld_base_site> sites, float height)
 {
     space_fleet_ui_state& f = ui.fleet;
     std::stable_sort(sites.begin(), sites.end(),
@@ -230,7 +232,7 @@ void draw_site_list(const world& w, ui_state& ui, entity_id nation, std::vector<
     const bool scroll_to = chosen_at >= 0 && f.lander_row_tile != f.found_tile; // picked on the map
     f.lander_row_tile    = f.found_tile;
 
-    if (!ImGui::BeginChild("##lander_sites", {0.0f, 0.0f}, ImGuiChildFlags_Borders))
+    if (!ImGui::BeginChild("##lander_sites", {0.0f, height}, ImGuiChildFlags_Borders))
     {
         ImGui::EndChild();
         return;
@@ -344,10 +346,18 @@ const std::vector<offworld_base_site>& lander_sites(const world& w, entity_id na
 
 void sync_lander_pick(ui_state& ui)
 {
-    if (ui.fleet.found_armed && ui.selected_entity != ui.fleet.found_body)
-        ui.fleet.found_armed = false;
-    if (!ui.fleet.found_armed)
-        ui.fleet.found_tile = null_entity;
+    space_fleet_ui_state& f = ui.fleet;
+    const bool kept = f.found_in_ledger ? ui.show_space_ledger && ui.space.view == 0 && ui.space.launch_class == 3
+                                        : ui.selected_entity == f.found_body;
+    if (f.found_armed && !kept)
+        f.found_armed = false;
+    if (!f.found_armed)
+    {
+        f.found_tile      = null_entity;
+        f.found_in_ledger = false;
+    }
+    if (f.sat_armed && ui.selected_entity != f.sat_body)
+        f.sat_armed = false;
 }
 
 void clear_lander_rows(ui_state& ui)
@@ -364,10 +374,10 @@ void draw_lander_orders(const world& w, const recipe_registry& reg, ui_state& ui
     const std::vector<offworld_base_site>& sites = lander_sites(w, me, body);
     const std::string missing = ui.spectating ? std::string("Spectating: no orders.")
                                               : lander_missing(w, me, body, pads, sites);
-    if (!missing.empty())
+    if (!missing.empty() && !f.found_in_ledger)
         f.found_armed = false;
 
-    const bool lit = f.found_armed;
+    const bool lit = f.found_armed && !f.found_in_ledger;
     ImGui::BeginDisabled(!missing.empty());
     if (lit) // STYLE.md § 5, the Active state: amber border and label, no fill
     {
@@ -377,9 +387,10 @@ void draw_lander_orders(const world& w, const recipe_registry& reg, ui_state& ui
     }
     if (ImGui::Button("Launch Lander"))
     {
-        f.found_armed = !f.found_armed;
-        f.found_tile  = null_entity;
-        f.found_body  = body;
+        f.found_armed     = !lit;
+        f.found_in_ledger = false;
+        f.found_tile      = null_entity;
+        f.found_body      = body;
         if (f.found_armed)
             focus_on_surface(w, ui, body); // where the candidate provinces are washed
     }
@@ -390,7 +401,7 @@ void draw_lander_orders(const world& w, const recipe_registry& reg, ui_state& ui
         ImGui::SetTooltip("%s", missing.empty() ? "Send a Lander to found a base here." : missing.c_str());
     publish(ui, "launch_lander", missing.empty(), missing);
 
-    if (!f.found_armed)
+    if (!f.found_armed || f.found_in_ledger)
     {
         if (!missing.empty())
             muted_wrapped(missing);
@@ -400,6 +411,24 @@ void draw_lander_orders(const world& w, const recipe_registry& reg, ui_state& ui
             coloured_wrapped(palette::negative, ui.space.message);
         return;
     }
+    draw_lander_pick(w, reg, ui, body);
+}
+
+std::string lander_blocked(const world& w, const ui_state& ui, entity_id body)
+{
+    const entity_id me = viewing_nation(w);
+    return ui.spectating ? std::string("Spectating: no orders.")
+                         : lander_missing(w, me, body, pads_off(w, me, body), lander_sites(w, me, body));
+}
+
+void draw_lander_pick(const world& w, const recipe_registry& reg, ui_state& ui, entity_id body, float sites_h)
+{
+    space_fleet_ui_state&                 f     = ui.fleet;
+    const entity_id                       me    = viewing_nation(w);
+    const std::vector<entity_id>          pads  = pads_off(w, me, body);
+    const std::vector<offworld_base_site>& sites = lander_sites(w, me, body);
+    if (pads.empty() || sites.empty())
+        return;
 
     // The ground may have gone since it was picked.
     if (std::none_of(sites.begin(), sites.end(), [&](const offworld_base_site& s) { return s.tile == f.found_tile; }))
@@ -449,7 +478,7 @@ void draw_lander_orders(const world& w, const recipe_registry& reg, ui_state& ui
     }
 
     muted_wrapped("Land in: press a row or lit ground on the map.");
-    draw_site_list(w, ui, me, sites);
+    draw_site_list(w, ui, me, sites, sites_h);
 }
 
 void draw_lander_price(const world& w, const recipe_registry& reg, ui_state& ui, entity_id body)

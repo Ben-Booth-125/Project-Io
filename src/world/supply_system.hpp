@@ -235,7 +235,7 @@ struct convoy_leg
 /// qty x haul_weight(ri) x (loading + rate x the cut distance), the source centre standing as
 /// the producing tile (`lp_quote_trade`). The per-mode rates, the port and station handling
 /// and the node discount no longer price it: distance is billed once. The trader's nation's
-/// logistics_cost modifiers and a Navigation satellite still scale the TRANSPORT part (never
+/// logistics_cost modifiers and a satellite still scale the TRANSPORT part (never
 /// the loading, as they never scaled handling). @p lp_cache: a caller pricing many legs in
 /// one pass hands its route cache; null builds one for this call (correct, slower).
 struct lp_route_cache;
@@ -265,6 +265,13 @@ convoy_leg price_market_leg(world& w, const recipe_registry& reg,
                             const logistics_nodes& nodes, entity_id src_market,
                             entity_id dest_market, float qty, entity_id party = null_entity,
                             lp_route_cache* lp_cache = nullptr);
+
+/// `price_market_leg`'s viability without its price: can a convoy run the pair at all? The
+/// first way found answers, where the price must find the cheapest, so a caller that takes its
+/// cost from the bill asks this. Rail is asked last, through the router itself; @p by_rail is
+/// set when that had to be asked, whatever it said.
+bool market_pair_routes(world& w, const recipe_registry& reg, const logistics_nodes& nodes,
+                        entity_id src_market, entity_id dest_market, entity_id party, bool& by_rail);
 
 /// BL-1505: is the warring front the reason @p owner has no lane between these two markets
 /// of one body? The surfaced reason (SUPPLY.md): a lane a neutral could fly and it cannot.

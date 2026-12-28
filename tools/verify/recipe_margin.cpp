@@ -22,7 +22,7 @@
 // this is the per-recipe statement of that gap.
 //
 // TWO HALVES, because base is the MIDDLE of a band, not the price. Resolved
-// prices run from floor_mult (0.25x) to ceil_mult (10x) of base
+// prices run from floor_mult (0.25x) to ceil_mult (5x) of base
 // (docs/economy/MARKETS.md § Price resolution), so a recipe positive at base can
 // still lose under glut. The robust rule is therefore:
 //
