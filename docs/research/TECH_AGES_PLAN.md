@@ -134,17 +134,24 @@ Four ages make a shorter campaign than six would. At speed III a game year is 7.
 
 | Time between ages | Reaching Megastructures | Campaign, with that tree finished | Unpaused hours at speed III |
 |---|---|---|---|
-| **30 years** (recommended) | 2050 | 139 years | 17 |
+| 30 years | 2050 | 139 years | 17 |
 | 45 years | 2095 | 184 years | 22 |
 | Each tree finished first (83, 53, 51 years) | 2147 | 236 years | 28 |
 
-**The missing number is Ben's real time.** If his 20 years took 8 hours, then 139 years is about 56 hours.
-If that is too short, make ages longer before adding a fifth: the last age is where a campaign can be extended.
+**Real time runs two to four times longer than that.** Ben's 20 years took 5 to 10 hours, by his own rough count (2026-12-28),
+with stops to give feedback and wait for builds. That is 15 to 30 minutes a game year, and the true figure is probably near the low end.
+
+| Shape | Campaign | At 15 minutes a year | At 30 minutes a year |
+|---|---|---|---|
+| 30 years an age | 139 years | 35 hours | 70 hours |
+| **Later RP units × 1.5** (first age 30 years, then 45 each) | 194 years | 48 hours | 97 hours |
+| 45 years an age, later RP units × 1.5 | 209 years | 52 hours | 104 hours |
+
+**So 30 years an age falls short of 100 hours.** The middle row is the recommendation: the first age keeps its pace, and the later ones grow.
+Settle the multiplier from a playtest without stops. The first age does not depend on it.
 
 **Digitisation keeps "eighty years" as the time to finish its tree; the later trees take about fifty.**
 "About thirty years" is a separate promise, the time to leave an age, and is not written down today.
-
-**If the later ages play too fast, raise their RP unit.** At 1.5 times, each later tree takes about 75 years again.
 
 ### 3.2 What opens Space Colonisation
 
@@ -416,5 +423,5 @@ Slices 1 to 7 need neither; Settlement waits on v0.6.0, and so does the Emission
 | 3 | Do all other bodies open in Space Industrialisation, near ones first? | Yes | A crowded age, staged by its landers |
 | 4 | Move superconductors, fusion, quantum and nanotubes into it? | Yes, and now, before any save holds them | The moon age has fewer goods; artificial intelligence fills part of the gap |
 | 5 | Do households buy artificial intelligence? | **Ruled: yes, large cities** | The first grid good a household buys |
-| 6 | How long between ages? | About 30 years | About 139 years in all; may run short of 100 hours |
+| 6 | How long between ages? | 30 years for the first, about 45 for each later one, by a dearer RP unit | Slower later ages; the multiplier waits on a playtest without stops |
 | 7 | What comes first: dead nodes, or new ones? | **Ruled: dead nodes** | New ages arrive later |
