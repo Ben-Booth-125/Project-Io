@@ -8,7 +8,7 @@ export const mocks=[
  float n=fbm(p*.45+s); h+=.18*n; vec2 id,l; float e=plots(rot(k==0?.35:-.5)*o,k==0?vec2(.95,.34):vec2(.62,.55),k==0?.5:1.3,s,id,l); float v=h1(id+1.),v2=h1(id+7.);
  vec3 a=k==0?mix(hex(0xb99a4a),hex(0x8c8a44),v):mix(hex(0x5f7a38),hex(0x84954a),v); if(v2>.78) a=k==0?hex(0x6f5a3c):hex(0x9a9a55); if(v2<.16) a=hex(0x58702f);
  float row=v>.5?l.x:l.y; float fr=.5+.5*sin(row*190.); c=a*(.80+.22*fr)+.03*(vn(p*30.)-.5); h+=.010*fr+.02*v2;
- float hd=ss(.034,.012,e); vec2 q; float r; float t=scat(p,.075,.75,.03,.052,s,q,r); if(hd>0.){ c=mix(c,hex(0x4c5a2c),.7*hd); if(t>0.&&e<.03){ h+=.03+t*r*1.5; c=mix(hex(0x26341a),hex(0x536b30),t*(.5+.5*h1(q))); } }
+ float hd=ss(.034,.012,e); vec2 q; float r; float t=scat(p,.075,.75,.03,.052,s,q,r); if(hd>0.){ c=mix(c,hex(0x4c5a2c),.7*hd); if(t>0.&&e<.03){ gPlant=vec4(t,r,h1(q+s),1.); if(uExport<.5){ h+=.03+t*r*1.5; c=mix(hex(0x26341a),hex(0x536b30),t*(.5+.5*h1(q))); } } }
  if(k==1&&fb3(p*.9+s)>.62) wood(p,.9,.075,0.,hex(0x1f3018),hex(0x56702e),s,h,c);`},
 {key:'grass_b',code:O+`
  float n=fbm(p*.42+s); h+=.34*n; float sw=fbm(rot(.5)*p*vec2(1.2,4.)+s); c=k==0?mix(hex(0x7c8440),hex(0xb0a057),ss(.3,.7,sw)):mix(hex(0x4f6b35),hex(0x7f9448),ss(.3,.7,sw));
@@ -27,7 +27,7 @@ export const mocks=[
  float n=fbm(p*.6+s); h+=.35*n; float m=fbm(p*2.1+s+5.), m2=fbm(p*3.4+s+15.); vec3 a=k==0?hex(0x7b5570):hex(0x8a6f3a), b=k==0?hex(0x6b7040):hex(0x9a5f3c), e=k==0?hex(0x8f7d52):hex(0x5f6a3a);
  c=mix(e,b,ss(.44,.5,m)); c=mix(c,a,ss(.52,.57,m2)); float tu=vn(p*26.)*vn(p*13.+4.); h+=.05*tu; c*=.68+.75*tu;
  float pl=ss(.66,.70,m)*ss(.5,.45,m2); c=mix(c,hex(0x9b948a)*(.8+.4*vn(p*20.)),pl); h+=.05*pl*vn(p*12.);
- vec2 id; float r,t=scat(p,.15,.35,.03,.055,s,id,r); if(t>0.){ h+=t*r*1.1; c=mix(c*.45,c*1.25,t); }`},
+ vec2 id; float r,t=scat(p,.15,.35,.03,.055,s,id,r); if(t>0.&&uExport<.5){ h+=t*r*1.1; c=mix(c*.45,c*1.25,t); }`},
 {key:'scrub_b',code:O+`
  float a=k==0?.6:-.8; vec2 q=rot(a)*p; float g=abs(fbm(q*vec2(.55,1.5)+s)-.5)*2.; h+=.38*fbm(p*.6+s)-.30*ss(.26,.0,g);
  c=k==0?mix(hex(0x9a8050),hex(0xb59a64),fbm(p*3.)):mix(hex(0x8a6a4c),hex(0xa67a56),fbm(p*3.)); c*=.88+.2*vn(p*40.); c=mix(c,hex(0xc9b489),ss(.06,.02,g)*.8); c=mix(c,c*.72,ss(.22,.12,g)*ss(.04,.1,g));
@@ -39,12 +39,12 @@ export const mocks=[
 // ---- forest
 {key:'forest_a',code:O+`
  float n=fbm(p*.7+s); h+=.45*D*n+.15*n; float gl=ss(.60,.66,fbm(p*1.05+s+3.)); c=mix(hex(0x2a3018),hex(0x6f7d3c),gl); c*=.85+.3*vn(p*30.);
- vec2 tc=k==0?vec2(.45,-.35):vec2(-.7,.5); vec2 tv=(o-tc)*vec2(1.,1.35); float td=length(tv)+.25*(fb3(p*2.5)-.5); float lk=ss(.40,.37,td); gl=max(gl,ss(.52,.46,td));
+ vec2 tc=k==0?vec2(.45,-.35):vec2(-.7,.5); vec2 tv=(o-tc)*vec2(1.,1.35); float td=length(tv)+.25*(fb3(p*2.5)-.5); float lk=ss(.40,.37,td); if(uExport>.5) lk=0.; else gl=max(gl,ss(.52,.46,td));
  float v=fb3(p*1.6+s); vec3 dk=k==0?hex(0x14240f):hex(0x1d2c12), lt=k==0?mix(hex(0x3f5f27),hex(0x5a742e),v):mix(hex(0x5c7030),hex(0x86843a),v);
- wood(p,.97*(1.-gl),.105,0.,dk,lt,s,h,c); wood(p+3.1,.16*(1.-gl),.17,0.,dk,lt*1.12,s+5.,h,c); if(lk>.5){ h=.16; c=hex(0x1f3f46); wet=1.; }`},
+ if(uExport<.5){ wood(p,.97*(1.-gl),.105,0.,dk,lt,s,h,c); wood(p+3.1,.16*(1.-gl),.17,0.,dk,lt*1.12,s+5.,h,c); } if(lk>.5){ h=.16; c=hex(0x1f3f46); wet=1.; }`},
 {key:'forest_b',code:O+`
  float a=k==0?.5:-.6; float rg=ridge(rot(a)*p*vec2(.42,.95)+s); h+=(.25+1.0*rg)*ss(.0,.5,D)*.8; float sp=ss(.60,.74,rg)*ss(.2,.5,D); c=mix(hex(0x2c3020),hex(0x7e7a70)*(.7+.5*ridge(p*3.)),sp); h+=.10*sp*ridge(p*4.);
- float v=fb3(p*1.3+s); wood(p,.97*(1.-sp),.068,1.,k==0?hex(0x0e1c16):hex(0x13200f),k==0?mix(hex(0x2b4a3a),hex(0x45655a),v):mix(hex(0x33502a),hex(0x53682f),v),s,h,c);
+ float v=fb3(p*1.3+s); if(uExport<.5) wood(p,.97*(1.-sp),.068,1.,k==0?hex(0x0e1c16):hex(0x13200f),k==0?mix(hex(0x2b4a3a),hex(0x45655a),v):mix(hex(0x33502a),hex(0x53682f),v),s,h,c);
  if(k==0){ float sn=ss(.80,.92,rg)*ss(.4,.6,vn(p*7.)); c=mix(c,hex(0xd4d9dc),sn*.75); }`},
 {key:'forest_c',code:O+`
  float n=fbm(p*.6+s); h+=.35*n; c=hex(0x3a3820)*(.8+.4*vn(p*30.)); vec2 id; float e=voro(p*1.15+.5*vec2(fb3(p*1.7),fb3(p*1.7+8.)),1.,id).x; float v=h1(id+s);
@@ -57,7 +57,7 @@ export const mocks=[
  float rd=vn(p*vec2(52.,30.)); c*=.68+.55*rd; h+=.06*rd*(1.-bar)*(1.-w); c=mix(c,hex(0x9b8a62),bar*.8); if(w>.5){ h=.06; c=k==0?hex(0x2b4c50):hex(0x2c4038); wet=1.; }
  wood(p,.10*(1.-w)*(1.-bar),.065,0.,hex(0x26331c),hex(0x5d7036),s,h,c);`},
 {key:'marsh_b',code:O+`
- h=mix(h,.10,.8); float f=fbm(p*1.5+s), th=k==0?.50:.56; float w=ss(th,th+.012,f); float rim=ss(th-.12,th,f)*(1.-w); float rd=vn(p*vec2(60.,36.))*(.6+.4*vn(p*9.));
+ h=mix(h,.10,.8); float f=fbm(p*1.5+s), th=k==0?.60:.64; float w=ss(th,th+.012,f); float rim=ss(th-.12,th,f)*(1.-w); float rd=vn(p*vec2(60.,36.))*(.6+.4*vn(p*9.));
  c=k==0?mix(hex(0x9a8a4a),hex(0xb7a25c),vn(p*5.)):mix(hex(0x5a7036),hex(0x7c8a42),vn(p*5.)); c=mix(c,hex(0x47592c),ss(.30,.15,f)); c*=.62+.65*rd; h+=.03+.13*rim*(.5+.5*rd);
  if(w>.5){ h=.07; c=k==0?hex(0x274349):hex(0x22362f); wet=1.; vec2 id; float r,t=scat(p,.075,.65*ss(.0,.05,.09-(f-th)),.02,.04,s,id,r); if(t>0.){ c=h1(id)>.85?hex(0xd6b8c4):hex(0x6b8a42); wet=.15; h+=.008; } }`},
 {key:'marsh_c',code:O+`
@@ -112,7 +112,7 @@ export const mocks=[
  float f=fbm(p*.8+s)+.3*D; float N=k==0?5.:8.; float t=terr(f,N,.16); vec2 id; float e=voro(p*8.,.55,id).x; float v=h1(id+s); h+=1.25*t-.35+.05*v+.06*v*ss(.55,.75,fract(f*N)); c=mix(hex(0x3c3a3e),hex(0x625c58),v)*(.85+.25*vn(p*20.)); c*=1.-.45*ss(.10,.0,e); c=mix(c,hex(0x5b6335),.55*ss(.5,.62,fbm(p*2.+s))*ss(.5,.3,fract(f*N)));`},
 // ---- ash
 {key:'ash_a',base:4,code:O+`
- float n=fbm(p*.8+s); h+=.40*n; float w=sin((p.x*.8-p.y)*9.+5.*fbm(p*1.2+s)); h+=.022*w; c=mix(hex(0x6a6664),hex(0x938d88),ss(.3,.7,n))*(.95+.05*w)*(.92+.14*vn(p*36.)); if(k==1) c*=vec3(1.04,.96,.88); vec2 id; float r,t=scat(p,.12,.55*ss(.4,.6,fbm(p*1.3+s+7.)),.012,.020,s,id,r); if(t>0.){ h+=.16+.08*h1(id); c=hex(0x2a2422); } vec2 l=rot(h1(floor(p*2.5))*3.)*(fract(p*2.5)-.5); if(h1(floor(p*2.5)+s)>.62&&abs(l.y)<.030&&abs(l.x)<.26){ h+=.035; c=hex(0x332c29); }`},
+ float n=fbm(p*.8+s); h+=.40*n; float w=sin((p.x*.8-p.y)*9.+5.*fbm(p*1.2+s)); h+=.022*w; c=mix(hex(0x6a6664),hex(0x938d88),ss(.3,.7,n))*(.95+.05*w)*(.92+.14*vn(p*36.)); if(k==1) c*=vec3(1.04,.96,.88); vec2 id; float r,t=scat(p,.12,.55*ss(.4,.6,fbm(p*1.3+s+7.)),.012,.020,s,id,r); if(t>0.){ gPlant=vec4(t,r,h1(id+s),1.); if(uExport<.5){ h+=.16+.08*h1(id); c=hex(0x2a2422); } } vec2 l=rot(h1(floor(p*2.5))*3.)*(fract(p*2.5)-.5); if(h1(floor(p*2.5)+s)>.62&&abs(l.y)<.030&&abs(l.x)<.26){ h+=.035; c=hex(0x332c29); }`},
 {key:'ash_b',base:4,code:O+`
  vec2 q=rot(k==0?.5:-.6)*p; float g=ridge(q*vec2(.75,1.7)+s); h+=.55*D*fbm(p*.7+s)+.28*g; c=mix(hex(0x4d4a4a),hex(0xa39c95),ss(.15,.75,g)); if(k==1) c=mix(hex(0x54403a),hex(0xa88a7c),ss(.15,.75,g)); c*=.9+.16*vn(p*38.); c=mix(c,hex(0x2e2b2c),ss(.16,.05,g)*.7);`},
 {key:'ash_c',base:4,code:O+`
@@ -135,7 +135,7 @@ export const mocks=[
 {key:'snow_a',base:2,code:O+`
  vec2 q=rot(k==0?.4:-.6)*p; float f=fbm(q*vec2(1.2,4.5)+s), g=ridge(q*vec2(.9,3.4)+s+4.); h+=.35*fbm(p*.6+s)+.085*g+.04*f; c=mix(hex(0xb4c0cc),hex(0xeef1f3),ss(.15,.7,g)); if(k==1) c=mix(hex(0xa9b9cc),hex(0xe2e9f0),ss(.15,.7,g)); c*=.97+.04*vn(p*50.); c=mix(c,hex(0x8a8c84),ss(.66,.74,fbm(p*1.6+s+9.))*.7);`},
 {key:'snow_b',base:2,code:O+`
- float r0=ridge(p*(k==0?.8:1.2)+s); float n=fbm(p*.6+s); h+=.35*n+.45*r0*ss(0.,.6,D); float rk=ss(.62,.72,r0+.25*(fb3(p*6.)-.5)); c=mix(hex(0xc3ccd6),hex(0xf2f4f5),fbm(p*2.+s)); c=mix(c,mix(hex(0x4c4a4a),hex(0x7d7a76),vn(p*14.)),rk); h+=.06*rk*ridge(p*5.); float w=ss(.50,.60,fbm(p*1.2+s+3.))*(1.-rk); wood(p,(k==0?.30:.75)*w,.062,1.,hex(0x1d2a24),hex(0xc6d0d4),s,h,c);`},
+ float r0=ridge(p*(k==0?.8:1.2)+s); float n=fbm(p*.6+s); h+=.35*n+.45*r0*ss(0.,.6,D); float rk=ss(.62,.72,r0+.25*(fb3(p*6.)-.5)); c=mix(hex(0xc3ccd6),hex(0xf2f4f5),fbm(p*2.+s)); c=mix(c,mix(hex(0x4c4a4a),hex(0x7d7a76),vn(p*14.)),rk); h+=.06*rk*ridge(p*5.); float w=ss(.50,.60,fbm(p*1.2+s+3.))*(1.-rk); if(uExport<.5) wood(p,(k==0?.30:.75)*w,.062,1.,hex(0x1d2a24),hex(0xc6d0d4),s,h,c);`},
 {key:'snow_c',base:2,code:O+`
  float n=fbm(p*.85+s); h+=.55*ss(.2,.8,n); c=mix(hex(0xbcc9d6),hex(0xf0f3f5),ss(.3,.62,n)); c*=.97+.04*vn(p*50.); float lk=ss(.405,.395,n); if(lk>.5){ h=.17; vec2 id; float e=voro(p*3.4,1.,id).x; c=mix(k==0?hex(0x6f98ad):hex(0x86a5a8),hex(0xb9d0da),ss(.40,.30,n)*.3); c=mix(c,hex(0xe4eef2),ss(.03,.0,e)*.8); wet=.45; } float dr=sin((p.x*.7+p.y)*14.+6.*fbm(p*1.4)); h+=.006*dr*(1.-lk); wood(p,.10*(1.-lk),.055,1.,hex(0x25322c),hex(0xa9b8ba),s,h,c);`},
 // ---- ice
@@ -175,7 +175,7 @@ export const mocks=[
 {key:'new_taiga',base:2,code:O+`
  float n=fbm(p*.7+s); h+=.35*n; float w=ss(.40,.385,n); c=mix(hex(0x6a6a44),hex(0x8a7f58),fbm(p*3.+s)); c=mix(c,hex(0xa9ad9c),.6*ss(.5,.6,vn(p*8.))); c*=.85+.25*vn(p*34.); if(w>.5){ h=.135; c=hex(0x223a42); wet=1.; } wood(p,(k==0?.62:.85)*(1.-w)*ss(.39,.43,n),.052,1.,hex(0x15211b),k==0?mix(hex(0x3a5246),hex(0x566a50),vn(p*3.)):mix(hex(0x6a6430),hex(0x8f8238),vn(p*3.)),s,h,c);`},
 {key:'new_savanna',base:1,code:O+`
- float n=fbm(p*.5+s); h+=.25*n; float sw=fbm(rot(.3)*p*vec2(1.5,5.)+s); c=k==0?mix(hex(0xa88746),hex(0xcaa95f),sw):mix(hex(0x8f7a3c),hex(0xb39a52),sw); c*=.82+.32*vn(p*vec2(50.,18.)); c=mix(c,hex(0x9a5c3a),.6*ss(.60,.70,fbm(p*1.4+s+8.))); vec2 id; float r,t=scat(p,.46,k==0?.55:.85,.10,.17,s,id,r); if(t>0.){ h+=.02+t*(.085+.05*vn(p*24.)); c=mix(hex(0x2c3618),hex(0x7d8238),t*.75+.5*(vn(p*26.)-.4)); } t=scat(p+3.,.30,.12,.05,.08,s+1.,id,r); if(t>0.&&k==1){ h+=t*r*1.6; c=hex(0x8a4c30)*(.6+.6*t); }`},
+ float n=fbm(p*.5+s); h+=.25*n; float sw=fbm(rot(.3)*p*vec2(1.5,5.)+s); c=k==0?mix(hex(0xa88746),hex(0xcaa95f),sw):mix(hex(0x8f7a3c),hex(0xb39a52),sw); c*=.82+.32*vn(p*vec2(50.,18.)); c=mix(c,hex(0x9a5c3a),.6*ss(.60,.70,fbm(p*1.4+s+8.))); vec2 id; float r=0.,t=uExport>.5?0.:scat(p,.46,k==0?.55:.85,.10,.17,s,id,r); if(t>0.){ h+=.02+t*(.085+.05*vn(p*24.)); c=mix(hex(0x2c3618),hex(0x7d8238),t*.75+.5*(vn(p*26.)-.4)); } t=scat(p+3.,.30,.12,.05,.08,s+1.,id,r); if(t>0.&&k==1){ h+=t*r*1.6; c=hex(0x8a4c30)*(.6+.6*t); }`},
 {key:'new_tundra',base:2,code:O+`
  h=mix(h,.16,.6)+.15*fbm(p*.6+s); vec2 id; vec2 w=p+.15*vec2(vn(p*3.),vn(p*3.+5.)); float e=voro(w*(k==0?3.8:2.7),.75,id).x; float v=h1(id+s); float tr=ss(.10,.03,e); c=k==0?mix(hex(0x8a5a34),hex(0x9c8444),v):mix(hex(0x6c6f40),hex(0x8a6a48),v); c*=.76+.42*fbm(p*10.); h+=.05*(1.-tr); c=mix(c,hex(0x8d9488),.4*ss(.5,.65,vn(p*12.))); c=mix(c,hex(0x3a3e30),tr*.8); if(v>.80&&e>.05){ c=hex(0x274650); wet=1.; h-=.05; } else if(tr>.6&&vn(p*3.+s)>.5){ c=hex(0x2c4850); wet=.8; h-=.015; } float sn=ss(.64,.72,fbm(p*1.4+s+4.)); c=mix(c,hex(0xdde3e6),sn*.85*(1.-wet));`},
 {key:'new_badlands',base:1,code:O+`

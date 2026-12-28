@@ -19,13 +19,13 @@ vec3 sky(float y){ return mix(vec3(.17,.15,.12),vec3(.34,.40,.48),y*.5+.5); }
 `;
 const CAM = `uniform vec3 uRo; uniform float uAsp; const float TL=.8901179; const vec3 V=vec3(0.,-sin(TL),-cos(TL)),U=vec3(0.,cos(TL),-sin(TL)),R=vec3(1.,0.,0.); const float F=3.1716;
 `;
-const groundFs = (common, base, code) => FP + `layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; in vec2 uv; uniform sampler2D P,C; uniform vec3 uBare; uniform vec2 uOff; uniform int uK; uniform float uLev; uniform float uFlat,uCalm,uD; uniform bool uPre; uniform sampler2D LV;
+const groundFs = (common, base, code) => FP + `layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; in vec2 uv; uniform sampler2D P,C; uniform vec3 uBare; uniform vec2 uOff; uniform int uK; uniform float uLev; uniform float uFlat,uCalm,uD; uniform bool uPre,uProbe; uniform sampler2D LV;
 ${common}${base}
 void ground(vec2 p, float I, float D, int k, float s, inout float h, inout vec3 c, inout float wet, inout float glow){
 ${code}
 }
 void main(){ vec2 w=${ORG}+uv*${EXT}; vec2 p=w+cen(uK)+uOff; float h=.22*fbm(p*.5+3.),wet=0.,glow=0.; vec3 c; float nh; neighbour(p,nh,c);
- ground(p,1.,uD,uK,uSeed+float(uK)*37.,h,c,wet,glow); vec4 a=texture(P,uv); vec3 m=texture(C,uv).rgb; float k=ss(.15,.85,m.r); float g=.86+.20*fbm(w*22.)+.10*(vn(w*90.)-.5);
+ ground(p,1.,uD,uK,uSeed+float(uK)*37.,h,c,wet,glow); if(uProbe){ o0=gPlant; o1=vec4(0.); return; } vec4 a=texture(P,uv); vec3 m=texture(C,uv).rgb; float k=ss(.15,.85,m.r); float g=.86+.20*fbm(w*22.)+.10*(vn(w*90.)-.5);
  if(uPre){ o0=vec4(c,h); o1=vec4(0.); return; } float lv=uFlat>.5?uLev:texture(LV,uv).r, ex=h-lv-.02; if(ex>0.) h=lv+.02+ex*mix(uCalm,1.,ss(.75,1.6,length(w))); h=mix(h,lv+.004*vn(w*60.),k); wet*=1.-k; glow*=1.-k; c=mix(c,uBare*g,k); c=mix(c,a.rgb*g,a.a*max(k,.0));
  if(m.b>.002){ h-=m.b*.7; c*=.80+.35*vn(vec2(w.x*9.,m.b*60.)); }
  if(m.g>.5){ h=min(h,uLev-.07); c=uK==1?vec3(.133,.212,.184):vec3(.15,.26,.29); wet=1.; } o0=vec4(c,h); o1=vec4(wet,glow,0.,1.); }`;
@@ -70,7 +70,7 @@ try {
   for (const key of jobs) { try {
     const t = towns[key], g = grounds[t.ground], K = makeKit(t.seed ?? 7); t.build(K);
     for (const [i, c] of [[4, K.canvases[0]], [5, K.canvases[1]]]) { gl.activeTexture(gl.TEXTURE0 + i); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); }
-    const pg = prog(VQ, groundFs(common, base, g.code)); gl.bindVertexArray(q0); gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, fA); gl.viewport(0, 0, PX, PY); gl.useProgram(pg); gl.uniform1i(U(pg, 'P'), 4); gl.uniform1i(U(pg, 'C'), 5); gl.uniform1f(U(pg, 'uSeed'), t.gseed ?? 1); gl.uniform1i(U(pg, 'uBase'), g.base); gl.uniform1i(U(pg, 'uK'), t.k ?? 0); gl.uniform1f(U(pg, 'uLev'), t.lev ?? .2); gl.uniform1f(U(pg, 'uD'), t.rise ?? .8); gl.uniform1f(U(pg, 'uFlat'), t.flat ? 1 : 0); gl.uniform2f(U(pg, 'uOff'), ...(t.off ?? [0, 0])); gl.uniform3f(U(pg, 'uBare'), ...hex(t.bare ?? 0x6f6a48));
+    const pg = prog(VQ, groundFs(common, base, g.code)); gl.bindVertexArray(q0); gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, fA); gl.viewport(0, 0, PX, PY); gl.useProgram(pg); gl.uniform1i(U(pg, 'P'), 4); gl.uniform1i(U(pg, 'C'), 5); gl.uniform1f(U(pg, 'uSeed'), t.gseed ?? 1); gl.uniform1i(U(pg, 'uBase'), g.base); gl.uniform1f(U(pg, 'uExport'), exp ? 1 : 0); gl.uniform1i(U(pg, 'uK'), t.k ?? 0); gl.uniform1f(U(pg, 'uLev'), t.lev ?? .2); gl.uniform1f(U(pg, 'uD'), t.rise ?? .8); gl.uniform1f(U(pg, 'uFlat'), t.flat ? 1 : 0); gl.uniform2f(U(pg, 'uOff'), ...(t.off ?? [0, 0])); gl.uniform3f(U(pg, 'uBare'), ...hex(t.bare ?? 0x6f6a48));
     // The land's broad level: the ground at a coarse step, tall things cut off, then smoothed.
     const lev = t.lev ?? .2, lb = new Float32Array(NX * NY * 4); gl.uniform1i(U(pg, 'LV'), 6); gl.uniform1f(U(pg, 'uCalm'), t.calm ?? .45); gl.uniform1i(U(pg, 'uPre'), 1); gl.viewport(0, 0, NX, NY); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, 0, NX, NY, gl.RGBA, gl.FLOAT, lb);
     let lo = Float32Array.from({ length: NX * NY }, (_, i) => Math.max(lev - .14, Math.min(lev + .05, lb[i * 4 + 3])));
@@ -81,6 +81,11 @@ try {
     // (x, y in [-1, 1], y south, so the image's top is the hex's north). <key>.jpg the ground's colour,
     // <key>_top.png the
     // solids from straight above (lit, no cast shadow, transparent elsewhere), <key>.json the solids as parts.
+    // What the ground's own plants are, and where (a mock's gPlant): the preset stands them as solids.
+    if (exp && t.plants) { const pb = new Float32Array(PX * PY * 4); gl.uniform1i(U(pg, 'uProbe'), 1); full(PX, PY, 400); gl.readPixels(0, 0, PX, PY, gl.RGBA, gl.FLOAT, pb); gl.uniform1i(U(pg, 'uProbe'), 0);
+      const best = new Map(); for (let i = 0; i < pb.length; i += 4) if (pb[i + 3] > .5 && pb[i] > .9) { const o = best.get(pb[i + 2]); if (!o || pb[i] > o[0]) best.set(pb[i + 2], [pb[i], pb[i + 1], i / 4]); }
+      const L = [...best].map(([v, [, r, i]]) => ({ x: X0 + (i % PX + .5) / PX * WW, y: Y0 + ((i / PX | 0) + .5) / PY * HH, r, v })).sort((a, b) => a.v - b.v);
+      t.plants(K, L.filter(q => Math.max(Math.abs(q.x), Math.abs(q.x) / 2 + Math.abs(q.y) * .8660254) < .8660254 && K.free(q.x, q.y, q.r))); }
     if (exp) { const N = 256, E = 1, SU = 4, cn = document.createElement('canvas'); cn.width = cn.height = N; const cg = cn.getContext('2d'), id = cg.createImageData(N, N), hs = new Float32Array(N * N); let h0 = 1e9, h1 = -1e9;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let r = 0, g = 0, b = 0, h = 0; for (let v = 0; v < SU; v++) for (let u = 0; u < SU; u++) { const x = -E + (i + (u + .5) / SU) / N * 2 * E, y = -E + (j + (v + .5) / SU) / N * 2 * E, k = (at((y - Y0) / HH, PY) * PX + at((x - X0) / WW, PX)) * 4; r += hb[k]; g += hb[k + 1]; b += hb[k + 2]; h += hb[k + 3]; }
         const q = SU * SU, o = (j * N + i) * 4; id.data[o] = Math.round(Math.min(1, Math.max(0, r / q)) * 255); id.data[o + 1] = Math.round(Math.min(1, Math.max(0, g / q)) * 255); id.data[o + 2] = Math.round(Math.min(1, Math.max(0, b / q)) * 255); id.data[o + 3] = 255; hs[j * N + i] = h / q; h0 = Math.min(h0, h / q); h1 = Math.max(h1, h / q); }
