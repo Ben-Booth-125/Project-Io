@@ -66,7 +66,7 @@ lengthen its arms with kit clusters (§ Kit):
 | 4 | Each arm's major (needs its minors) → the branch's **mastery** (needs both majors) |
 
 A cluster has one minor or two (`../RESEARCH.md` § Links require). A branch's **quest**, where it has one, hangs off
-one of its majors and costs a quest's base (`../RESEARCH.md` § Cost). A pair cluster has one minor and two
+its mastery and costs a quest's base (`../RESEARCH.md` § Cost). A pair cluster has one minor and two
 majors, of which a nation may hold one.
 
 **Wind Power is a major (Ben, 2026-11-07), off Energy's spine.** It opens a recipe, so it costs what
@@ -124,13 +124,16 @@ system lands it brings its cluster: espionage on Force, politics on Markets & Or
 reaching space (`../ERAS.md` § Era 1 → Era 2 gate). Holding four opens every branch of the Space Colonisation tree
 (`EARLY_SPACE_TREE.md`) at once. No quest keys a branch of its own, and all five can be done at peace.
 
-| Branch | Quest | Deed |
-|---|---|---|
-| Extraction | Strategic Reserve | Five Mines or Oil Platforms fully staffed for 12 months |
-| Processing | Domestic Chips | A Computer Works fully staffed for 24 months |
-| Energy | Propellant at Scale | A Propellant Plant fully staffed for 24 months |
-| Markets & Orbit | First Cargo to Orbit | One rocket delivers to another body |
-| Force | Proven Readiness | A war won, or ten land units kept in full supply for 24 months |
+**Four sit at the ends of their branches (Ben, 2026-12-28).** Each needs its branch's mastery; First Cargo to Orbit needs
+Rocketry, which the gate asks for anyway. The cheapest four with Rocketry cost 116 units, about 23 years at 726 RP a month.
+
+| Branch | Quest | Needs | Deed |
+|---|---|---|---|
+| Extraction | Strategic Reserve | Resource Base | Five Mines or Oil Platforms fully staffed for 12 months |
+| Processing | Domestic Chips | Industrial Depth | A Computer Works fully staffed for 24 months |
+| Energy | Propellant at Scale | Energy Security | A Propellant Plant fully staffed for 24 months |
+| Markets & Orbit | First Cargo to Orbit | Rocketry | One rocket delivers to another body |
+| Force | Proven Readiness | Combined Arms | A war won, or ten land units kept in full supply for 24 months |
 
 **Six quests are cut**: Open Markets, Ten Lanes, Broad Consensus, Quiet Borders, Blue Water and Command of the Air. Each
 keyed a branch the next age never held. Freight, Order, Accord, Air & Signals and Naval carry no quest.

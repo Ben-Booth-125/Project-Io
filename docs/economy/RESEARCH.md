@@ -157,7 +157,9 @@ work. This supersedes the 2026-10-10 rule, under which each quest unlocked one b
 
 **A later age has fewer branches than Digitisation**, all of them starting points (Ben, 2026-12-28). Space Colonisation has six.
 
-A branch carries one quest at most. A quest needs a major of its branch, its RP cost, and a **deed**: something the nation has
+A branch carries one quest at most. **A quest sits at the end of its branch and needs the branch's mastery (Ben,
+2026-12-28)**, so passing an age means finishing most of the branches a nation chose. The one exception is *First Cargo to
+Orbit*, which needs Rocketry. A quest also needs its RP cost and a **deed**: something the nation has
 done or become, read from state the game already carries (`../META_LAYER.md`, `condition_set`).
 Holding it gives a small bonus. A deed is visible before it is met, and so is the count toward the age.
 

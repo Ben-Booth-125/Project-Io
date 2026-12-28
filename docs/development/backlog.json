@@ -3104,10 +3104,11 @@
    "files": [
     "src/world/nation_tech.cpp",
     "src/ui/tech_tree_panel.cpp",
-    "src/world/corp_command.cpp"
+    "src/world/corp_command.cpp",
+    "docs/economy/tech/digitisation_tree.json"
    ],
    "title": "Any four of five quests open Space Colonisation, with every branch open on arrival",
-   "design": "Ben, 2026-12-28: ERAS.md § Era 1 -> Era 2 gate, RESEARCH.md § Quests key the next age. WORK: the gate counts held quests beside the space gate; branch_keyed_in and its stand-in on the quest's major go; the panel shows the count and what is missing; ACTIONS.json preconditions follow. OPEN, NR-1461: where the quests sit in their branches, and whether running campaigns keep the old rule. DONE WHEN: three quests do not open the age and any four do, on every combination, and a live click confirms the panel. Plan: docs/research/TECH_AGES_PLAN.md § 3.2."
+   "design": "Ben, 2026-12-28: ERAS.md § Era 1 -> Era 2 gate, RESEARCH.md § Quests key the next age. WORK: the gate counts held quests beside the space gate; branch_keyed_in and its stand-in on the quest's major go; the panel shows the count and what is missing; ACTIONS.json preconditions follow. RULED (Ben, 2026-12-28): Strategic Reserve, Domestic Chips, Propellant at Scale and Proven Readiness each require their branch's mastery; First Cargo to Orbit stays on Rocketry. Changing requires is save-safe. OPEN, NR-1461: whether running campaigns keep the old rule. DONE WHEN: three quests do not open the age and any four do, on every combination, and a live click confirms the panel. Plan: docs/research/TECH_AGES_PLAN.md § 3.2."
   },
   {
    "glyph": "✓",

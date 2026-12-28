@@ -181,7 +181,7 @@ that was never written. Three of them had working bonuses, and all were small.
 | Rim majors | 84 units | 16.9 y | 20.4 y | 21 units, 4.2 y |
 | **Branch masteries** (First Cargo stays on Rocketry) | **116 units** | **23.3 y** | **28.2 y** | 41 units, 8.2 y |
 
-**Masteries are the recommendation**, and what the 23 years rests on. The rule reads simply: finish most of the branches you choose.
+**Ruled: masteries (Ben, 2026-12-28).** The 23 years rests on them. The rule reads simply: finish most of the branches you choose.
 Changing what a quest requires costs no save compatibility.
 
 **New campaigns only, I suggest.** Ben's run is 2.4 years from a base today, and the new gate would make it about 11.
@@ -421,7 +421,7 @@ Slices 1 to 7 need neither; Settlement waits on v0.6.0, and so does the Emission
 | # | Decision | State or recommendation | The main cost of it |
 |---|---|---|---|
 | 1 | How many ages, and their names | **Ruled: four**, as named above | A shorter campaign |
-| 2 | What opens Space Colonisation? | **Ruled: any 4 of 5 quests, all branches open.** Proposed with it: quests on masteries, new campaigns only | Needs the deed record first; rivals may lag |
+| 2 | What opens Space Colonisation? | **Ruled: any 4 of 5 quests, all branches open.** Quests at the ends of their branches. Still open: new campaigns only | Needs the deed record first; rivals may lag |
 | 3 | Do all other bodies open in Space Industrialisation, near ones first? | Yes | A crowded age, staged by its landers |
 | 4 | Move superconductors, fusion, quantum and nanotubes into it? | **Ruled: yes** | The moon age has fewer goods; artificial intelligence fills part of the gap |
 | 5 | Do households buy artificial intelligence? | **Ruled: yes, large cities** | The first grid good a household buys |
