@@ -241,9 +241,10 @@ What a nation has researched scales what its forces do: a few per cent a node, a
 - **An air wing** and **a ship** are worth more strength each day, on whatever they do that day. A
   bonus that names land units leaves wings out. One wing's bombs are a few whole hits a day, so the bonus
   there lands as an extra hit on that share of days.
-- **It is not in the figure rivals weigh.** The strength a scorer sums over an enemy's units leaves
-  technology out, because what a nation has researched is its own to know. The player's own unit
-  card shows it as its own term.
+- **It is not in the figure rivals weigh (Ben, 2026-12-29).** The strength a scorer sums over an
+  enemy's units leaves technology out, because what a nation has researched is its own to know. A
+  rival can underrate a researched army. The player's own unit card shows it as its own term, and a
+  rival's unit card leaves it off.
 
 ### Carried supplies (Ben, 2026-10-29)
 

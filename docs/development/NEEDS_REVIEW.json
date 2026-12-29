@@ -4764,7 +4764,7 @@
    "title": "Should rivals see what your forces' technology is worth?",
    "raised": "2026-12-28",
    "kind": "question",
-   "status": "open",
+   "status": "resolved",
    "source": "BL-1966 (dead techs, first half), 2026-12-28",
    "what": "Strength technologies now scale battles, wings and ships, but not the strength figure rivals sum over an enemy's units when they weigh a war. A rival facing a researched army therefore underrates it, and the player reading a rival's unit sees it without technology too.",
    "why_it_matters": "Adding it would let rivals read private research and changes how they pick wars, which needs a grant (AI_OPPONENT.md section 11).",
@@ -4778,7 +4778,7 @@
     "docs/military/MILITARY.md",
     "docs/ai/AI_OPPONENT.md"
    ],
-   "resolution": null
+   "resolution": "Ben, 2026-12-29: A, keep it hidden - technology stays out of the strength figure rivals weigh. Written in MILITARY.md, Technology and strength; no code change."
   },
   {
    "id": "NR-1464",

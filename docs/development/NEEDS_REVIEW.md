@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*278 entries — 115 open, 163 resolved.*
+*278 entries — 114 open, 164 resolved.*
 
 ---
 
@@ -1338,21 +1338,6 @@ Four Energy nodes promised "fuel draw -2% (or -3%) at every building". No buildi
 > **Recommendation:** A.
 
 *Files: `docs/economy/PRODUCTION.md`, `docs/economy/tech/DIGITISATION_TREE.md`*
-
-### NR-1463 — Should rivals see what your forces' technology is worth?
-*question · raised 2026-12-28 · from BL-1966 (dead techs, first half), 2026-12-28*
-
-Strength technologies now scale battles, wings and ships, but not the strength figure rivals sum over an enemy's units when they weigh a war. A rival facing a researched army therefore underrates it, and the player reading a rival's unit sees it without technology too.
-
-**Why it matters.** Adding it would let rivals read private research and changes how they pick wars, which needs a grant (AI_OPPONENT.md section 11).
-
-- A) Leave technology out of the figure.
-- B) Let every nation see it in the figure, player and rival alike.
-- C) Rivals count only their own technology.
-
-> **Recommendation:** A for now; C is the natural next step if rivals look too timid or too bold.
-
-*Files: `docs/military/MILITARY.md`, `docs/ai/AI_OPPONENT.md`*
 
 ### NR-1464 — Mass Surveillance still does nothing
 *question · raised 2026-12-28 · from BL-1966 (dead techs, first half), 2026-12-28*
@@ -3559,4 +3544,21 @@ A land base takes 1,000 recruits a quarter from the centres in its province, wit
 > **RESOLVED.** Ben, 2026-12-20: "Bases should draw from the entire pool at a proportional rate... Rather than limiting by a portion of production, we should limit by a portion of total population, and then we can only draw up to that limit." Built as BL-1949 (MANPOWER_BY_POPULATION): MILITARY.md § Recruits.
 
 *Files: `src/world/recruits.cpp`*
+
+### NR-1463 — Should rivals see what your forces' technology is worth?
+*question · raised 2026-12-28 · from BL-1966 (dead techs, first half), 2026-12-28*
+
+Strength technologies now scale battles, wings and ships, but not the strength figure rivals sum over an enemy's units when they weigh a war. A rival facing a researched army therefore underrates it, and the player reading a rival's unit sees it without technology too.
+
+**Why it matters.** Adding it would let rivals read private research and changes how they pick wars, which needs a grant (AI_OPPONENT.md section 11).
+
+- A) Leave technology out of the figure.
+- B) Let every nation see it in the figure, player and rival alike.
+- C) Rivals count only their own technology.
+
+> **Recommendation:** A for now; C is the natural next step if rivals look too timid or too bold.
+
+> **RESOLVED.** Ben, 2026-12-29: A, keep it hidden - technology stays out of the strength figure rivals weigh. Written in MILITARY.md, Technology and strength; no code change.
+
+*Files: `docs/military/MILITARY.md`, `docs/ai/AI_OPPONENT.md`*
 
