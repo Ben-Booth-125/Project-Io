@@ -415,6 +415,23 @@ No rival is saving that early, so saving does not help it (NR-1468). And some sa
 worlds, 22 of 57 ran past 36 months, 10 of those ending in a Launchpad; the longest was 90. A nation spending on its army is the likely cause.
  Turning on startups (`../politics/NATIONS.md` § 3) did not help.
 
+**Why more plants idle at month 50 (2026-12-29, sixteen worlds).** It is food. Food plants are 197 of the 244 extra idle plants, and
+140 of the 156 extra ones closed after running. Their owners closed them after a year of losses. In six worlds the closures sat in 26 of 157 markets.
+
+| Those markets, median | Month 3 | Month 20 | Month 30 | Month 40 |
+|---|---|---|---|---|
+| Food made, against demand | 0.65 | 1.42 | 1.66 | 1.22 |
+| Farm produce, against demand | 2.02 | 0.83 | 0.86 | 1.65 |
+| Food price, against base | 1.28 | 0.64 | 0.62 | 0.74 |
+| Produce price, against base | 0.57 | 0.74 | 1.05 | 0.73 |
+
+These markets began short of food, with produce to spare. Rivals rushed in, food fell below two thirds of its base price, the plants
+outbid each other for produce, and the weakest closed. A rival prices a new plant at the day's prices, not at the prices its own rush will leave.
+The strict old test had held the rush back by accident.
+
+**Two stricter checks, tried and not kept:** counting every buyer of the input, households included, reads 78.3%. That and stopping at
+what the market wants reads 76.6%, with fewer plants. Not tried: pricing a new plant at the prices it will leave.
+
 **First Cargo to Orbit cannot be met before the gate, by anyone.** A cargo rocket flies between two Launchpads of your own on two bodies.
 A pad off home needs a base, a base needs *Off-World Bases*, and that is a Space Colonisation technology behind the gate.
 So "any four of five" would mean the other four, all of them.

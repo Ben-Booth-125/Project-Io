@@ -1371,14 +1371,14 @@ A cargo rocket flies between two Launchpads of your own on two bodies. A pad off
 ### NR-1468 — Plants running at month 50 now read 77.7% against your 80.1% target
 *question · raised 2026-12-29 · from BL-1979 (demand test scale) and BL-1980 (rival saves for its Launchpad), 2026-12-29*
 
-Rivals build more plants early on: at month 50, 3,201 of 4,122 run, against 2,790 of 3,467 before. More run in total, but a smaller share. Saving does not change this, because no rival is saving that early. Every other gate passes; G3 fell from 94.7% to 88.9% (target 70%). Separately, 22 of 57 saves ran past 36 months, and 12 of those built no Launchpad.
+Rivals build more plants early on: at month 50, 3,201 of 4,122 run, against 2,790 of 3,467 before. More run in total, but a smaller share. Saving does not change this, because no rival is saving that early. Every other gate passes; G3 fell from 94.7% to 88.9% (target 70%). Separately, 22 of 57 saves ran past 36 months, and 12 of those built no Launchpad. CAUSE (2026-12-29): food plants. Rivals rush markets short of food; food falls below two thirds of its base price, farm produce nearly doubles, and the weakest plants close after a year of losses. Two stricter checks read 78.3% and 76.6%, so neither helps.
 
 **Why it matters.** The work is committed on its branch and not merged. The gate stays red until this is settled.
 
-- A) Find what idles the extra plants, and fix that, before merging.
-- B) Lower the month-50 target, since more plants run in total.
+- A) Have a rival price a new plant at the prices it and the plants already building will leave, not at today's. It corrects an estimate, moves every world, and is untested.
+- B) Lower the month-50 target. The closures bring those markets back toward balance, and 15% more plants run in total.
 
-> **Recommendation:** A.
+> **Recommendation:** A, tried once; B if it does not reach 80.1%.
 
 *Files: `src/world/corp_ai.cpp`, `docs/research/TECH_AGES_PLAN.md`*
 
