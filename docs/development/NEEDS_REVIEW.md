@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*280 entries — 115 open, 165 resolved.*
+*281 entries — 116 open, 165 resolved.*
 
 ---
 
@@ -1367,6 +1367,21 @@ A cargo rocket flies between two Launchpads of your own on two bodies. A pad off
 > **Recommendation:** A. It keeps the quest's place and meaning, and any four of five stays a real choice.
 
 *Files: `docs/economy/tech/DIGITISATION_TREE.md`, `docs/economy/ERAS.md`, `docs/research/TECH_AGES_PLAN.md`*
+
+### NR-1467 — Letting rivals build Computer Works costs them their space programme
+*question · raised 2026-12-29 · from BL-1979 (demand test scale), 2026-12-29*
+
+With the demand test corrected, 13 and 12 rivals meet Domestic Chips by 1995 on seeds 0 and 46, up from none. But they spend their money on plants, and a rival builds a Launchpad only with twice its cost in hand. Launchpads by 1995 fall from 13 and 12 to 2 and 2, and plants running at month 50 read 77.7% against your 80.1% target. A tighter cap on overfilling a market did not bring the Launchpads back.
+
+**Why it matters.** Rivals need both to have any chance at four quests. The fix is built and held on its own branch.
+
+- A) Let a rival with Rocketry and no Launchpad set money aside for one before building more plants. This is new rival behaviour, so it is yours to grant. It is untested, and the month-50 target must be read again with it.
+- B) Take the fix alone, with a much later rival space race and a lower month-50 target.
+- C) Leave the test as it is: rivals reach space but build almost no computers.
+
+> **Recommendation:** A.
+
+*Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`, `docs/research/TECH_AGES_PLAN.md`*
 
 ---
 
