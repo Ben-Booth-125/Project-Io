@@ -9,6 +9,7 @@
 #include "icons.hpp"
 #include "nav_pane.hpp"           // close_all_panels - the good-row door (BL-1852)
 #include "plot_history.hpp"
+#include "world/orbital_market.hpp" // trade_market_at
 #include "presentation.hpp"
 #include "chrome_type.hpp"    // BL-1781: section titles, table headers, figure cells (STYLE.md § 4)
 #include "text_fit.hpp"
@@ -53,7 +54,16 @@ std::vector<entity_id> markets_on_body(const world& w, entity_id body)
         if (mc.body == body)
             result.push_back(mid);
     std::sort(result.begin(), result.end());
+    // The body's orbital market lists last, under the body's own id (orbital_market.hpp).
+    if (w.orbital_markets.count(body) != 0)
+        result.push_back(body);
     return result;
+}
+
+/// Is @p mid an orbital market (a body's id) rather than a ground one?
+bool is_orbital_market(const world& w, entity_id mid)
+{
+    return w.markets.count(mid) == 0 && w.orbital_markets.count(mid) != 0;
 }
 
 } // namespace
@@ -223,6 +233,8 @@ entity_id centre_named_market(const world& w, entity_id centre)
 std::string market_city_name(const world& w, entity_id mid)
 {
     const auto mit = w.markets.find(mid);
+    if (is_orbital_market(w, mid))
+        return body_label(w, mid) + " orbital";
     if (mit == w.markets.end())
         return "Market #" + std::to_string(mid);
     const market_name_cache& c = market_names(w);
@@ -1462,6 +1474,14 @@ void draw_trades_tab(world& w, const recipe_registry& reg, ui_state& state,
 std::vector<entity_id> nations_in_market(const world& w, entity_id mid)
 {
     std::vector<entity_id> out;
+    if (is_orbital_market(w, mid)) // the nations with a station round the body
+    {
+        for (const auto& [sid, st] : w.stations)
+            if (st.node.body == mid && std::find(out.begin(), out.end(), st.owner) == out.end())
+                out.push_back(st.owner);
+        std::sort(out.begin(), out.end());
+        return out;
+    }
     for (const auto& [bid, b] : w.buildings)
     {
         (void)bid;
@@ -1587,6 +1607,16 @@ void draw_market_top_section(const world& w, entity_id mid, float top_h)
     // RIGHT 2/5 — the metrics, stacked, each label and figure on one line.
     if (ImGui::BeginChild("##market_metrics", {0.0f, top_h}, false))
     {
+        // The exchange and trade records are the ground's: an orbital market reads its stations.
+        if (is_orbital_market(w, mid))
+        {
+            int stations = 0;
+            for (const auto& [sid, st] : w.stations)
+                stations += st.node.body == mid ? 1 : 0;
+            ImGui::Text("%d station%s", stations, stations == 1 ? "" : "s");
+            ImGui::EndChild();
+            return;
+        }
         draw_metric(0, "Sold", g_market_top.sold_known, g_market_top.sold_here,
                     "Nothing has cleared yet: the exchange record holds no month.");
         ImGui::Spacing();
@@ -2499,7 +2529,7 @@ void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
     // the top section's 2/7 is a share of this (BL-1317).
     const float column_h = ImGui::GetContentRegionAvail().y;
 
-    if (w.markets.empty())
+    if (w.markets.empty() && w.orbital_markets.empty())
     {
         clear_trade_records();
         ImGui::TextDisabled("No markets.");
@@ -2515,6 +2545,9 @@ void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
         if (std::find(bodies.begin(), bodies.end(), mc.body) == bodies.end())
             bodies.push_back(mc.body);
     }
+    for (const auto& [bid, mc] : w.orbital_markets) // a body may have a market in orbit and none on its ground
+        if (std::find(bodies.begin(), bodies.end(), bid) == bodies.end())
+            bodies.push_back(bid);
     std::sort(bodies.begin(), bodies.end());
 
     static entity_id selected_body        = null_entity;
@@ -2606,13 +2639,21 @@ void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
         std::find(body_markets.begin(), body_markets.end(), selected_market) == body_markets.end())
         selected_market = body_markets.front();
 
-    const std::string mkt_preview = market_city_name(w, selected_market);
+    // Under its body's name in the combo above, the orbital market is just "Orbital".
+    const auto market_row = [&w](entity_id mid) {
+        return is_orbital_market(w, mid) ? std::string{"Orbital"} : market_city_name(w, mid);
+    };
+    const std::string mkt_preview = market_row(selected_market);
     if (ImGui::BeginCombo("Market", mkt_preview.c_str()))
     {
-        for (entity_id mid : body_markets)
+        // Orbital heads the list, over the cities; the first city is still what opens.
+        std::vector<entity_id> rows = body_markets;
+        if (is_orbital_market(w, rows.back()))
+            std::rotate(rows.begin(), rows.end() - 1, rows.end());
+        for (entity_id mid : rows)
         {
             const bool sel = (mid == selected_market);
-            if (ImGui::Selectable(market_city_name(w, mid).c_str(), sel))
+            if (ImGui::Selectable(market_row(mid).c_str(), sel))
                 selected_market = mid;
             if (sel)
                 ImGui::SetItemDefaultFocus();
@@ -2622,13 +2663,15 @@ void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
 
     ImGui::Separator();
 
-    if (w.markets.find(selected_market) == w.markets.end())
+    const market_component* shown = trade_market_at(w, selected_market);
+    if (shown == nullptr)
     {
         clear_trade_records();
         ui::foldout_end();
         return;
     }
-    const market_component& mc = w.markets.at(selected_market);
+    const market_component& mc = *shown;
+    const bool orbital = is_orbital_market(w, selected_market);
 
     // --- The market's top section (BL-1317) ---------------------------------
     // BELOW the selectors, ABOVE the tab strip: it qualifies the market the
@@ -2676,8 +2719,15 @@ void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
     // market — plus, now that the clearing tick retains a per-exchange record,
     // one that has already happened.
     ui::nav_button("Goods",  0, s.market_ledger_view, &open);
-    ImGui::SameLine();
-    ui::nav_button("Trades", 1, s.market_ledger_view, &open);
+    // Trade points move goods by road and sea; only rockets reach an orbital market, so it
+    // has no Trades tab and opens on Goods.
+    if (!orbital)
+    {
+        ImGui::SameLine();
+        ui::nav_button("Trades", 1, s.market_ledger_view, &open);
+    }
+    else if (s.market_ledger_view == 1)
+        s.market_ledger_view = 0;
     // BL-1925 (market.md § Rockets): trade between the player's own Launchpads. It reads
     // the whole nation, not the market picked above.
     ImGui::SameLine();

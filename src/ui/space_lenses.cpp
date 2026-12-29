@@ -73,6 +73,30 @@ const char* good_abbrev(resource_type r)
     return presentation_of(r).abbrev;
 }
 
+// --- Market --------------------------------------------------------------------
+
+constexpr ImU32 k_market = IM_COL32(40, 200, 110, 255);
+
+/// The caption, and a count of the shaded bodies this rung shows. The bands themselves are
+/// `draw_market_bands`, under the bodies.
+int draw_market(ImDrawList* dl, const world& w, const std::vector<space_lens_body>& bodies, ImVec2 origin, ImVec2 size)
+{
+    int n = 0;
+    std::string first;
+    for (const space_lens_body& b : bodies)
+        if (w.orbital_markets.count(b.id) != 0)
+        {
+            if (n++ == 0)
+                if (const auto it = w.bodies.find(b.id); it != w.bodies.end())
+                    first = it->second.name;
+        }
+    const std::string line = n == 0 ? "No orbital market here: a body's first station opens one"
+                           : n == 1 ? "Goods trade in orbit round " + first
+                                    : "Goods trade in orbit round " + std::to_string(n) + " bodies";
+    draw_caption(dl, origin, size, "Orbital markets", line);
+    return n;
+}
+
 // --- Supply -------------------------------------------------------------------
 
 ImVec2 body_pos(const std::vector<space_lens_body>& bodies, entity_id id, bool* found)
@@ -135,8 +159,13 @@ int draw_supply(ImDrawList* dl, const world& w, canvas_level rung,
 
         // The lane it flies, from low orbit to low orbit.
         const bool         out  = f.phase == rocket_flight_phase::outbound;
-        const orbital_node from{ out ? f.from_body : f.to_body, orbital_node_kind::low_orbit };
-        const orbital_node to{ out ? f.to_body : f.from_body, orbital_node_kind::low_orbit };
+        // To a station it is the station's own node.
+        orbital_node far{ f.to_body, orbital_node_kind::low_orbit };
+        if (f.to_station)
+            if (const auto st = w.stations.find(f.to_pad); st != w.stations.end())
+                far = st->second.node;
+        const orbital_node near_{ f.from_body, orbital_node_kind::low_orbit };
+        const orbital_node from = out ? near_ : far, to = out ? far : near_;
         ImVec2 a{}, b{};
         if (lanes_drawn.insert({from, to}).second && between(from, to, &a, &b))
         {
@@ -374,10 +403,11 @@ bool space_lens_on_rung(overlay_mode m, canvas_level rung)
     switch (rung)
     {
         // Ben, 2026-12-03 (BL-1808, space lens roster): the space rungs carry
-        // Supply routes and Survey; Market, Scarcity and Reach left them.
+        // Supply routes and Survey; Scarcity and Reach left them. Market came back for
+        // the orbital markets (Ben, 2026-12-29).
         case canvas_level::circumplanetary:
         case canvas_level::solar:
-            return m == overlay_mode::supply || m == overlay_mode::survey;
+            return m == overlay_mode::supply || m == overlay_mode::market || m == overlay_mode::survey;
         default:
             return false;
     }
@@ -396,9 +426,38 @@ int draw_space_lens(ImDrawList* dl, const world& w, const ui_state& state, canva
     switch (state.overlay)
     {
         case overlay_mode::supply: return draw_supply(dl, w, rung, bodies, nodes, origin, size);
+        case overlay_mode::market: return draw_market(dl, w, bodies, origin, size);
         case overlay_mode::survey: return draw_survey(dl, w, bodies, origin, size);
         default:                   return 0;
     }
+}
+
+void draw_market_bands(ImDrawList* dl, const world& w, const ui_state& state, canvas_level rung,
+                       const space_camera& cam, const std::vector<circum_node_mark>& nodes,
+                       const std::vector<space_lens_body>& flat_bodies)
+{
+    if (state.overlay != overlay_mode::market || !space_lens_on_rung(state.overlay, rung))
+        return;
+    const auto band = [&](ImVec2 c, float r0, float r1) {
+        fill_space_band(dl, cam, c, r0, r1, with_alpha(k_market, 80));
+        draw_space_ring(dl, cam, c, r0, with_alpha(k_market, 190), 1.0f);
+        draw_space_ring(dl, cam, c, r1, with_alpha(k_market, 190), 1.0f);
+    };
+    if (rung == canvas_level::circumplanetary)
+    {
+        for (const circum_node_mark& lo : nodes)
+            if (lo.node.kind == orbital_node_kind::low_orbit && w.orbital_markets.count(lo.node.body) != 0)
+                for (const circum_node_mark& hi : nodes)
+                    if (hi.node.kind == orbital_node_kind::high_orbit && hi.node.body == lo.node.body)
+                        band(lo.flat_pos, lo.flat_ring_r, hi.flat_ring_r);
+        return;
+    }
+    for (const space_lens_body& b : flat_bodies)
+        if (w.orbital_markets.count(b.id) != 0)
+        {
+            const float s = std::max(0.01f, cam.scale_at(b.pos)); // screen px to flat px
+            band(b.pos, (b.r * 1.5f + 3.0f) / s, (b.r * 2.4f + 7.0f) / s);
+        }
 }
 
 const std::string& space_lens_caption()

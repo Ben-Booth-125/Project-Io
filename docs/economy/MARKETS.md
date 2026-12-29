@@ -1166,6 +1166,9 @@ target = base_price × √(demand / supply)     — damped elasticity
 price  = prior + 0.5 × (target − prior)       — EMA smoothing
 ```
 
+**Rocket cargo still flying here counts in `supply`** (Ben, 2026-12-29), more as it nears, and a landed
+load is listed over months rather than whole (`TRADE.md` § Unloading).
+
 **The smoothing is per tick, not per calendar span.** With the tick a month (Ben, 2026-11-11) the
 weight stays 0.5, so a price moves halfway to its target each month — faster in calendar time than
 under the quarter tick. Re-deriving it to the quarter's half-life (`1 − 0.5^(1/3)` = 0.2063 a

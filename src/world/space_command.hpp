@@ -19,7 +19,7 @@ class recipe_registry;
 // The near-space command seam (BL-1588)
 // ---------------------------------------------------------------------------
 // docs/economy/SPACE_ASSETS.md § Launching, § Satellites, § Space stations,
-// § Comms coverage. Every near-space verb a NATION issues, as one record:
+// § Orders and distance. Every near-space verb a NATION issues, as one record:
 // launch, found a station, fit / remove / refit a module, apply / save / delete
 // a template, upgrade a station, retask or move a satellite.
 //
@@ -38,8 +38,8 @@ class recipe_registry;
 // mutates nothing. Which nation a session may act as is the transport's call.
 //
 // ORDERS TAKE EFFECT AT ONCE (Ben, 2026-12-02, NR-1284; SPACE_ASSETS.md
-// § Comms coverage): signal delay is retired whole. No verb waits for a signal,
-// so there is no order queue; coverage gates only reach (space_coverage.hpp).
+// § Orders and distance): signal delay is retired whole. No verb waits for a signal,
+// so there is no order queue.
 // ---------------------------------------------------------------------------
 
 /// The verbs. Append-only: the value travels on the wire.

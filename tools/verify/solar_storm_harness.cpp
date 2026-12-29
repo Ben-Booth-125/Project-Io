@@ -44,8 +44,8 @@
 #include "world/orbital_graph.hpp"
 #include "world/solar_storm.hpp"
 #include "world/space_assets.hpp"
-#include "world/space_coverage.hpp"
 #include "world/space_effects.hpp"
+#include "world/survey_system.hpp"
 #include "world/stations.hpp"
 #include "world/world.hpp"
 #include "world/world_save.hpp"
@@ -232,16 +232,8 @@ space_effects_report step(world& w, int tick)
     return r;
 }
 
-std::int64_t pool(const world& w, entity_id n)
-{
-    const auto it = w.nation_tech.find(n);
-    return it == w.nation_tech.end() ? 0 : it->second.pool_milli;
-}
-
-bool covers_moon(const world& w, entity_id nation, entity_id moon)
-{
-    return space_coverage(w, nation).count({moon, orbital_node_kind::low_orbit}) != 0;
-}
+/// Does a satellite of @p nation work over the moon now (it lifts the vision fog there)?
+bool lifts_moon(const world& w, entity_id nation, entity_id moon) { return space_observation_lifts_vision(w, nation, moon); }
 
 int g_T = -1;
 
@@ -313,14 +305,14 @@ void rows_satellites()
         stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l1});
         stage_sat(f.w, f.b, {f.moon, orbital_node_kind::high_orbit});
         f.w.current_econ_tick = T - 1;
-        const bool pre = covers_moon(f.w, f.a, f.moon);
+        const bool pre = lifts_moon(f.w, f.a, f.moon);
         f.w.current_econ_tick = T;
-        const bool during = covers_moon(f.w, f.a, f.moon);
-        const bool shelter = covers_moon(f.w, f.b, f.moon);
+        const bool during = lifts_moon(f.w, f.a, f.moon);
+        const bool shelter = lifts_moon(f.w, f.b, f.moon);
         f.w.current_econ_tick = T + k_storm_ticks;
-        const bool post = covers_moon(f.w, f.a, f.moon);
-        check(pre && !during && post, "S1", "an L1 Comms satellite covers the moon before, not at T, again after");
-        check(shelter, "S1b", "a Comms satellite in the moon's high orbit covers through the storm");
+        const bool post = lifts_moon(f.w, f.a, f.moon);
+        check(pre && !during && post, "S1", "an L1 satellite works over the moon before, not at T, again after");
+        check(shelter, "S1b", "a satellite in the moon's high orbit works through the storm");
     }
     {
         fixture f; build(f);
@@ -369,37 +361,28 @@ void rows_stations()
 {
     std::printf("\nM stations\n");
     const int T = g_T;
-    const std::int64_t want = static_cast<std::int64_t>(std::llround(
-        space_effects_params{}.research_rp_per_module * static_cast<double>(k_milli_per_rp))); // a month's (BL-1642)
     {
         fixture f; build(f);
         const orbital_node l4{f.moon, orbital_node_kind::l4};
         const entity_id sid = stage_station(f.w, f.a, l4, 2,
-                                            {station_module_kind::comms_relay, station_module_kind::research});
+                                            {station_module_kind::power, station_module_kind::defence});
         const station_budget b = evaluate_station_budget(f.w, station_params{}, sid, T);
-        f.w.current_econ_tick = T;
-        const bool relay_dark = space_coverage(f.w, f.a).count(l4) == 0;
-        const auto r_storm = step(f.w, T);
-        const std::int64_t at_storm = pool(f.w, f.a);
-        step(f.w, T + k_storm_ticks);
-        const std::int64_t after = pool(f.w, f.a);
         check(b.storm_struck && b.working.empty() && b.stormed.size() == 2, "M1",
               fmt("at T the L4 station's %zu modules are stormed, %zu working", b.stormed.size(), b.working.size()));
-        check(at_storm == 0 && r_storm.research_milli == 0 && relay_dark, "M1b",
-              "...it earns no RP and its relay covers nothing");
-        check(after == want, "M1c", fmt("at T+1 it earns %lld milli-RP again", static_cast<long long>(after)));
+        const station_budget after = evaluate_station_budget(f.w, station_params{}, sid, T + k_storm_ticks);
+        check(!after.storm_struck && after.working.size() == 2, "M1b", "once the storm has passed both work again");
     }
     {
         fixture f; build(f);
-        stage_station(f.w, f.a, {f.home, orbital_node_kind::low_orbit}, 2, {station_module_kind::research});
-        step(f.w, T);
-        check(pool(f.w, f.a) == want, "M2", "a station in the home low orbit earns through the storm");
+        const entity_id sid = stage_station(f.w, f.a, {f.home, orbital_node_kind::low_orbit}, 2, {station_module_kind::defence});
+        check(evaluate_station_budget(f.w, station_params{}, sid, T).working.size() == 1, "M2",
+              "a station in the home low orbit works through the storm");
     }
     {
         fixture f; build(f);
         stage_station(f.w, f.a, {f.moon, orbital_node_kind::l4}, 2,
-                      {station_module_kind::comms_relay, station_module_kind::research});
-        stage_station(f.w, f.b, {f.home, orbital_node_kind::low_orbit}, 2, {station_module_kind::research});
+                      {station_module_kind::power, station_module_kind::defence});
+        stage_station(f.w, f.b, {f.home, orbital_node_kind::low_orbit}, 2, {station_module_kind::defence});
         f.w.current_econ_tick = T;
         station_step_report r;
         run_station_step(f.w, station_params{}, T, &r);
@@ -416,16 +399,16 @@ void rows_report()
     stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l1});
     stage_sat(f.w, f.a, {f.rock, orbital_node_kind::low_orbit});
     stage_station(f.w, f.a, {f.moon, orbital_node_kind::l4}, 2,
-                  {station_module_kind::comms_relay, station_module_kind::research});
+                  {station_module_kind::power, station_module_kind::defence});
     stage_sat(f.w, f.b, {f.home, orbital_node_kind::high_orbit});
     stage_station(f.w, f.b, {f.home, orbital_node_kind::low_orbit}, 3,
-                  {station_module_kind::power, station_module_kind::observatory});
+                  {station_module_kind::power, station_module_kind::defence});
     {
         f.w.current_econ_tick = T;
         solar_storm_report r;
         run_solar_storm_report(f.w, station_params{}, T, &r);
         // BL-1642: a storm spans three monthly ticks, so at its first tick T the next
-        // tick is stormy too and Beta's Observatory may warn again; Beta is never struck.
+        // tick is stormy too and Beta's satellite may warn again; Beta is never struck.
         // Alpha's row comes first (ascending nation id); Beta's, if present, is a warning.
         bool one = !r.nations.empty() && r.nations[0].nation == f.a && r.nations.size() <= 2;
         if (r.nations.size() == 2)
@@ -442,14 +425,20 @@ void rows_report()
         f.w.current_econ_tick = T - 1;
         solar_storm_report r;
         run_solar_storm_report(f.w, station_params{}, T - 1, &r);
-        bool b_warned = false, a_row = false;
+        bool b_warned = false, a_warned = false;
         for (const auto& row : r.nations)
         {
             if (row.nation == f.b) b_warned = row.warned;
-            if (row.nation == f.a) a_row = true;
+            if (row.nation == f.a) a_warned = row.warned;
         }
-        check(!r.storm && r.storm_next && b_warned && !a_row, "R2",
-              "at T-1: Beta's Observatory warns it of the storm; Alpha, with none, is not told");
+        fixture g; build(g);
+        stage_station(g.w, g.a, {g.home, orbital_node_kind::low_orbit}, 2, {station_module_kind::power});
+        g.w.current_econ_tick = T - 1;
+        solar_storm_report rg;
+        run_solar_storm_report(g.w, station_params{}, T - 1, &rg);
+        const bool c_quiet = rg.nations.empty();
+        check(!r.storm && r.storm_next && b_warned && a_warned && c_quiet, "R2",
+              "at T-1: each nation's satellites warn it of the storm; one with only a station is not told");
     }
 }
 
@@ -475,7 +464,7 @@ void rows_inert_and_replay()
         stage_sat(f.w, f.a, {f.rock, orbital_node_kind::low_orbit});
         stage_sat(f.w, f.a, {f.rock, orbital_node_kind::high_orbit});
         stage_station(f.w, f.a, {f.moon, orbital_node_kind::l4}, 2,
-                      {station_module_kind::comms_relay, station_module_kind::research});
+                      {station_module_kind::power, station_module_kind::defence});
         for (int t = T - 2; t <= T + k_storm_ticks + 1; ++t) // two lit, the storm's three dark, two lit
         {
             f.w.current_econ_tick = t;
@@ -488,11 +477,7 @@ void rows_inert_and_replay()
     check(x.w.state_hash(0) == y.w.state_hash(0) && to_bytes(x.w) == to_bytes(y.w), "P1",
           fmt("two identical programmes through the storm: equal hash %016llx and stream",
               static_cast<unsigned long long>(x.w.state_hash(0))));
-    // Four months ran lit, the storm's three dark: the pool holds four months' RP.
-    const std::int64_t month_rp = static_cast<std::int64_t>(std::llround(
-        space_effects_params{}.research_rp_per_module * static_cast<double>(k_milli_per_rp)));
-    check(pool(x.w, x.a) == 4 * month_rp, "P1b",
-          fmt("RP over T-2..T+4 is four lit months' (%lld milli)", static_cast<long long>(pool(x.w, x.a))));
+    check(survey_knowledge_of(x.w, x.a, x.rock) != nullptr, "P1b", "the programme did something (its satellites mapped)");
 
     const std::string bytes = to_bytes(x.w);
     std::istringstream is(bytes, std::ios::binary);

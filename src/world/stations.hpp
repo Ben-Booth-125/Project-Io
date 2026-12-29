@@ -54,8 +54,8 @@ struct world;
 // checked here, before the launch: each module kind its own key, the first
 // upgrade `space_grid_7x5`, the second `space_grid_9x7` (far space: closed).
 //
-// WHAT IS NOT HERE: module EFFECTS (research points, rations, the factory, the
-// observatory, the relay — BL-1584), any UI, any AI. Every order applies at once
+// WHAT IS NOT HERE: module EFFECTS (rations, the factory — BL-1584; the Dock as a
+// rocket's stop — orbital_market.hpp), any UI, any AI. Every order applies at once
 // (signal delay is retired, NR-1284). The verbs are in-process; an agent seam over them must
 // validate wire input as that seam's rule requires.
 //
@@ -149,6 +149,12 @@ struct station_template
     }
     friend bool operator!=(const station_template& a, const station_template& b) { return !(a == b); }
 };
+
+/// An old save's retired modules (space_assets.hpp `station_module_retired`), converted once as
+/// it is read: a Fuel depot becomes a Dock on the outer ring, moved there when it stood inside,
+/// its crew drawn from the pool; every other one, and a depot with no free edge slot, leaves its
+/// slot empty and its crew rejoins the pool. Templates alike. Nothing else changes.
+void retire_station_modules(world& w);
 
 /// Is slot @p idx of a @p level grid on the outer ring?
 bool station_slot_on_edge(int level, int idx);

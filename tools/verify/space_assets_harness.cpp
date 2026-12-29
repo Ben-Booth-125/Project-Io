@@ -558,7 +558,9 @@ int main()
             return 4 + x.space_assets.size() * rec + world_save_tax_section_bytes(x)
                  + world_save_net_section_bytes(x) + world_save_major_section_bytes(x);
         };
-        const std::size_t tail = 4 + w.space_assets.size() * rec + (world_save_tax_section_bytes(w) - 4)
+        const std::size_t tail = world_save_orbital_section_bytes(w) /* v128 */ + world_save_shq_section_bytes(w) /* v125 */
+                               + world_save_upgrade_sites_section_bytes(w) /* v124 */ + world_save_held_research_section_bytes(w) /* v120 */
+                               + 4 + w.space_assets.size() * rec + (world_save_tax_section_bytes(w) - 4)
                                + world_save_major_section_bytes(w) + world_save_books_section_bytes(w)
                                + 12  // BL-1434 (v64): the designs section, three empty counts
                                + 24  // BL-1449 (v65): the air section, six empty counts

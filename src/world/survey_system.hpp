@@ -62,9 +62,8 @@ void init_survey_states(world& w);
 // Mapping, then prospecting (BL-1600) — DISCOVERY.md § Mapping, then prospecting
 // ---------------------------------------------------------------------------
 // Off the home world a survey reveals in two steps, PER NATION: ground is first
-// MAPPED (its tiles and terrain readable to that nation) from orbit — by a Survey
-// satellite at one of the body's nodes or a working station Observatory with the
-// body in its owner's comms coverage (space_effects.hpp) — and only then
+// MAPPED (its tiles and terrain readable to that nation) from orbit — by a
+// satellite at one of the body's nodes (space_effects.hpp) - and only then
 // PROSPECTED (its deposit bands readable to that nation) on the ground, by an
 // ACTIVE rover at the body's surface.
 //

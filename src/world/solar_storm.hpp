@@ -17,7 +17,7 @@ struct station_params;
 // world seed and the econ tick, so it is seeded and replayable. It strikes every
 // station and satellite OUTSIDE A PLANET'S SHELTER — at a Lagrange point, or at
 // any node of an asteroid — and stops their modules and roles for one quarter.
-// A station Observatory sees a storm a quarter ahead, and its owner is told.
+// A satellite sees a storm a quarter ahead, and its owner is told.
 //
 // DERIVED, NEVER SAVED. Whether a quarter carries a storm is a pure function of
 // (world seed, econ tick); whether an asset is struck is a pure function of its
@@ -43,8 +43,8 @@ struct station_params;
 //     role read — coverage, navigation, observation, the activity fog, survey
 //     (`solar_storm_satellite_dark`);
 //   * a station at an exposed node has every module STOPPED: its budget reports
-//     them `stormed`, none working, so research, factories, relays, observatories,
-//     docks and depots all stop (`evaluate_station_budget`).
+//     them `stormed`, none working, so research, factories, docks,
+//     all stop (`evaluate_station_budget`).
 // Nothing is worn and nothing is lost: the next quarter works as before. Upkeep
 // is still paid. Astronauts are not touched (the doc names no exposure for them).
 //
@@ -133,7 +133,7 @@ struct solar_storm_nation_row
     int       satellites_dark = 0; ///< Its active satellites struck this quarter.
     int       stations_struck = 0; ///< Its stations (core in place) struck this quarter.
     int       modules_stopped = 0; ///< Modules the storm stopped on them.
-    bool      warned          = false; ///< A working Observatory of its sees next quarter's storm.
+    bool      warned          = false; ///< An active satellite of its sees next quarter's storm.
 };
 
 /// What the storm read saw this quarter. Empty (and `storm` false) in a world
@@ -141,12 +141,12 @@ struct solar_storm_nation_row
 struct solar_storm_report
 {
     bool storm      = false; ///< This quarter carries a storm.
-    bool storm_next = false; ///< Next quarter carries one (what an Observatory sees).
+    bool storm_next = false; ///< Next quarter carries one (what a satellite sees).
     std::vector<solar_storm_nation_row> nations; ///< Only nations struck or warned.
 };
 
 /// THE READ. Once per econ tick, after the space-effects step: who the storm
-/// struck this quarter and who an Observatory warned of the next. Reads only;
+/// struck this quarter and who a satellite warned of the next. Reads only;
 /// does nothing in a world with no space assets and no stations.
 void run_solar_storm_report(const world& w, const station_params& stp, int econ_tick,
                             solar_storm_report* out, const solar_storm_params& p = {});

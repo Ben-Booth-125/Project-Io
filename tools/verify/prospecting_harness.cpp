@@ -230,7 +230,6 @@ space_effects_report step(world& w, int q)
         space_effects_report r;
         run_space_effects(w, space_effects_params{}, station_params{}, 1.5f, tick, &r);
         sum.survey_regions      += r.survey_regions;
-        sum.observatory_regions += r.observatory_regions;
         sum.prospected_provinces  += r.prospected_provinces;
         sum.prospect_unmapped   += r.prospect_unmapped;
         sum.stations_fed        += r.stations_fed;

@@ -280,6 +280,8 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
     }
     // Low and high orbit rings: under the bodies.
     draw_circum_node_rings(dl, node_marks, &cam);
+    if (apply_view)
+        draw_market_bands(dl, w, state, canvas_level::circumplanetary, cam, node_marks, {});
 
     // Draw the anchor first, then the moons on top. Each entry is (id, is_anchor).
     std::vector<std::pair<entity_id, bool>> draw_list;

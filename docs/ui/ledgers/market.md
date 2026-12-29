@@ -90,6 +90,13 @@ the sort arrow reserved only on the sorted column, and the 2 yr graph takes what
 **Cross-cutting selectors (NOT views, toggle-exempt):** the **Body** combo and the **Market**
 combo, above the presence row. Both re-point every view.
 
+**A body's orbital market is a market like its others** (Ben, 2026-12-29; `../../economy/SPACE_ASSETS.md`
+§ The orbital market): the first row of the **Market** combo, *Orbital*, and a body with none on its ground
+is still in the **Body** combo. Goods reads the same columns over its five goods, its Supply and Demand
+eased over months. Its top section lists the nations with a station there and counts the stations: the
+exchange and trade records are the ground's. It has **Goods** and **Rockets** and no Trades tab, because
+trade points move nothing into orbit.
+
 **Row height is condensed to about 2/5 of the 10-row height** (Ben, 2026-10-13, closing the
 2026-08-29 8/10/12-row comparison): at a given window a row takes 0.4 x what a ten-rows-to-the-view
 row took before the top section was added, floored at one frame height so the name and price
@@ -226,6 +233,11 @@ flies. It opens in place, or on the canvas (`../DRILL_THROUGH.md`), onto:
 
 A refused trip shows the figures its quote reached and no others. Every figure is the simulation's own
 quote (`quote_rocket_trip`), the one the month's launch executes: the tab works out nothing.
+
+**A station is a row too** (Ben, 2026-12-28): *body > Station, node*, one for each running pad's body and
+each of the nation's stations with an orbital market; two at one node are numbered. Its trip is always
+round, so there is no way back to list. A trip that stops at a Dock on its way names the station it
+refuels at.
 
 Two pads on one body trade with no pad between them, and each is then named by its market's city too.
 A pad a standing order names is listed even while it stands idle, so the order can be cleared.

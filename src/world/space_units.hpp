@@ -73,7 +73,7 @@ struct world;
 // body is blockaded for its owner on the day it would join WAITS, built, until the
 // orbit opens.
 //
-// REFUELLING (`refuel_space_unit`): docked at a station with a working Fuel depot,
+// REFUELLING (`refuel_space_unit`): docked at a station with a working Dock,
 // from the station's depot stock (already paid for; free to draw, as much as it
 // holds); or idle in a body's low orbit where its owner holds a staffed Launchpad on
 // that body, buying a full top-up off that body's shelf (refused whole when the
@@ -277,7 +277,7 @@ struct space_unit_params
 {
     float launch_propellant_per_dv = 0.01f; ///< Climb boost per Δv of climb per unit of wet mass. Was 0.1 (Ben, 2026-12-28).
     float repair_per_day          = 1.0f;  ///< Hull points a docked unit regains a day.
-    float depot_stock_per_depot   = 200.0f;///< A station's propellant stock cap per working Fuel depot.
+    float depot_stock_per_depot   = 200.0f;///< A station's propellant stock cap per working Dock.
     int32_t quarters_to_loss      = 12;    ///< Months (BL-1642; was 4 quarters). Clamped into [1, k_space_quarters_to_loss_ceiling].
     int32_t berths_per_dock       = 2;
     /// The fair-price ceiling every draw obeys (components.hpp `shelf_admits`). 0 =

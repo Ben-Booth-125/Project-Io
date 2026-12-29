@@ -231,7 +231,7 @@
   ],
   [
    "lens.market",
-   "Minimap lens strip — Planetary rung slot 2, Circumplanetary rung slot 1, Solar rung slot 1 — the three-ascending-vertical-bars glyph (icons::market)."
+   "Minimap lens strip — Planetary, Circumplanetary and Solar rung slot 2 — the three-ascending-vertical-bars glyph (icons::market)."
   ],
   [
    "lens.population",
@@ -263,7 +263,7 @@
   ],
   [
    "lens.survey",
-   "Minimap lens strip — Circumplanetary rung slot 2 and Solar rung slot 2 — the part-known-body glyph (icons::survey_lens): a disc three-quarters filled under its rim. Tooltip 'Survey (mapped and prospected)'."
+   "Minimap lens strip — Circumplanetary rung slot 3 and Solar rung slot 3 — the part-known-body glyph (icons::survey_lens): a disc three-quarters filled under its rim. Tooltip 'Survey (mapped and prospected)'."
   ],
   [
    "lens.trade_flow",
@@ -448,6 +448,14 @@
   [
    "chrome.pin_press",
    "A card in the pinned-items panel, the right chrome column between the time panel and the minimap: front pins first (one per body where a war the player's nation is party to has a front, placed by the war), then the player's own pins in pin order (docs/ui/LAYOUT.md § Pinned items)."
+  ],
+  [
+   "chrome.canvas_pin_toggle",
+   "The pin button at the right end of the minimap's title bar, a pushpin (docs/ui/LAYOUT.md § Pinned items, Canvas pins)."
+  ],
+  [
+   "chrome.canvas_pin_press",
+   "A picture in the pinned-items panel, above the minimap (docs/ui/LAYOUT.md § Pinned items, Canvas pins)."
   ],
   [
    "chrome.f10_options",

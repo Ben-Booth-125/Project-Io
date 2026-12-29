@@ -33,7 +33,8 @@ namespace ui {
 void draw_pad_card_section(const world& w, const recipe_registry& reg, const economy_report& report,
                            ui_state& ui, entity_id pad);
 
-/// The Market ledger's Rockets tab: one row per ordered pair of the player's pads.
+/// The Market ledger's Rockets tab: one row per trip a pad of the player's may
+/// launch, to another body's pad or to a station.
 void draw_rocket_trade_tab(const world& w, const recipe_registry& reg, ui_state& ui);
 
 /// Open the Market ledger on its Rockets tab. A toggle: a ledger standing there closes.

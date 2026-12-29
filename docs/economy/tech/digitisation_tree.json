@@ -3561,7 +3561,7 @@
      "DG-NE-MK-D"
     ]
    ],
-   "advantage": "station modules may be fitted: Power, Habitation, Life support, Research, Observatory, Comms relay, Dock, Fuel depot, Microgravity factory and Defence; station grids may be upgraded to 7 x 5",
+   "advantage": "station modules may be fitted: Power, Habitation, Life support, Dock, Microgravity factory and Defence",
    "effects": [
     {
      "kind": "mechanic",
@@ -3580,38 +3580,8 @@
     },
     {
      "kind": "mechanic",
-     "key": "space_module_research",
-     "what": "Research modules may be fitted"
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_module_observatory",
-     "what": "Observatory modules may be fitted"
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_module_comms_relay",
-     "what": "Comms relay modules may be fitted"
-    },
-    {
-     "kind": "mechanic",
      "key": "space_module_dock",
      "what": "Dock modules may be fitted"
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_module_cargo_hold",
-     "what": "Cargo hold modules may be fitted"
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_module_fuel_depot",
-     "what": "Fuel depot modules may be fitted"
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_module_market",
-     "what": "Market modules may be fitted"
     },
     {
      "kind": "mechanic",
@@ -3622,11 +3592,6 @@
      "kind": "mechanic",
      "key": "space_module_defence",
      "what": "Defence modules may be fitted"
-    },
-    {
-     "kind": "mechanic",
-     "key": "space_grid_7x5",
-     "what": "a station grid may be upgraded from 5 x 3 to 7 x 5"
     }
    ],
    "cost_units": 6

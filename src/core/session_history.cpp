@@ -77,8 +77,9 @@ void record_histories(const world& w, const recipe_registry& reg,
     }
 
     // Record market price / supply / demand snapshots for the market ledger graphs.
-    for (const auto& [mid, mc] : w.markets)
-    {
+    // The orbital markets sample beside the ground's, keyed by their body's id, which no
+    // ground market shares.
+    const auto sample = [&h](entity_id mid, const market_component& mc) {
         auto& mh = h.market[mid];
         for (std::size_t r = 0; r < resource_count; ++r)
         {
@@ -89,7 +90,11 @@ void record_histories(const world& w, const recipe_registry& reg,
             ui::push_capped(mh[r].demand, mc.demand[r]);
             ui::push_capped(mh[r].shelf,  mc.inventory[r]);
         }
-    }
+    };
+    for (const auto& [mid, mc] : w.markets)
+        sample(mid, mc);
+    for (const auto& [body, mc] : w.orbital_markets)
+        sample(body, mc);
 
 }
 

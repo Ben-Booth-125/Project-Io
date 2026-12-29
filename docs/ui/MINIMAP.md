@@ -147,6 +147,10 @@ neighbour), which depends on the primary rung:
   **planet name** (the circumplanetary anchor, e.g. `Kepler`).
 - Primary **Solar** → minimap shows the sky → title is **`Galaxy`**.
 
+At its right end is the **pin button** (Ben, 2026-12-29), which keeps the primary canvas's view as a
+picture above the minimap (`LAYOUT.md` § Pinned items, *Canvas pins*). It pins the view the player is
+in, not the neighbour the inset shows.
+
 The title bar is part of the minimap chrome, not the in-canvas title, so it is
 **always shown** — including below the ~320 px threshold at which the *in-canvas*
 title/labels are suppressed for clutter. The two should not both draw; when the

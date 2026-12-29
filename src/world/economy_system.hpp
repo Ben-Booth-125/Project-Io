@@ -713,7 +713,7 @@ struct economy_report
 
     /// BL-1605 (solar_storm.hpp; EVENTS.md § Solar storms): whether this quarter
     /// carries a solar storm, whom it struck (satellites dark, station modules
-    /// stopped), and which nations a working Observatory warned of next
+    /// stopped), and which nations a working satellite warned of next
     /// quarter's. Report-only: the storm is derived from seed and tick.
     solar_storm_report solar_storms;
 

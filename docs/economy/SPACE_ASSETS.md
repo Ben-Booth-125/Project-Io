@@ -61,7 +61,7 @@ Every **planet–moon pair** and every **star–planet pair** adds four **Lagran
 | Point | Where it sits | What it is for |
 |---|---|---|
 | **L1** | On the line between the pair, inside the smaller body's orbit. | A cheap transfer hub between the two. |
-| **L2** | On the same line, beyond the smaller body. | A transfer hub and a quiet observatory site. |
+| **L2** | On the same line, beyond the smaller body. | A transfer hub. |
 | **L4** | 60° ahead of the smaller body on its orbit. | Stable: a station site. |
 | **L5** | 60° behind it. | Stable: a station site. |
 
@@ -203,10 +203,11 @@ cannot launch without that technology, so no second one gates the satellite.
 
 | Job | What an active satellite does for its owner |
 |---|---|
-| **Comms** | Puts its body's nodes inside its owner's comms coverage (§ Comms coverage), and lifts the activity fog on every market its owner trades with. |
+| **Comms** | Lifts the activity fog on every market its owner trades with. |
 | **Navigation** | Cuts its owner's logistics cost on the body it orbits. A second satellite there cuts no more. |
 | **Observation** | Lifts the vision fog over the body it orbits. |
 | **Survey** | **Maps** the body it orbits: four regions every three months, in raster order (`../ui/DISCOVERY.md` § Mapping, then prospecting), and quickens its owner's rovers there. Several satellites add up. |
+| **Storm watch** | Warns its owner of a solar storm a calendar quarter ahead (`../EVENTS.md`; Ben, 2026-12-28). A satellite the storm has darkened warns of nothing. |
 
 **It works from where the satellite sits.** A satellite's body is the body whose node it
 occupies; an L-point satellite serves the pair's smaller body.
@@ -250,8 +251,10 @@ size. Applying a template to a station queues a launch for every slot the statio
 filled to match it. A template is the nation's own, like a unit design.
 
 **Upgrades grow the grid outward.** Each upgrade adds a ring of slots around the grid: 5 × 3 →
-7 × 5 → 9 × 7. An upgrade is a launch (a truss segment) and is unlocked by research. The core stays
-at the centre; existing modules keep their place.
+7 × 5 → 9 × 7. An upgrade is a launch (a truss segment). The core stays at the centre; existing
+modules keep their place. A larger station also passes more trade (§ The Dock). The upgrades come
+late (Ben, 2026-12-28): *Cargo Rockets* opens 7 × 5 and *Transfer Network* 9 × 7, both in the Early
+Space tree.
 
 **Edge modules.** A **Dock** and a **Shipyard** must sit on an **edge slot** — a slot on the grid's
 outer ring — because ships come and go from them. Every other module may sit anywhere. When an
@@ -266,36 +269,75 @@ fitting, so the newest stops first. **Solar power falls with distance from the s
 square of the body's orbital radius relative to the home world's — so the same Power module
 yields less further out.
 
-**The module roster.** Unlocked by research:
+**The module roster (Ben, 2026-12-28).** Unlocked by research:
 
 | Module | What it does while working |
 |---|---|
-| **Research** | Earns research points for its owner each month. |
 | **Defence** | Protects the station and its node in space combat (`../military/SPACE_FLEETS.md`). |
 | **Power** | Supplies power. |
-| **Dock** | Lets space units dock, refuel and unload (`../military/SPACE_FLEETS.md`). Edge only. |
+| **Dock** | Berths and refuels space units (`../military/SPACE_FLEETS.md`), and lets rockets stop to trade and refuel (§ The Dock). Edge only. |
 | **Habitation** | Adds crew room. |
-| **Life support** | Adds life support; buys food rations off the home shelf each month. |
-| **Fuel depot** | Holds propellant, for refuelling docked space units. Stocked off the market of its owner's base on the body below, else off the home shelf (`ERAS.md` § The propellant loop). |
+| **Life support** | Adds life support; buys food rations and water each month. |
 | **Shipyard** | Builds space units too large to launch from a surface. A mid-game module that takes its material from space (Ben, 2026-12-02). Edge only. |
-| **Microgravity factory** | Grows **orbital crystals** from silicon bought off the home shelf, sold onto the home market (Ben, 2026-12-12; `RESOURCES.md` § Era goods). Orbit is the only place they are made. |
-| **Observatory** | **Maps** every body in its owner's comms coverage that its owner has not mapped whole: two regions every three months on each (`../ui/DISCOVERY.md` § Mapping, then prospecting). |
-| **Comms relay** | Puts the nodes around its station inside its owner's comms coverage (§ Comms coverage). |
-| **Cargo hold** | A stockpile in orbit, for space convoys (`../military/SPACE_FLEETS.md`). |
-| **Market** | Makes the station a market centre, trading with its owner's home market by convoy. |
+| **Microgravity factory** | Grows **orbital crystals** from silicon and sells them on the orbital market (Ben, 2026-12-28; `RESOURCES.md` § Era goods). Orbit is the only place they are made. |
+
+**Six modules are retired (Ben, 2026-12-28):** Research, Observatory, Comms relay, Cargo hold and
+Market have no job a satellite, the orbital market or the Dock does not do, and the Fuel depot is part
+of the Dock. An old save's Fuel depot becomes a Dock; the others leave their slots empty and their crew
+goes home.
 
 **A station's upkeep is the sum of its parts**: the core's and each fitted module's.
 
-## Comms coverage (Ben, 2026-12-02)
+## The orbital market (Ben, 2026-12-28)
+
+**Each body's orbits share one small market.** It opens with the first station in place at any of the
+body's nodes, closes with the last, and serves every nation with a station there. It is what prices the
+goods made in microgravity.
+
+**It trades five goods:** orbital crystals, silicon, propellant, food rations and water. Nothing else
+is priced in orbit.
+
+**A station buys there first.** Its factories' silicon, its crew's rations and water and its Dock's
+propellant come off the orbital market of its body, and off its owner's home shelf when orbit has none.
+A station that finds no rations on either starves (its crewed modules stop); one short of water does not.
+
+**Its price follows its shelf.** Six months of what is bought there, in stock, sells at the base price;
+an empty shelf climbs and a glut falls, within the same price band as any market. The use is eased over
+months, because a rocket buys in lumps. A market opens at the base prices of its first station's home.
+
+**It reads as a market, not as a part of a station** (Ben, 2026-12-29): it is listed as *Orbital* beside
+its body's own markets (`../ui/ledgers/market.md` § 2), and the Market lens shades the band between the
+body's low and high orbits (`../ui/LENSES.md` § The space rungs' answers).
+
+**Rocket loads reach its shelf over months**, and its price counts those still flying (`TRADE.md`
+§ Unloading).
+
+**Nobody lives there**, so a good nobody in orbit uses falls to its floor until a rocket carries it down
+(`TRADE.md` § Stations). Sales in orbit are paid with the nation's other trade.
+
+## The Dock (Ben, 2026-12-28)
+
+**The Dock is the station's one door.** It berths two space units, refuels them, and is where a rocket
+stops.
+
+- **Fuel.** It keeps a stock of propellant for docked space units, and only when its owner has any.
+  A rocket's own boost is all spent at the pad, so a rocket takes none of it.
+- **Trade.** A rocket may trade at its nation's own station, and may stop at one to reach further
+  (`TRADE.md` § Stations).
+- **A monthly limit.** A station passes so much haul weight a month, by its size: **40** at 5 × 3,
+  **120** at 7 × 5, **240** at 9 × 7. Everything counts, up or down, sold there or only passing through.
+  A second Dock berths more ships and passes no more.
+
+**A far station needs more Power.** Solar power falls with distance, so a Dock at a far body stands idle
+until enough Power modules feed it.
+
+## Orders and distance (Ben, 2026-12-02)
 
 **Orders and data reach space at once** (Ben, 2026-12-02, NR-1284: signal delay is retired whole).
-No order waits for a signal, and a Research module or a satellite
-earns what it earns wherever it is.
+No order waits for a signal, and a satellite does its jobs wherever it is.
 
-**Coverage remains as reach.** A nation's coverage is its home body's low and high orbit, every node
-of a body one of its **satellites** orbits, and a **Comms relay**'s node and every node one
-link from it. An Observatory maps the bodies in its owner's coverage, and a satellite lifts the
-activity fog as § Satellites says. That is all coverage gates.
+**There is no comms coverage (Ben, 2026-12-28).** The Observatory was its one reader, so it goes with
+that module: no node is in or out of anyone's reach.
 
 ## Debris (Ben, 2026-11-10)
 
@@ -328,10 +370,3 @@ fixed amount each month (`../military/SPACE_FLEETS.md`).
 - **A Tug clears where it is parked**, idle at a node: moving it there is the order, so clearing has
   no verb of its own. Each month runs wear, then the Tugs, then drag; a level that falls to nearly
   nothing is gone.
-
-## Open
-
-**The Market module's trade link** waits on space convoys (`../military/SPACE_FLEETS.md`). Until
-convoys move between orbit and the surface, a Market module is fitted but has nothing to clear, and a
-**Cargo hold** has nothing to hold. **Neither is offered in the module list or on
-the tech card until it does something (Ben, 2026-12-28)**; one already fitted says so on its hover.

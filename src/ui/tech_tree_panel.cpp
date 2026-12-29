@@ -926,10 +926,6 @@ std::vector<advantage_row> rows_of(const recipe_registry& reg, const Effects& ef
     std::vector<advantage_row> rows;
     for (int k = begin; k < end && k < static_cast<int>(effects.size()); ++k)
     {
-        // The two station modules nothing reads yet are not offered, so not promised (Ben, 2026-12-28).
-        const char* const target = effects[static_cast<std::size_t>(k)].target;
-        if (target != nullptr && (space_keys::module_cargo_hold == target || space_keys::module_market == target))
-            continue;
         advantage_row r = row_of(reg, effects[static_cast<std::size_t>(k)]);
         // A list scope is one store row per member: the same figure on the same subject
         // reads as one row naming every member.

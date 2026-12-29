@@ -2424,7 +2424,7 @@ void update_body_vision(world& w, ui_state& state, double now_days)
     flood(player_building_tiles, 2, state.permanent_vision);
 
     // BL-1586 (SPACE_ASSETS.md § Satellites): an ACTIVE satellite of the
-    // player's serving this body, its node in comms coverage, lifts the vision fog
+    // player's serving this body lifts the vision fog
     // over the whole body. The survey fog is untouched; this is the reach fog only.
     if (space_observation_lifts_vision(w, viewing_seat(w), body))
         for (const entity_id t : grid)

@@ -120,12 +120,12 @@ void draw_overlay_controls(ui_state& ui, float x, float top_y, float w)
     // space-rung row is the lenses that draw a visible answer there
     // (`space_lens_on_rung`, space_lenses.cpp); a lens with none leaves the row.
     // BL-1808 (Ben, 2026-12-03): the space rungs carry two, Supply routes and
-    // Survey; Market, Scarcity and Reach left them.
+    // Survey; Scarcity and Reach left them. Market shades the orbital markets (Ben, 2026-12-29).
     static constexpr overlay_mode circumplanetary_modes[] = {
-        overlay_mode::supply, overlay_mode::survey };
+        overlay_mode::supply, overlay_mode::market, overlay_mode::survey };
 
     static constexpr overlay_mode solar_modes[] = {
-        overlay_mode::supply, overlay_mode::survey };
+        overlay_mode::supply, overlay_mode::market, overlay_mode::survey };
 
     const overlay_mode* modes_begin = planetary_modes;
     std::size_t         modes_count = std::size(planetary_modes);

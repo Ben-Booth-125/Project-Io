@@ -814,9 +814,10 @@ it. The Space ledger's Stations view is an inventory whose rows select a station
    slot sized to fit the column, not drawn to scale.
 2. **Centre — the budgets.** Power, crew room, life support and crew as supply against demand, each a
    tile of its glyph, its figures and a bar of the share used (Ben, 2026-12-28; `ICONS.md` § 2c), the
-   node, the upkeep, and Upgrade with its quote.
+   node, the upkeep, and Upgrade with its quote and the weight its Dock would then pass.
 3. **Right — the module list.** Every module research has unlocked, one row each with its power, crew
-   and life support, and its boost and credit quote.
+   and life support, and its boost and credit quote. With no slot picked the Dock's weight this month
+   against its limit heads it. The orbital market is the Market ledger's (Ben, 2026-12-29).
 
 - **Each module's slot shows its kind's glyph** (Ben, 2026-12-28), and the module list's figure columns
   are headed by glyphs, named on hover.
@@ -858,19 +859,13 @@ names it at a glance:
 
 | Kind | Model |
 |---|---|
-| Research | A lab block under a stepped violet dome. |
 | Defence | An armoured plinth, a red turret and its barrel. |
 | Power | A reactor stack, amber-capped, between two radiator fins. |
 | Dock | A berth tube out to space, a cyan port ring at its mouth. |
 | Habitation | A drum on its side with a lit window band round its middle. |
 | Life support | A low plant deck with two green tanks. |
-| Fuel depot | Three tall tanks, each with an orange band. |
 | Shipyard | An open yellow gantry — four posts and a top frame — a keel inside. |
 | Microgravity factory | Stepped works and a stack. |
-| Observatory | A pier under a flared white telescope tube. |
-| Comms relay | A mast topped by a wide white dish. |
-| Cargo hold | Stacked brown containers. |
-| Market | A square hall under a teal pyramid canopy. |
 
 A dock's port and a shipyard's bay face **outward**, toward the grid's nearer long edge, since both
 sit on the edge. A rival's station keeps the plain outlined blocks: a module's kind is not shown.
@@ -1254,8 +1249,8 @@ An unsurveyed **Body**'s hero action is its **Survey section** (the survey syste
 keyed on the body's survey phase (`draw_survey_section`, called from `draw_selection_action`).
 See [DISCOVERY.md](DISCOVERY.md) for the model authority (the geographic fog this section reads).
 
-- **`hidden`** — `Unmapped.`, and how a body is mapped: a satellite at one of its nodes,
-  or a station Observatory with it in comms coverage. No press: nothing is bought
+- **`hidden`** — `Unmapped.`, and how a body is mapped: a satellite at one of its nodes.
+  No press: nothing is bought
   (DISCOVERY.md § Geographic fog).
 - **`scanning`** — the player's nation maps it from orbit and prospects it on the ground
   (DISCOVERY.md § Mapping, then prospecting); it reads the two steps:

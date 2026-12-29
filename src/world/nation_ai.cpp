@@ -1458,19 +1458,19 @@ std::string_view space_module_key(uint8_t kind)
 {
     switch (static_cast<station_module_kind>(kind))
     {
-        case station_module_kind::research:             return space_keys::module_research;
         case station_module_kind::defence:              return space_keys::module_defence;
         case station_module_kind::power:                return space_keys::module_power;
         case station_module_kind::dock:                 return space_keys::module_dock;
         case station_module_kind::habitation:           return space_keys::module_habitation;
         case station_module_kind::life_support:         return space_keys::module_life_support;
-        case station_module_kind::fuel_depot:           return space_keys::module_fuel_depot;
         case station_module_kind::shipyard:             return space_keys::module_shipyard;
         case station_module_kind::microgravity_factory: return space_keys::module_microgravity_factory;
-        case station_module_kind::observatory:          return space_keys::module_observatory;
-        case station_module_kind::comms_relay:          return space_keys::module_comms_relay;
-        case station_module_kind::cargo_hold:           return space_keys::module_cargo_hold;
-        case station_module_kind::market:               return space_keys::module_market;
+        case station_module_kind::research:
+        case station_module_kind::fuel_depot:
+        case station_module_kind::observatory:
+        case station_module_kind::comms_relay:
+        case station_module_kind::cargo_hold:
+        case station_module_kind::market: // retired (Ben, 2026-12-28): no key opens them
         case station_module_kind::truss:                break;
     }
     return {};

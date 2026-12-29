@@ -521,7 +521,8 @@ trade_tick run_trades(world& w, const recipe_registry& reg, economy_report& repo
         std::vector<rocket_trip_quote> flown;
         out.rocket_launches = run_rocket_launches(w, reg, report, committed, &flown);
         for (const rocket_trip_quote& q : flown)
-            if (trade_flow_pass* f = flow_of(q.nation))
+            // The record is the ground lens's: a load for an orbital market is none of its flows.
+            if (trade_flow_pass* f = w.markets.count(q.to_market) != 0 ? flow_of(q.nation) : nullptr)
                 for (const rocket_cargo& g : q.load.goods)
                 {
                     const std::size_t ri = static_cast<std::size_t>(g.resource);

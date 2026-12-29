@@ -21,7 +21,7 @@
 --   base_prospect_fixture the moon mapped; two rovers active on it.
 --
 -- BL-1791 (space playtest economy) then makes it a programme that runs: space_economy_fixture
--- banks the pads, crews to the astronaut cap, fits the station a Dock, a Fuel depot, Power,
+-- banks the pads, crews to the astronaut cap, fits the station a Dock, Power,
 -- Habitation and Life support through the real fit verb, refits every hull to its best
 -- researched drive and tanks (Frigates at half tank), stands the space industry on admitted
 -- ground by the capital and stocks its shelf. The world then runs a year through the day loop

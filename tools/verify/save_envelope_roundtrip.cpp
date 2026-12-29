@@ -466,6 +466,18 @@ save_envelope make_envelope()
     e.pins              = { 23, 17, 5 }; // BL-1603: pin order is the list's order, not ascending
     e.seat_draw_seed    = 0xC0FFEE17u;   // BL-1901 (v35): the seat's draw seed, a distinct value
     e.seat_draw_kind    = seat_draw_session;
+    {
+        canvas_pin a; // v38: a surface view with its picture, and a system view without
+        a.level = canvas_level::planetary;
+        a.body  = 17;
+        a.zoom  = 4.25f; a.pan_x = -0.75f; a.pan_y = 1.5f;
+        a.rgb.assign(canvas_pin::k_rgb, 0);
+        for (std::size_t i = 0; i < a.rgb.size(); ++i)
+            a.rgb[i] = static_cast<std::uint8_t>(i * 7);
+        canvas_pin b;
+        b.zoom = 0.5f; b.pan_x = 0.125f; b.pan_y = -2.0f;
+        e.canvas_pins = { a, b };
+    }
 
     // Nine distinct non-dyadic-ish floats: a reader that swapped pan_x and pan_y,
     // or read a zoom into a pan, cannot pass.
@@ -830,6 +842,24 @@ int main()
                   && le.selected_province == env.selected_province,
               "S5 the ui_state slice's rung, lens and selection survive");
         check(le.pins == env.pins, "S5 the player's pins survive, in pin order (v28, BL-1603)");
+        const auto same_views = [](const std::vector<canvas_pin>& a, const std::vector<canvas_pin>& b) {
+            return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const canvas_pin& x, const canvas_pin& y) {
+                return x.level == y.level && x.body == y.body && x.zoom == y.zoom && x.pan_x == y.pan_x
+                    && x.pan_y == y.pan_y && x.rgb == y.rgb;
+            });
+        };
+        check(le.canvas_pins.size() == 2 && same_views(le.canvas_pins, env.canvas_pins),
+              "S5 the canvas pins survive, pictures too (v38)");
+        {
+            world         vw37;
+            save_envelope ve;
+            const std::string p37 = std::string(k_path) + ".v37";
+            check(write_save_game_at(p37, w, env, save_game_version_pre_canvas_pins)
+                      && read_save_game(p37, vw37, ve) && ve.canvas_pins.empty() && ve.pins == env.pins
+                      && ve.seat_draw_seed == env.seat_draw_seed,
+                  "S5 a v37 save opens whole, with no canvas pins");
+            std::remove(p37.c_str());
+        }
         check(le.seat_draw_seed == env.seat_draw_seed && le.seat_draw_kind == env.seat_draw_kind,
               "S5 the seat's draw seed and kind survive (v35, BL-1901)");
         check(le.solar_zoom == env.solar_zoom && le.solar_pan_x == env.solar_pan_x
@@ -1140,7 +1170,7 @@ int main()
     // S12 -- a v25 stream (no tail) still reads whole and opens with an EMPTY
     // report, as every load did before v27.
     // -----------------------------------------------------------------------
-    static_assert(save_game_version == 37 && save_game_version_econ_report == 27
+    static_assert(save_game_version == 38 && save_game_version_econ_report == 27
                       && save_game_version_pre_econ_report == 25,
                   "S11/S12 pin v27 as the first last-report layout over a v25 prefix (v37 today)");
     {
@@ -1365,7 +1395,7 @@ int main()
         // S14 (BL-1603; the space merge): the pins ride at the tail of v28 (the space
         // branch's layout, 55 wide) and v30; v27 and v29 carry none and open with none.
         // Every one reads its report whole.
-        static_assert(save_game_version == 37 && save_game_version_space_pins == 28
+        static_assert(save_game_version == 38 && save_game_version_space_pins == 28
                           && envelope_has_pins(28) && envelope_has_pins(30) && !envelope_has_pins(29)
                           && !envelope_has_pins(27),
                       "S14 pins v28 and v30 as the pins layouts");
@@ -1626,7 +1656,7 @@ int main()
     // and REFUSED with the destination untouched.
     // -----------------------------------------------------------------------
     {
-        static_assert(save_game_version == 37 && save_game_version_pre_seat_draw == 34
+        static_assert(save_game_version == 38 && save_game_version_pre_seat_draw == 34
                           && envelope_has_seat_draw(35) && !envelope_has_seat_draw(34),
                       "S15 pins v35 as the seat-draw layout over a v34 prefix");
         world w = make_world();

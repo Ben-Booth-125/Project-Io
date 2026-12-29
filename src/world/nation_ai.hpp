@@ -261,22 +261,22 @@ struct nation_ai_params
     /// that entry, whose key is held, whose crew the pool covers and which the
     /// station's power, crew room and life support (every fitted part counted,
     /// in transit or in place) would still cover. Fourteen entries: a 5x3 grid
-    /// less its core. `k_no_station_module` ends the list early.
+    /// less its core. Ben, 2026-12-28: a Dock and Microgravity factories. `k_no_station_module` ends the list early.
     std::array<uint8_t, 14> space_station_target{{
         static_cast<uint8_t>(station_module_kind::power),
-        static_cast<uint8_t>(station_module_kind::research),
         static_cast<uint8_t>(station_module_kind::habitation),
         static_cast<uint8_t>(station_module_kind::life_support),
+        static_cast<uint8_t>(station_module_kind::dock),
         static_cast<uint8_t>(station_module_kind::power),
-        static_cast<uint8_t>(station_module_kind::research),
-        static_cast<uint8_t>(station_module_kind::observatory),
-        static_cast<uint8_t>(station_module_kind::comms_relay),
+        static_cast<uint8_t>(station_module_kind::microgravity_factory),
         static_cast<uint8_t>(station_module_kind::power),
         static_cast<uint8_t>(station_module_kind::habitation),
         static_cast<uint8_t>(station_module_kind::life_support),
-        static_cast<uint8_t>(station_module_kind::research),
-        static_cast<uint8_t>(station_module_kind::fuel_depot),
-        static_cast<uint8_t>(station_module_kind::cargo_hold),
+        static_cast<uint8_t>(station_module_kind::microgravity_factory),
+        static_cast<uint8_t>(station_module_kind::power),
+        static_cast<uint8_t>(station_module_kind::microgravity_factory),
+        static_cast<uint8_t>(station_module_kind::defence),
+        k_no_station_module,
     }};
 
     // --- The far-space pick (BL-1608; AI_OPPONENT.md § 11, Ben 2026-11-10) ---

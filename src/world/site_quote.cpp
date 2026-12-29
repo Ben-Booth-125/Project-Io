@@ -7,6 +7,7 @@
 #include "market_clearing.hpp"
 #include "placement_rules.hpp" // is_offshore_rig: a rig bills through its own port
 #include "recipe_registry.hpp"
+#include "rocket_flights.hpp"  // rocket_supply_ahead: the price law counts it
 #include "state_industry.hpp"  // capital_free_source
 #include "world.hpp"
 
@@ -28,7 +29,11 @@ site_quote_context make_site_quote_context(world& w, const recipe_registry& reg,
     cx.reach   = make_input_reach(w, reg);
     cx.reach.standing_only = next_month;
     if (!next_month)
+    {
         cx.pending = pending_plant_output(w, reg);
+        for (const auto& [key, n] : rocket_supply_ahead(w))
+            cx.pending[key] += n;
+    }
     // This quarter's production: a plant that made nothing supplies nothing. Without
     // a quarter to read (the first frame of a campaign) producers count at nominal.
     if (report != nullptr && !report->buildings.empty())

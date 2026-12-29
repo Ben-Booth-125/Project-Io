@@ -135,7 +135,8 @@ the system that builds, launches or designs the thing reads the key through the 
 | `orbital_bombardment` | Orbital Bombardment |
 | `orbital_defence_battery` | Orbital Defence Battery |
 | `space_module_shipyard` | Orbital Shipyards |
-| `space_grid_9x7` | Heavy Truss |
+| `space_grid_7x5` | Cargo Rockets |
+| `space_grid_9x7` | Transfer Network |
 | `space_hull_cruiser` | Cruisers |
 | `space_boost_dense` | Storable Propellants |
 | `space_boost_propellant_only` | Electrolysis Plants |
@@ -266,7 +267,7 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 | `ES-NE-IC-T2` | Transfer Orbits II | travel | 1 | -1% flight boost | Transfer Orbits I |
 | `ES-NE-IC-A1` | Storable Propellants | minor | 1 | opens the dense propellant boost method; +5% rocket range; opens standard propellant tanks (space hull tanks) | Transfer Orbits II |
 | `ES-NE-IC-A2` | Restartable Engines | minor | 1 | +5% rocket range; opens the chemical drive (space hull drive) | Transfer Orbits II |
-| `ES-NE-IC-A` | Cargo Rockets | major | 2 | +50% rocket payload | Storable Propellants + Restartable Engines |
+| `ES-NE-IC-A` | Cargo Rockets | major | 2 | +50% rocket payload; station grids may be upgraded to 7 x 5 | Storable Propellants + Restartable Engines |
 | `ES-NE-IC-T3` | Transfer Orbits III | travel | 2 | -1% flight boost | Cargo Rockets |
 | `ES-NE-IC-T4` | Transfer Orbits IV | travel | 3 | -1% flight boost | Transfer Orbits III |
 | `ES-NE-IC-T5` | Transfer Orbits V | travel | 2 | -1% flight boost | Cargo Rockets |
@@ -277,7 +278,7 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 | `ES-NE-IC-C1` | Rendezvous and Capture | minor | 3 | -5% flight boost; opens the debris arm (Tug payload) | Transfer Orbits VI |
 | `ES-NE-IC-C2` | Nuclear Thermal Rockets | minor | 3 | +10% rocket range; opens the nuclear thermal drive (space hull drive) | Transfer Orbits VI |
 | `ES-NE-IC-C` | Orbital Tugs | major | 4 | opens the Tug hull: clears debris, moves an unpowered asset | Rendezvous and Capture + Nuclear Thermal Rockets |
-| `ES-NE-IC-M` | Transfer Network | mastery | 4 | -3% flight boost; infrastructure buildings raise the province building ceiling +100%; off-world base limit +1 | Reusable Boosters + Orbital Tugs |
+| `ES-NE-IC-M` | Transfer Network | mastery | 4 | -3% flight boost; infrastructure buildings raise the province building ceiling +100%; off-world base limit +1; station grids may be upgraded to 9 x 7 | Reusable Boosters + Orbital Tugs |
 | `ES-NE-IC-Q` | Interplanetary Trade | quest | 2 | flight boost -5%. **Deed:** a rocket of yours delivers cargo between two bodies, neither your home world. **Keys next age:** Deep-Space Convoys | Cargo Rockets |
 
 ### Military — what the nation can field and hold in space
@@ -298,11 +299,11 @@ rings 3 and 4, late in the age, after colonies exist to feed them.
 | `ES-ST-SF-T4` | Orbital Drill IV | travel | 3 | +1% strength for every space unit | Orbital Bombardment |
 | `ES-ST-SF-T5` | Orbital Drill V | travel | 2 | +1% strength for every space unit | Frigates |
 | `ES-ST-SF-T6` | Orbital Drill VI | travel | 3 | +1% strength for every space unit | Orbital Drill V |
-| `ES-ST-SF-B1` | Space Surveillance | minor | 3 | hostile space units seen at every node in your comms coverage | Orbital Drill IV |
+| `ES-ST-SF-B1` | Space Surveillance | minor | 3 | hostile space units seen at every body your satellites orbit | Orbital Drill IV |
 | `ES-ST-SF-B2` | Ground-Launched Interceptors | minor | 3 | orbital defence battery fire +10% | Orbital Drill IV |
 | `ES-ST-SF-B` | Orbital Defence Battery | major | 4 | unlocks the orbital defence battery: the ground fires at hostile units in low orbit; off-world base limit +1 | Space Surveillance + Ground-Launched Interceptors |
 | `ES-ST-SF-C1` | Orbital Shipyards | minor | 3 | station Shipyard modules may be fitted | Orbital Drill VI |
-| `ES-ST-SF-C2` | Heavy Truss | minor | 3 | station grids may be upgraded to 9 x 7 | Orbital Drill VI |
+| `ES-ST-SF-C2` | Heavy Truss | minor | 3 | +10% rocket payload | Orbital Drill VI |
 | `ES-ST-SF-C` | Cruisers | major | 4 | opens the Cruiser hull: the capital ship, built at a Shipyard only | Orbital Shipyards + Heavy Truss |
 | `ES-ST-SF-M` | Space Superiority | mastery | 4 | +3% strength for every space unit | Orbital Defence Battery + Cruisers |
 | `ES-ST-SF-Q` | Orbit Held | quest | 2 | space unit upkeep -5%. **Deed:** an armed fleet of yours holds your home world’s low orbit for 12 months. **Keys next age:** Deep-Space Fleets | Frigates |

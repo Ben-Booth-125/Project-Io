@@ -2891,6 +2891,7 @@ bool app::save_game_to(const std::string& path)
     env.selected_entity   = m_ui.selected_entity;
     env.selected_province = m_ui.selected_province;
     env.pins              = m_ui.pinned.pins; // save_game_version 28 (BL-1603)
+    env.canvas_pins       = m_ui.pinned.canvas; // save_game_version 38
     env.seat_draw_seed    = m_seat_draw_seed; // save_game_version 31 (BL-1901)
     env.seat_draw_kind    = m_seat_draw_kind;
     env.solar_zoom        = m_ui.solar_zoom;
@@ -3038,6 +3039,7 @@ bool app::load_game_from(const std::string& path, std::string* why_out)
     m_ui.selected_province = env.selected_province;
     m_ui.pinned            = pinned_items_state{};
     m_ui.pinned.pins       = env.pins; // save_game_version 28 (BL-1603); stale ids drop at draw
+    m_ui.pinned.canvas     = std::move(env.canvas_pins); // save_game_version 38; none before
     m_seat_draw_seed       = env.seat_draw_seed; // save_game_version 31 (BL-1901); 0 / none before
     m_seat_draw_kind       = env.seat_draw_kind;
     m_seat_preview.reset(); // a loaded campaign draws nothing
@@ -3394,8 +3396,23 @@ void app::render()
         ui::draw_canvas_overlay(m_world, m_ui, m_ui.primary_level,
                                 {0.0f, 0.0f}, disp, ImGui::GetBackgroundDrawList());
 
-        // --- Minimap chrome: the frame, then the inset in its well ---
         ImDrawList* bdl = ImGui::GetBackgroundDrawList();
+        // A canvas pin's picture is read here, once the canvas is on the frame and before any
+        // chrome or panel is (LAYOUT.md § Canvas pins).
+        if (m_ui.pinned.capture_canvas)
+        {
+            m_ui.pinned.capture_canvas = false;
+            if (m_ui.pinned.canvas.size() < k_canvas_pin_max && ui::canvas_pin_here(m_ui, disp) < 0)
+            {
+                m_ui.pinned.canvas.push_back(ui::current_canvas_view(m_ui, disp));
+                bdl->AddCallback([](const ImDrawList*, const ImDrawCmd* cmd) {
+                    static_cast<app*>(cmd->UserCallbackData)->read_canvas_pin_picture();
+                }, this);
+                bdl->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
+            }
+        }
+
+        // --- Minimap chrome: the frame, then the inset in its well ---
         const ImRect mm_well = ui::draw_panel_frame(
             bdl, ImRect{mm_origin, {mm_origin.x + mm_w, mm_origin.y + mm_h}}, ImGui::GetID("minimap"));
         const float  well_w       = mm_well.GetWidth();
@@ -3452,6 +3469,9 @@ void app::render()
             bdl->AddLine({mm_well.Min.x, inset_origin.y - 0.5f}, {mm_well.Max.x, inset_origin.y - 0.5f},
                          ui::style::rule);
         }
+
+        ui::draw_canvas_pin_button(m_ui, {mm_well.Max.x - ui::px(2.0f), mm_well.Min.y + ui::px(1.0f)},
+                                   title_h - ui::px(3.0f), disp);
 
         // Lens mode bar along the bottom of the well (BL-093): a rule above it; the
         // interactive glyph row is an ImGui window positioned over it. Relocated

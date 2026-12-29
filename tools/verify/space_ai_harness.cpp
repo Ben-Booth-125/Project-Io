@@ -1110,6 +1110,7 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
                 *rockets += run_rocket_launches(w, reg, rep, committed);
                 for (int d = 0; d < k_econ_tick_days; ++d)
                     run_rocket_day(w, reg);
+                run_rocket_unloading(w); // the arrivals step: this month's share of each landed load
                 for (const convoy_component& c : w.convoys) // what landed goes on the shelf: the trade pass's step
                     if (c.arrived && c.dest_market == mm)
                         w.markets.at(mm).inventory[ix(c.cargo_resource)] += c.cargo_qty;
@@ -1126,7 +1127,9 @@ void rows_rocket_rivals(const recipe_registry& reg, const base_prices& base)
         };
         int r1 = 0, u1 = 0, r0 = 0, u0 = 0;
         const int fed = years(true, &r1, &u1), starved = years(false, &r0, &u0);
-        check(fed == 10 && u1 == 0 && r1 >= 3 && r1 <= 12, "R7",
+        // A refill is four rockets about once a year. A landed load unloads over six months (Ben,
+        // 2026-12-29), which moves the fourth refill inside the window: 14, where 12 flew before.
+        check(fed == 10 && u1 == 0 && r1 >= 3 && r1 <= 15, "R7",
               fmt("three years on orders: %d of 10 thousand live, %d months unfed, %d rockets", fed, u1, r1));
         check(starved < fed && u0 > 0, "R7", fmt("the same three years without: %d of 10 thousand, %d months unfed", starved, u0));
     }
@@ -1622,12 +1625,12 @@ int main()
             prev_a = na;
             prev_b = nb;
         }
-        // The first four fits follow the target's head: power, research, habitation, life support.
+        // The first four fits follow the target's head: power, habitation, life support, a Dock.
         const bool order_ok = fitted.size() >= 4
             && fitted[0] == static_cast<uint8_t>(station_module_kind::power)
-            && fitted[1] == static_cast<uint8_t>(station_module_kind::research)
-            && fitted[2] == static_cast<uint8_t>(station_module_kind::habitation)
-            && fitted[3] == static_cast<uint8_t>(station_module_kind::life_support);
+            && fitted[1] == static_cast<uint8_t>(station_module_kind::habitation)
+            && fitted[2] == static_cast<uint8_t>(station_module_kind::life_support)
+            && fitted[3] == static_cast<uint8_t>(station_module_kind::dock);
         check(order_ok, "P2", fmt("modules follow the target layout (%zu fitted; first %d %d %d %d)",
                                    fitted.size(), fitted.size() > 0 ? fitted[0] : -1,
                                    fitted.size() > 1 ? fitted[1] : -1, fitted.size() > 2 ? fitted[2] : -1,

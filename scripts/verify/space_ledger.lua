@@ -5,7 +5,7 @@
 --    slot-holding class), the quote, and the Launch press - a station core to
 --    the home low orbit, then a satellite to the home high orbit, each
 --    through the real press and the near-space seam.
--- 3. Assets: one row per launched asset, with coverage.
+-- 3. Assets: one row per launched asset.
 -- 4. Stations: the inventory - a row selects the station, and the Selection
 --    band's station element (BL-1792) manages it: three columns, the grid 5x3
 --    with the core at the centre and the edge marked; after a quarter the core is
@@ -100,9 +100,6 @@ press(led().tabs[2].x, led().tabs[2].y)
 l = led()
 check(l.view == 1, "Assets view")
 check(#l.asset_rows == 2, "two asset rows: " .. #l.asset_rows)
-local covered = true
-for _, a in ipairs(l.asset_rows) do covered = covered and a.covered end
-check(covered, "both home-orbit assets read in coverage")
 verify.capture("space_ledger_assets")
 
 -- 4. Stations: the inventory; a row selects the station, and the Selection band's
@@ -132,8 +129,7 @@ for _, s in ipairs(l.slots) do
     in_left = in_left and s.y >= l.columns[1].top and s.y <= l.columns[1].bottom
 end
 check(in_left, "the whole grid fits the left column")
-check(#l.module_presses > 0 and not l.module_presses[1].enabled,
-    "the module list shows, greyed until an empty slot is picked: " .. tostring(l.module_presses[1] and l.module_presses[1].reason))
+check(#l.module_presses > 0, "with no slot picked the right column lists the modules")
 
 verify.econ_step(1) -- the core arrives
 verify.frames(3)

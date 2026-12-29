@@ -17,6 +17,7 @@
 #include "debris.hpp"        // BL-1598: the debris section's ceilings
 #include "survey_system.hpp" // BL-1600: survey_knowledge_applies, survey_region_count - the v85 checks
 #include "army_groups.hpp"   // BL-1737: k_army_groups_max - the v101 section's cap
+#include "orbital_market.hpp" // k_orbital_goods - the v128 section
 #include "shq.hpp"           // BL-1868: shq_good and the setting caps - the v124 section's checks
 #include "unit_roster.hpp" // BL-1437: unit_roster_table — the obsolete flips' range check // BL-1407: fold_legacy_firms -- a pre-v56 stream's corporations
 
@@ -3368,6 +3369,53 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1868 =====
+    // ===== BEGIN v128: THE ORBITAL MARKETS, the last section (Ben, 2026-12-28) =====
+    if (world_stream_has_orbital(version))
+    {
+        w_u32(out, static_cast<uint32_t>(w.orbital_markets.size()));
+        for (const auto& [body, m] : w.orbital_markets) // std::map: ascending
+        {
+            w_id(out, body);
+            for (const resource_type g : k_orbital_goods)
+            {
+                const std::size_t r = static_cast<std::size_t>(g);
+                for (const float v : {m.base_price[r], m.price[r], m.inventory[r], m.demand[r], m.hauler_want[r],
+                                      m.supply[r]})
+                    w_f32(out, v);
+            }
+        }
+        for (const std::map<entity_id, float>* rows : {&w.station_dock_used, &w.orbital_sales})
+        {
+            w_u32(out, static_cast<uint32_t>(rows->size()));
+            for (const auto& [id, v] : *rows)
+            {
+                w_id(out, id);
+                w_f32(out, v);
+            }
+        }
+        uint32_t stops = 0;
+        for (const auto& [id, f] : w.rocket_flights)
+            stops += rocket_flight_has_station(f) ? 1u : 0u;
+        w_u32(out, stops);
+        for (const auto& [id, f] : w.rocket_flights) // ascending
+            if (rocket_flight_has_station(f))
+            {
+                w_u32(out, id);
+                w_u8(out, static_cast<uint8_t>((f.to_station ? 1 : 0) | (f.relayed ? 2 : 0)));
+                w_id(out, f.relay);
+            }
+        w_u32(out, static_cast<uint32_t>(w.rocket_holds.size()));
+        for (const auto& [key, held] : w.rocket_holds) // ascending
+        {
+            w_id(out, std::get<0>(key));
+            w_id(out, std::get<1>(key));
+            w_u32(out, static_cast<uint32_t>(std::get<2>(key)));
+            w_f32(out, held.left);
+            w_f32(out, held.per_month);
+            w_id(out, held.src_market);
+        }
+    }
+    // ===== END v128 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3669,6 +3717,21 @@ void write_world_snapshot_pre_shq(const world& w, std::ostream& out)
     write_world_snapshot_at(w, out, k_world_save_version_pre_shq);
 }
 
+void write_world_snapshot_pre_orbital(const world& w, std::ostream& out)
+{
+    write_world_snapshot_at(w, out, k_world_save_version_pre_orbital);
+}
+
+std::size_t world_save_orbital_section_bytes(const world& w)
+{
+    std::size_t n = 20 + 24 * w.rocket_holds.size() + w.orbital_markets.size() * (4 + 24 * k_orbital_good_count)
+                  + 8 * w.station_dock_used.size() + 8 * w.orbital_sales.size();
+    for (const auto& [id, f] : w.rocket_flights)
+        if (rocket_flight_has_station(f))
+            n += 9;
+    return n;
+}
+
 std::size_t world_save_shq_section_bytes(const world& w)
 {
     std::size_t n = 8 + 8 * w.shq_supply_units.size(); // BL-1940
@@ -3777,7 +3840,8 @@ std::size_t world_save_engines_bytes(const world& w)
     write_world_snapshot(w, wide);
     write_world_snapshot_pre_engines(w, narrow);
     return wide.str().size() - narrow.str().size() - world_save_upgrade_sites_section_bytes(w)
-         - world_save_shq_section_bytes(w); // BL-1868 (v125)
+         - world_save_shq_section_bytes(w) // BL-1868 (v125)
+         - world_save_orbital_section_bytes(w); // v128
 }
 
 void write_world_snapshot_pre_upgrade_sites(const world& w, std::ostream& out)
@@ -3818,7 +3882,8 @@ std::size_t world_save_rocket_width_bytes(const world& w)
     write_world_snapshot_pre_rockets(w, narrow);
     return wide.str().size() - narrow.str().size() - world_save_rockets_section_bytes(w)
          - world_save_upgrade_sites_section_bytes(w)
-         - world_save_shq_section_bytes(w); // BL-1868 (v125)
+         - world_save_shq_section_bytes(w) // BL-1868 (v125)
+         - world_save_orbital_section_bytes(w); // v128
 }
 
 std::size_t world_save_era_goods_bytes(const world& w)
@@ -3837,7 +3902,8 @@ std::size_t world_save_era_goods_bytes(const world& w)
          - world_save_qualification_score_section_bytes(w) // BL-1885 (v121)
          - world_save_rockets_section_bytes(w) // BL-1920 (v122)
          - world_save_upgrade_sites_section_bytes(w) // BL-1931 (v124)
-         - world_save_shq_section_bytes(w);    // BL-1868 (v125)
+         - world_save_shq_section_bytes(w)    // BL-1868 (v125)
+         - world_save_orbital_section_bytes(w); // v128
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4683,6 +4749,7 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_upgrade_sites, world_save_upgrade_sites_section_bytes }, // v124
         // BL-1868: after the rockets in writer order.
         { 2 * k_space_key + k_world_save_version_shq, world_save_shq_section_bytes }, // v125
+        { 2 * k_space_key + k_world_save_version_orbital, world_save_orbital_section_bytes }, // v128
     };
     // BL-1891: v113 adds no section either (it widens the arrays: world_save_era_goods_bytes).
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
@@ -4712,7 +4779,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1867: v123 widens the arrays (engines, automobiles), no section.
     // BL-1931: v124 the upgrade sites.
     // BL-1868: v125 the SHQ stockpiles.
-    static_assert(world_save_version == k_world_save_version_shq
+    // v128 the orbital markets (126 and 127 are another branch's).
+    static_assert(world_save_version == k_world_save_version_orbital
+                      && k_world_save_version_pre_orbital == k_world_save_version_shq
                       && k_world_save_version_shq == k_world_save_version_upgrade_sites + 1
                       && k_world_save_version_upgrade_sites == k_world_save_version_engines + 1
                       && k_world_save_version_engines == k_world_save_version_rockets + 1
@@ -4861,6 +4930,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_seats // BL-1899: v116, one seat or none
             && version != k_world_save_version_pre_seat_views // BL-1882: v117, no seat's own views
             && version != k_world_save_version_pre_rival_held // BL-1880: v118, no seat held by the rival layer
+            && version != k_world_save_version_pre_orbital // v125, no orbital market
             && version != k_world_save_version_pre_shq // BL-1868: v124, no SHQ record
             && version != k_world_save_version_pre_rockets // BL-1920: v121, 66 wide, no rocket
             && version != k_world_save_version_pre_held_research // NR-1412: v119, no held seat's research queue
@@ -8943,7 +9013,8 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
                 || !r_u8(in, phase) || phase > static_cast<uint8_t>(rocket_flight_phase::returning)
                 || !r_flag(f.one_way) || !r_id(in, f.from_pad) || f.from_pad == null_entity
                 || !r_id(in, f.to_pad) || !r_id(in, f.from_body) || s.bodies.count(f.from_body) == 0
-                || !r_id(in, f.to_body) || s.bodies.count(f.to_body) == 0 || f.to_body == f.from_body
+                || !r_id(in, f.to_body) || s.bodies.count(f.to_body) == 0
+                || (f.to_body == f.from_body && !world_stream_has_orbital(version)) // else judged in v128
                 || !r_node(f.node) || !r_node(f.next)
                 || !r_i32(in, f.hop_days) || f.hop_days < 0 || f.hop_days > k_rocket_hop_days_max
                 || (f.hop_days == 0 && f.next != f.node)
@@ -9079,6 +9150,91 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
     }
     // ===== END BL-1868 =====
+    // ===== BEGIN v128: the orbital markets. Untrusted, refused whole on any breach of
+    // world_save.hpp's v128 paragraph. An older stream ends before it: none is open. =====
+    if (world_stream_has_orbital(version))
+    {
+        const auto r_fig = [&in](float& v) { return r_f32(in, v) && std::isfinite(v) && v >= 0.0f; };
+        uint32_t n = 0;
+        if (!r_u32(in, n) || n > s.bodies.size())
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id body = null_entity;
+            if (!r_id(in, body) || (k > 0 && body <= prev) || s.bodies.count(body) == 0 || s.markets.count(body) != 0)
+                return false;
+            prev = body;
+            market_component m{};
+            m.body = body;
+            for (const resource_type g : k_orbital_goods)
+            {
+                const std::size_t r = static_cast<std::size_t>(g);
+                if (!r_fig(m.base_price[r]) || !r_fig(m.price[r]) || !r_fig(m.inventory[r]) || !r_fig(m.demand[r])
+                    || !r_fig(m.hauler_want[r]) || !r_fig(m.supply[r]))
+                    return false;
+            }
+            s.orbital_markets.emplace(body, m);
+        }
+        for (const bool docks : {true, false})
+        {
+            if (!r_u32(in, n) || n > (docks ? s.space_assets.size() + 1 : s.nations.size()))
+                return false;
+            prev = null_entity;
+            std::map<entity_id, float>& rows = docks ? s.station_dock_used : s.orbital_sales;
+            for (uint32_t k = 0; k < n; ++k)
+            {
+                entity_id id = null_entity;
+                float     v  = 0.0f;
+                if (!r_id(in, id) || id == null_entity || (k > 0 && id <= prev) || !r_fig(v)
+                    || (!docks && s.nations.count(id) == 0))
+                    return false;
+                prev = id;
+                rows.emplace(id, v);
+            }
+        }
+        if (!r_u32(in, n) || n > s.rocket_flights.size())
+            return false;
+        uint32_t last = 0;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            uint32_t id    = 0;
+            uint8_t  flags = 0;
+            entity_id relay = null_entity;
+            if (!r_u32(in, id) || id <= last || !r_u8(in, flags) || flags > 3 || !r_id(in, relay))
+                return false;
+            last = id;
+            const auto fit = s.rocket_flights.find(id);
+            if (fit == s.rocket_flights.end() || fit->second.kind == rocket_flight_kind::lander)
+                return false;
+            fit->second.to_station = (flags & 1) != 0;
+            fit->second.relayed    = (flags & 2) != 0;
+            fit->second.relay      = relay;
+            if (!rocket_flight_has_station(fit->second) || (fit->second.to_station && fit->second.one_way))
+                return false;
+        }
+        for (const auto& [id, f] : s.rocket_flights)
+            if (f.to_body == f.from_body && !f.to_station)
+                return false; // only a station is a trip's end on its own body
+        if (!r_u32(in, n) || n > s.nations.size() * (s.markets.size() + s.orbital_markets.size()) * resource_count)
+            return false;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id   nation = null_entity, market = null_entity;
+            uint32_t    good   = 0;
+            rocket_hold held;
+            if (!r_id(in, nation) || !r_id(in, market) || !r_u32(in, good) || good >= resource_count
+                || !r_fig(held.left) || !r_fig(held.per_month) || !r_id(in, held.src_market)
+                || !(held.left > 0.0f) || !(held.per_month > 0.0f) || s.nations.count(nation) == 0
+                || (s.markets.count(market) == 0 && s.orbital_markets.count(market) == 0))
+                return false;
+            const auto key = std::make_tuple(nation, market, static_cast<resource_type>(good));
+            if (!s.rocket_holds.empty() && !(s.rocket_holds.rbegin()->first < key))
+                return false;
+            s.rocket_holds.emplace_hint(s.rocket_holds.end(), key, held);
+        }
+    }
+    // ===== END v128 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all
@@ -9146,6 +9302,9 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // its carriers' crews rejoin the pool, and their designs, units and raise orders drop.
     if (!world_stream_has_rockets(version))
         retire_carrier_hulls(s, legacy_colonists);
+
+    // Ben, 2026-12-28: the retired station modules. A stream holding none is untouched.
+    retire_station_modules(s);
 
     // BL-1422: a stream before v74 predates the kit goods - its markets hold them at base
     // price 0 (unbuyable). Priced from the authored table, as generation prices them.

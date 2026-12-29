@@ -640,6 +640,23 @@ struct war_notice_state
     bool request_menu = false;
 };
 
+/// A CANVAS PIN (Ben, 2026-12-29; LAYOUT.md § Canvas pins): one view of a canvas the player kept,
+/// with a small picture of it. The rung, the body it was anchored on, and that rung's zoom and pan;
+/// the pan is a share of the canvas height, so a view lands the same in a window of another size.
+struct canvas_pin
+{
+    static constexpr int k_w = 160, k_h = 96; ///< the picture's size, in pixels
+    static constexpr std::size_t k_rgb = static_cast<std::size_t>(k_w) * k_h * 3;
+
+    canvas_level level = canvas_level::solar;
+    entity_id    body  = null_entity;
+    float        zoom  = 1.0f, pan_x = 0.0f, pan_y = 0.0f;
+    std::vector<std::uint8_t> rgb;    ///< k_rgb bytes, rows from the top; saved with the pin
+    std::uint32_t             serial = 0; ///< names its texture this session; never saved
+};
+/// More than this and the pin button refuses.
+inline constexpr std::size_t k_canvas_pin_max = 24;
+
 /// The pinned-items watch list (LAYOUT.md § Pinned items — right column, middle;
 /// BL-216's pinned slice, BL-1603's front pins). `pins` is the player's own list,
 /// in the order pinned; it travels in the save's ui slice (save_game.hpp, LAYOUT
@@ -648,6 +665,9 @@ struct war_notice_state
 struct pinned_items_state
 {
     std::vector<entity_id> pins;
+    std::vector<canvas_pin> canvas; ///< the kept views, in the order pinned; saved
+    /// The pin button was pressed: app::render pins the next canvas it draws, and its picture.
+    bool capture_canvas = false;
 
     struct card
     {
@@ -912,7 +932,6 @@ struct space_ledger_state
     {
         entity_id id = null_entity;
         int   cls = 0, state = 0;
-        bool  covered = false;
         float x = -1.0f, y = -1.0f;
     };
     std::vector<drawn_asset> asset_rows;

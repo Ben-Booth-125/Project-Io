@@ -61,7 +61,7 @@ struct rocket_flight
     /// joins that pad's market as a good. Always true for a Lander.
     bool                one_way = false;
     entity_id           from_pad  = null_entity; ///< The pad it left. May since be gone.
-    entity_id           to_pad    = null_entity; ///< The pad it flies to; null for a Lander.
+    entity_id           to_pad    = null_entity; ///< The pad it flies to, or the station (`to_station`); null for a Lander.
     entity_id           from_body = null_entity;
     entity_id           to_body   = null_entity;
     /// The node it stands at, or left while `hop_days > 0`.
@@ -73,7 +73,19 @@ struct rocket_flight
     /// A Lander's payload beyond its goods: colonists (thousands) and the landing tile.
     int32_t             colonists = 0;
     entity_id           tile      = null_entity;
+    /// Ben, 2026-12-28 (TRADE.md § Stations). SERIALISED (v128). `to_pad` is a station, whose
+    /// Dock takes the cargo; the way back is to `from_pad`.
+    bool                to_station = false;
+    /// The station it refuels at on the way, both ways; null for a flight with no stop.
+    entity_id           relay      = null_entity;
+    bool                relayed    = false; ///< It has passed `relay` on this phase.
 };
+
+/// Does @p f carry a station field off its default (the v128 section writes only such)?
+inline bool rocket_flight_has_station(const rocket_flight& f)
+{
+    return f.to_station || f.relayed || f.relay != null_entity;
+}
 
 /// BL-1925: one rocket destroyed on its way, as the flight day reports it. A report row,
 /// NEVER SAVED and read by no simulation step: a surface says what was lost and where.
@@ -89,13 +101,25 @@ struct rocket_loss
     int32_t             colonists = 0;    ///< Thousands aboard (a Lander).
 };
 
+/// Ben, 2026-12-29 (TRADE.md § Unloading): what rockets have landed for one nation at one
+/// market and not yet put on its shelf, keyed (nation, market, good). SERIALISED (v128).
+struct rocket_hold
+{
+    float     left      = 0.0f; ///< Units still to come out, > 0.
+    float     per_month = 0.0f; ///< The least that comes out a month, > 0.
+    entity_id src_market = null_entity; ///< Where the newest load came from; null once its first part is out.
+};
+
+/// Months a landed load takes to reach the shelf, when the shelf does not need it sooner.
+inline constexpr int k_rocket_unload_months = 6;
+
 /// A nation's standing order: good, pad to pad, units a month. SERIALISED (v122).
 struct rocket_order
 {
     uint32_t      id       = 0; ///< The map's key; from `world::next_rocket_id`.
     entity_id     nation   = null_entity;
     entity_id     from_pad = null_entity;
-    entity_id     to_pad   = null_entity;
+    entity_id     to_pad   = null_entity; ///< A pad, or a station of the nation's.
     resource_type resource = resource_type::iron_ore;
     float         qty      = 0.0f; ///< Units a month, > 0.
     /// Units of it flown since the last monthly pass began (rocket_flights.hpp), so the
@@ -163,7 +187,7 @@ enum class rocket_order_result : uint8_t
 {
     ok = 0,
     rejected_invalid,  ///< A non-finite or non-positive quantity, or a good that never flies.
-    rejected_pad,      ///< Not two Launchpads of the nation on two different bodies.
+    rejected_pad,      ///< Not a Launchpad and, on another body, a second or a station anywhere.
     rejected_limit,    ///< `k_rocket_orders_per_nation` are held.
     rejected_unknown,  ///< clear: no such order of the nation's.
 };

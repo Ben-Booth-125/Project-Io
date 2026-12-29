@@ -932,7 +932,7 @@ inline constexpr uint32_t k_world_save_version_tree_trim = 99;
 /// escrow finite and non-negative. Refused whole otherwise. v104 is a STRICT PREFIX of v105
 /// and is read too (`k_world_save_version_pre_build_queue`), as a world with no order
 /// queued (v103 and older as well).
-/// **106 (BL-1801; SPACE_ASSETS.md § Comms coverage, Ben 2026-12-02, NR-1284) - SIGNAL
+/// **106 (BL-1801; SPACE_ASSETS.md § Orders and distance, Ben 2026-12-02, NR-1284) - SIGNAL
 /// DELAY IS RETIRED.** No section is added or removed: v83's pending-order words (u32
 /// `next_space_order_id`, u32 count) stay in place and are written ZERO, the queue being
 /// gone. Untrusted: a v106 stream with either word non-zero is refused whole. v105 and every
@@ -1178,7 +1178,28 @@ inline constexpr uint32_t k_world_save_version_pre_upgrade_sites = k_world_save_
 /// (`k_world_save_version_pre_shq`), as a world with no SHQ record: the next `sync_shqs`
 /// stands an empty one at each capital (no stock, unsettled: a rival's takes the default
 /// settings at its first intake pass, a player's waits for its player).
-inline constexpr uint32_t world_save_version = 125;
+///
+/// **128 (Ben, 2026-12-28; SPACE_ASSETS.md § The orbital market, § The Dock) - ORBITAL MARKETS.**
+/// (126 and 127 are claimed by another branch.) Appended last, after v125's SHQ stockpiles: a u32
+/// count of `world::orbital_markets`, ascending body id, each (body, then per good of
+/// `k_orbital_goods` in order: f32 base price, price, stock, monthly use, the month's buying,
+/// monthly deliveries);
+/// a u32 count of `world::station_dock_used`, ascending, each (station, f32); a u32 count of
+/// `world::orbital_sales`, ascending, each (nation, f32); and a u32 count of the flights with a
+/// station on their way, ascending, each (flight id, u8 flags: 1 to_station, 2 relayed; relay
+/// id); then a u32 count of `world::rocket_holds`, ascending, each (nation, market, u32 good, f32
+/// left, f32 a month, source market). Untrusted: ids strictly ascending, a body, nation or flight of the stream; figures finite
+/// and >= 0; a lander never has a station. Refused whole otherwise. v125 is a STRICT PREFIX of
+/// v128 and is read too (`k_world_save_version_pre_orbital`): the next month opens the markets.
+/// Every stream's retired station modules are converted as it is read (`retire_station_modules`,
+/// stations.hpp): a Fuel depot becomes a Dock, the others leave their slots empty.
+inline constexpr uint32_t world_save_version = 128;
+
+/// The first version carrying the orbital markets (see above).
+inline constexpr uint32_t k_world_save_version_orbital = 128;
+
+/// v125, the v128 layout without the section.
+inline constexpr uint32_t k_world_save_version_pre_orbital = 125;
 
 /// BL-1868: the first version carrying the SHQ stockpile section (see above).
 inline constexpr uint32_t k_world_save_version_shq = 125;
@@ -1704,6 +1725,8 @@ inline constexpr bool world_stream_has_upgrade_sites(uint32_t v) { return v >= k
 inline constexpr bool world_stream_has_rockets(uint32_t v) { return v >= k_world_save_version_rockets && !world_stream_is_space_line(v); }
 /// BL-1868: the SHQ stockpile section.
 inline constexpr bool world_stream_has_shq(uint32_t v) { return v >= k_world_save_version_shq && !world_stream_is_space_line(v); }
+/// Ben, 2026-12-28: the orbital markets section.
+inline constexpr bool world_stream_has_orbital(uint32_t v) { return v >= k_world_save_version_orbital && !world_stream_is_space_line(v); }
 /// NR-1412: the held seats' research queues section.
 inline constexpr bool world_stream_has_held_research(uint32_t v) { return v >= k_world_save_version_held_research && !world_stream_is_space_line(v); }
 
@@ -2156,6 +2179,12 @@ void write_world_snapshot_pre_shq(const world& w, std::ostream& out);
 
 /// BL-1868: the v125 trailing section's bytes (4, then per record 10 + 29 per good written; 4, then 8 per supply figure).
 std::size_t world_save_shq_section_bytes(const world& w);
+
+/// VERIFICATION ONLY: the v125 stream shape - no orbital section.
+void write_world_snapshot_pre_orbital(const world& w, std::ostream& out);
+
+/// The bytes the v128 orbital section takes for @p w.
+std::size_t world_save_orbital_section_bytes(const world& w);
 
 /// BL-1920: what widening the arrays from v121's 66 to today's width adds, the section apart.
 std::size_t world_save_rocket_width_bytes(const world& w);

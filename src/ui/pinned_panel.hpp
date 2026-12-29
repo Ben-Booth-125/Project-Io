@@ -72,6 +72,26 @@ void navigate_to_pin(const world& w, ui_state& ui, entity_id id);
 /// The double-click on a front pin: that body's Planetary view at the front.
 void navigate_to_front(const world& w, ui_state& ui, const front_pin& f);
 
+/// The canvas in front of the player as a pin: its rung, body, zoom and pan, with no picture yet.
+canvas_pin current_canvas_view(const ui_state& ui, ImVec2 disp);
+
+/// The pin that already holds the view in front of the player, or -1.
+int canvas_pin_here(const ui_state& ui, ImVec2 disp);
+
+/// Frame the canvas as @p p holds it.
+void navigate_to_canvas_pin(const world& w, ui_state& ui, const canvas_pin& p, ImVec2 disp);
+
+/// The part of the canvas a pin's picture is taken of: what the shell's panels leave open.
+struct canvas_view_rect { float x, y, w, h; };
+canvas_view_rect canvas_pin_view_rect(ImVec2 disp);
+
+/// Shrink @p rgba (@p w by @p h, rows @p pitch bytes apart) into a pin's picture.
+std::vector<std::uint8_t> canvas_pin_picture(const std::uint8_t* rgba, int w, int h, int pitch);
+
+/// The pin button at the minimap's top right (MINIMAP.md § Title bar): pins the canvas in front of
+/// the player, or unpins it when a pin already holds that view. @p corner is its top-right corner.
+void draw_canvas_pin_button(ui_state& ui, ImVec2 corner, float size, ImVec2 disp);
+
 /// Draw the panel into `pinned_panel_rect(disp, ui.time_panel_h)`, stopping one
 /// margin above the lens chrome when a lens key has opened it this frame. Draws
 /// nothing (and no window) when there are no pins and no fronts. Writes only its

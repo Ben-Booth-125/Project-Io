@@ -427,7 +427,15 @@ inline constexpr uint32_t save_game_version_pre_rockets = 35;
 /// LAYOUT 37 (BL-1867, engines and automobiles) = v36 with every resource_count-wide array
 /// 69 wide, and each building row of the last report followed by its method fill, scalar and
 /// units (3 f32).
-inline constexpr uint32_t save_game_version = 37;
+/// LAYOUT 38 (canvas pins; Ben, 2026-12-29) = v37 PLUS THE KEPT VIEWS AT THE ENVELOPE'S TAIL, after
+/// the seat draw: a u32 count (at most k_canvas_pin_max), then for each its rung (u8), body (u32),
+/// zoom and pan (3 f32), whether it has a picture (u8), and the picture (canvas_pin::k_rgb bytes).
+/// v37 is a strict prefix: an older stream opens with none.
+inline constexpr uint32_t save_game_version = 38;
+/// The v38 layout without the canvas pins.
+inline constexpr uint32_t save_game_version_pre_canvas_pins = 37;
+/// Does an envelope of @p version carry the canvas pins? v38 on.
+inline constexpr bool envelope_has_canvas_pins(uint32_t version) { return version >= 38; }
 /// The first envelope whose report rows carry an extraction site's method draw.
 inline constexpr uint32_t save_game_version_extraction_methods = 37;
 /// BL-1920's v36, the v37 layout with every resource_count-wide array 67 wide.
@@ -521,6 +529,8 @@ struct save_envelope
     uint32_t         selected_province = 0;
     /// The player's pinned items, in pin order (save_game_version 28, BL-1603).
     std::vector<entity_id> pins;
+    /// The player's kept views, in pin order (save_game_version 38).
+    std::vector<canvas_pin> canvas_pins;
 
     float solar_zoom      = 1.0f, solar_pan_x = 0.0f, solar_pan_y = 0.0f;
     float circum_zoom     = 1.0f, circum_pan_x = 0.0f, circum_pan_y = 0.0f;

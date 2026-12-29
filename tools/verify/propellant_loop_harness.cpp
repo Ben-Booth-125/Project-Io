@@ -530,20 +530,20 @@ loop_state run_loop(fixture& f, const regs& r)
 
 int slot_of(int c, int r) { return r * station_grid_width(0) + c; }
 
-/// The station's working Fuel depots, read off its pure budget.
+/// The station's working Docks (each keeps a depot's stock), read off its pure budget.
 int working_depots(const world& w, const station_params& stp, entity_id station)
 {
     const station_budget b = evaluate_station_budget(w, stp, station, w.current_econ_tick);
     int n = 0;
     for (const entity_id e : b.working)
         if (const auto it = w.space_assets.find(e);
-            it != w.space_assets.end() && it->second.module == static_cast<uint8_t>(station_module_kind::fuel_depot))
+            it != w.space_assets.end() && it->second.module == static_cast<uint8_t>(station_module_kind::dock))
             ++n;
     return n;
 }
 
-/// A station in @p node with power, habitation, life support, a Dock and a Fuel
-/// depot, walked until its modules arrive.
+/// A station in @p node with power, habitation, life support, and a Dock,
+/// walked until its modules arrive.
 entity_id build_station(world& w, entity_id nation, orbital_node node)
 {
     const space_asset_params sp{};
@@ -555,7 +555,6 @@ entity_id build_station(world& w, entity_id nation, orbital_node node)
     fit_station_module(w, sp, stp, nation, s.station, slot_of(3, 0), station_module_kind::power);
     fit_station_module(w, sp, stp, nation, s.station, slot_of(4, 0), station_module_kind::habitation);
     fit_station_module(w, sp, stp, nation, s.station, slot_of(0, 2), station_module_kind::life_support);
-    fit_station_module(w, sp, stp, nation, s.station, slot_of(1, 2), station_module_kind::fuel_depot);
     for (int t = w.current_econ_tick; t < w.current_econ_tick + 8; ++t)
     {
         run_space_asset_step(w, sp, t);
@@ -668,7 +667,7 @@ void rows_refuel()
 
 void rows_depot()
 {
-    std::printf("\nD the Fuel depot\n");
+    std::printf("\nD the Dock's propellant\n");
     const regs r = make_reg();
     const space_unit_params p{};
     const station_params stp{};
@@ -676,6 +675,8 @@ void rows_depot()
     fixture f; build(f);
     const loop_state s = run_loop(f, r);
     f.w.markets.at(s.moon_mkt).inventory[PR] = 1000.0f; // enough to fill the cap
+    // A Dock keeps propellant only for a nation with ships to refuel.
+    stage_unit(f.w, f.a, space_hull::tug, "arm.capture", {f.moon, orbital_node_kind::low_orbit}, space_unit_state::idle);
     const entity_id st = build_station(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
     const int depots = st != null_entity ? working_depots(f.w, stp, st) : 0;
     const float moon0 = f.w.markets.at(s.moon_mkt).inventory[PR];
@@ -695,6 +696,7 @@ void rows_depot()
     const loop_state t = run_loop(g, r);
     g.w.markets.at(t.moon_mkt).inventory[PR] = 1000.0f;
     g.w.offworld_bases.clear();
+    stage_unit(g.w, g.a, space_hull::tug, "arm.capture", {g.moon, orbital_node_kind::low_orbit}, space_unit_state::idle);
     const entity_id st2 = build_station(g.w, g.a, {g.moon, orbital_node_kind::low_orbit});
     const float m0 = g.w.markets.at(t.moon_mkt).inventory[PR];
     const float h0 = g.w.markets.at(g.home_mkt).inventory[PR];

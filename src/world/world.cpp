@@ -1369,6 +1369,54 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_f32(h, stock);
             }
         }
+        // Ben, 2026-12-28: the orbital markets, the Docks' month and the sales owed - folded
+        // only when any is held, so a world with no station hashes as before.
+        if (!orbital_markets.empty() || !station_dock_used.empty() || !orbital_sales.empty())
+        {
+            fnv1a_u32(h, 0x0B17u); // tag
+            fnv1a_u32(h, static_cast<uint32_t>(orbital_markets.size()));
+            for (const auto& [body, m] : orbital_markets)
+            {
+                fnv1a_u32(h, body);
+                for (std::size_t r = 0; r < resource_count; ++r)
+                    if (m.base_price[r] != 0.0f)
+                    {
+                        fnv1a_u32(h, static_cast<uint32_t>(r));
+                        fnv1a_f32(h, m.base_price[r]);
+                        fnv1a_f32(h, m.price[r]);
+                        fnv1a_f32(h, m.inventory[r]);
+                        fnv1a_f32(h, m.demand[r]);
+                        fnv1a_f32(h, m.hauler_want[r]);
+                        fnv1a_f32(h, m.supply[r]);
+                    }
+            }
+            fnv1a_u32(h, static_cast<uint32_t>(station_dock_used.size()));
+            for (const auto& [sid, v] : station_dock_used)
+            {
+                fnv1a_u32(h, sid);
+                fnv1a_f32(h, v);
+            }
+            fnv1a_u32(h, static_cast<uint32_t>(orbital_sales.size()));
+            for (const auto& [nid, v] : orbital_sales)
+            {
+                fnv1a_u32(h, nid);
+                fnv1a_f32(h, v);
+            }
+        }
+        if (!rocket_holds.empty())
+        {
+            fnv1a_u32(h, 0x401Du); // tag
+            fnv1a_u32(h, static_cast<uint32_t>(rocket_holds.size()));
+            for (const auto& [key, held] : rocket_holds)
+            {
+                fnv1a_u32(h, std::get<0>(key));
+                fnv1a_u32(h, std::get<1>(key));
+                fnv1a_u32(h, static_cast<uint32_t>(std::get<2>(key)));
+                fnv1a_f32(h, held.left);
+                fnv1a_f32(h, held.per_month);
+                fnv1a_u32(h, held.src_market);
+            }
+        }
         // BL-1819: the design labels - folded only when non-empty, so a world in
         // which no design was ever named or marked obsolete hashes as before.
         if (!space_design_labels.empty())
@@ -1545,6 +1593,12 @@ uint64_t world::state_hash(int tick) const
                     fnv1a_i32(h, f.hop_days);
                     fnv1a_i32(h, f.colonists);
                     fnv1a_u32(h, f.tile);
+                    if (f.to_station || f.relayed || f.relay != null_entity)
+                    {
+                        fnv1a_u32(h, 0x0128u); // tag
+                        fnv1a_u32(h, (f.to_station ? 1u : 0u) | (f.relayed ? 2u : 0u));
+                        fnv1a_u32(h, f.relay);
+                    }
                     fnv1a_u32(h, static_cast<uint32_t>(f.cargo.size()));
                     for (const rocket_cargo& c : f.cargo)
                     {

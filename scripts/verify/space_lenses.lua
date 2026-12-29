@@ -1,6 +1,6 @@
 -- BL-1808 (space lens roster), on BL-1796 (space lenses rework): the Circumplanetary
--- and Solar strips carry two lenses, Supply routes and Survey (Ben, 2026-12-03).
--- Market, Scarcity and Reach left the space strips: armed there by the keyboard
+-- and Solar strips carry three lenses, Supply routes, Market and Survey (Ben, 2026-12-03, 2026-12-29).
+-- Scarcity and Reach left the space strips: armed there by the keyboard
 -- cycle they draw nothing and caption nothing. Supply routes is the convoy view:
 -- the rockets in flight and the standing lanes draw under it, and not without it. Survey washes each body with ground by the player's
 -- mapped and prospected shares and says so in its caption (LENSES.md § The space
@@ -47,7 +47,7 @@ end
 
 -- The retired space lenses: no marks, no caption, on either rung.
 local function retired_draw_nothing(rung)
-    for _, name in ipairs({ "market", "scarcity" }) do -- Reach, Supply-routes retired (BL-1831)
+    for _, name in ipairs({ "scarcity" }) do -- Reach, Supply-routes retired (BL-1831)
         local l = arm(name)
         verify.expect(l.marks == 0 and l.caption == "",
                       name .. " draws nothing on the " .. rung .. " rung (it left the space strip)")
@@ -66,6 +66,11 @@ verify.expect(supply.lens == "supply", "Supply routes arms on the Circumplanetar
 verify.expect(has(supply.caption, "Supply routes |"), "Supply routes captions itself")
 verify.expect(has(supply.caption, "1 rocket in flight"), "the staged rocket is counted")
 verify.capture("space_lenses_circum_supply")
+
+-- The near-space fixture's station has opened no market until a month closes.
+local market = arm("market")
+verify.expect(has(market.caption, "Orbital markets |"), "Market captions itself in space")
+verify.capture("space_lenses_circum_market")
 
 local survey = arm("survey")
 verify.expect(survey.lens == "survey", "Survey arms on the Circumplanetary rung")

@@ -437,7 +437,8 @@ space_command_result validate_space_command(const world& w, const space_command&
                 ok = c.target != 0 && w.tiles.count(static_cast<entity_id>(c.target)) != 0;
             else
                 ok = c.slot >= 0 && static_cast<std::size_t>(c.slot) < resource_count && c.target != 0
-                  && w.buildings.count(static_cast<entity_id>(c.target)) != 0
+                  && (w.buildings.count(static_cast<entity_id>(c.target)) != 0
+                      || w.stations.count(static_cast<entity_id>(c.target)) != 0)
                   && std::isfinite(c.amount) && c.amount > 0.0f && c.amount <= k_rocket_qty_max;
             return ok ? space_command_result::applied : space_command_result::rejected_invalid;
         }

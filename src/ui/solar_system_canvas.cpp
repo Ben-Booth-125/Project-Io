@@ -290,6 +290,16 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         state.solar_view_drawn.close_zoom = close_zoom;
     }
 
+    // The Market lens's bands, under the bodies (LENSES.md § The space rungs' answers).
+    if (apply_view)
+    {
+        std::vector<space_lens_body> flat;
+        flat.reserve(body_ids.size());
+        for (const entity_id id : body_ids)
+            flat.push_back({ id, flat_of(id), drawn_r(id) });
+        draw_market_bands(dl, w, state, canvas_level::solar, cam, {}, flat);
+    }
+
     for (entity_id id : depth_order)
     {
         const body_component& body = w.bodies.at(id);

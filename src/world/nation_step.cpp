@@ -15,6 +15,7 @@
 #include "recipe_registry.hpp"
 #include "space_assets.hpp"      // BL-1327: the quarterly space-asset step
 #include "stations.hpp"          // BL-1583/BL-1585: the station step, astronaut training
+#include "orbital_market.hpp"
 #include "space_effects.hpp"     // BL-1584/BL-1586: module and satellite effects
 #include "space_units.hpp"       // BL-1594/BL-1595: the space units' quarter
 #include "debris.hpp"            // BL-1598: the debris quarter
@@ -246,21 +247,25 @@ void run_nation_step(world& w, const recipe_registry& reg, economy_report& repor
     // centre does nothing, so a world without them ticks as before.
     run_station_step(w, reg.stations(), econ_tick, &report.stations);
 
+    // ---- 7b'. The orbital markets (Ben, 2026-12-28, SPACE_ASSETS.md § The orbital
+    // market) - opened and priced before the stations trade on them.
+    run_orbital_markets(w, reg);
+
     // ---- 7c. Space effects (BL-1584 / BL-1586, SPACE_ASSETS.md) — right after
     // the station step, so the budgets it counted are the ones the modules work
-    // by: life support buys its rations, Research modules earn RP,
-    // factories trade a lot, satellites and Observatories map regions.
+    // by: life support buys its rations and water, factories trade a lot,
+    // satellites map regions.
     // No asset and no station does nothing, so such a world ticks as before.
     run_space_effects(w, space_effects_params{}, reg.stations(), reg.price_band().reservation_mult,
                       econ_tick, &report.space_effects);
     // ---- 7c'. Solar storms (BL-1605, EVENTS.md § Solar storms) — a READ of the
     // quarter's storm, derived from seed and tick: who it struck (the effects
-    // above already ran dark) and whom an Observatory warns of the next. Nothing
+    // above already ran dark) and whom a satellite warns of the next. Nothing
     // in space reports nothing.
     run_solar_storm_report(w, reg.stations(), econ_tick, &report.solar_storms);
     // ---- 7d. Space units (BL-1594 / BL-1595, SPACE_FLEETS.md) — after the station
     // step, so a lost station's depot stock is dropped: each unit's upkeep (unpaid
-    // counts, lost at the dial), then each station's Fuel-depot fill off its owner's
+    // counts, lost at the dial), then each station Dock's propellant fill off its owner's
     // home shelf. Empty stores do nothing, so a world without them ticks as before.
     run_space_unit_quarter(w, reg.space_units(), reg.stations(), econ_tick);
 

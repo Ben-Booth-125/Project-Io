@@ -354,6 +354,15 @@ visible while the player works elsewhere.
 - **What is kept.** The player's pins travel in the save's ui slice, in pin order; a pin
   whose entity is gone drops off. Front pins are derived from the war each frame and are
   never saved.
+- **Canvas pins (Ben, 2026-12-29).** The player may also pin the **view** in front of them: its rung,
+  body, zoom and pan, with a small picture of the canvas as it stood, no panel in it. The pin button
+  is at the minimap's top right (`MINIMAP.md` § Title bar). Pictures sit under the front pins, **three
+  to a row** across the column, each named for its body (the star, for the system).
+  - **One click goes there.** A picture is a place, not a thing to select, so it needs no second click.
+  - **An x at its top right** drops it.
+  - The picture is the view when it was pinned; it is not redrawn.
+  - The view the player stands on has a gold edge, and the pin button is lit: pressing it unpins.
+  - At most 24, kept in the save with their pictures.
 - **The lens key yields nothing.** A count-driven lens key grows up from the minimap into
   the same residual (`MINIMAP.md` § Lens chrome); the pins stop one margin above it.
 - **No nav-rail slot.** Fixed shell chrome, not a ledger — absent from

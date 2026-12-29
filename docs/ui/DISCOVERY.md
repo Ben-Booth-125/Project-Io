@@ -66,7 +66,7 @@ revealed at prospecting as a **band** (rich / moderate / sparse); exact amounts 
 extraction site is placed.
 
 The exploration loop: spot a promising body by orbital position and type → put a satellite
-over it, or bring it into an Observatory's coverage, to map it → land a rover to
+over it to map it → land a rover to
 prospect it → decide whether the deposit profile justifies founding a base and building.
 
 ### Mapping, then prospecting (Ben, 2026-11-10)
@@ -75,9 +75,8 @@ prospect it → decide whether the deposit profile justifies founding a base and
 — its tiles and terrain become readable — and only then **prospected** — its deposit bands become
 readable.
 
-- **Mapping is done from orbit**: by a satellite at one of the body's nodes, or by a station
-  Observatory with the body in its owner's comms coverage (`../economy/SPACE_ASSETS.md` § Satellites,
-  § Comms coverage). It runs region by region, in raster order.
+- **Mapping is done from orbit**: by a satellite at one of the body's nodes
+  (`../economy/SPACE_ASSETS.md` § Satellites). It runs region by region, in raster order.
 - **Prospecting is done on the ground**: by a **rover** at the body's surface
   (`../economy/SPACE_ASSETS.md`). It prospects mapped ground only, one province at a time, drawn at random.
 
@@ -98,8 +97,7 @@ surveyed, as before.
 - **Knowledge is the nation's own.** Mapping and prospecting are recorded per nation and per body:
   what one nation's satellite maps, or its rover prospects, reveals nothing to another. The home
   world is surveyed for every nation; the star is never surveyed.
-- **Rates.** A satellite maps **four regions every three months**; a working Observatory maps **two
-  regions a month** on each body in its owner's coverage. **A rover prospects one
+- **Rates.** A satellite maps **four regions every three months**. **A rover prospects one
   province a month**, and **each satellite a nation holds at the body adds one province a
   month** to that nation's rate there (Ben, 2026-12-03; BL-1820 (prospecting pace)). The satellites
   quicken prospecting; they do not replace it: with no rover on the ground the rate is
@@ -107,8 +105,7 @@ surveyed, as before.
   mapped this month can be prospected in it.
 - **Prospecting never runs ahead of mapping.** A province is prospectable once every tile in it is
   mapped; a body with no provinces is partitioned at its first prospect. A prospector with no
-  wholly mapped province left to prospect does nothing that month. Prospecting needs no comms coverage: § Comms coverage
-  (`../economy/SPACE_ASSETS.md`) gates only what an Observatory maps.
+  wholly mapped province left to prospect does nothing that month.
 - **A random draw.** The next province prospected is a **seeded uniform draw** among the nation's
   wholly mapped, unprospected provinces on the body (Ben, 2026-12-03): every candidate is equally
   likely, and no landing site orders them. The draw is seeded from the world, the body, the nation,

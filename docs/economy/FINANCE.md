@@ -324,7 +324,7 @@ profitability, updated each month with company balance sheets."*
 |---|---|
 | `income` / `expenditure` | the budget breakdown — the market cash flows from `clear_markets` |
 | `maintenance` / `wages` | the budget breakdown — summed `compute_building_opex` |
-| `upkeep` | the standing costs: the garrison's pay and every space charge since the last return - each space asset's and space unit's monthly upkeep, a station's life-support rations and a Fuel depot's fill (BL-1802, space upkeep booked) - booked on the next one (Ben, 2026-11-07). A debit paid in the nation step after the return is written, booked as `research` is |
+| `upkeep` | the standing costs: the garrison's pay and every space charge since the last return - each space asset's and space unit's monthly upkeep, a station's purchases (its rations, water, silicon and its Dock's propellant) (BL-1802, space upkeep booked) - booked on the next one (Ben, 2026-11-07). A debit paid in the nation step after the return is written, booked as `research` is |
 | `taxes` | the tier's share of the month's wages, returned to the treasury (`NATIONS.md` § Taxes and Discontent) |
 | `research` | Credits spent buying research since the last return. Research is free (Ben, 2026-11-13; `RESEARCH.md` § Research points), so the field is zero; it keeps its slot in the saved record |
 | `refunds` | Credits refunded to the nation since its last return, booked on the next one — a cancelled construction. A credit: `net` = the flows **+ refunds**, and the return's opening is taken from before the refund so it still telescopes |

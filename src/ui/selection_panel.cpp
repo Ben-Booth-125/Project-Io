@@ -268,8 +268,7 @@ void draw_survey_section(const world& w, entity_id body_id)
         {
             // BL-1639: the dispatched probe is retired - a body is mapped from orbit.
             ImGui::TextDisabled("Unmapped.");
-            ImGui::TextDisabled("Map it from orbit: a satellite at one of its nodes,");
-            ImGui::TextDisabled("or a station Observatory with it in comms coverage.");
+            ImGui::TextDisabled("Map it from orbit: a satellite at one of its nodes.");
             break;
         }
     }

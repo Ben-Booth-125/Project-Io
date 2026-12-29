@@ -2,9 +2,8 @@
 
 #include "components.hpp"
 #include "market_clearing.hpp" // market_for_tile
-#include "nation_tech.hpp"     // nation_has_mechanic, nation_tech_state, k_milli_per_rp
+#include "orbital_market.hpp"
 #include "space_assets.hpp"
-#include "space_coverage.hpp"
 #include "solar_storm.hpp"     // BL-1605: a struck satellite is dark
 #include "space_tech_keys.hpp"
 #include "stations.hpp"
@@ -18,7 +17,7 @@
 #include <vector>
 
 // See space_effects.hpp for the rule and the step order (SPACE_ASSETS.md
-// § Satellites, § Space stations, § Comms coverage).
+// § Satellites, § Space stations, § The orbital market).
 
 namespace {
 
@@ -64,38 +63,21 @@ float buy_off_shelf(world& w, entity_id nation, entity_id market, resource_type 
     return cost;
 }
 
-/// Sell @p qty of @p good onto @p market's shelf for @p nation at the posted
-/// price: the market is the counterparty, bid or no bid (MARKETS.md § the
-/// clearing tick, "landings sold"). Done in one statement here rather than
-/// through `landed_this_tick`, which is transient and already cleared by the
-/// time the nation step runs. Returns the credits earned.
-float sell_onto_shelf(world& w, entity_id nation, entity_id market, resource_type good, float qty)
+/// A station's month of @p good: off its body's orbital market, else off its owner's home
+/// shelf (SPACE_ASSETS.md § The orbital market). Whole from one of them, booked as a space
+/// charge. The credits paid, or negative when neither would sell.
+float station_buy(world& w, entity_id nation, orbital_node node, resource_type good, float qty,
+                  float reservation_mult)
 {
-    if (!(qty > 0.0f))
-        return 0.0f;
-    const auto nit = w.nations.find(nation);
-    const auto mit = w.markets.find(market);
-    if (nit == w.nations.end() || mit == w.markets.end())
-        return 0.0f;
-    const std::size_t ri = static_cast<std::size_t>(good);
-    market_component& mc = mit->second;
-    const float unit = posted_price(mc, ri);
-    const float earned = unit * qty;
-    if (!std::isfinite(earned) || !(unit > 0.0f))
-        return 0.0f; // an unpriced good is never listed
-    mc.inventory[ri]     += qty;
-    nit->second.treasury += earned;
-    return earned;
-}
-
-/// The bodies with any node in @p cov, ascending.
-std::vector<entity_id> covered_bodies(const std::set<orbital_node>& cov)
-{
-    std::vector<entity_id> out;
-    for (const orbital_node& n : cov)
-        if (out.empty() || out.back() != n.body)
-            out.push_back(n.body);
-    return out; // the set orders by body first, so this is ascending and unique
+    const float up = orbital_buy(w, nation, node.body, good, qty, reservation_mult);
+    if (up >= 0.0f)
+        return up;
+    const auto  own    = w.nations.find(nation);
+    const float before = own != w.nations.end() ? own->second.treasury : 0.0f;
+    const float paid   = buy_off_shelf(w, nation, space_home_market_of(w, nation), good, qty, reservation_mult);
+    if (paid > 0.0f && own != w.nations.end())
+        book_space_charge(own->second, before);
+    return paid;
 }
 
 /// BL-1820: @p nation's prospecting on @p body at @p tick (storms read at it).
@@ -202,16 +184,6 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
         return; // a world that never launched ticks as before
     space_effects_report rep;
 
-    // Coverage per nation, computed once for the step (before any survey moves:
-    // coverage reads assets and stations only, which this step never touches).
-    std::map<entity_id, std::set<orbital_node>> cov_of;
-    const auto coverage = [&](entity_id nation) -> const std::set<orbital_node>& {
-        auto it = cov_of.find(nation);
-        if (it == cov_of.end())
-            it = cov_of.emplace(nation, space_coverage(w, nation)).first;
-        return it->second;
-    };
-
     // ---- The working set per station, and life support (1). ----------------
     struct station_work
     {
@@ -239,16 +211,12 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
         if (has_life_support)
         {
             const float qty = std::max(0.0f, p.rations_per_crew) * static_cast<float>(b.crew_aboard);
-            const auto own = w.nations.find(st.owner);
-            const float before = own != w.nations.end() ? own->second.treasury : 0.0f;
-            const float paid = buy_off_shelf(w, st.owner, space_home_market_of(w, st.owner),
-                                             resource_type::food_rations, qty, reservation_mult);
+            const float paid = station_buy(w, st.owner, st.node, resource_type::food_rations, qty, reservation_mult);
             if (paid >= 0.0f)
             {
-                // BL-1802: the rations are the station's running cost, bought after the
-                // return is written - booked on the next one inside `upkeep`.
-                if (paid > 0.0f && own != w.nations.end())
-                    book_space_charge(own->second, before);
+                // Water with the rations, as much again. A crew never starves for want of it:
+                // what no market sells, the station recycles.
+                (void)station_buy(w, st.owner, st.node, resource_type::water, qty, reservation_mult);
                 ++rep.stations_fed;
                 rep.rations_bought += qty;
                 rep.rations_spent  += paid;
@@ -270,9 +238,7 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
         works.push_back(std::move(sw));
     }
 
-    // ---- Modules: research (2) and the microgravity factory (3). -----------
-    const std::int64_t rp_milli = static_cast<std::int64_t>(
-        std::llround(std::max(0.0f, p.research_rp_per_module) * static_cast<double>(k_milli_per_rp)));
+    // ---- Modules: the microgravity factory (2). -----------------------------
     for (const station_work& sw : works)
     {
         for (const entity_id aid : sw.working)
@@ -280,47 +246,40 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
             const uint8_t kind = w.space_assets.at(aid).module;
             switch (static_cast<station_module_kind>(kind))
             {
-            case station_module_kind::research:
-                // NR-1284: the data comes home at once, covered or not.
-                if (rp_milli > 0 && w.nations.find(sw.owner) != w.nations.end())
-                {
-                    w.nation_tech[sw.owner].pool_milli += rp_milli;
-                    rep.research_milli += rp_milli;
-                }
-                break;
             case station_module_kind::microgravity_factory:
             {
-                const entity_id m = space_home_market_of(w, sw.owner);
-                const float paid = buy_off_shelf(w, sw.owner, m, resource_type::silicon,
-                                                 p.factory_input_lot, reservation_mult);
+                const float paid = station_buy(w, sw.owner, sw.node, resource_type::silicon,
+                                               p.factory_input_lot, reservation_mult);
                 if (paid < 0.0f)
                     break; // no input lot: the factory idles this quarter
                 rep.factory_spent  += paid;
                 // BL-1893 (Ben, 2026-12-12: the factory always makes orbital crystals;
                 // RESOURCES.md § Era goods): orbit is the only place they are grown.
-                rep.factory_earned += sell_onto_shelf(w, sw.owner, m, resource_type::orbital_crystals,
-                                                      p.factory_output_lot);
+                // They sell where they are grown; a rocket carries them down (TRADE.md § Stations).
+                rep.factory_earned += orbital_sell(w, sw.owner, sw.node.body, resource_type::orbital_crystals,
+                                                   p.factory_output_lot);
                 ++rep.factory_runs;
                 break;
             }
             // The rest of the roster's effects, by module:
             case station_module_kind::defence:      break; // space combat (SPACE_FLEETS.md), v0.5.0
-            case station_module_kind::dock:         break; // docking space units (SPACE_FLEETS.md), v0.5.0
-            case station_module_kind::fuel_depot:   break; // refuelling docked units (SPACE_FLEETS.md), v0.5.0
+            case station_module_kind::dock:         break; // berths and fuel (space_units.cpp), a rocket's stop (orbital_market.hpp)
             case station_module_kind::shipyard:     break; // building space units (SPACE_FLEETS.md), v0.5.0
-            case station_module_kind::cargo_hold:   break; // an orbital stockpile for space convoys, v0.5.0
-            case station_module_kind::market:       break; // a market centre traded by convoy, v0.5.0
             case station_module_kind::power:        break; // a budget term (stations.cpp)
             case station_module_kind::habitation:   break; // a budget term (stations.cpp)
             case station_module_kind::life_support: break; // a budget term, and step 1 above
-            case station_module_kind::comms_relay:  break; // coverage (space_coverage.cpp)
-            case station_module_kind::observatory:  break; // step 5 below
+            case station_module_kind::research:
+            case station_module_kind::fuel_depot:
+            case station_module_kind::observatory:
+            case station_module_kind::comms_relay:
+            case station_module_kind::cargo_hold:
+            case station_module_kind::market:       break; // retired: no station holds one
             case station_module_kind::truss:        break; // rides in no slot
             }
         }
     }
 
-    // ---- Satellites map their body (4). ---------------------------------------
+    // ---- Satellites map their body (3). ---------------------------------------
     {
         struct sat_map { entity_id owner; orbital_node node; };
         std::vector<sat_map> sats;
@@ -337,15 +296,7 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
                                                      quarter_count_this_tick(p.survey_regions_per_quarter, econ_tick));
     }
 
-    // ---- Observatories (5). -------------------------------------------------
-    for (const station_work& sw : works)
-        for (const entity_id aid : sw.working)
-            if (w.space_assets.at(aid).module == static_cast<uint8_t>(station_module_kind::observatory))
-                for (const entity_id body : covered_bodies(coverage(sw.owner)))
-                    rep.observatory_regions += survey_map_regions(w, sw.owner, body,
-                                                                  quarter_count_this_tick(p.observatory_regions_per_quarter, econ_tick));
-
-    // ---- Prospecting (6). ---------------------------------------------------
+    // ---- Prospecting (4). ---------------------------------------------------
     // BL-1820 (prospecting pace; DISCOVERY.md § Mapping, then prospecting): per
     // (owner, body) with a prospector on the ground, ascending, the month's rate
     // (`prospect_rate_at`: prospectors plus satellites) of seeded draws among

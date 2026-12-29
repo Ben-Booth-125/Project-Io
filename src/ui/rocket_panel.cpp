@@ -15,6 +15,7 @@
 #include "world/early_space_tree_data.hpp" // the node that opens a boost method
 #include "world/market_clearing.hpp" // market_for_tile
 #include "world/nation_tech.hpp"
+#include "world/orbital_market.hpp"
 #include "world/space_command.hpp"
 #include "world/space_tech_keys.hpp"
 
@@ -143,12 +144,28 @@ std::string method_line(const world& w, const recipe_registry& reg, entity_id pa
 /// times a second, or at once when what they read has moved.
 bool trades_between(const world& w, entity_id nation, entity_id a, entity_id b)
 {
+    if (is_station_of(w, nation, b))
+        return true; // a station is a trip's end wherever it is, its own body included
     return rocket_pad_body(w, nation, a) != rocket_pad_body(w, nation, b);
 }
 
 /// A pad by its body, and by its market's city too where the nation has two pads there.
 std::string pad_name(const world& w, entity_id nation, const std::vector<entity_id>& pads, entity_id pad)
 {
+    if (is_station_of(w, nation, pad))
+    {
+        // Two of the nation's at one node are told apart by their order.
+        const orbital_node node = w.stations.at(pad).node;
+        int nth = 0, there = 0;
+        for (const auto& [sid, st] : w.stations) // ascending
+            if (st.owner == nation && st.node == node)
+            {
+                ++there;
+                nth += sid <= pad ? 1 : 0;
+            }
+        return (there > 1 ? "Station " + std::to_string(nth) + ", " : std::string("Station, "))
+             + orbital_node_display_name(w, node);
+    }
     const entity_id body = rocket_pad_body(w, nation, pad);
     const auto same = std::count_if(pads.begin(), pads.end(),
                                     [&](entity_id p) { return rocket_pad_body(w, nation, p) == body; });
@@ -162,7 +179,8 @@ struct quote_cache
     std::string                    key;
     int                            frame = -1000;
     std::vector<entity_id>         pads;
-    std::vector<rocket_trip_quote> quotes; ///< Every ordered pair on two bodies, by `pads` order.
+    std::vector<entity_id>         ends;   ///< The pads, then the nation's stations: where a trip may go.
+    std::vector<rocket_trip_quote> quotes; ///< Every pad and end that trade, by `pads` then `ends` order.
 };
 quote_cache g_quotes;
 
@@ -176,6 +194,12 @@ const quote_cache& quotes_for(const world& w, const recipe_registry& reg, entity
         const building_component& b = w.buildings.at(p);
         key += "/" + std::to_string(p) + (b.one_way_arrivals ? "o" : "r") + std::to_string(b.boost_method);
     }
+    std::vector<entity_id> ends = pads;
+    for (const entity_id sid : rocket_trade_stations(w, nation))
+    {
+        ends.push_back(sid);
+        key += "/s" + std::to_string(sid) + ":" + std::to_string(static_cast<int>(station_dock_left(w, sid)));
+    }
     for (const auto& [id, o] : w.rocket_orders)
         if (o.nation == nation)
             key += "/" + std::to_string(id) + ":" + std::to_string(o.qty);
@@ -185,9 +209,10 @@ const quote_cache& quotes_for(const world& w, const recipe_registry& reg, entity
         g_quotes.key   = std::move(key);
         g_quotes.frame = frame;
         g_quotes.pads  = pads;
+        g_quotes.ends  = ends;
         g_quotes.quotes.clear();
         for (const entity_id a : pads)
-            for (const entity_id b : pads)
+            for (const entity_id b : ends)
                 if (trades_between(w, nation, a, b))
                     g_quotes.quotes.push_back(quote_rocket_trip(w, reg, nation, a, b));
     }
@@ -195,7 +220,10 @@ const quote_cache& quotes_for(const world& w, const recipe_registry& reg, entity
 }
 
 /// The quote reached its load and its boost, so its figures are the trip's.
-bool priced(const rocket_trip_quote& q) { return !q.load.goods.empty() && std::isfinite(q.boost()); }
+bool priced(const rocket_trip_quote& q)
+{
+    return (!q.load.goods.empty() || (q.to_station && q.return_profit > 0.0f)) && std::isfinite(q.boost());
+}
 
 std::string verdict_text(const rocket_trip_quote& q)
 {
@@ -205,7 +233,7 @@ std::string verdict_text(const rocket_trip_quote& q)
 
 std::string trip_text(const world& w, const rocket_trip_quote& q)
 {
-    const int32_t out = rocket_trip_days(w, q.from_body, q.to_body);
+    const int32_t out = rocket_trip_days(w, q, false);
     if (out < 0)
         return "No way runs there.";
     char buf[96];
@@ -213,7 +241,7 @@ std::string trip_text(const world& w, const rocket_trip_quote& q)
         std::snprintf(buf, sizeof buf, "One way trip, %d days", out);
     else
         std::snprintf(buf, sizeof buf, "Round trip, %d days out, %d back", out,
-                      rocket_trip_days(w, q.to_body, q.from_body));
+                      rocket_trip_days(w, q, true));
     return buf;
 }
 
@@ -279,7 +307,7 @@ void draw_orders(const world& w, const recipe_registry& reg, ui_state& ui, const
     // Add: a good and its units a month.
     const auto mit     = w.markets.find(q.from_market);
     const auto offered = [&](std::size_t r) {
-        return rocket_cargo_weight(r, 1.0f) > 0.0f && ui.goods_known.test(r)
+        return (!is_station_of(w, nation, to) || orbital_good(r)) && rocket_cargo_weight(r, 1.0f) > 0.0f && ui.goods_known.test(r)
             && (mit == w.markets.end() || mit->second.base_price[r] > 0.0f);
     };
     int& good = ui.rocket.form_good;
@@ -352,15 +380,22 @@ void draw_pair_detail(const world& w, const recipe_registry& reg, ui_state& ui, 
     {
         out.trip = trip_text(w, q);
         line(out.trip, plain);
-        hover(q.one_way ? "Set on the receiving Launchpad's card.\nThe rocket stays there."
+        hover(q.to_station ? "The rocket trades at the Dock, refuels and flies home."
+              : q.one_way ? "Set on the receiving Launchpad's card.\nThe rocket stays there."
                         : "Set on the receiving Launchpad's card.\nThe rocket loads there and flies home.");
     }
-    if (q.block == rocket_trip_block::out_of_range && q.range > 0.0f)
+    if (q.relay != null_entity)
+    {
+        line("Refuels at your station, " + orbital_node_display_name(w, w.stations.at(q.relay).node), plain);
+        hover("One fuelling does not cover the trip.\nIts cargo counts against that Dock's month.");
+    }
+    if (q.block == rocket_trip_block::out_of_range && q.range > 0.0f && std::isfinite(q.dv_out + q.dv_back))
     {
         char buf[96];
         std::snprintf(buf, sizeof buf, "The trip takes %.0f%% of what one fuelling covers.",
                       100.0 * static_cast<double>((q.dv_out + q.dv_back) / q.range));
         line(buf, palette::negative);
+        line("A station with a working Dock on the way would let it refuel.", palette::neutral);
     }
 
     int flying = 0;
@@ -410,6 +445,8 @@ void draw_pair_detail(const world& w, const recipe_registry& reg, ui_state& ui, 
         line(out.weight, plain);
         hover("The most weight one rocket lifts.");
     }
+    else if (priced(q))
+        line("Flies up empty, for what it brings down.", plain);
     if (priced(q) && q.boost() > 0.0f)
     {
         out.boost = "Boost " + qty_text(q.boost()) + " of " + qty_text(q.boost_held) + " held";
@@ -429,7 +466,7 @@ void draw_pair_detail(const world& w, const recipe_registry& reg, ui_state& ui, 
                 ImGui::Text("Return load: %s", money_text(q.return_profit).c_str());
             ImGui::Text("Boost: %s", money_text(-q.boost() * q.boost_price).c_str());
             ImGui::Text("Rocket wear: %s", money_text(-q.wear * q.rocket_price).c_str());
-            ImGui::TextDisabled("At today's prices.");
+            ImGui::TextDisabled("At today's prices. A landed load is sold over up to %d months.", k_rocket_unload_months);
             ImGui::EndTooltip();
         }
     }
@@ -603,11 +640,11 @@ void draw_rocket_trade_tab(const world& w, const recipe_registry& reg, ui_state&
             const std::string have = c.pads.empty()
                 ? std::string("You hold none.")
                 : "You hold one, on " + body_name(w, rocket_pad_body(w, nation, c.pads.front())) + ".";
-            const std::string need = "Rockets trade between your Launchpads on two bodies. " + have;
+            const std::string need = "Rockets trade between your Launchpads on two bodies, or with your stations. " + have;
             const std::string next = !nation_has_mechanic(w, nation, space_keys::dispatch)
                 ? "Research Rocketry first."
                 : c.pads.empty() ? "Build a Launchpad."
-                                 : "Found a base on another body with a Lander. It opens with a Launchpad.";
+                                 : "Launch a station core and fit it with a Dock, or found a base on another body with a Lander.";
             out.empty = need + " " + next;
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
             wrap_text(text_box::foldout_column, "market.rocket.empty", need.c_str(), avail);
@@ -617,12 +654,12 @@ void draw_rocket_trade_tab(const world& w, const recipe_registry& reg, ui_state&
         }
         std::size_t n = 0;
         for (std::size_t i = 0; i < c.pads.size(); ++i)
-            for (std::size_t j = 0; j < c.pads.size(); ++j)
+            for (std::size_t j = 0; j < c.ends.size(); ++j)
             {
-                if (!trades_between(w, nation, c.pads[i], c.pads[j]))
+                if (!trades_between(w, nation, c.pads[i], c.ends[j]))
                     continue;
                 const rocket_trip_quote& q = c.quotes[n++];
-                const entity_id from = c.pads[i], to = c.pads[j];
+                const entity_id from = c.pads[i], to = c.ends[j];
                 const int       key  = static_cast<int>(i * 32u + j);
                 ui_state::rocket_pair_drawn row;
                 row.from    = from;
@@ -686,11 +723,11 @@ space_journey_row rocket_journey(const world& w, uint32_t id)
         return r;
     const rocket_flight& f    = it->second;
     const bool           home = f.phase == rocket_flight_phase::returning;
-    const entity_id      a = home ? f.to_body : f.from_body, b = home ? f.from_body : f.to_body;
     r.id        = id;
     r.what      = f.kind == rocket_flight_kind::lander ? "Lander" : home ? "Rocket, going home" : "Rocket";
-    r.from      = body_name(w, a);
-    r.to        = body_name(w, b);
+    const std::string far = f.to_station ? "station, " + body_name(w, f.to_body) : body_name(w, f.to_body);
+    r.from      = home ? far : body_name(w, f.from_body);
+    r.to        = home ? body_name(w, f.from_body) : far;
     r.cost_paid = -1.0f;
     for (const rocket_cargo& g : f.cargo)
         r.cargo.push_back(good_name(g.resource) + " x" + qty_text(g.qty));
@@ -699,7 +736,7 @@ space_journey_row rocket_journey(const world& w, uint32_t id)
     if (r.cargo.empty())
         r.cargo.push_back("No cargo");
     const int32_t left = rocket_flight_days_left(w, f);
-    const int32_t all  = std::max(1, rocket_trip_days(w, a, b));
+    const int32_t all  = std::max(1, rocket_flight_days_total(w, f));
     r.wait      = rocket_flight_wait_text(rocket_flight_waiting(w, f));
     r.days_left = std::max(0, static_cast<int>(left));
     r.share     = left < 0 ? 0.0f : std::clamp(1.0f - static_cast<float>(left) / static_cast<float>(all), 0.0f, 1.0f);

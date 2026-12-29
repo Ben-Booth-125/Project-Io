@@ -53,13 +53,13 @@ ordering it.
 
 **Refuelling restores the budget**, by buying propellant at the unit's node:
 
-- **docked** at a station with a Dock and a Fuel depot, from the depot's stock — stocked each month
-  off the market of the owner's off-world base on the station's body, else off the home shelf
+- **docked** at a station with a working Dock, from the Dock's stock — stocked each month off the
+  body's orbital market, then the market of the owner's off-world base there, else the home shelf
   (`../economy/ERAS.md` § The propellant loop);
 - **in a body's low orbit** where its owner holds a Launchpad on that body, off that body's shelf.
 
 A unit whose tank is already full draws nothing, and the refusal says **tank full**: it is not an
-empty depot or shelf. A refuel ordered on several ships at once skips the full tanks and answers
+empty Dock or shelf. A refuel ordered on several ships at once skips the full tanks and answers
 with one line for them all (Ben, 2026-12-03).
 
 A unit with an empty budget can still sit where it is; it cannot leave.
@@ -76,7 +76,7 @@ A space unit is in one of four states:
 - **Idle in orbit** — at a node, paying its upkeep. It holds no slot: slots are for satellites and
   station cores.
 - **Docked** — at a node, berthed at a station with a free Dock. A Dock berths two units; a docked
-  unit refuels, unloads into a Cargo hold, and is repaired a little each day. **A station docks its
+  unit refuels and is repaired a little each day. **A station docks its
   owner's units, and an ally's** (`../politics/RELATIONS.md`).
 - **In transit** — between two nodes on a link, arriving after the link's days. It cannot be ordered
   until it arrives.

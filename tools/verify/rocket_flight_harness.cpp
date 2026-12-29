@@ -27,6 +27,8 @@
 //   D1  two runs byte-identical; D2 the live orbital angles change nothing
 //   N1  trade points carry nothing between bodies: no leg, and the door refuses
 //   N2  the trade pass launches and the day walk flies: the wiring
+//   S1..S9  STATIONS: a trip to one on the pad's own body and back with crystals; the Dock's
+//       month; an idle Dock; orders; a RELAY past one fuelling; a station lost in flight; save
 //   N3  a Lander's flight meets the same hazards, is handed over and erased
 //
 // Build: bash tools/verify/build_lua_harness.sh rocket_flight_harness
@@ -38,6 +40,8 @@
 #include "world/economy_system.hpp"
 #include "world/nation_tech.hpp"
 #include "world/orbital_graph.hpp"
+#include "world/orbital_market.hpp"
+#include "world/stations.hpp"
 #include "world/recipe_registry.hpp"
 #include "world/rocket_flights.hpp"
 #include "world/space_assets.hpp"
@@ -365,6 +369,9 @@ float arrived(const world& w, entity_id market, std::size_t r)
     for (const convoy_component& c : w.convoys)
         if (c.arrived && c.dest_market == market && ix(c.cargo_resource) == r)
             n += c.cargo_qty;
+    for (const auto& [key, h] : w.rocket_holds) // down, and waiting to unload
+        if (std::get<1>(key) == market && ix(std::get<2>(key)) == r)
+            n += h.left;
     return n;
 }
 
@@ -481,8 +488,11 @@ void load_rows(const recipe_registry& reg)
         check(near_to(aboard(q.load, ORE), 8.0, 1e-3) && near_to(q.load.cost, 400.0, 0.1), "L2a",
               fmt("500 in the treasury, 100 of it agreed already: %.2f ore at 50", aboard(q.load, ORE)));
         w.nations.at(f.a).treasury = 5000000.0f;
-        w.markets.at(f.moon_mkt).demand[ORE] = 1.0f;
-        const float room = trade_room(w, reg, f.moon_mkt, ORE, 50.0f);
+        w.markets.at(f.moon_mkt).demand[ORE] = 1.0f / k_rocket_unload_months;
+        const float month = trade_room(w, reg, f.moon_mkt, ORE, 50.0f);
+        const float room  = trade_room(w, reg, f.moon_mkt, ORE, 50.0f, k_rocket_unload_months);
+        check(near_to(room, month * k_rocket_unload_months, 1e-3), "L2b0",
+              fmt("a load is sized to all the months it sells over: %.2f, where one month takes %.2f", room, month));
         const float a0 = aboard(quote(f, reg).load, ORE);
         rocket_flight other;
         other.nation = f.a; other.from_pad = f.home_pad; other.to_pad = f.moon_pad;
@@ -493,6 +503,9 @@ void load_rows(const recipe_registry& reg)
         const float a1 = aboard(quote(f, reg).load, ORE);
         check(room > 5.0f && room * wo < p.payload && near_to(a0, room, 1e-3) && near_to(a1, room - 5.0f, 1e-3), "L2b",
               fmt("the far market takes %.2f before its price falls to the cost; 5 already flying leaves %.2f", a0, a1));
+        check(near_to(trade_room(w, reg, f.moon_mkt, ORE, 50.0f),
+                      std::max(0.0f, month - 5.0f / k_rocket_unload_months), 1e-3), "L2b2",
+              "a land trade there gives up only the month's share of what is flying");
     }
     { // O1 orders first, at a loss, shared over the month
         fixture f;
@@ -726,9 +739,25 @@ void flight_rows(const recipe_registry& reg)
                   && near_to(w.nations.at(f.a).space_unbooked, 1000.0, 0.5) && w.markets.at(f.moon_mkt).inventory[SIL] == 0.0f,
               "F1b", fmt("%.1f ore down; the same day it leaves with 20 silica bought for %.0f, the copper that loses left behind",
                          arrived(w, f.moon_mkt, ORE), paid));
+        // The shelf holds more than a month's use, so the load drips: a sixth a month.
+        w.markets.at(f.moon_mkt).inventory[ORE] = 1.0e6f;
         credit_arrived_convoys(w, 1);
-        check(near_to(w.landed(f.a, f.moon_mkt, ORE), ore, 1e-4) && w.convoys.empty(), "F1c",
-              "the cargo lands by the path any delivery does");
+        const float first = w.landed(f.a, f.moon_mkt, ORE);
+        for (int i = 0; i < 5; ++i)
+            credit_arrived_convoys(w, 2 + i);
+        check(near_to(first, ore / 6.0f, 1e-3) && near_to(w.landed(f.a, f.moon_mkt, ORE), ore, 1e-3) && w.convoys.empty()
+                  && w.rocket_holds.empty(), "F1c",
+              fmt("a sixth reaches the shelf the first month (%.2f of %.2f), all of it by the sixth", first, ore));
+        { // A bare shelf takes a month's use at once.
+            w.landed_this_tick.clear();
+            w.markets.at(f.moon_mkt).inventory[ORE] = 0.0f;
+            w.markets.at(f.moon_mkt).demand[ORE]    = 10.0f;
+            w.markets.at(f.moon_mkt).hauler_want[ORE] = 0.0f;
+            w.rocket_holds[{f.a, f.moon_mkt, static_cast<rt>(ORE)}] = {12.0f, 2.0f, null_entity};
+            credit_arrived_convoys(w, 9);
+            check(near_to(w.landed(f.a, f.moon_mkt, ORE), 10.0, 1e-3), "F1c2", "a bare shelf is given its month's use at once");
+            w.rocket_holds.clear();
+        }
         w.landed_this_tick.clear();
         until(w, reg, 60, home_one);
         check(w.rocket_flights.empty() && near_to(w.buildings.at(f.home_pad).rockets, 1.0f - p.wear, 1e-5)
@@ -972,6 +1001,8 @@ void book_rows(const recipe_registry& reg)
             n += m.inventory[r];
         for (const convoy_component& c : w.convoys)
             n += ix(c.cargo_resource) == r ? c.cargo_qty : 0.0;
+        for (const auto& [key, h] : w.rocket_holds)
+            n += ix(std::get<2>(key)) == r ? h.left : 0.0;
         return n;
     };
     const double ore0 = goods(ORE), cu0 = goods(COPPER), si0 = goods(SIL);
@@ -1183,6 +1214,185 @@ void seam_rows(const recipe_registry& reg)
 
 } // namespace
 
+/// A station of Alpha at @p node with Power, Habitation, Life support and a Dock, in place, and
+/// its body's market open.
+entity_id stage_station(fixture& f, const recipe_registry& reg, orbital_node node)
+{
+    world& w = f.w;
+    const space_asset_params sp{};
+    const station_params     stp{};
+    w.buildings.at(f.home_pad).rockets = 10.0f; // each part goes up on one
+    const station_op s = found_station(w, sp, stp, f.a, node);
+    if (s.result != station_result::ok)
+        return null_entity;
+    fit_station_module(w, sp, stp, f.a, s.station, 0, station_module_kind::power);
+    fit_station_module(w, sp, stp, f.a, s.station, 1, station_module_kind::habitation);
+    fit_station_module(w, sp, stp, f.a, s.station, 2, station_module_kind::life_support);
+    fit_station_module(w, sp, stp, f.a, s.station, 3, station_module_kind::dock);
+    for (int i = 0; i < 12; ++i) // months, until every part is in place
+    {
+        run_space_asset_step(w, sp, w.current_econ_tick);
+        run_station_step(w, stp, w.current_econ_tick);
+        ++w.current_econ_tick;
+    }
+    run_orbital_markets(w, reg);
+    return s.station;
+}
+
+void rows_stations(const recipe_registry& reg)
+{
+    std::printf("\nS stations\n");
+    constexpr std::size_t CR = ix(rt::orbital_crystals);
+    const rocket_params p = reg.rockets();
+    {
+        fixture f; build(f);
+        world& w = f.w;
+        const entity_id st = stage_station(f, reg, {f.home, LOW});
+        w.buildings.at(f.home_pad).rockets = 3.0f;
+        w.buildings.at(f.home_pad).boost   = 1000.0f;
+        const bool open = st != null_entity && station_dock_working(w, st) && w.orbital_markets.count(f.home) == 1;
+        check(open && station_dock_left(w, st) == 40.0f, "S1", "a working Dock passes 40 a month, and the orbit has its market");
+        if (!open)
+            return;
+        // Crystals in orbit, cheap there and dear on the ground; food wanted up there.
+        market_component& o = w.orbital_markets.at(f.home);
+        o.inventory[CR] = 200.0f;
+        o.price[CR]     = 5.0f;
+        w.markets.at(f.home_mkt).base_price[CR] = 200.0f;
+        w.markets.at(f.home_mkt).demand[CR]     = 1000.0f;
+        const rocket_trip_quote q = quote_rocket_trip(w, reg, f.a, f.home_pad, st);
+        check(q.flies() && q.to_station && !q.one_way && q.relay == null_entity && q.load.goods.empty() && q.return_profit > 0.0f,
+              "S2", fmt("a rocket flies up empty for what comes down (%s, %.0f back)", rocket_trip_block_text(q.block),
+                        q.return_profit));
+        const auto flown = month(w, reg);
+        const float held0 = o.inventory[CR];
+        const float cash0 = w.nations.at(f.a).treasury;
+        const rocket_day_report r = until(w, reg, 60, landed_one);
+        const float down = flying(w, CR);
+        check(!flown.empty() && r.landed >= 1 && down > 0.0f && near_to(o.inventory[CR] + down, held0, 1e-2)
+                  && w.nations.at(f.a).treasury < cash0, "S2b",
+              fmt("it loads %.2f crystals off the orbital shelf and pays for them", down));
+        until(w, reg, 60, home_one);
+        check(arrived(w, f.home_mkt, CR) > 0.0f, "S2c", "and lands them at the home market");
+        check(station_dock_left(w, st) < 40.0f, "S3", fmt("what it carried counts against the Dock's month: %.1f left", station_dock_left(w, st)));
+        w.station_dock_used[st] = 40.0f;
+        check(quote_rocket_trip(w, reg, f.a, f.home_pad, st).block == rocket_trip_block::dock_full, "S3b", "a Dock that has passed its month is full");
+        w.station_dock_used.clear();
+        const uint32_t held = static_cast<uint32_t>(w.rocket_orders.size());
+        const auto bad  = set_rocket_order(w, f.a, f.home_pad, st, rt::iron_ore, 5.0f);
+        const auto back = set_rocket_order(w, f.a, st, f.home_pad, rt::silicon, 5.0f);
+        const auto good = set_rocket_order(w, f.a, f.home_pad, st, rt::food_rations, 5.0f);
+        check(bad != rocket_order_result::ok && back != rocket_order_result::ok && good == rocket_order_result::ok
+                  && w.rocket_orders.size() == held + 1, "S4", "an order to a station takes only what orbit trades, and leaves from a pad");
+        w.markets.at(f.home_mkt).inventory[ix(rt::food_rations)] = 100.0f;
+        w.buildings.at(f.home_pad).rockets = 1.0f;
+        const float owed0 = w.orbital_sales.count(f.a) ? w.orbital_sales.at(f.a) : 0.0f;
+        const std::string why = rocket_trip_block_text(quote_rocket_trip(w, reg, f.a, f.home_pad, st).block);
+        month(w, reg);
+        const std::string bytes = to_bytes(w);
+        world z;
+        const bool read = from_bytes(bytes, z);
+        check(read && w.rocket_flights.size() == 1 && the_flight(w).to_station && to_bytes(z) == bytes && z.state_hash(0) == w.state_hash(0), "S5",
+              fmt("a flight to a station saves and reads back (read %d, %zu flight(s), \"%s\")", read ? 1 : 0, w.rocket_flights.size(), why.c_str()));
+        until(w, reg, 60, landed_one);
+        until(z, reg, 60, landed_one);
+        for (int i = 0; i < 6; ++i) { run_rocket_unloading(w); run_rocket_unloading(z); }
+        check(near_to(w.orbital_markets.at(f.home).inventory[ix(rt::food_rations)], 5.0, 1e-3)
+                  && w.orbital_sales.count(f.a) == 1 && w.orbital_sales.at(f.a) > owed0 && z.state_hash(0) == w.state_hash(0), "S4b",
+              "the ordered food is on the orbital shelf, its credits owed; the reload matches");
+    }
+    { // PA: the price eases while a load is still flying, and more as it nears.
+        fixture f; build(f);
+        world& w = f.w;
+        w.buildings.at(f.home_pad).rockets = 1.0f;
+        w.markets.at(f.home_mkt).inventory[ix(rt::food_rations)] = 100.0f;
+        const entity_id st = stage_station(f, reg, {f.moon, LOW});
+        set_rocket_order(w, f.a, f.home_pad, st, rt::food_rations, 5.0f);
+        const bool none = rocket_supply_ahead(w).empty();
+        month(w, reg);
+        const std::pair<entity_id, std::size_t> key{f.moon, ix(rt::food_rations)};
+        const auto a0 = rocket_supply_ahead(w);
+        const float far_off = a0.count(key) ? a0.at(key) : 0.0f;
+        days(w, reg, 2);
+        const auto a1 = rocket_supply_ahead(w);
+        const float nearer = a1.count(key) ? a1.at(key) : 0.0f;
+        until(w, reg, 60, landed_one);
+        check(none && far_off > 0.0f && nearer > far_off && nearer <= 5.0f / 6.0f + 1e-4f && rocket_supply_ahead(w).empty()
+                  && near_to(rocket_cargo_bound_for(w, f.moon, ix(rt::food_rations)), 5.0, 1e-3), "PA",
+              fmt("5 food flying counts %.3f a month, then %.3f nearer; landed, all 5 still count as on their way", far_off, nearer));
+    }
+    { // The Dock stops, then the station is lost, while a flight is out.
+        fixture f; build(f);
+        world& w = f.w;
+        const entity_id st = stage_station(f, reg, {f.moon, LOW});
+        w.buildings.at(f.home_pad).rockets = 1.0f;
+        w.markets.at(f.home_mkt).inventory[ix(rt::food_rations)] = 100.0f;
+        set_rocket_order(w, f.a, f.home_pad, st, rt::food_rations, 5.0f);
+        month(w, reg);
+        const bool out = w.rocket_flights.size() == 1;
+        for (auto& [id, a] : w.space_assets)
+            if (a.module == static_cast<uint8_t>(station_module_kind::dock))
+                a.state = space_asset_state::in_transit; // the Dock stops working
+        days(w, reg, 40);
+        check(out && quote_rocket_trip(w, reg, f.a, f.home_pad, st).block == rocket_trip_block::dock_idle
+                  && rocket_flight_waiting(w, the_flight(w)) == rocket_flight_wait::dock_idle, "S6",
+              "an idle Dock takes no new trip, and a rocket bound for it waits beside it");
+        const entity_id core = w.stations.at(st).core;
+        w.stations.erase(st);
+        w.space_assets.erase(core);
+        const rocket_day_report r = until(w, reg, 60, home_one);
+        check(r.home >= 1 && near_to(arrived(w, f.home_mkt, ix(rt::food_rations)), 5.0, 1e-3), "S7",
+              "its station gone, it comes home with its cargo");
+    }
+    { // The relay.
+        fixture f; build(f);
+        world& w = f.w;
+        f.far_pad = add_pad(w, f.a, f.far_tile, 1.0f);
+        w.buildings.at(f.home_pad).rockets = 1.0f;
+        w.buildings.at(f.home_pad).boost   = 1.0e6f;
+        offer(w, f.home_mkt, f.far_mkt, ORE, 100.0f, 50.0f, 2000.0f, 1.0e6f);
+        const auto before = quote_rocket_trip(w, reg, f.a, f.home_pad, f.far_pad);
+        w.bodies.at(f.far).orbital_radius_au = 1.4f; // near enough to the star to power the Dock
+        const entity_id st = stage_station(f, reg, {f.far, LOW});
+        const rocket_trip_quote q = quote_rocket_trip(w, reg, f.a, f.home_pad, f.far_pad);
+        check(before.block == rocket_trip_block::out_of_range && q.flies() && q.relay == st && q.dv_out + q.dv_back > p.range_dv, "S8",
+              fmt("a round trip past one fuelling (%.1f of %.1f) flies by a station on the way (%s)", q.dv_out + q.dv_back,
+                  p.range_dv, rocket_trip_block_text(q.block)));
+        month(w, reg);
+        check(station_dock_left(w, st) < 40.0f, "S8b", "its cargo counts against that Dock");
+        const int said = rocket_flight_days_left(w, the_flight(w));
+        rocket_day_report t;
+        int n = 0;
+        bool passed = false;
+        for (; n < 2000 && t.landed == 0; ++n)
+        {
+            rocket_day_report d;
+            run_rocket_day(w, reg, &d);
+            add(t, d);
+            passed = passed || the_flight(w).relayed;
+        }
+        check(passed && t.landed == 1 && arrived(w, f.far_mkt, ORE) > 0.0f && std::abs(n - said) <= 1, "S8c",
+              fmt("it passes the station and lands: %d days, %d quoted", n, said));
+        const rocket_day_report h = until(w, reg, 2000, home_one);
+        check(h.home == 1 && w.rocket_flights.empty(), "S8d", "and comes home by the same way");
+    }
+    { // S9 the PLAYER's loaded rocket to a station, through the trade pass and its flow record
+        fixture f; build(f);
+        world& w = f.w;
+        const entity_id st = stage_station(f, reg, {f.home, LOW});
+        w.player_entity = f.a;
+        w.buildings.at(f.home_pad).rockets = 3.0f;
+        w.buildings.at(f.home_pad).boost   = 1000.0f;
+        w.markets.at(f.home_mkt).inventory[ix(rt::food_rations)] = 100.0f;
+        const auto set = set_rocket_order(w, f.a, f.home_pad, st, rt::food_rations, 5.0f);
+        economy_report rep;
+        const trade_tick t = run_trades(w, reg, rep);
+        check(set == rocket_order_result::ok && t.rocket_launches == 1 && !w.player_trade_flow.empty()
+                  && w.player_trade_flow.back().shipments.empty(), "S9",
+              "the ground's flow record holds no shipment to an orbital market");
+    }
+}
+
 int main()
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -1195,6 +1405,7 @@ int main()
     book_rows(reg);
     save_rows(reg);
     seam_rows(reg);
+    rows_stations(reg);
     std::printf("\nrocket_flight_harness: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

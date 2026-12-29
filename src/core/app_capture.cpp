@@ -9,6 +9,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "ui/pinned_panel.hpp" // the canvas pin's picture
 #include "ui/text_fit.hpp"
 
 #include <cstdio>
@@ -52,6 +53,26 @@ void app::capture_frame(const std::string& name)
     m_capture_requested = true;
     ui::set_overflow_frame(name); // BL-215: overflow records name the capture they happened in
     render(); // composits the frame, then save_screenshot() runs before present
+}
+
+void app::read_canvas_pin_picture()
+{
+    if (m_ui.pinned.canvas.empty())
+        return;
+    const ui::canvas_view_rect v = ui::canvas_pin_view_rect(ImGui::GetIO().DisplaySize);
+    const ImVec2   s = ImGui::GetIO().DisplayFramebufferScale;
+    const SDL_Rect r = { static_cast<int>(v.x * s.x), static_cast<int>(v.y * s.y),
+                         static_cast<int>(v.w * s.x), static_cast<int>(v.h * s.y) };
+    SDL_SetRenderViewport(m_renderer, nullptr); // the rect is the window's
+    SDL_Surface* raw  = SDL_RenderReadPixels(m_renderer, &r);
+    SDL_Surface* rgba = raw ? SDL_ConvertSurface(raw, SDL_PIXELFORMAT_RGBA32) : nullptr;
+    SDL_DestroySurface(raw);
+    if (rgba)
+        m_ui.pinned.canvas.back().rgb = ui::canvas_pin_picture(static_cast<const std::uint8_t*>(rgba->pixels),
+                                                               rgba->w, rgba->h, rgba->pitch);
+    else
+        SDL_Log("Canvas pin picture failed: %s", SDL_GetError()); // the pin works without one
+    SDL_DestroySurface(rgba);
 }
 
 void app::save_screenshot()

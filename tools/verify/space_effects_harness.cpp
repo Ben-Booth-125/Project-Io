@@ -1,31 +1,25 @@
 // ---------------------------------------------------------------------------
-// space_effects_harness — BL-1587 (coverage), BL-1586 (satellite roles),
+// space_effects_harness — the orbital market, BL-1586 (satellite roles),
 // BL-1584 (station module effects)
 // ---------------------------------------------------------------------------
-// docs/economy/SPACE_ASSETS.md § Satellites, § Space stations, § Comms coverage.
+// docs/economy/SPACE_ASSETS.md § Satellites, § Space stations, § The orbital market.
 // A hand-built fixture: a star, a home planet at 1.0 AU, its moon (a 32x16 grid,
 // eight survey regions, hidden), a far planet, and two nations on the home
 // planet with one home market. Assets are STAGED by writing node and state
 // directly — the launch path is another lane's. Rows:
 //
-//   C1  coverage from home: exactly the home low and high orbit.
-//   C2  an ACTIVE Comms satellite at the moon's low orbit covers all seven moon
-//       nodes; one in transit, decaying or another nation's covers nothing.
-//   C3  an L-point Comms satellite (moon L1) covers the moon: the pair's smaller body.
-//   C4  a WORKING Comms relay at moon L4 covers its node and every node one link
-//       away (checked against orbital_links independently) and nothing else; an
-//       unarrived relay covers nothing.
-//   R1  a Research module earns RP into its owner's pool wherever its station is
-//       (NR-1284: the data comes home at once).
+//   M1  the orbital market: opens with a body's first station at the home market's base
+//       prices, closes with its last; a glut falls, a wanted empty shelf climbs; a station
+//       buys orbit first.
 //   L1  Life support buys rations x crew off the home shelf at the posted price;
 //       an empty shelf (or treasury) starves the station: its crewed modules stop
-//       for the step (no RP), its crewless relay still covers.
-//   F1  a Microgravity factory buys a silicon lot and sells an computers lot;
+//       for the step. Water is drawn too when a shelf has it, and its lack starves nobody.
+//   F1  a Microgravity factory buys a silicon lot and sells an orbital crystals
+//       lot onto the orbital market, owed at the next clear;
 //       an empty silicon shelf idles it with nothing moved.
 //   S1  a Survey satellite maps its body, covered or not: hidden -> scanning,
 //       four regions a quarter until mapped whole (not surveyed: that
 //       needs prospecting, BL-1600).
-//   O1  an Observatory maps every unsurveyed body in its owner's coverage.
 //   N1  a Navigation satellite's factor: 0.9 for its owner on its body, 1 for
 //       another nation, another body, or an asset not active.
 //   N2  ...wired: on a GENERATED world, an intra-body trade leg priced for a
@@ -48,7 +42,7 @@
 #include "world/supply_system.hpp"
 #include "world/orbital_graph.hpp"
 #include "world/space_assets.hpp"
-#include "world/space_coverage.hpp"
+#include "world/orbital_market.hpp"
 #include "world/space_effects.hpp"
 #include "world/stations.hpp"
 #include "world/survey_system.hpp"
@@ -217,135 +211,54 @@ entity_id stage_station(world& w, entity_id owner, orbital_node node, int core_c
     return core;
 }
 
-std::set<orbital_node> body_nodes(entity_id b)
-{
-    std::set<orbital_node> s;
-    for (int k = 0; k < orbital_node_kind_count; ++k)
-        s.insert({b, static_cast<orbital_node_kind>(k)});
-    return s;
-}
-
-std::set<orbital_node> home_pair(entity_id home)
-{
-    return {{home, orbital_node_kind::low_orbit}, {home, orbital_node_kind::high_orbit}};
-}
+const recipe_registry k_reg{};
 
 space_effects_report step(world& w, int tick = 1)
 {
     w.current_econ_tick = tick;
+    run_orbital_markets(w, k_reg);
     space_effects_report r;
     run_space_effects(w, space_effects_params{}, station_params{}, 1.5f, tick, &r);
     return r;
-}
-
-std::int64_t pool(const world& w, entity_id n)
-{
-    const auto it = w.nation_tech.find(n);
-    return it == w.nation_tech.end() ? 0 : it->second.pool_milli;
 }
 
 // BL-1642 (the monthly tick): a module's figures are per MONTH, a third of the quarter's.
 // The rows read them off the params the step runs on, not a quarter's hand-typed number.
 const space_effects_params k_p{};
 
-std::int64_t rp_per_step()
-{
-    return static_cast<std::int64_t>(
-        std::llround(static_cast<double>(k_p.research_rp_per_module) * static_cast<double>(k_milli_per_rp)));
-}
+constexpr std::size_t k_water = static_cast<std::size_t>(resource_type::water);
 
-void rows_coverage()
+void rows_market()
 {
-    std::printf("\nC coverage\n");
+    std::printf("\nM the orbital market\n");
+    fixture f; build(f);
+    run_orbital_markets(f.w, k_reg);
+    check(f.w.orbital_markets.empty(), "M1", "no station: no market");
+    const orbital_node low{f.home, orbital_node_kind::low_orbit};
+    const entity_id s = stage_station(f.w, f.a, low, 2, {station_module_kind::power});
+    run_orbital_markets(f.w, k_reg);
+    check(f.w.orbital_markets.size() == 1 && f.w.orbital_markets.count(f.home) == 1
+              && f.w.orbital_markets.at(f.home).price[k_crystal] == 38.7f && f.w.markets.count(f.home) == 0, "M1b",
+          "the first station opens its body's, at the home market's base prices");
+    const float earned = orbital_sell(f.w, f.b, f.home, resource_type::orbital_crystals, 10.0f);
+    check(std::fabs(earned - 387.0f) < 0.01f && f.w.orbital_sales.at(f.b) == earned
+              && f.w.nations.at(f.b).treasury == 10000.0f, "M2", "any nation sells there; the credits are owed, not paid");
+    check(orbital_sell(f.w, f.a, f.home, resource_type::computers, 10.0f) == 0.0f, "M2b", "a good it does not trade sells for nothing");
+    for (int i = 0; i < 24; ++i) run_orbital_markets(f.w, k_reg);
+    const float glut = f.w.orbital_markets.at(f.home).price[k_crystal];
+    check(glut < 38.7f, "M3", fmt("stock nobody buys falls: 38.70 -> %.2f", glut));
+    for (int i = 0; i < 24; ++i)
     {
-        fixture f; build(f);
-        check(space_coverage(f.w, f.a) == home_pair(f.home), "C1", "home low + high orbit only");
-        check(space_coverage(f.w, null_entity).empty(), "C1b", "an unknown nation covers nothing");
+        (void)orbital_buy(f.w, f.a, f.home, resource_type::silicon, 5.0f, 1.5f);
+        run_orbital_markets(f.w, k_reg);
     }
-    {
-        fixture f; build(f);
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
-        std::set<orbital_node> want = home_pair(f.home);
-        for (const auto& n : body_nodes(f.moon)) want.insert(n);
-        check(space_coverage(f.w, f.a) == want, "C2", "an active Comms satellite at the moon covers its seven nodes");
-        check(space_coverage(f.w, f.b) == home_pair(f.home), "C2b", "...for its owner only");
-    }
-    {
-        bool none = true;
-        for (const space_asset_state s : {space_asset_state::in_transit, space_asset_state::decaying,
-                                          space_asset_state::lost})
-        {
-            fixture f; build(f);
-            stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, s);
-            none = none && space_coverage(f.w, f.a) == home_pair(f.home);
-        }
-        check(none, "C2c", "a satellite in transit, decaying or lost covers nothing");
-        fixture f; build(f);
-        stage_sat(f.w, f.b, {f.moon, orbital_node_kind::low_orbit});
-        check(space_coverage(f.w, f.a) == home_pair(f.home), "C2d", "another nation's satellite covers nothing");
-    }
-    {
-        fixture f; build(f);
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::l1});
-        const auto cov = space_coverage(f.w, f.a);
-        check(cov.count({f.moon, orbital_node_kind::low_orbit}) == 1 && cov.size() == 9, "C3",
-              fmt("an L-point Comms satellite serves the pair's smaller body (%zu nodes)", cov.size()));
-    }
-    {
-        fixture f; build(f);
-        const orbital_node l4{f.moon, orbital_node_kind::l4};
-        stage_station(f.w, f.a, l4, 1, {station_module_kind::comms_relay});
-        std::set<orbital_node> want = home_pair(f.home);
-        want.insert(l4);
-        for (const orbital_link& l : orbital_links(f.w))
-        {
-            if (l.a == l4) want.insert(l.b);
-            if (l.b == l4) want.insert(l.a);
-        }
-        const auto cov = space_coverage(f.w, f.a);
-        check(cov == want, "C4", fmt("a working relay at moon L4 covers its node + one hop (%zu nodes)", cov.size()));
-        check(cov.count({f.moon, orbital_node_kind::low_orbit}) == 0, "C4b", "...and not two hops (moon low orbit)");
-        check(space_node_covered(f.w, f.a, l4) && !space_node_covered(f.w, f.b, l4), "C4c",
-              "space_node_covered agrees, for the owner only");
-    }
-    {
-        fixture f; build(f);
-        stage_station(f.w, f.a, {f.moon, orbital_node_kind::l4}, 1, {station_module_kind::comms_relay},
-                      space_asset_state::in_transit);
-        check(space_coverage(f.w, f.a) == home_pair(f.home), "C4d", "a relay not yet arrived covers nothing");
-    }
-}
-
-void rows_research()
-{
-    std::printf("\nR research\n");
-    const std::int64_t want = rp_per_step();
-    std::int64_t covered_earned = 0;
-    {
-        fixture f; build(f);
-        // Moon L4, relay + research: covered by the relay itself. Crew 2 covers both.
-        stage_station(f.w, f.a, {f.moon, orbital_node_kind::l4}, 2,
-                      {station_module_kind::comms_relay, station_module_kind::research});
-        const auto r = step(f.w);
-        covered_earned = pool(f.w, f.a);
-        check(pool(f.w, f.a) == want && r.research_milli == want, "R1",
-              fmt("a covered Research module earns %lld milli-RP", static_cast<long long>(pool(f.w, f.a))));
-    }
-    {
-        // BL-1801 (NR-1284): the data comes home at once - coverage gates no RP.
-        fixture f; build(f);
-        stage_station(f.w, f.a, {f.moon, orbital_node_kind::low_orbit}, 2, {station_module_kind::research});
-        const auto r = step(f.w);
-        check(pool(f.w, f.a) > 0 && pool(f.w, f.a) == covered_earned && r.research_milli == pool(f.w, f.a), "R1b",
-              fmt("out of coverage it earns as a covered one does: %lld milli-RP",
-                  static_cast<long long>(pool(f.w, f.a))));
-    }
-    {
-        fixture f; build(f);
-        stage_station(f.w, f.a, {f.home, orbital_node_kind::low_orbit}, 1, {station_module_kind::research});
-        step(f.w);
-        check(pool(f.w, f.a) == 0, "R1d", "a Research module not working (crew short) earns nothing");
-    }
+    const market_component& m = f.w.orbital_markets.at(f.home);
+    check(m.price[k_silicon] > 9.6f && f.w.nations.at(f.a).treasury == 10000.0f, "M3b",
+          fmt("wanted and never there, silicon climbs: 9.60 -> %.2f, nothing paid", m.price[k_silicon]));
+    f.w.space_assets.erase(s);
+    f.w.stations.erase(s);
+    run_orbital_markets(f.w, k_reg);
+    check(f.w.orbital_markets.empty(), "M4", "it closes with the last station");
 }
 
 void rows_life_support()
@@ -354,7 +267,7 @@ void rows_life_support()
     fixture f; build(f);
     stage_station(f.w, f.a, {f.home, orbital_node_kind::low_orbit}, 2,
                   {station_module_kind::power, station_module_kind::life_support,
-                   station_module_kind::research, station_module_kind::comms_relay});
+                   station_module_kind::defence});
     const float t0 = f.w.nations.at(f.a).treasury;
     const auto r = step(f.w);
     const float drawn = 100.0f - f.w.markets.at(f.market).inventory[k_rations];
@@ -364,28 +277,38 @@ void rows_life_support()
           "L1", fmt("rations drawn = crew aboard x rations_per_crew: %.4f (want %.4f)", drawn, want_drawn));
     check(std::fabs(paid - want_drawn * 13.6f) < 0.01f && std::fabs(r.rations_spent - want_drawn * 13.6f) < 0.001f, "L1b",
           fmt("paid at the posted price: %.2f (want %.2f)", paid, want_drawn * 13.6f));
-    check(pool(f.w, f.a) == rp_per_step(), "L1c", "fed: the Research module works and earns");
-
     f.w.markets.at(f.market).inventory[k_rations] = 0.0f;
-    const std::int64_t p0 = pool(f.w, f.a);
     const float t1 = f.w.nations.at(f.a).treasury;
     const auto r2 = step(f.w, 2);
-    check(r2.stations_starved == 1 && pool(f.w, f.a) == p0 && f.w.nations.at(f.a).treasury == t1, "L1d",
-          "an empty shelf starves the station: no RP, no debit");
-    check(space_node_covered(f.w, f.a, {f.home, orbital_node_kind::surface}), "L1e",
-          "...while its crewless relay still covers (the home surface, one hop from low orbit)");
+    check(r2.stations_starved == 1 && f.w.nations.at(f.a).treasury == t1, "L1d", "an empty shelf starves the station: no debit");
+    {
+        // The orbital shelf is bought before the home one, and water is drawn beside the rations.
+        fixture o; build(o);
+        stage_station(o.w, o.a, {o.home, orbital_node_kind::low_orbit}, 2,
+                      {station_module_kind::power, station_module_kind::life_support});
+        o.w.markets.at(o.market).base_price[k_water] = 1.0f;
+        o.w.markets.at(o.market).inventory[k_water] = 50.0f;
+        run_orbital_markets(o.w, k_reg);
+        o.w.orbital_markets.at(o.home).inventory[k_rations] = 5.0f;
+        const auto ro = step(o.w);
+        check(ro.stations_fed == 1 && o.w.markets.at(o.market).inventory[k_rations] == 100.0f
+                  && std::fabs(o.w.orbital_markets.at(o.home).inventory[k_rations] - (5.0f - want_drawn)) < 1e-4f, "L2",
+              "rations in orbit are bought before the home shelf's");
+        check(std::fabs(o.w.markets.at(o.market).inventory[k_water] - (50.0f - want_drawn)) < 1e-4f, "L2b",
+              "it draws as much water, from the ground while orbit has none");
+    }
 
     fixture g; build(g);
     stage_station(g.w, g.a, {g.home, orbital_node_kind::low_orbit}, 2,
-                  {station_module_kind::power, station_module_kind::life_support, station_module_kind::research});
+                  {station_module_kind::power, station_module_kind::life_support, station_module_kind::defence});
     g.w.nations.at(g.a).treasury = 1.0f;
     const auto r3 = step(g.w);
     check(r3.stations_starved == 1 && g.w.markets.at(g.market).inventory[k_rations] == 100.0f
-              && pool(g.w, g.a) == 0, "L1f", "a treasury that cannot pay starves it too, nothing drawn");
+              && g.w.nations.at(g.a).treasury == 1.0f, "L1f", "a treasury that cannot pay starves it too, nothing drawn");
 
     fixture h; build(h);
     stage_station(h.w, h.a, {h.home, orbital_node_kind::low_orbit}, 2,
-                  {station_module_kind::power, station_module_kind::research});
+                  {station_module_kind::power, station_module_kind::defence});
     const auto r4 = step(h.w);
     check(r4.stations_fed == 0 && h.w.markets.at(h.market).inventory[k_rations] == 100.0f, "L1g",
           "no Life support module: no rations bought (the core's own life support needs none)");
@@ -402,25 +325,27 @@ void rows_factory()
     const float t0 = f.w.nations.at(f.a).treasury;
     const auto r = step(f.w);
     const market_component& m = f.w.markets.at(f.market);
+    const market_component& o = f.w.orbital_markets.at(f.home);
     const float in_lot = k_p.factory_input_lot, out_lot = k_p.factory_output_lot;
-    const float want = -3.0f * k_p.rations_per_crew * 13.6f - in_lot * 9.6f + out_lot * 38.7f;
+    const float want = -3.0f * k_p.rations_per_crew * 13.6f - in_lot * 9.6f;
     check(r.factory_runs == 1 && std::fabs(m.inventory[k_silicon] - (100.0f - in_lot)) < 1e-4f
-              && std::fabs(m.inventory[k_crystal] - out_lot) < 1e-4f, "F1",
+              && std::fabs(o.inventory[k_crystal] - out_lot) < 1e-4f, "F1",
           fmt("a lot of %.2f silicon bought, %.2f orbital crystals sold (shelf %.2f / %.2f)",
-              in_lot, out_lot, m.inventory[k_silicon], m.inventory[k_crystal]));
-    check(std::fabs((f.w.nations.at(f.a).treasury - t0) - want) < 0.01f, "F1b",
-          fmt("treasury moves by rations + input - output at posted prices: %.2f", f.w.nations.at(f.a).treasury - t0));
+              in_lot, out_lot, m.inventory[k_silicon], o.inventory[k_crystal]));
+    check(std::fabs((f.w.nations.at(f.a).treasury - t0) - want) < 0.01f
+              && std::fabs(f.w.orbital_sales.at(f.a) - out_lot * 38.7f) < 0.01f, "F1b",
+          fmt("treasury pays rations + input, the output owed at the next clear, at posted prices: %.2f", f.w.nations.at(f.a).treasury - t0));
 
     f.w.markets.at(f.market).inventory[k_silicon] = 0.0f;
-    const float elec_before = f.w.markets.at(f.market).inventory[k_crystal];
+    const float elec_before = f.w.orbital_markets.at(f.home).inventory[k_crystal];
     const auto r2 = step(f.w, 2);
-    check(r2.factory_runs == 0 && elec_before > 0.0f && f.w.markets.at(f.market).inventory[k_crystal] == elec_before, "F1c",
+    check(r2.factory_runs == 0 && elec_before > 0.0f && f.w.orbital_markets.at(f.home).inventory[k_crystal] == elec_before, "F1c",
           "no silicon on the shelf: the factory idles, nothing sold");
 }
 
 void rows_survey()
 {
-    std::printf("\nS survey satellite / O observatory\n");
+    std::printf("\nS survey satellite\n");
     {
         fixture f; build(f);
         stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
@@ -444,22 +369,6 @@ void rows_survey()
               "the last region maps it whole; not surveyed until prospected");
         const auto r4 = step(f.w, t);
         check(r4.survey_regions == 0, "S1d", "a fully mapped body maps nothing more");
-    }
-    {
-        fixture f; build(f);
-        stage_station(f.w, f.a, {f.home, orbital_node_kind::low_orbit}, 2, {station_module_kind::observatory});
-        auto r = step(f.w);
-        check(r.observatory_regions == 0, "O1", "only the home world in coverage: nothing to map");
-        stage_sat(f.w, f.a, {f.moon, orbital_node_kind::low_orbit});
-        r = step(f.w, 2);
-        // BL-1642: 2 regions a QUARTER, spread over its months - tick 2's share.
-        const int share = quarter_count_this_tick(k_p.observatory_regions_per_quarter, 2);
-        // The satellite that gives the coverage maps too (Ben, 2026-12-28: one satellite does every job).
-        check(share > 0 && r.observatory_regions == share && r.survey_regions > 0
-                  && f.w.bodies.at(f.moon).survey.regions_done == share + r.survey_regions, "O1b",
-              fmt("the moon in coverage: the Observatory maps its month's share, %d region(s) (%d)", share,
-                  r.observatory_regions));
-        check(f.w.bodies.at(f.far).survey.phase == survey_phase::hidden, "O1c", "a body out of coverage is untouched");
     }
 }
 
@@ -566,10 +475,10 @@ void programme(fixture& f)
     stage_sat(w, f.a, {f.moon, orbital_node_kind::high_orbit});
     stage_station(w, f.a, {f.home, orbital_node_kind::low_orbit}, 3,
                   {station_module_kind::power, station_module_kind::habitation, station_module_kind::life_support,
-                   station_module_kind::research, station_module_kind::observatory});
+                   station_module_kind::dock});
     stage_station(w, f.b, {f.moon, orbital_node_kind::l4}, 3,
                   {station_module_kind::power, station_module_kind::habitation, station_module_kind::life_support,
-                   station_module_kind::microgravity_factory, station_module_kind::comms_relay});
+                   station_module_kind::microgravity_factory});
     for (int t = 1; t <= 6; ++t)
         step(w, t);
 }
@@ -591,8 +500,8 @@ void rows_inert_and_determinism()
           fmt("two identical programmes: equal hash %016llx and stream",
               static_cast<unsigned long long>(x.w.state_hash(0))));
     const body_survey_knowledge* xk = survey_knowledge_of(x.w, x.a, x.moon);
-    check(xk != nullptr && xk->regions_mapped == xk->regions_total && pool(x.w, x.a) > 0, "D1b",
-          "the programme did something (moon mapped, RP earned)");
+    check(xk != nullptr && xk->regions_mapped == xk->regions_total && !x.w.orbital_sales.empty(), "D1b",
+          "the programme did something (moon mapped, crystals sold in orbit)");
 }
 
 } // namespace
@@ -600,8 +509,7 @@ void rows_inert_and_determinism()
 int main()
 {
     std::printf("space_effects_harness — BL-1587 / BL-1586 / BL-1584\n");
-    rows_coverage();
-    rows_research();
+    rows_market();
     rows_life_support();
     rows_factory();
     rows_survey();

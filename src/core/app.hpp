@@ -539,6 +539,9 @@ private:
     /// Triggered by F12 (timestamped name) or by capture_frame (named); called at
     /// the end of render(), after the frame is composited but before present.
     void save_screenshot();
+    /// Read the canvas just drawn into the newest canvas pin's picture (LAYOUT.md § Canvas pins).
+    /// Called by the draw list between the canvas and the chrome.
+    void read_canvas_pin_picture();
 
     /// Compare a just-captured frame against its golden reference (or, in bless
     /// mode, overwrite the golden). Called from save_screenshot during a verify

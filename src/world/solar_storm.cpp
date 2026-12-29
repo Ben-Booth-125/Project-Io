@@ -50,18 +50,14 @@ void run_solar_storm_report(const world& w, const station_params& stp, int econ_
             ++r.stations_struck;
             r.modules_stopped += static_cast<int>(b.stormed.size());
         }
-        if (rep.storm_next)
-            for (const entity_id aid : b.working)
-            {
-                const auto ait = w.space_assets.find(aid);
-                if (ait != w.space_assets.end()
-                    && ait->second.module == static_cast<uint8_t>(station_module_kind::observatory))
-                {
-                    row(st.owner).warned = true;
-                    break;
-                }
-            }
     }
+
+    // A nation with an active satellite, not darkened now, is warned of the next (Ben, 2026-12-28).
+    if (rep.storm_next)
+        for (const auto& [id, a] : w.space_assets) // ascending id
+            if (a.cls == space_asset_class::satellite && a.state == space_asset_state::active
+                && !solar_storm_satellite_dark(w, a, econ_tick, p))
+                row(a.owner).warned = true;
 
     for (const auto& [n, r] : rows)
     {

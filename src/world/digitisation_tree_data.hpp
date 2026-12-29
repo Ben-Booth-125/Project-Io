@@ -26,7 +26,7 @@ enum class effect_op : std::uint8_t { multiply = 0, add = 1 };
 inline constexpr int node_count        = 132;
 inline constexpr int max_groups        = 2; ///< Most requirement groups any node has.
 inline constexpr int max_group_members = 2; ///< Most members any one group has.
-inline constexpr int effect_count      = 302; ///< Rows in `effects` (a list scope is one row per member).
+inline constexpr int effect_count      = 295; ///< Rows in `effects` (a list scope is one row per member).
 
 /// One node of the Digitisation tree. `groups[g][m]` is a node index, -1 past the group's end;
 /// a node is open when every one of its `group_count` groups has at least one held member.
@@ -198,12 +198,12 @@ inline constexpr std::array<node, node_count> nodes = {{
     /* 123 */ {"DG-ST-NV-C", "Fleet Data Link", tier::major, 4, 6, 1, {{{122, -1}, {-1, -1}}}, -1, false, false, false, false, false, "ST-NV", "", "", "opens towed sonar array, towed array and data link, phased-array radar, convoy data link", 274, 278, ""},
     /* 124 */ {"DG-ST-NV-M", "Sea Power", tier::travel, 4, 1, 2, {{{121, -1}, {123, -1}}}, -1, false, false, false, true, false, "ST-NV", "", "", "+3% strength for every ship", 278, 279, ""},
     /* 125 */ {"DG-ST-NV-Q", "Blue Water", tier::quest, 2, 3, 1, {{{117, -1}, {-1, -1}}}, -1, true, false, false, false, false, "ST-NV", "", "a fleet keeps a sea zone through a war", "ship muster time -20%", 279, 280, "sea control"},
-    /* 126 */ {"DG-NE-MK-E", "Orbital Stations", tier::major, 4, 6, 1, {{{35, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-MK", "", "", "station modules may be fitted: Power, Habitation, Life support, Research, Observatory, Comms relay, Dock, Fuel depot, Microgravity factory and Defence; station grids may be upgraded to 7 x 5", 280, 293, ""},
-    /* 127 */ {"DG-ST-AS-T1", "Flight Hours I", tier::travel, 1, 1, 0, {{{-1, -1}, {-1, -1}}}, -1, false, false, true, false, false, "ST-AS", "", "", "Airframe Works +1% and Drone Works +1% throughput", 293, 295, ""},
-    /* 128 */ {"DG-ST-AS-T3", "Flight Hours II", tier::travel, 2, 1, 1, {{{107, -1}, {-1, -1}}}, -1, false, false, false, false, false, "ST-AS", "", "", "Airframe Works +1% and Drone Works +1% throughput", 295, 297, ""},
-    /* 129 */ {"DG-ST-AS-T5", "Flight Hours III", tier::travel, 2, 1, 1, {{{107, -1}, {-1, -1}}}, -1, false, false, false, false, false, "ST-AS", "", "", "Airframe Works +1% and Drone Works +1% throughput", 297, 299, ""},
-    /* 130 */ {"DG-ST-AS-M", "Air Power", tier::travel, 4, 1, 1, {{{98, -1}, {-1, -1}}}, -1, false, false, false, true, false, "ST-AS", "", "", "Airframe Works +2% and Drone Works +2% throughput", 299, 301, ""},
-    /* 131 */ {"DG-ST-AS-Q", "Command of the Air", tier::quest, 2, 3, 1, {{{107, -1}, {-1, -1}}}, -1, true, false, false, false, false, "ST-AS", "", "an enemy air wing destroyed in a war", "Airframe Works +3% throughput", 301, 302, "war outcomes"},
+    /* 126 */ {"DG-NE-MK-E", "Orbital Stations", tier::major, 4, 6, 1, {{{35, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-MK", "", "", "station modules may be fitted: Power, Habitation, Life support, Dock, Microgravity factory and Defence", 280, 286, ""},
+    /* 127 */ {"DG-ST-AS-T1", "Flight Hours I", tier::travel, 1, 1, 0, {{{-1, -1}, {-1, -1}}}, -1, false, false, true, false, false, "ST-AS", "", "", "Airframe Works +1% and Drone Works +1% throughput", 286, 288, ""},
+    /* 128 */ {"DG-ST-AS-T3", "Flight Hours II", tier::travel, 2, 1, 1, {{{107, -1}, {-1, -1}}}, -1, false, false, false, false, false, "ST-AS", "", "", "Airframe Works +1% and Drone Works +1% throughput", 288, 290, ""},
+    /* 129 */ {"DG-ST-AS-T5", "Flight Hours III", tier::travel, 2, 1, 1, {{{107, -1}, {-1, -1}}}, -1, false, false, false, false, false, "ST-AS", "", "", "Airframe Works +1% and Drone Works +1% throughput", 290, 292, ""},
+    /* 130 */ {"DG-ST-AS-M", "Air Power", tier::travel, 4, 1, 1, {{{98, -1}, {-1, -1}}}, -1, false, false, false, true, false, "ST-AS", "", "", "Airframe Works +2% and Drone Works +2% throughput", 292, 294, ""},
+    /* 131 */ {"DG-ST-AS-Q", "Command of the Air", tier::quest, 2, 3, 1, {{{107, -1}, {-1, -1}}}, -1, true, false, false, false, false, "ST-AS", "", "an enemy air wing destroyed in a war", "Airframe Works +3% throughput", 294, 295, "war outcomes"},
 }};
 
 inline constexpr std::array<effect, effect_count> effects = {{
@@ -490,25 +490,18 @@ inline constexpr std::array<effect, effect_count> effects = {{
     /* 280 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_power", "Power modules may be fitted", ""},
     /* 281 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_habitation", "Habitation modules may be fitted", ""},
     /* 282 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_life_support", "Life support modules may be fitted", ""},
-    /* 283 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_research", "Research modules may be fitted", ""},
-    /* 284 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_observatory", "Observatory modules may be fitted", ""},
-    /* 285 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_comms_relay", "Comms relay modules may be fitted", ""},
-    /* 286 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_dock", "Dock modules may be fitted", ""},
-    /* 287 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_cargo_hold", "Cargo hold modules may be fitted", ""},
-    /* 288 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_fuel_depot", "Fuel depot modules may be fitted", ""},
-    /* 289 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_market", "Market modules may be fitted", ""},
-    /* 290 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_microgravity_factory", "Microgravity factory modules may be fitted", ""},
-    /* 291 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_defence", "Defence modules may be fitted", ""},
-    /* 292 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_grid_7x5", "a station grid may be upgraded from 5 x 3 to 7 x 5", ""},
-    /* 293 */ {127, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.01f, "", "", ""},
-    /* 294 */ {127, effect_kind::modifier, "processing_rate", "group:Drone Works", effect_op::multiply, 1.01f, "", "", ""},
-    /* 295 */ {128, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.01f, "", "", ""},
-    /* 296 */ {128, effect_kind::modifier, "processing_rate", "group:Drone Works", effect_op::multiply, 1.01f, "", "", ""},
-    /* 297 */ {129, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.01f, "", "", ""},
-    /* 298 */ {129, effect_kind::modifier, "processing_rate", "group:Drone Works", effect_op::multiply, 1.01f, "", "", ""},
-    /* 299 */ {130, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.02f, "", "", ""},
-    /* 300 */ {130, effect_kind::modifier, "processing_rate", "group:Drone Works", effect_op::multiply, 1.02f, "", "", ""},
-    /* 301 */ {131, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.03f, "", "", ""},
+    /* 283 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_dock", "Dock modules may be fitted", ""},
+    /* 284 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_microgravity_factory", "Microgravity factory modules may be fitted", ""},
+    /* 285 */ {126, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_module_defence", "Defence modules may be fitted", ""},
+    /* 286 */ {127, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.01f, "", "", ""},
+    /* 287 */ {127, effect_kind::modifier, "processing_rate", "group:Drone Works", effect_op::multiply, 1.01f, "", "", ""},
+    /* 288 */ {128, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.01f, "", "", ""},
+    /* 289 */ {128, effect_kind::modifier, "processing_rate", "group:Drone Works", effect_op::multiply, 1.01f, "", "", ""},
+    /* 290 */ {129, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.01f, "", "", ""},
+    /* 291 */ {129, effect_kind::modifier, "processing_rate", "group:Drone Works", effect_op::multiply, 1.01f, "", "", ""},
+    /* 292 */ {130, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.02f, "", "", ""},
+    /* 293 */ {130, effect_kind::modifier, "processing_rate", "group:Drone Works", effect_op::multiply, 1.02f, "", "", ""},
+    /* 294 */ {131, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.03f, "", "", ""},
 }};
 
 /// One branch of the ring, in store order (tree by tree, Production / Network / State). The

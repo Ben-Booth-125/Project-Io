@@ -1,5 +1,7 @@
 #include "rocket_trade.hpp"
 
+#include "orbital_market.hpp"
+
 #include "lp_bill.hpp"
 #include "modifier_set.hpp"
 #include "nation_tech.hpp"
@@ -98,9 +100,12 @@ rocket_order_result set_rocket_order(world& w, entity_id nation, entity_id from,
         || !(rocket_cargo_weight(ri, 1.0f) > 0.0f))
         return rocket_order_result::rejected_invalid;
     const entity_id a = rocket_pad_body(w, nation, from);
-    const entity_id b = rocket_pad_body(w, nation, to);
-    if (a == null_entity || b == null_entity || a == b)
+    const entity_id b = rocket_end_body(w, nation, to);
+    const bool station = is_station_of(w, nation, to);
+    if (a == null_entity || b == null_entity || (a == b && !station))
         return rocket_order_result::rejected_pad;
+    if (station && !orbital_good(ri)) // nobody up there buys it
+        return rocket_order_result::rejected_invalid;
     std::size_t held = 0;
     for (auto& [id, o] : w.rocket_orders) // ascending id
     {

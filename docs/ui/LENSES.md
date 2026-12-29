@@ -105,7 +105,7 @@ the rest do not, and a copy drifts from the original silently.
 |---|---|---|---|
 | **Supply** (Supply routes) | rocket lanes + rockets in flight; standing lanes weighted by convoys | rocket lanes + rockets in flight; per-body convoy-count badge | per-tile convoy glyph |
 | **Resource** | — | — | contiguous-deposit flat fill + key |
-| **Market** | — | — | catchment tint + city-name key |
+| **Market** | orbital-market band per body + caption | orbital-market band between low and high orbit + caption | catchment tint + city-name key |
 | **Population** | — | — | per-tile workforce-efficiency **heatmap** |
 | **Scarcity** | — | — | per-market shortfall blocks + key |
 | **Continent** | — | — | plate tint + boundary lift + key |
@@ -116,11 +116,12 @@ the rest do not, and a copy drifts from the original silently.
 **Per-lens rung notes.** Resource, Population and Continent
 are **Planetary-only** — their unit of meaning (a tile, a deposit, a
 plate) is sub-body and has no coherent inter-body
-surface. Supply spans the ladder, because logistics cross every rung. **The space rungs carry two
-lenses, Supply routes and Survey** (Ben, 2026-12-03; BL-1808 (space lens roster)): *"currently I
+surface. Supply spans the ladder, because logistics cross every rung. **The space rungs carry three
+lenses, Supply routes, Market and Survey** (Ben, 2026-12-29). The roster of two came first (Ben, 2026-12-03; BL-1808 (space lens roster)): *"currently I
 don't think markets and market scarcity make sense in space. Supply routes could be good, to save
 from keeping convoys always-on. Reach is interesting but we don't do anything with that mechanic
-yet."* Market and Scarcity keep their Planetary reads and draw nothing in space; Reach has since
+yet."* **Market came back once orbit had markets of its own** (Ben, 2026-12-29; `../economy/SPACE_ASSETS.md`
+§ The orbital market). Scarcity keeps its Planetary read and draws nothing in space; Reach has since
 retired (Ben, 2026-12-03, NR-1300). The standing lanes are a Solar read, and they draw under Supply routes there, beside the
 convoys that carve them, so one press answers what moves and where it has moved. Survey is a
 space-only read: what the player knows of each body's ground is a per-body fact, and on the
@@ -379,8 +380,8 @@ against, and where the boundaries between markets fall. The complement to
 Supply — Supply shows flow, Market shows the markets that drive it.
 
 **Rung applicability.**
-- **Solar, Circumplanetary** — none. Markets left the space strips (Ben, 2026-12-03: *"I don't
-  think markets and market scarcity make sense in space"*; BL-1808 (space lens roster)).
+- **Solar, Circumplanetary** — the bodies with an **orbital market**, each wearing a green band (Ben,
+  2026-12-29; § The space rungs' answers).
 - **Planetary** — a **catchment tint** (BL-015, market boundary lens): one colour
   per market, composited over terrain, so market boundaries read as colour
   boundaries. Markets are tile-centred (`market_component::centre_tile`) and a
@@ -485,8 +486,8 @@ not a fixed set. Owned by BL-670 (rung-keyed lens strip).
 | Rung | On the strip |
 |---|---|
 | **Planetary** | Resource, Market, Scarcity, Population, Continent, Logistics, Trade flow, Nations |
-| **Circumplanetary** | Supply routes, Survey |
-| **Solar** | Supply routes, Survey |
+| **Circumplanetary** | Supply routes, Market, Survey |
+| **Solar** | Supply routes, Market, Survey |
 
 Each row is this document's own per-rung representation table read straight off: a lens appears
 where it draws something. Before this the strip was one hand-kept array of six, and the six were
@@ -500,9 +501,9 @@ noticeable change clicking on them"*; BL-1796 (space lenses rework)). Each Circu
 lens is re-asked its question and drawn so that pressing it changes the canvas at a glance.
 
 **A lens with no answer on a rung leaves that rung's strip** (Ben, 2026-12-02). **The space strips
-carry two** (Ben, 2026-12-03; BL-1808 (space lens roster)): Supply routes, the space traffic and the
-lanes it carves, and Survey, what the player knows of each body's ground. Market and Scarcity have
-no space question, and Reach no mechanic behind it yet, so all three left. Reach and Supply-routes
+carry three** (Ben, 2026-12-03 and 2026-12-29): Supply routes, the space traffic and the lanes it
+carves; Market, where goods trade in orbit; and Survey, what the player knows of each body's ground.
+Scarcity has no space question, and Reach no mechanic behind it yet, so both left. Reach and Supply-routes
 then retired outright (§ Reach and Supply-routes lenses — retired).
 
 ### The space rungs' answers
@@ -510,12 +511,13 @@ then retired outright (§ Reach and Supply-routes lenses — retired).
 Each space-rung lens draws over the bodies and node marks, under the fleets, and names what it
 shows in a **caption** at the canvas's left edge, clear of the nav rail: a title, and one line that
 counts what is drawn or says honestly that there is nothing. A lens with nothing to draw still
-changes the canvas by its caption, so a press never looks dead. Neither space lens reads a good, so
+changes the canvas by its caption, so a press never looks dead. No space lens reads a good, so
 the space rungs carry no good picker.
 
 | Lens | Circumplanetary | Solar |
 |---|---|---|
 | **Supply routes** | Every player **rocket in flight** (`../military/SPACE_FLEETS.md` § Space convoys): the **lane** it flies between the two low orbits, with a chevron toward where it is going (fainter on the way home), and a mark at its share of the hop it is on with a cargo tag, or *N rockets* where several stand at one spot; the per-body convoy-count badge. **Hovering a mark** opens its card: cargo, from, to, the day it lands, or why it waits. A fleet under the pointer wins; the rocket then wins over the asset, body or node it stands at. Caption: the count of rockets in flight. | The same lanes between bodies, marks and cards; and every standing lane of the player's (`w.trade_routes`) as the trade corridor plus a line **weighted by convoys** (log-scaled, capped), fresh lanes blue, cold ones grey, its convoy count tagged at the midpoint. Caption: rockets in flight and standing lanes, counted. |
+| **Market** | Every body with an **orbital market** (`../economy/SPACE_ASSETS.md` § The orbital market), any nation's: the band between its low and high orbit rings **shaded green**, under the bodies and marks. Caption: the body, or how many, or that a body's first station opens one. | The same band just clear of the body's disc, since Solar draws no orbit rings. |
 | **Survey** | Every body with ground **washed** by the player's survey of it (§ Survey lens): a disc round the body, grey where unmapped, its **mapped** share of regions filled teal from 12 o'clock, its **prospected** share of provinces gold over that; a tag reading "N% mapped, p/P prospected". The home world reads "home world, known", whole. Caption: how many bodies off the home world are mapped in part, and how many prospected. | The same, on every body with ground. |
 
 Every read is the player's own view: their convoys, their lanes, and their nation's survey

@@ -42,19 +42,19 @@ std::string_view module_key(uint8_t kind)
 {
     switch (static_cast<station_module_kind>(kind))
     {
-        case station_module_kind::research:             return space_keys::module_research;
         case station_module_kind::defence:              return space_keys::module_defence;
         case station_module_kind::power:                return space_keys::module_power;
         case station_module_kind::dock:                 return space_keys::module_dock;
         case station_module_kind::habitation:           return space_keys::module_habitation;
         case station_module_kind::life_support:         return space_keys::module_life_support;
-        case station_module_kind::fuel_depot:           return space_keys::module_fuel_depot;
         case station_module_kind::shipyard:             return space_keys::module_shipyard;
         case station_module_kind::microgravity_factory: return space_keys::module_microgravity_factory;
-        case station_module_kind::observatory:          return space_keys::module_observatory;
-        case station_module_kind::comms_relay:          return space_keys::module_comms_relay;
-        case station_module_kind::cargo_hold:           return space_keys::module_cargo_hold;
-        case station_module_kind::market:               return space_keys::module_market;
+        case station_module_kind::research:
+        case station_module_kind::fuel_depot:
+        case station_module_kind::observatory:
+        case station_module_kind::comms_relay:
+        case station_module_kind::cargo_hold:
+        case station_module_kind::market: // retired (Ben, 2026-12-28): no key opens them
         case station_module_kind::truss:                break;
     }
     return {};
@@ -158,6 +158,57 @@ void lose_asset(space_asset& a)
 
 void lose_station_asset(space_asset& a) { lose_asset(a); }
 
+void retire_station_modules(world& w)
+{
+    constexpr uint8_t dock = static_cast<uint8_t>(station_module_kind::dock);
+    const int dock_crew = std::max(0, station_params{}.modules[dock].crew_needed);
+    for (auto& [sid, st] : w.stations) // ascending
+    {
+        int32_t& pool = w.nations.at(st.owner).astronauts;
+        for (int i = 0; i < static_cast<int>(st.slots.size()); ++i)
+        {
+            const entity_id aid = st.slots[static_cast<std::size_t>(i)];
+            const auto it = aid == null_entity || aid == st.core ? w.space_assets.end() : w.space_assets.find(aid);
+            if (it == w.space_assets.end() || !station_module_retired(it->second.module))
+                continue;
+            space_asset& a = it->second;
+            if (a.module == static_cast<uint8_t>(station_module_kind::fuel_depot))
+            {
+                // A Dock works on the outer ring alone: one inside moves to the first free slot there.
+                int to = station_slot_on_edge(st.level, i) ? i : -1;
+                for (int k = 0; k < static_cast<int>(st.slots.size()) && to < 0; ++k)
+                    if (st.slots[static_cast<std::size_t>(k)] == null_entity && station_slot_on_edge(st.level, k))
+                        to = k;
+                if (to >= 0)
+                {
+                    st.slots[static_cast<std::size_t>(i)]  = null_entity;
+                    st.slots[static_cast<std::size_t>(to)] = aid;
+                    a.station_slot = static_cast<int16_t>(to);
+                    a.module       = dock;
+                    const int32_t need = std::clamp<int32_t>(dock_crew - a.crew, 0, std::max<int32_t>(0, pool));
+                    a.crew += need; // the depot flew without the Dock's crew
+                    pool   -= need;
+                    continue;
+                }
+            }
+            // The rest go, their crew back to the pool.
+            pool = static_cast<int32_t>(std::min<int64_t>(static_cast<int64_t>(pool) + std::max(0, a.crew),
+                                                          k_astronaut_pool_max));
+            w.space_assets.erase(it);
+            st.slots[static_cast<std::size_t>(i)] = null_entity;
+        }
+    }
+    for (auto& [nid, mine] : w.station_templates)
+        for (auto& [name, t] : mine)
+            for (int i = 0; i < static_cast<int>(t.kinds.size()); ++i)
+            {
+                uint8_t& k = t.kinds[static_cast<std::size_t>(i)];
+                if (k != k_no_station_module && station_module_retired(k))
+                    k = k == static_cast<uint8_t>(station_module_kind::fuel_depot) && station_slot_on_edge(t.level, i)
+                            ? dock : k_no_station_module;
+            }
+}
+
 station_op quote_found_station(const world& w, const space_asset_params& sp, const station_params& stp,
                                entity_id nation, orbital_node node, entity_id from_body)
 {
@@ -211,7 +262,7 @@ station_op fit_station_module(world& w, const space_asset_params& sp, const stat
     if (st == nullptr)
         return op;
     const uint8_t k = static_cast<uint8_t>(kind);
-    if (k >= station_fittable_kind_count || slot < 0 || slot >= static_cast<int>(st->slots.size()))
+    if (!station_module_fittable(k) || slot < 0 || slot >= static_cast<int>(st->slots.size()))
     {
         op.result = station_result::rejected_invalid;
         return op;
@@ -384,7 +435,7 @@ station_result save_station_template(world& w, entity_id nation, const std::stri
     if (t.kinds.size() != static_cast<std::size_t>(lw * lh))
         return station_result::rejected_invalid;
     for (const uint8_t k : t.kinds)
-        if (k != k_no_station_module && k >= station_fittable_kind_count)
+        if (k != k_no_station_module && !station_module_fittable(k))
             return station_result::rejected_invalid;
     if (t.kinds[static_cast<std::size_t>((lh / 2) * lw + lw / 2)] != k_no_station_module)
         return station_result::rejected_invalid;

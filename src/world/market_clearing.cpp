@@ -3,6 +3,7 @@
 
 #include "logistics.hpp" // BL-708: body_reach_field / tile_reach_cost — the grid good's listing gate
 #include "river_generation.hpp" // BL-1346: hex_side_for_offset — a step becomes a side
+#include "rocket_flights.hpp"   // rocket_supply_ahead: a price eases before a rocket lands
 #include "nation_tech.hpp"      // BL-1346: nation_scalar — the centre's pull, as a modifier
 
 #include <queue>
@@ -2077,6 +2078,8 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
     const auto& market_grid = gpool.market_grid;
     const auto& grid_sd     = gpool.grid_sd;
     std::unordered_map<entity_id, std::array<float, resource_count>> ref_price;
+    // Cargo still flying here counts as supply, more as it nears (TRADE.md § Unloading).
+    const auto ahead = rocket_supply_ahead(w);
     for (const auto& [mid, mc] : w.markets)
     {
         ref_price[mid] = {};
@@ -2086,8 +2089,10 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
         {
             const bool  pooled = (sd != nullptr) && grid_rules.grid(r) && grid_good_crosses_markets(r);
             const float k      = reg.price_band().shelf_supply_ticks;
-            const float supply = pooled ? grid_good_pricing_supply(*sd, r, k)
-                                        : pricing_supply(mc, r, k);
+            const auto  fly    = ahead.empty() ? ahead.end() : ahead.find({mid, r});
+            const float supply = (pooled ? grid_good_pricing_supply(*sd, r, k)
+                                         : pricing_supply(mc, r, k))
+                               + (fly == ahead.end() ? 0.0f : fly->second);
             const float demand = pooled ? sd->demand[r] : mc.demand[r];
             ref_price[mid][r] = resolve_price(mc.price[r], mc.base_price[r], supply, demand,
                                               reg.price_band().floor_mult,
@@ -2239,6 +2244,16 @@ std::unordered_map<entity_id, corp_cash_flow> clear_markets(
     // tick's reference prices read the shelf's share of supply. Goods leave; no
     // credits move.
     spoil_market_shelves(w, reg);
+
+    // Goods sold in orbit since the last clear (orbital_market.hpp): paid here, as trade sales.
+    for (const auto& [nid, owed] : w.orbital_sales) // ascending
+        if (w.nations.count(nid) != 0)
+        {
+            corp_cash_flow& f = flows[nid];
+            f.income      += owed;
+            f.trade_sales += owed;
+        }
+    w.orbital_sales.clear();
 
     // --- Price update: the clearing price stands -------------------------------
     // The order book's VWAP signal retired with the book (BL-1265): every

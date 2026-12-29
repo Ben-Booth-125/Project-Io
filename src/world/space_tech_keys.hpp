@@ -24,19 +24,12 @@ namespace space_keys {
 inline constexpr std::string_view dispatch                   = "space_dispatch";             // Rocketry
 inline constexpr std::string_view astronaut_training         = "astronaut_training";         // Rocketry
 inline constexpr std::string_view station_core               = "space_station_core";         // Rocketry
-inline constexpr std::string_view module_research            = "space_module_research";      // Orbital Stations
 inline constexpr std::string_view module_defence             = "space_module_defence";       // Orbital Stations
-inline constexpr std::string_view module_observatory         = "space_module_observatory";   // Orbital Stations
 inline constexpr std::string_view module_power               = "space_module_power";         // Orbital Stations
 inline constexpr std::string_view module_habitation          = "space_module_habitation";    // Orbital Stations
 inline constexpr std::string_view module_life_support        = "space_module_life_support";  // Orbital Stations
-inline constexpr std::string_view module_fuel_depot          = "space_module_fuel_depot";    // Orbital Stations
 inline constexpr std::string_view module_dock                = "space_module_dock";          // Orbital Stations
-inline constexpr std::string_view module_cargo_hold          = "space_module_cargo_hold";    // Orbital Stations
 inline constexpr std::string_view module_microgravity_factory = "space_module_microgravity_factory"; // Orbital Stations
-inline constexpr std::string_view module_comms_relay         = "space_module_comms_relay";   // Orbital Stations
-inline constexpr std::string_view module_market              = "space_module_market";        // Orbital Stations
-inline constexpr std::string_view grid_7x5                   = "space_grid_7x5";             // Orbital Stations
 
 // ---- far space: the Early Space tree --------------------------------------
 inline constexpr std::string_view prospecting                = "prospecting";                // Remote Prospecting
@@ -57,7 +50,8 @@ inline constexpr std::string_view armour_composite           = "space_armour_com
 inline constexpr std::string_view orbital_bombardment        = "orbital_bombardment";        // Orbital Bombardment
 inline constexpr std::string_view orbital_defence_battery    = "orbital_defence_battery";    // Orbital Defence Battery
 inline constexpr std::string_view module_shipyard            = "space_module_shipyard";      // Orbital Shipyards
-inline constexpr std::string_view grid_9x7                   = "space_grid_9x7";             // Heavy Truss
+inline constexpr std::string_view grid_7x5                   = "space_grid_7x5";             // Cargo Rockets
+inline constexpr std::string_view grid_9x7                   = "space_grid_9x7";             // Transfer Network
 inline constexpr std::string_view hull_cruiser               = "space_hull_cruiser";         // Cruisers
 inline constexpr std::string_view boost_dense                = "space_boost_dense";          // Storable Propellants
 inline constexpr std::string_view boost_propellant_only      = "space_boost_propellant_only"; // Electrolysis Plants
@@ -73,9 +67,8 @@ inline constexpr std::string_view hull_lander = base_founding;
 /// The Digitisation tree's space keys, in this file's order.
 inline constexpr std::string_view near_space[] = {
     dispatch, astronaut_training,
-    station_core, module_research, module_defence, module_observatory, module_power,
-    module_habitation, module_life_support, module_fuel_depot, module_dock, module_cargo_hold,
-    module_microgravity_factory, module_comms_relay, module_market, grid_7x5,
+    station_core, module_defence, module_power, module_habitation, module_life_support,
+    module_dock, module_microgravity_factory,
 };
 
 /// The Early Space tree's keys, in this file's order.
@@ -83,7 +76,7 @@ inline constexpr std::string_view far_space[] = {
     prospecting, base_founding, ice_extractor, electrolysis_plant, tanks_standard, drive_chemical,
     tanks_extended, debris_arm, drive_nuclear_thermal, hull_tug,
     armament_kinetic, armour_whipple, hull_frigate, armament_missile, armour_composite,
-    orbital_bombardment, orbital_defence_battery, module_shipyard, grid_9x7, hull_cruiser,
+    orbital_bombardment, orbital_defence_battery, module_shipyard, grid_7x5, grid_9x7, hull_cruiser,
     boost_dense, boost_propellant_only, boost_reusable,
 };
 

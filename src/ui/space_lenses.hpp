@@ -17,7 +17,7 @@
 // ---------------------------------------------------------------------------
 // Each lens on the Circumplanetary and Solar strips draws something that changes
 // the canvas at a glance, and names what it shows in a caption at the canvas's
-// left edge. The roster (Ben, 2026-12-03; BL-1808, space lens roster) is two:
+// left edge. The roster (Ben, 2026-12-03; BL-1808, space lens roster; 2026-12-29) is three:
 //
 //   Supply routes the player's rockets in flight: the lane each flies, a mark on its
 //                 hop, a cargo tag. On Solar the player's standing lanes too,
@@ -25,6 +25,8 @@
 //                 lens only.
 //   Survey        every body with ground washed by the player's mapped and
 //                 prospected shares, tagged with them; the home world known whole.
+//   Market        every body with an orbital market: the band between its low and high
+//                 orbits shaded green (Ben, 2026-12-29). Drawn under the bodies.
 //
 // Immediate-mode: read from the live world each frame, never kept. Reads only;
 // draws only what the player's own view already holds (their convoys, their
@@ -53,6 +55,13 @@ int draw_space_lens(ImDrawList* dl, const world& w, const ui_state& state, canva
                     const std::vector<circum_node_mark>& nodes,
                     const std::vector<circum_fleet_mark>& fleets,
                     ImVec2 origin, ImVec2 size);
+
+/// The Market lens's shading, drawn UNDER the bodies, so a canvas calls it before them. On
+/// Circumplanetary the band lies between the rings @p nodes laid out; Solar draws no rings, so
+/// @p flat_bodies (flat-plane centres, screen radii) each wear a band just clear of the disc.
+void draw_market_bands(ImDrawList* dl, const world& w, const ui_state& state, canvas_level rung,
+                       const space_camera& cam, const std::vector<circum_node_mark>& nodes,
+                       const std::vector<space_lens_body>& flat_bodies);
 
 /// The caption the last draw_space_lens drew, "title | line"; empty when the
 /// active lens drew none (the verify read, `verify.space_lens`).

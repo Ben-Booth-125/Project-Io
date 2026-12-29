@@ -1357,9 +1357,25 @@ struct world
     /// launching). SERIALISED (v110), hashed when non-empty.
     std::map<entity_id, space_raise_order> space_raises;
 
-    /// BL-1595 — each station's Fuel-depot propellant stock (good units), ascending
+    /// BL-1595 — each station Dock's propellant stock (good units), ascending
     /// station id; only stations holding stock > 0. SERIALISED (v84), hashed when non-empty.
     std::map<entity_id, float> station_depot_stock;
+
+    /// Ben, 2026-12-28 (orbital_market.hpp; SPACE_ASSETS.md § The orbital market): each body's
+    /// orbital market, keyed by the BODY's id; only bodies with a station. SERIALISED (v128),
+    /// hashed when non-empty.
+    std::map<entity_id, market_component> orbital_markets;
+    /// Haul weight each station's Dock has passed since the month's launches began.
+    /// SERIALISED (v128), hashed when non-empty.
+    std::map<entity_id, float> station_dock_used;
+    /// Credits each nation is owed for goods sold in orbit, paid at the next clear with its
+    /// trade sales. SERIALISED (v128), hashed when non-empty.
+    std::map<entity_id, float> orbital_sales;
+
+    /// Ben, 2026-12-29 (rocket_trade.hpp; TRADE.md § Unloading): landed rocket cargo still to
+    /// reach a shelf, keyed (nation, market or orbital market's body, good). SERIALISED (v128),
+    /// hashed when non-empty.
+    std::map<std::tuple<entity_id, entity_id, resource_type>, rocket_hold> rocket_holds;
 
     /// BL-1597 — every open space battle and the newest closed ones (the battle
     /// reports), keyed by id (space_battle.hpp; SPACE_FLEETS.md § Battles).

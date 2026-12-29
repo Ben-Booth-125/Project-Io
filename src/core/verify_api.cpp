@@ -3330,7 +3330,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         {
             sol::table e = st.create_table();
             e["id"] = static_cast<unsigned>(a.id); e["cls"] = a.cls; e["state"] = a.state;
-            e["covered"] = a.covered; e["x"] = a.x; e["y"] = a.y;
+            e["x"] = a.x; e["y"] = a.y;
             assets[++k] = e;
         }
         out["asset_rows"]     = assets;
@@ -5573,7 +5573,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
     // the treasury are not what the canvas check is about) and puts, at the home
     // body's nodes where a slot is free: two player satellites in low orbit
     // (observation, comms), a player station core in high orbit with one
-    // research module, a rival nation's navigation satellite in high orbit, and
+    // Power module, a rival nation's navigation satellite in high orbit, and
     // a player survey satellite in transit to the first moon's L4 (BL-1614: left
     // the home low orbit a quarter ago, a quarter to go, its origin recorded).
     // BL-1793: with @p rival_station true it also stages, last, a rival nation's
@@ -5629,7 +5629,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         const orbital_node high {home, orbital_node_kind::high_orbit};
         if (stage(pn, space_asset_class::satellite, low, false)) ++sats;
         if (stage(pn, space_asset_class::satellite, low, false)) ++sats;
-        // A station core with one research module in slot 0.
+        // A station core with one Power module in slot 0.
         auto stage_station = [&](entity_id owner, const orbital_node& node) -> bool {
             const entity_id core = stage(owner, space_asset_class::station_core, node, false);
             if (core == null_entity)
@@ -5646,7 +5646,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
             mod.dest = {node.body, space_slot::orbit}; mod.state = space_asset_state::active;
             mod.launch_tick = mod.arrival_tick = m_world.current_econ_tick;
             mod.station = core; mod.station_slot = 0;
-            mod.module = static_cast<uint8_t>(station_module_kind::research); mod.crew = 1;
+            mod.module = static_cast<uint8_t>(station_module_kind::power);
             st.slots[0] = mod.id;
             m_world.space_assets.emplace(mod.id, mod);
             m_world.stations.emplace(core, std::move(st));
@@ -10298,8 +10298,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         {
             if (st.owner != pn)
                 continue;
-            const station_module_kind kinds[] = {station_module_kind::dock, station_module_kind::fuel_depot,
-                                                 station_module_kind::power, station_module_kind::habitation,
+            const station_module_kind kinds[] = {station_module_kind::dock, station_module_kind::power, station_module_kind::habitation,
                                                  station_module_kind::life_support};
             for (const station_module_kind k : kinds)
             {

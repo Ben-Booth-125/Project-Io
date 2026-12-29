@@ -1297,6 +1297,25 @@ void w_envelope(std::ostream& o, const save_envelope& e, uint32_t version = save
         w_u32(o, e.seat_draw_seed);
         w_u8(o, e.seat_draw_kind);
     }
+    // save_game_version 38: the canvas pins, after the seat draw, so v37 is a strict
+    // prefix. Keep r_envelope in step.
+    if (envelope_has_canvas_pins(version))
+    {
+        w_u32(o, static_cast<uint32_t>(std::min(e.canvas_pins.size(), k_canvas_pin_max)));
+        for (std::size_t i = 0; i < e.canvas_pins.size() && i < k_canvas_pin_max; ++i)
+        {
+            const canvas_pin& p = e.canvas_pins[i];
+            const bool pic = p.rgb.size() == canvas_pin::k_rgb;
+            w_enum(o, p.level);
+            w_u32(o, p.body);
+            w_f32(o, p.zoom);
+            w_f32(o, p.pan_x);
+            w_f32(o, p.pan_y);
+            w_bool(o, pic);
+            if (pic)
+                o.write(reinterpret_cast<const char*>(p.rgb.data()), static_cast<std::streamsize>(p.rgb.size()));
+        }
+    }
 }
 
 /// Every envelope field a v22 stream carries, in order (defined below).
@@ -1341,8 +1360,33 @@ bool r_envelope(std::istream& i, save_envelope& e, uint32_t version,
     // and opens with no seat draw recorded. A kind past the last one is corrupt, refused.
     if (!envelope_has_seat_draw(version))
         return true;
-    return r_u32(i, e.seat_draw_seed) && r_u8(i, e.seat_draw_kind)
-        && e.seat_draw_kind <= seat_draw_kind_max;
+    if (!(r_u32(i, e.seat_draw_seed) && r_u8(i, e.seat_draw_kind)
+          && e.seat_draw_kind <= seat_draw_kind_max))
+        return false;
+    // save_game_version 38 -- keep w_envelope in step. A v37 stream ends here and opens
+    // with no canvas pins. Too many, or a view no canvas could hold, is corrupt, refused.
+    if (!envelope_has_canvas_pins(version))
+        return true;
+    uint32_t n = 0;
+    if (!r_u32(i, n) || n > k_canvas_pin_max)
+        return false;
+    for (uint32_t k = 0; k < n; ++k)
+    {
+        canvas_pin p;
+        bool pic = false;
+        if (!(r_enum(i, p.level, max_canvas) && r_u32(i, p.body) && r_f32(i, p.zoom) && r_f32(i, p.pan_x)
+              && r_f32(i, p.pan_y) && r_bool(i, pic))
+            || !std::isfinite(p.zoom) || !(p.zoom > 0.0f) || !std::isfinite(p.pan_x) || !std::isfinite(p.pan_y))
+            return false;
+        if (pic)
+        {
+            p.rgb.resize(canvas_pin::k_rgb);
+            if (!i.read(reinterpret_cast<char*>(p.rgb.data()), static_cast<std::streamsize>(p.rgb.size())))
+                return false;
+        }
+        e.canvas_pins.push_back(std::move(p));
+    }
+    return true;
 }
 
 bool r_envelope_v22(std::istream& i, save_envelope& e)
@@ -1408,7 +1452,8 @@ bool write_save_game_at(const std::string& path, const world& w, const save_enve
     // the matching shape - for v23/v22, a v73 world snapshot (every per-resource array 49
     // wide) and an envelope whose endowments and market history are 49 wide (and, for
     // v22, no nation targets). The game writes only `write_save_game`.
-    if (version != save_game_version && version != save_game_version_pre_rockets // BL-1920
+    if (version != save_game_version && version != save_game_version_pre_canvas_pins
+        && version != save_game_version_pre_rockets // BL-1920
         && version != save_game_version_pre_seat_draw
         && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked
@@ -1537,7 +1582,8 @@ bool read_save_game(const std::string& path, world& w, save_envelope& env,
 
     uint32_t version = 0;
     if (!r_u32(in, version)
-        || (version != save_game_version && version != save_game_version_pre_rockets // BL-1920: v35, 66 wide
+        || (version != save_game_version && version != save_game_version_pre_canvas_pins // v37
+            && version != save_game_version_pre_rockets // BL-1920: v35, 66 wide
             && version != save_game_version_pre_seat_draw
         && version != save_game_version_econ_report
         && version != save_game_version_space_pins && version != save_game_version_stacked

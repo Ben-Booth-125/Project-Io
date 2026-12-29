@@ -110,6 +110,32 @@ void draw_space_ring(ImDrawList* dl, const space_camera& cam, ImVec2 c, float r,
     }
 }
 
+void fill_space_band(ImDrawList* dl, const space_camera& cam, ImVec2 c, float r0, float r1, ImU32 colour)
+{
+    if (r1 <= r0 || r0 < 0.0f)
+        return;
+    const int n = std::clamp(static_cast<int>(r1 * cam.scale_at(c) * 0.5f), 24, 160);
+    // Neighbouring pieces share edges: antialiased, every shared edge would draw as a seam.
+    const ImDrawListFlags was = dl->Flags;
+    dl->Flags &= ~ImDrawListFlags_AntiAliasedFill;
+    ImVec2 in, out;
+    bool   prev_ok = false;
+    for (int i = 0; i <= n; ++i)
+    {
+        const float a = static_cast<float>(i % n) / static_cast<float>(n) * 2.0f * k_pi;
+        const float x = std::cos(a), y = std::sin(a);
+        ImVec2 p, q;
+        const bool ok_p = cam.project({ c.x + x * r0, c.y + y * r0 }, p);
+        const bool ok   = cam.project({ c.x + x * r1, c.y + y * r1 }, q) && ok_p;
+        if (ok && prev_ok)
+            dl->AddQuadFilled(in, out, q, p, colour);
+        in = p;
+        out = q;
+        prev_ok = ok;
+    }
+    dl->Flags = was;
+}
+
 ImVec2 space_ring_nearest(const space_camera& cam, ImVec2 c, float r, ImVec2 screen)
 {
     ImVec2 m;

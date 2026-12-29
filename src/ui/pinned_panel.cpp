@@ -6,6 +6,7 @@
 #include "front_view.hpp"     // fronts_of: the player's land fronts, cached
 #include "icons.hpp"
 #include "presentation.hpp"
+#include "profile_panel.hpp"  // profile_panel_height: the open canvas starts under it
 #include "selection.hpp"      // selection_kind_of
 #include "shell_metrics.hpp"  // pinned_panel_rect, lens_chrome_this_frame
 #include "view_nav.hpp"       // focus_on_entity / focus_on_tile / focus_on_surface
@@ -14,6 +15,9 @@
 #include "world/fronts.hpp"   // tile_hex_steps
 #include "world/province.hpp" // province_kind_of, province_anchor_tile
 #include "world/war.hpp"      // war_score, province_owner
+
+#include <SDL3/SDL.h> // a canvas pin's picture is a texture
+#include "core/gpu_effects.hpp" // gfx::renderer
 
 #include <algorithm>
 #include <climits>
@@ -83,6 +87,118 @@ std::string nation_name(const world& w, entity_id n)
 {
     const auto it = w.nations.find(n);
     return it != w.nations.end() && !it->second.name.empty() ? it->second.name : std::string("A nation");
+}
+
+/// The pictures of the canvas pins, one texture each, made when first drawn.
+std::map<std::uint32_t, SDL_Texture*> g_pictures;
+std::uint32_t                         g_next_serial = 1;
+
+SDL_Texture* picture_of(canvas_pin& p)
+{
+    if (p.rgb.size() != canvas_pin::k_rgb)
+        return nullptr; // pinned this frame: its picture is read as the frame is drawn
+    if (p.serial == 0)
+        p.serial = g_next_serial++;
+    if (const auto it = g_pictures.find(p.serial); it != g_pictures.end())
+        return it->second;
+    SDL_Texture* tex = nullptr;
+    if (SDL_Renderer* rr = gfx::renderer(); rr != nullptr)
+    {
+        tex = SDL_CreateTexture(rr, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STATIC, canvas_pin::k_w, canvas_pin::k_h);
+        if (tex != nullptr)
+        {
+            SDL_UpdateTexture(tex, nullptr, p.rgb.data(), canvas_pin::k_w * 3);
+            SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_LINEAR);
+        }
+    }
+    g_pictures[p.serial] = tex;
+    return tex;
+}
+
+/// Free the pictures of pins that are gone. Called before this frame draws any, so no texture
+/// a draw list still names is freed.
+void drop_stale_pictures(const std::vector<canvas_pin>& pins)
+{
+    for (auto it = g_pictures.begin(); it != g_pictures.end();)
+    {
+        const std::uint32_t s = it->first;
+        if (std::any_of(pins.begin(), pins.end(), [s](const canvas_pin& p) { return p.serial == s; }))
+        {
+            ++it;
+            continue;
+        }
+        if (it->second != nullptr)
+            SDL_DestroyTexture(it->second);
+        it = g_pictures.erase(it);
+    }
+}
+
+/// The name a canvas pin goes by: its body, or the system's star.
+std::string canvas_pin_name(const world& w, const canvas_pin& p)
+{
+    const auto it = w.bodies.find(p.level == canvas_level::solar ? w.star_body : p.body);
+    return it != w.bodies.end() ? it->second.name : std::string("System");
+}
+
+/// The canvas pins, three to a row across the column: a press goes there, the x drops one.
+void draw_canvas_pins(const world& w, ui_state& ui, float inner_w, ImVec2 disp)
+{
+    auto& pins = ui.pinned.canvas;
+    if (pins.empty())
+        return;
+    constexpr int per_row = 3;
+    const float gap = px(6.0f);
+    const float tw  = std::floor((inner_w - gap * (per_row - 1)) / per_row);
+    const float th  = std::floor(tw * canvas_pin::k_h / canvas_pin::k_w);
+    const float xs  = px(14.0f);
+    const float lh  = ImGui::GetTextLineHeight();
+    const int   here = canvas_pin_here(ui, disp);
+    ImDrawList* dl  = ImGui::GetWindowDrawList();
+    int go = -1, drop = -1;
+    for (int i = 0; i < static_cast<int>(pins.size()); ++i)
+    {
+        canvas_pin& p = pins[static_cast<std::size_t>(i)];
+        ImGui::PushID(200000 + i);
+        if (i % per_row != 0)
+            ImGui::SameLine(0.0f, gap);
+        const ImVec2 a = ImGui::GetCursorScreenPos();
+        const ImVec2 b = { a.x + tw, a.y + th };
+        const ImVec2 xa = { b.x - xs, a.y }, xb = { b.x, a.y + xs };
+        ImGui::InvisibleButton("##view", { tw, th });
+        const bool hov  = ImGui::IsItemHovered();
+        const bool on_x = hov && ImGui::IsMouseHoveringRect(xa, xb);
+        if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
+            (on_x ? drop : go) = i;
+
+        if (SDL_Texture* tex = picture_of(p))
+            dl->AddImage((ImTextureID)(intptr_t)tex, a, b);
+        else
+            dl->AddRectFilled(a, b, IM_COL32(30, 32, 42, 255));
+        const std::string name = canvas_pin_name(w, p);
+        dl->AddRectFilled({ a.x, b.y - lh - px(2.0f) }, b, IM_COL32(10, 12, 18, 190));
+        dl->PushClipRect(a, { b.x - px(2.0f), b.y }, true);
+        dl->AddText({ a.x + px(4.0f), b.y - lh - px(1.0f) }, palette::selection, name.c_str()); // fit-exempt: clipped to the picture, whole on hover
+        dl->PopClipRect();
+        dl->AddRect(a, b, i == here ? palette::pinned : hov ? palette::selection : IM_COL32(80, 84, 100, 255));
+        dl->AddRectFilled(xa, xb, on_x ? IM_COL32(120, 44, 40, 255) : IM_COL32(10, 12, 18, 200));
+        const float q = px(4.0f);
+        const ImU32 xc = on_x ? IM_COL32(255, 255, 255, 255) : IM_COL32(190, 195, 210, 255);
+        dl->AddLine({ xa.x + q, xa.y + q }, { xb.x - q, xb.y - q }, xc, px(1.5f));
+        dl->AddLine({ xb.x - q, xa.y + q }, { xa.x + q, xb.y - q }, xc, px(1.5f));
+        if (on_x)
+            ImGui::SetTooltip("Remove this view.");
+        else if (hov)
+            ImGui::SetTooltip("%s, %s.\nClick: go to this view.", name.c_str(),
+                              p.level == canvas_level::solar             ? "the system"
+                              : p.level == canvas_level::circumplanetary ? "its orbits"
+                                                                         : "its surface");
+        ImGui::PopID();
+    }
+    ImGui::Dummy({ inner_w, px(2.0f) });
+    if (go >= 0)
+        navigate_to_canvas_pin(w, ui, pins[static_cast<std::size_t>(go)], disp);
+    if (drop >= 0)
+        pins.erase(pins.begin() + drop);
 }
 
 constexpr float k_card_gap  = 6.0f;
@@ -349,6 +465,144 @@ void navigate_to_front(const world& w, ui_state& ui, const front_pin& f)
 }
 
 // ---------------------------------------------------------------------------
+// Canvas pins (LAYOUT.md § Canvas pins)
+// ---------------------------------------------------------------------------
+
+canvas_pin current_canvas_view(const ui_state& ui, ImVec2 disp)
+{
+    canvas_pin p;
+    p.level = ui.primary_level;
+    p.body  = ui.active_body;
+    float px_ = 0.0f, py_ = 0.0f;
+    switch (p.level)
+    {
+        case canvas_level::solar:
+            p.body = null_entity;
+            p.zoom = ui.solar_zoom;     px_ = ui.solar_pan_x;     py_ = ui.solar_pan_y;     break;
+        case canvas_level::circumplanetary:
+            p.zoom = ui.circum_zoom;    px_ = ui.circum_pan_x;    py_ = ui.circum_pan_y;    break;
+        case canvas_level::planetary:
+            p.zoom = ui.planetary_zoom; px_ = ui.planetary_pan_x; py_ = ui.planetary_pan_y; break;
+    }
+    const float h = std::max(1.0f, disp.y);
+    p.pan_x = px_ / h;
+    p.pan_y = py_ / h;
+    return p;
+}
+
+int canvas_pin_here(const ui_state& ui, ImVec2 disp)
+{
+    const canvas_pin v = current_canvas_view(ui, disp);
+    for (std::size_t i = 0; i < ui.pinned.canvas.size(); ++i)
+    {
+        const canvas_pin& p = ui.pinned.canvas[i];
+        if (p.level == v.level && p.body == v.body && std::fabs(p.zoom - v.zoom) < 1.0e-3f * v.zoom
+            && std::fabs(p.pan_x - v.pan_x) < 2.0e-3f && std::fabs(p.pan_y - v.pan_y) < 2.0e-3f)
+            return static_cast<int>(i);
+    }
+    return -1;
+}
+
+void navigate_to_canvas_pin(const world& w, ui_state& ui, const canvas_pin& p, ImVec2 disp)
+{
+    if (p.level != canvas_level::solar)
+    {
+        if (w.bodies.count(p.body) == 0)
+            return;
+        if (p.level == canvas_level::planetary)
+            focus_on_surface(w, ui, p.body); // clears a queued centre-on-tile
+        else
+            focus_on_body(w, ui, p.body);
+    }
+    ui.primary_level = p.level;
+    const float x = p.pan_x * disp.y, y = p.pan_y * disp.y;
+    switch (p.level)
+    {
+        case canvas_level::solar:
+            ui.solar_zoom     = p.zoom; ui.solar_pan_x     = x; ui.solar_pan_y     = y; break;
+        case canvas_level::circumplanetary:
+            ui.circum_zoom    = p.zoom; ui.circum_pan_x    = x; ui.circum_pan_y    = y; break;
+        case canvas_level::planetary:
+            ui.planetary_zoom = p.zoom; ui.planetary_pan_x = x; ui.planetary_pan_y = y;
+            ui.planetary_glide.active = false; // a jump lands at once
+            ui.planetary_glide.seen   = false;
+            break;
+    }
+}
+
+canvas_view_rect canvas_pin_view_rect(ImVec2 disp)
+{
+    // The open canvas between the shell's four sides, cut to the picture's shape.
+    const float l = shell_column_width(disp.x), r = right_chrome_left(disp);
+    const float t = profile_panel_height, b = selection_band_rect(disp).y;
+    constexpr float shape = static_cast<float>(canvas_pin::k_w) / canvas_pin::k_h;
+    const float w = std::max(1.0f, std::min(r - l, (b - t) * shape));
+    const float h = w / shape;
+    return { std::floor((l + r - w) * 0.5f), std::floor((t + b - h) * 0.5f), std::floor(w), std::floor(h) };
+}
+
+std::vector<std::uint8_t> canvas_pin_picture(const std::uint8_t* rgba, int w, int h, int pitch)
+{
+    std::vector<std::uint8_t> out(canvas_pin::k_rgb, 0);
+    if (rgba == nullptr || w <= 0 || h <= 0)
+        return out;
+    for (int y = 0; y < canvas_pin::k_h; ++y)
+    {
+        const int y0 = y * h / canvas_pin::k_h, y1 = std::max(y0 + 1, (y + 1) * h / canvas_pin::k_h);
+        for (int x = 0; x < canvas_pin::k_w; ++x)
+        {
+            const int x0 = x * w / canvas_pin::k_w, x1 = std::max(x0 + 1, (x + 1) * w / canvas_pin::k_w);
+            unsigned sum[3] = {0, 0, 0}, n = 0;
+            for (int j = y0; j < y1 && j < h; ++j)
+                for (int i = x0; i < x1 && i < w; ++i, ++n)
+                    for (int c = 0; c < 3; ++c)
+                        sum[c] += rgba[static_cast<std::size_t>(j) * pitch + static_cast<std::size_t>(i) * 4 + c];
+            for (int c = 0; c < 3 && n > 0; ++c)
+                out[(static_cast<std::size_t>(y) * canvas_pin::k_w + x) * 3 + c] = static_cast<std::uint8_t>(sum[c] / n);
+        }
+    }
+    return out;
+}
+
+void draw_canvas_pin_button(ui_state& ui, ImVec2 corner, float size, ImVec2 disp)
+{
+    ImGui::SetNextWindowPos({ corner.x - size, corner.y }, ImGuiCond_Always);
+    ImGui::SetNextWindowSize({ size, size }, ImGuiCond_Always);
+    constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize
+                                     | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse
+                                     | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoSavedSettings
+                                     | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoFocusOnAppearing
+                                     | ImGuiWindowFlags_NoBackground;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, { 0.0f, 0.0f });
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, { 1.0f, 1.0f });
+    if (ImGui::Begin("##canvas_pin", nullptr, flags))
+    {
+        const int  here = canvas_pin_here(ui, disp);
+        const bool full = here < 0 && ui.pinned.canvas.size() >= k_canvas_pin_max;
+        const ImVec2 p0 = ImGui::GetCursorScreenPos();
+        const ImVec2 p1 = { p0.x + size, p0.y + size };
+        const bool pressed = ImGui::InvisibleButton("##pin", { size, size });
+        const bool hov     = ImGui::IsItemHovered();
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        if (hov || here >= 0)
+            dl->AddRectFilled(p0, p1, here >= 0 ? IM_COL32(70, 58, 30, 255) : IM_COL32(52, 56, 72, 255), 3.0f);
+        icons::pin(dl, { (p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f }, size * 0.36f,
+                   here >= 0 ? palette::pinned : full ? IM_COL32(95, 100, 112, 255) : IM_COL32(190, 195, 210, 255));
+        if (hov)
+            ImGui::SetTooltip("%s", here >= 0 ? "Unpin this view."
+                                    : full    ? "No room for another view. Remove one first."
+                                              : "Pin this view: a picture above the minimap that brings you back here.");
+        if (pressed && here >= 0)
+            ui.pinned.canvas.erase(ui.pinned.canvas.begin() + here);
+        else if (pressed && !full)
+            ui.pinned.capture_canvas = true;
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(3);
+}
+
+// ---------------------------------------------------------------------------
 // The panel
 // ---------------------------------------------------------------------------
 
@@ -370,7 +624,13 @@ void draw_pinned_panel(const world& w, ui_state& ui, ImVec2 disp)
                   ps.pins.end());
 
     const std::vector<front_pin> fronts = derive_front_pins(w);
-    if (ps.pins.empty() && fronts.empty())
+    drop_stale_pictures(ps.canvas);
+    ps.canvas.erase(std::remove_if(ps.canvas.begin(), ps.canvas.end(),
+                                   [&](const canvas_pin& p) {
+                                       return p.level != canvas_level::solar && w.bodies.count(p.body) == 0;
+                                   }),
+                    ps.canvas.end());
+    if (ps.pins.empty() && fronts.empty() && ps.canvas.empty())
         return;
 
     shell_rect r = pinned_panel_rect(disp, ui.time_panel_h);
@@ -458,6 +718,8 @@ void draw_pinned_panel(const world& w, ui_state& ui, ImVec2 disp)
                 navigate_to_front(w, ui, f);
             ImGui::PopID();
         }
+
+        draw_canvas_pins(w, ui, inner_w, disp);
 
         // --- The player's pins, in pin order ---
         entity_id select = null_entity, go = null_entity;

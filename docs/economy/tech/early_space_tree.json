@@ -631,7 +631,7 @@
      "ES-NE-IC-A2"
     ]
    ],
-   "advantage": "+50% rocket payload",
+   "advantage": "+50% rocket payload; station grids may be upgraded to 7 x 5",
    "effects": [
     {
      "kind": "modifier",
@@ -641,6 +641,11 @@
      ],
      "op": "multiply",
      "value": 1.5
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_grid_7x5",
+     "what": "a station grid may be upgraded from 5 x 3 to 7 x 5"
     }
    ],
    "cost_units": 6
@@ -942,7 +947,7 @@
      "ES-NE-IC-C"
     ]
    ],
-   "advantage": "-3% flight boost; infrastructure buildings raise the province building ceiling +100%; off-world base limit +1",
+   "advantage": "-3% flight boost; infrastructure buildings raise the province building ceiling +100%; off-world base limit +1; station grids may be upgraded to 9 x 7",
    "effects": [
     {
      "kind": "modifier",
@@ -970,6 +975,11 @@
      ],
      "op": "add",
      "value": 1
+    },
+    {
+     "kind": "mechanic",
+     "key": "space_grid_9x7",
+     "what": "a station grid may be upgraded from 7 x 5 to 9 x 7"
     }
    ],
    "cost_units": 1,
@@ -1285,11 +1295,11 @@
      "ES-ST-SF-T4"
     ]
    ],
-   "advantage": "hostile space units seen at every node in your comms coverage",
+   "advantage": "hostile space units seen at every body your satellites orbit",
    "effects": [
     {
      "kind": "unread",
-     "what": "hostile space units seen at every node in your comms coverage",
+     "what": "hostile space units seen at every body your satellites orbit",
      "waits_on": "space combat"
     }
    ],
@@ -1385,12 +1395,16 @@
      "ES-ST-SF-T6"
     ]
    ],
-   "advantage": "station grids may be upgraded to 9 x 7",
+   "advantage": "+10% rocket payload",
    "effects": [
     {
-     "kind": "mechanic",
-     "key": "space_grid_9x7",
-     "what": "a station grid may be upgraded from 7 x 5 to 9 x 7"
+     "kind": "modifier",
+     "subject": "rocket_payload",
+     "scope": [
+      "all"
+     ],
+     "op": "multiply",
+     "value": 1.1
     }
    ],
    "cost_units": 2

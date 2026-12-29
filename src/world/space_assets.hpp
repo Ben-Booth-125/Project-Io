@@ -108,6 +108,23 @@ enum class station_module_kind : uint8_t
 inline constexpr std::size_t station_module_kind_count = 14;
 /// The kinds a slot may hold: every kind before `truss`.
 inline constexpr std::size_t station_fittable_kind_count = 13;
+/// Kinds no longer fitted (Ben, 2026-12-28; SPACE_ASSETS.md § Space stations): the Dock does
+/// the Fuel depot's work and the rest are gone. The values stay: old saves hold them, and
+/// `retire_station_modules` (stations.hpp) converts them as the save is read.
+inline constexpr bool station_module_retired(uint8_t k)
+{
+    return k == static_cast<uint8_t>(station_module_kind::research)
+        || k == static_cast<uint8_t>(station_module_kind::fuel_depot)
+        || k == static_cast<uint8_t>(station_module_kind::observatory)
+        || k == static_cast<uint8_t>(station_module_kind::comms_relay)
+        || k == static_cast<uint8_t>(station_module_kind::cargo_hold)
+        || k == static_cast<uint8_t>(station_module_kind::market);
+}
+/// May a slot be given a module of kind @p k?
+inline constexpr bool station_module_fittable(uint8_t k)
+{
+    return k < station_fittable_kind_count && !station_module_retired(k);
+}
 /// "No module": a core, a non-station asset, or an empty template slot.
 inline constexpr uint8_t k_no_station_module = 0xFF;
 

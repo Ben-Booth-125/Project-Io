@@ -177,8 +177,9 @@ market by trade on that body. Both pads must be **staffed** and **the same natio
 month*. An order flies whatever it loses, as a manual trade does.
 
 **The best-paying mix fills the rest.** Goods load in order of profit per unit of weight, each no
-further than the shelf holds and the far market can take before its price falls to what the unit
-cost. Cargo already flying there counts as taken.
+further than the shelf holds and the far market can take, over the six months a load sells for
+(§ Unloading), before its price falls to what the unit cost (Ben, 2026-12-29). Cargo already flying
+there, or landed and waiting, counts as taken; a land trade to that market counts one month's share.
 
 **A rocket with no order aboard launches when its whole trip pays:** the load's profit, plus what the
 return load would earn at today's prices, covers the boost at its replacement price and the rocket's
@@ -191,6 +192,40 @@ empty.
 **The paying mix never strips the nation's own bases.** Where a market feeds them, the mix leaves a
 year of their water and rations on its shelf, and a trip held back by this says so. A standing order
 may still take it, and another nation's rocket is not bound by it.
+
+### Stations (Ben, 2026-12-28)
+
+**A rocket may trade with its nation's own station.** It leaves a Launchpad, sells its load on the
+orbital market of the station's body, loads what pays there, and always comes home
+(`SPACE_ASSETS.md` § The orbital market). The station needs a working **Dock**. The pad and the station
+may stand at the same body, and a rocket goes up empty when what it brings down pays for the trip.
+
+**Standing orders reach a station too**, for the five goods orbit trades. An order leaves a pad, never a
+station.
+
+**A station is a relay.** Where a trip is past the range of one fuelling, the rocket stops at the
+nation's own station that makes the way shortest, and range counts **per leg**: from the pad to the
+Dock, and from the Dock on. It stops there coming home as well. The boost for the whole trip is still
+spent at the pad it leaves.
+
+**Each Dock passes a limited weight a month** (`SPACE_ASSETS.md` § The Dock), so a relay's size caps the
+trade beyond it. A trip a Dock cannot pass waits for the next month and says so.
+
+### Unloading (Ben, 2026-12-29)
+
+A rocket is months on its way and brings months of a good in a day, while a price is one month's supply
+against one month's demand (`MARKETS.md` § Price resolution). Two rules keep the one from upsetting the
+other. They hold for every nation, at a ground market and in orbit.
+
+**A landed load comes out over up to six months.** It waits beside the market in its owner's name and a
+sixth of it reaches the shelf each month, sold as it does at that month's price. Where the shelf is
+short of a month's use, the shortfall comes out at once: goods never wait while people there go without.
+What is still waiting counts as on its way, so no second load is sent for the same buyers. It is lost
+with its market. A spent rocket landed one way, and a Lander's goods, do not wait.
+
+**A price counts what is still flying.** A load adds the month's supply it will unload, weighed by how
+near it is: nothing at six months away, all of it on landing. So a price eases as a rocket nears, not in
+the month it lands.
 
 ### In flight
 

@@ -204,35 +204,27 @@ against the trimmed tree (`../RESEARCH.md` § Cost).
 ## Space unlocks
 
 **Near space is researched here** (`../SPACE_ASSETS.md`): the launch and the satellite, the
-Astronaut Training Centre, the station core, all but one of the station modules, and the first grid
-upgrade. Far space — hulls, drives, the propellant loop's buildings, the Shipyard module and the
-last grid upgrade — is the next age's (`EARLY_SPACE_TREE.md`). Each unlock is a `mechanic` effect
+Astronaut Training Centre, the station core and all but one of the station modules. Far space — hulls,
+drives, the propellant loop's buildings, the Shipyard module and both grid upgrades — is the next age's (`EARLY_SPACE_TREE.md`). Each unlock is a `mechanic` effect
 whose key is a constant in `src/world/space_tech_keys.hpp`, and each key sits on one node.
 
 **Space is one short run (Ben, 2026-12-28).** *"It also follows nicely to have space stations be workable
 right after rocketry, with all the modules in one place."* On Markets & Orbit, *Electronic Settlement* leads through *Trade Desk III* and *Pad Ground Support*
 to **Rocketry**, and Rocketry leads straight to **Orbital Stations**.
 Rocketry opens the launch, the satellite, the station core and the Astronaut Training Centre. Orbital Stations opens every module but the
-Shipyard, and the first grid upgrade. It is a major with no minors of its own: Rocketry is its one way in.
+Shipyard. It is a major with no minors of its own: Rocketry is its one way in.
 
 | Key | Unlocks | Node | Branch |
 |---|---|---|---|
 | `space_dispatch` | Launch; the satellite; convoys to other bodies | Rocketry | Markets & Orbit |
 | `astronaut_training` | The Astronaut Training Centre | Rocketry | Markets & Orbit |
 | `space_station_core` | The station core | Rocketry | Markets & Orbit |
-| `space_module_research` | The Research module | Orbital Stations | Markets & Orbit |
 | `space_module_defence` | The Defence module | Orbital Stations | Markets & Orbit |
-| `space_module_observatory` | The Observatory module | Orbital Stations | Markets & Orbit |
 | `space_module_power` | The Power module | Orbital Stations | Markets & Orbit |
 | `space_module_habitation` | The Habitation module | Orbital Stations | Markets & Orbit |
 | `space_module_life_support` | The Life support module | Orbital Stations | Markets & Orbit |
-| `space_module_fuel_depot` | The Fuel depot module | Orbital Stations | Markets & Orbit |
 | `space_module_dock` | The Dock module | Orbital Stations | Markets & Orbit |
-| `space_module_cargo_hold` | The Cargo hold module | Orbital Stations | Markets & Orbit |
 | `space_module_microgravity_factory` | The Microgravity factory module | Orbital Stations | Markets & Orbit |
-| `space_module_comms_relay` | The Comms relay module | Orbital Stations | Markets & Orbit |
-| `space_module_market` | The Market module | Orbital Stations | Markets & Orbit |
-| `space_grid_7x5` | The 5 × 3 → 7 × 5 station upgrade | Orbital Stations | Markets & Orbit |
 
 **The core opens a tech before the modules.** A nation may put up a bare station on Rocketry alone, and
 fits it once it holds Orbital Stations.
@@ -333,7 +325,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-NE-MK-B` | Packet Networks | major | 4 | trade capacity +30% at every Marketplace; national research +10%; stock holding cost and spoilage -20%; the Internet: households of stratum 2 and up buy computers, and six buildings may run a computer-using method | Trunk Dialling |
 | `DG-NE-MK-M` | Market Depth | mastery | 4 | +3% trade capacity at every Marketplace | Packet Networks |
 | `DG-NE-MK-Q` | Open Markets | quest | 2 | trade points +5%. **Deed:** trade with the markets of 3 other nations in three months. **Keys next age:** Off-World Exchange | Electronic Settlement |
-| `DG-NE-MK-E` | Orbital Stations | major | 4 | station modules may be fitted: Power, Habitation, Life support, Research, Observatory, Comms relay, Dock, Fuel depot, Microgravity factory and Defence; station grids may be upgraded to 7 x 5 | Rocketry |
+| `DG-NE-MK-E` | Orbital Stations | major | 4 | station modules may be fitted: Power, Habitation, Life support, Dock, Microgravity factory and Defence | Rocketry |
 
 #### Freight (`NE-FR`)
 

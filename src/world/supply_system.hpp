@@ -172,9 +172,12 @@ float dispatch_absorbable(const world& w, const recipe_registry& reg, entity_id 
 float trade_pending(const world& w, entity_id dest, std::size_t r);
 
 /// max(0, absorbable - pending): what one more shipment into `dest` may carry
-/// at `landed_cost` and still sell above it.
+/// at `landed_cost` and still sell above it. @p months is how long the shipment sells over: 1 for
+/// a land trade, `k_rocket_unload_months` for a rocket's load (TRADE.md § Unloading). Rocket cargo
+/// already bound there counts only the share of it that unloads in that time. An orbital market's
+/// room is its shelf's, months of use already, so @p months does not move it.
 float trade_room(const world& w, const recipe_registry& reg, entity_id dest, std::size_t r,
-                 float landed_cost);
+                 float landed_cost, int months = 1);
 
 // ---------------------------------------------------------------------------
 // The shipment (TRADE.md § A trade; SUPPLY.md)

@@ -7,6 +7,7 @@
 #include "market_clearing.hpp" // processor_reservation (BL-995)
 #include "nation_tech.hpp"     // nation_scalar: logistics_cost (BL-1274)
 #include "orbital_system.hpp"
+#include "orbital_market.hpp"   // trade_room at an orbital market
 #include "space_effects.hpp"    // BL-1586: the satellite's haul factor
 #include "rocket_flights.hpp"   // BL-1923: cargo already flying to a market counts as on its way
 #include "stance.hpp"
@@ -364,6 +365,10 @@ void credit_arrived_convoys(world& w, int tick, std::vector<interception_record>
     // and it is placed here rather than at the four call sites because this is
     // the one seam app.cpp, main.cpp and every harness already share. A convoy
     // cut here never reaches the loop below, so it never credits its destination.
+
+    // What earlier rockets landed comes out of its hold a part a month, and is credited with
+    // the rest below (TRADE.md § Unloading).
+    run_rocket_unloading(w);
 
     std::vector<interception_record> cuts = intercept_convoys(w, tick);
     if (out_cuts != nullptr)
@@ -1503,10 +1508,26 @@ float trade_pending(const world& w, entity_id dest, std::size_t r)
 }
 
 float trade_room(const world& w, const recipe_registry& reg, entity_id dest, std::size_t r,
-                 float landed_cost)
+                 float landed_cost, int months)
 {
-    const float absorb = dispatch_absorbable(w, reg, dest, r, landed_cost);
-    if (!(absorb > 0.0f))
+    const float pending = trade_pending(w, dest, r);
+    // An orbital market is named by its body, which no ground market shares (orbital_market.hpp).
+    if (w.orbital_markets.count(dest) != 0)
+        return std::max(0.0f, orbital_absorbable(w, reg, dest, r, landed_cost) - pending);
+    const float month = dispatch_absorbable(w, reg, dest, r, landed_cost);
+    if (!(month > 0.0f))
         return 0.0f;
-    return std::max(0.0f, absorb - trade_pending(w, dest, r));
+    if (w.rocket_flights.empty() && w.rocket_holds.empty())
+        return std::max(0.0f, month * static_cast<float>(months) - pending);
+    // Rocket cargo bound there unloads over k_rocket_unload_months: only this shipment's months of
+    // it compete. What a hold released last month is in the market's supply already, so a load
+    // sold over months puts that share back before counting the whole hold against itself.
+    const float rockets = rocket_cargo_bound_for(w, dest, r);
+    float releasing = 0.0f;
+    if (months > 1)
+        for (const auto& [key, held] : w.rocket_holds) // ascending
+            if (std::get<1>(key) == dest && static_cast<std::size_t>(std::get<2>(key)) == r)
+                releasing += std::min(held.left, held.per_month);
+    const float share = std::min(1.0f, static_cast<float>(months) / static_cast<float>(k_rocket_unload_months));
+    return std::max(0.0f, (month + releasing) * static_cast<float>(months) - (pending - rockets) - rockets * share);
 }

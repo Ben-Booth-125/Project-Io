@@ -78,6 +78,10 @@ space_camera make_space_camera(ImVec2 origin, ImVec2 size, float zoom, bool flat
 void draw_space_ring(ImDrawList* dl, const space_camera& cam, ImVec2 centre_flat, float r_flat, ImU32 colour,
                      float thickness, int segments = 0);
 
+/// The band between two circles on the plane, filled through the camera.
+void fill_space_band(ImDrawList* dl, const space_camera& cam, ImVec2 centre_flat, float r0_flat, float r1_flat,
+                     ImU32 colour);
+
 /// The screen point of a plane circle nearest a screen point: the circle's point toward the
 /// flat point under @p screen, projected. A ring's hit test measures its distance from this.
 ImVec2 space_ring_nearest(const space_camera& cam, ImVec2 centre_flat, float r_flat, ImVec2 screen);

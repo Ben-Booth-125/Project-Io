@@ -45,6 +45,14 @@ class recipe_registry;
 // already on their way out take the best return goods first, so the return counted
 // is the NEXT payload's worth, never the same goods twice.
 //
+// STATIONS (TRADE.md § Stations; Ben, 2026-12-28). A trip's far end may be the nation's own
+// station, whose cargo is sold on and loaded from its body's orbital market
+// (orbital_market.hpp); it is always a round trip, on the pad's own body too, and what comes
+// down alone may pay for it. A Dock refuels: a trip past one fuelling flies by way of the
+// nation's station that makes it shortest, each leg within range, the return stopping there
+// too. Out and back count together at a pad, apart at a Dock. All boost still leaves the pad
+// at launch. Each Dock passes only so much weight a month, both ways counted.
+//
 // THE MONTH (`run_rocket_launches`, the end of the trade pass): every nation
 // ascending, every ordered pair of its running pads on different bodies launches while
 // the quote flies: first every pair with an order due, then the paying mix. A pad whose
@@ -79,6 +87,8 @@ enum class rocket_trip_block : uint8_t
     nothing_to_carry,
     does_not_pay,   ///< The whole trip earns less than its costs and the margin.
     feeds_base,     ///< All that would pay is what the nation's own bases there live on.
+    dock_idle,      ///< The station it would fly to has no working Dock.
+    dock_full,      ///< A Dock on the way has passed its month's weight.
 };
 
 /// One reason in a few words, for a surface. "" for `none`.
@@ -108,7 +118,13 @@ struct rocket_trip_quote
     entity_id from_pad = null_entity, to_pad = null_entity;
     entity_id from_body = null_entity, to_body = null_entity;
     entity_id from_market = null_entity, to_market = null_entity;
-    bool      one_way = false;       ///< The receiving pad's setting.
+    bool      one_way = false;       ///< The receiving pad's setting; never at a station.
+    /// Ben, 2026-12-28 (TRADE.md § Stations): `to_pad` is a station and `to_market` its body's
+    /// orbital market; the station a trip past one fuelling stops at both ways, or null; and
+    /// the most weight a load may have through the Docks on the way (infinite with none).
+    bool      to_station = false;
+    entity_id relay      = null_entity;
+    float     dock_limit = 0.0f;
 
     float dv_out = 0.0f, dv_back = 0.0f; ///< Surface to surface; `dv_back` 0 one way.
     float range  = 0.0f;                 ///< The most Δv one fuelling covers.
@@ -170,8 +186,24 @@ int run_rocket_launches(world& w, const recipe_registry& reg, economy_report& re
 /// (and always for a Lander, whose goods found a base).
 entity_id rocket_flight_market(const world& w, const rocket_flight& f);
 
-/// Units of good @p r flying to market @p dest, every nation's. `trade_pending` counts it.
+/// Units of good @p r flying to market @p dest or landed there and not yet on its shelf,
+/// every nation's. `trade_pending` counts it.
 float rocket_cargo_bound_for(const world& w, entity_id dest, std::size_t r);
+
+// ---- Unloading (Ben, 2026-12-29; TRADE.md § Unloading). A rocket brings months of a good in
+// a day, and a price is one month's supply against one month's demand. So a load comes out of a
+// hold over `k_rocket_unload_months`, sooner where the shelf is short of a month's use; and the
+// price counts what is still flying, more as it nears, so it has eased by the time a load lands. ----
+
+/// THE MONTH's unloading, before the arrivals are credited: each hold's part goes to its
+/// market by the path any delivery takes, or onto the orbital shelf. A hold whose market or
+/// owner is gone is lost with it.
+void run_rocket_unloading(world& w);
+
+/// The monthly supply the cargo flying to each (market, good) will add once it unloads, each
+/// load weighed from 0 at `k_rocket_unload_months` away to 1 on landing. Goods already in a
+/// hold are not in it: they are supply as they come out. Pure; empty with nothing flying.
+std::map<std::pair<entity_id, std::size_t>, float> rocket_supply_ahead(const world& w);
 
 /// BL-1926: the flight days until @p f reaches the surface it is bound for, counted as the
 /// flight day counts them: the hop it is on, then every hop of the path left, and the day
@@ -185,6 +217,10 @@ int rocket_flight_days_left(const world& w, const rocket_flight& f);
 /// names. Ascending id.
 std::vector<entity_id> rocket_trade_pads(const world& w, entity_id nation);
 
+/// @p nation's stations at a body whose orbital market is open, ascending: the other end a
+/// rocket may fly to (its Dock may be idle, which the quote says).
+std::vector<entity_id> rocket_trade_stations(const world& w, entity_id nation);
+
 /// What one unit of boost costs at @p pad by method @p method (`boost_method_at`), at the
 /// posted prices of the pad's market. 0 for a pad in no market.
 float rocket_boost_method_price(const world& w, const recipe_registry& reg, entity_id pad, uint8_t method);
@@ -192,6 +228,12 @@ float rocket_boost_method_price(const world& w, const recipe_registry& reg, enti
 /// The days a rocket takes between the surfaces of @p from and @p to, counted hop by hop as
 /// a flight's are; -1 where no path runs.
 int32_t rocket_trip_days(const world& w, entity_id from, entity_id to);
+
+/// The days the trip @p q describes takes one way, its stop included; the way home when @p back.
+int32_t rocket_trip_days(const world& w, const rocket_trip_quote& q, bool back);
+
+/// The days @p f's phase takes from end to end, its stop included.
+int32_t rocket_flight_days_total(const world& w, const rocket_flight& f);
 
 /// Why a flight stands where it is instead of flying on.
 enum class rocket_flight_wait : uint8_t
@@ -203,6 +245,7 @@ enum class rocket_flight_wait : uint8_t
     pad_unstaffed,  ///< Its pad is not running.
     pad_no_market,  ///< Its pad stands in no market.
     no_path,
+    dock_idle,      ///< The station it is bound for has no working Dock.
 };
 rocket_flight_wait rocket_flight_waiting(const world& w, const rocket_flight& f);
 

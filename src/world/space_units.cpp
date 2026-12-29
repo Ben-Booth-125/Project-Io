@@ -5,6 +5,7 @@
 #include "nation_tech.hpp"     // nation_has_mechanic
 #include "offworld_base.hpp"   // BL-1604: offworld_base_capital (the depot's local shelf)
 #include "orbital_graph.hpp"
+#include "orbital_market.hpp"  // a Dock buys its fuel off the orbital shelf first
 #include "space_battle.hpp"  // BL-1597: an engaged unit's move is a withdrawal
 #include "space_assets.hpp"    // space_home_body_of, k_space_quarters_to_loss_ceiling
 #include "space_bombard.hpp"    // BL-1599: space_blockaded, prune_space_bombard_orders
@@ -15,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <set>
 
 // BL-1594 / BL-1595 — see space_units.hpp for the design. This is the arithmetic.
 
@@ -130,7 +132,7 @@ entity_id home_market_of(const world& w, entity_id nation)
     return null_entity;
 }
 
-/// BL-1604 (ERAS.md § The propellant loop): the shelf a station's Fuel depot is
+/// BL-1604 (ERAS.md § The propellant loop): the shelf a station's Dock is
 /// stocked from - the market of its node's body when that body is not its owner's
 /// home and the owner holds a base there (the market the base's tile routes to);
 /// else the owner's home shelf. No base, the home shelf: unchanged.
@@ -899,7 +901,7 @@ space_unit_op refuel_space_unit(world& w, const space_unit_params& p, const stat
         // From the depot's stock: as much as it holds, free (the stock is paid for).
         const auto dit = w.station_depot_stock.find(u.station);
         const float stock = dit == w.station_depot_stock.end() ? 0.0f : dit->second;
-        if (working_modules(w, stp, u.station, station_module_kind::fuel_depot) == 0 || !(stock > 0.0f))
+        if (working_modules(w, stp, u.station, station_module_kind::dock) == 0 || !(stock > 0.0f))
         {
             op.result = space_unit_result::rejected_no_fuel;
             return op;
@@ -1154,11 +1156,17 @@ void run_space_unit_quarter(world& w, const space_unit_params& p, const station_
 
     // 3. The fill, ascending station id: up to the cap, off the depot's shelf (the
     // owner's home shelf, or its base's below - BL-1604, `depot_market_of`), as far
-    // as the shelf (under the ceiling) and the treasury allow.
+    // as the shelf (under the ceiling) and the treasury allow. The Dock is the depot (Ben,
+    // 2026-12-28), and it stocks fuel only for a nation that has space units to fuel.
+    std::set<entity_id> flyers;
+    for (const auto& [uid, u] : w.space_units)
+        flyers.insert(u.owner);
     const std::size_t pr = static_cast<std::size_t>(rt::propellant);
     for (const auto& [sid, st] : w.stations)
     {
-        const int depots = working_modules(w, stp, sid, station_module_kind::fuel_depot);
+        if (flyers.count(st.owner) == 0)
+            continue;
+        const int depots = working_modules(w, stp, sid, station_module_kind::dock);
         if (depots == 0)
             continue;
         const float cap = std::min(k_space_depot_stock_max,
@@ -1168,6 +1176,25 @@ void run_space_unit_quarter(world& w, const space_unit_params& p, const station_
         float want = cap - have;
         if (!(want > 0.0f))
             continue;
+        // What the orbital market there holds first (SPACE_ASSETS.md § The orbital market).
+        if (const auto oit = w.orbital_markets.find(st.node.body); oit != w.orbital_markets.end())
+        {
+            const float part = std::min(want, std::max(0.0f, oit->second.inventory[pr]));
+            const float paid = part > 0.0f ? orbital_buy(w, st.owner, st.node.body, rt::propellant, part, p.reservation_mult)
+                                           : -1.0f;
+            const float unmet = paid >= 0.0f ? want - part : want;
+            oit->second.hauler_want[pr] += part > 0.0f ? want - part : want; // the rest is wanted there too
+            if (paid >= 0.0f)
+            {
+                w.station_depot_stock[sid] = have + part;
+                r.depot_bought += part;
+                r.depot_spent  += paid;
+            }
+            want = unmet;
+            if (!(want > 0.0f))
+                continue;
+        }
+        const float held = cap - want;
         const entity_id market = depot_market_of(w, st);
         const auto mit = w.markets.find(market);
         const auto nit = w.nations.find(st.owner);
@@ -1188,7 +1215,7 @@ void run_space_unit_quarter(world& w, const space_unit_params& p, const station_
         const float before = nit->second.treasury;
         nit->second.treasury -= credits;
         book_space_charge(nit->second, before);
-        w.station_depot_stock[sid] = have + want;
+        w.station_depot_stock[sid] = held + want;
         r.depot_bought += want;
         r.depot_spent  += credits;
     }

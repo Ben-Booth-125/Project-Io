@@ -19,7 +19,7 @@
 
 #include "world/nation_tech.hpp"    // nation_has_mechanic — the module, role and upgrade keys
 #include "world/orbital_graph.hpp"
-#include "world/space_coverage.hpp"
+#include "world/orbital_market.hpp"
 #include "world/space_effects.hpp"  // BL-1815: the prospecting rate, read from the rule's dials
 #include "world/space_tech_keys.hpp"
 #include "world/stations.hpp"
@@ -101,7 +101,7 @@ void draw_satellite_jobs()
                              "Cuts your logistics cost on its body by 10%.",
                              "Lifts the fog over its body.",
                              "Maps its body, and speeds up each rover's prospecting there.",
-                             "Lets your Observatories map its body."})
+                             "Warns you of solar storms."})
     {
         ImGui::PushTextWrapPos(0.0f);
         ImGui::TextDisabled("%s", line);
@@ -128,9 +128,6 @@ std::string module_does(const recipe_registry& reg, int k)
     char b[320] = "";
     switch (static_cast<station_module_kind>(k))
     {
-        case station_module_kind::research:
-            std::snprintf(b, sizeof b, "Earns %.0f research points a month.", static_cast<double>(sep.research_rp_per_module));
-            break;
         case station_module_kind::defence:
             std::snprintf(b, sizeof b, "Fires on enemy ships that attack the station or the orbit it is in: %.0f damage a day.",
                           static_cast<double>(reg.space_battles().defence_firepower));
@@ -138,38 +135,26 @@ std::string module_does(const recipe_registry& reg, int k)
         case station_module_kind::power:
             return "Supplies the power other modules run on. It gives less the further the station is from the star.";
         case station_module_kind::dock:
-            std::snprintf(b, sizeof b, "Lets %d of your ships dock here for repairs. With a Fuel depot they refuel too.",
-                          reg.space_units().berths_per_dock);
+            std::snprintf(b, sizeof b, "Rockets stop here to refuel, or to trade on this orbit's market. Lets %d of your ships "
+                                       "dock for repairs and fuel, from up to %.0f propellant it keeps for them.",
+                          reg.space_units().berths_per_dock, static_cast<double>(reg.space_units().depot_stock_per_depot));
             break;
         case station_module_kind::habitation:
             std::snprintf(b, sizeof b, "Room for %d more crew. Other modules need crew to work, and crew need life support too.",
                           spec.crew_room);
             break;
         case station_module_kind::life_support:
-            std::snprintf(b, sizeof b, "Keeps %d more crew alive. Buys food rations for everyone aboard each month.",
+            std::snprintf(b, sizeof b, "Keeps %d more crew alive. Buys food rations and water for everyone aboard each month.",
                           spec.life_support);
-            break;
-        case station_module_kind::fuel_depot:
-            std::snprintf(b, sizeof b, "Buys and stores up to %.0f propellant, which refuels your ships docked here.",
-                          static_cast<double>(reg.space_units().depot_stock_per_depot));
             break;
         case station_module_kind::shipyard:
             return "Builds the large spacecraft that cannot launch from the ground.";
         case station_module_kind::microgravity_factory:
-            std::snprintf(b, sizeof b, "Buys %.1f silicon a month and grows it into %.1f orbital crystals, sold on your home "
-                                       "market. They can only be made in orbit.",
+            std::snprintf(b, sizeof b, "Buys %.1f silicon a month and grows it into %.1f orbital crystals, sold on this "
+                                       "orbit's market. They can only be made in orbit.",
                           static_cast<double>(sep.factory_input_lot), static_cast<double>(sep.factory_output_lot));
             break;
-        case station_module_kind::observatory:
-            std::snprintf(b, sizeof b, "Maps %d regions every three months on each body your satellites and relays cover.",
-                          sep.observatory_regions_per_quarter);
-            break;
-        case station_module_kind::comms_relay:
-            return "Extends your coverage to this orbit and the ones next to it, so your Observatories can map further out.";
-        case station_module_kind::cargo_hold:
-        case station_module_kind::market:
-            return "Does nothing yet."; // no system reads either (SPACE_ASSETS.md § Open)
-        case station_module_kind::truss: break;
+        default: break; // the retired kinds: none is fitted (retire_station_modules)
     }
     return b;
 }
@@ -200,11 +185,8 @@ void draw_module_tip(const recipe_registry& reg, int k, const std::string& why)
     ImGui::PopTextWrapPos();
 }
 
-/// Cargo hold and Market are listed nowhere until a system reads them (Ben, 2026-12-28).
-bool module_offered(int k)
-{
-    return k != static_cast<int>(station_module_kind::cargo_hold) && k != static_cast<int>(station_module_kind::market);
-}
+/// A retired kind is listed nowhere (Ben, 2026-12-28).
+bool module_offered(int k) { return station_module_fittable(static_cast<uint8_t>(k)); }
 
 /// The grid cell's short tag: the slot is ~40-56 px, too narrow for the name.
 const char* module_tag(int k)
@@ -219,19 +201,13 @@ std::string_view module_key(int k)
 {
     switch (static_cast<station_module_kind>(k))
     {
-        case station_module_kind::research:             return space_keys::module_research;
         case station_module_kind::defence:              return space_keys::module_defence;
         case station_module_kind::power:                return space_keys::module_power;
         case station_module_kind::dock:                 return space_keys::module_dock;
         case station_module_kind::habitation:           return space_keys::module_habitation;
         case station_module_kind::life_support:         return space_keys::module_life_support;
-        case station_module_kind::fuel_depot:           return space_keys::module_fuel_depot;
         case station_module_kind::shipyard:             return space_keys::module_shipyard;
         case station_module_kind::microgravity_factory: return space_keys::module_microgravity_factory;
-        case station_module_kind::observatory:          return space_keys::module_observatory;
-        case station_module_kind::comms_relay:          return space_keys::module_comms_relay;
-        case station_module_kind::cargo_hold:           return space_keys::module_cargo_hold;
-        case station_module_kind::market:               return space_keys::module_market;
         default:                                        return {};
     }
 }
@@ -946,7 +922,6 @@ void draw_assets(const world& w, entity_id nation, ui_state& s)
             || a.cls == space_asset_class::station_module)
             continue;
         ++rows;
-        const bool covered = space_node_covered(w, nation, a.node);
         char label[200];
         const std::string node = orbital_node_display_name(w, a.node);
         std::snprintf(label, sizeof(label), "%s - %s##asset%u", class_name(a.cls), node.c_str(),
@@ -970,10 +945,9 @@ void draw_assets(const world& w, entity_id nation, ui_state& s)
         d.id = id;
         d.cls = static_cast<int>(a.cls);
         d.state = static_cast<int>(a.state);
-        d.covered = covered;
         m.asset_rows.push_back(d);
 
-        // The row's second line: state, upkeep, coverage (reach: NR-1284).
+        // The row's second line: state, upkeep.
         const char* state = a.state == space_asset_state::in_transit ? "in transit"
                           : a.state == space_asset_state::decaying   ? "decaying"
                                                                      : "active";
@@ -987,20 +961,11 @@ void draw_assets(const world& w, entity_id nation, ui_state& s)
         }
         else
             ImGui::TextDisabled("%s", state);
-        const std::string upkeep_text = "| " + fmt::credits(a.upkeep) + "/mo |";
+        const std::string upkeep_text = "| " + fmt::credits(a.upkeep) + "/mo";
         same_line_if_text_fits(upkeep_text.c_str());
         ImGui::TextDisabled("%s", upkeep_text.c_str());
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Upkeep per month, paid from the treasury.");
-        same_line_if_text_fits(covered ? "in coverage" : "out of coverage");
-        if (covered)
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::positive), "in coverage");
-        else
-            ImGui::TextDisabled("out of coverage");
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Coverage is your home orbits, plus what your satellites and\n"
-                              "Comms relays reach. A station Observatory maps bodies inside it.\n"
-                              "Everything else works the same outside it.");
 
         if (expanded && a.cls == space_asset_class::satellite)
             draw_satellite_jobs();
@@ -1033,17 +998,13 @@ bool draw_module_glyph(ImDrawList* dl, ImVec2 c, float r, int k, ImU32 col)
     using icons::stat_glyph;
     switch (static_cast<station_module_kind>(k))
     {
-        case station_module_kind::research:             icons::research(dl, c, r, col); return true;
         case station_module_kind::defence:              icons::stat(dl, c, r, stat_glyph::defence, col); return true;
         case station_module_kind::power:                icons::stat(dl, c, r, stat_glyph::power, col); return true;
         case station_module_kind::dock:                 icons::anchor(dl, c, r, col); return true;
         case station_module_kind::habitation:           icons::stat(dl, c, r, stat_glyph::crew_room, col); return true;
         case station_module_kind::life_support:         icons::stat(dl, c, r, stat_glyph::life_support, col); return true;
-        case station_module_kind::fuel_depot:           icons::stat(dl, c, r, stat_glyph::fuel, col); return true;
         case station_module_kind::shipyard:             icons::construct(dl, c, r, col); return true;
         case station_module_kind::microgravity_factory: icons::gear(dl, c, r, col); return true;
-        case station_module_kind::observatory:          icons::stat(dl, c, r, stat_glyph::recon, col); return true;
-        case station_module_kind::comms_relay:          icons::satellite(dl, c, r, col); return true;
         default:                                        return false;
     }
 }
@@ -1390,6 +1351,21 @@ void draw_station_grid(const world& w, const recipe_registry* reg, entity_id nat
     ImGui::Dummy({0.0f, 0.0f});
 }
 
+/// The Dock's month. The orbital market it trades on is the Market ledger's to show.
+void draw_station_dock(const world& w, const space_station& st)
+{
+    const float limit = station_dock_limit(st.level);
+    if (station_dock_working(w, st.id))
+        ImGui::Text("Dock: %.0f of %.0f weight this month", static_cast<double>(limit - station_dock_left(w, st.id)),
+                    static_cast<double>(limit));
+    else
+        ImGui::TextDisabled("No working Dock: rockets cannot stop here.");
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", "The most cargo rockets may bring through here in a month, stopping or trading.\n"
+                                "A larger station passes more: 40, then 120, then 240.\n"
+                                "Prices are in the Market ledger, under this body's Orbital market.");
+}
+
 /// Centre column: the budgets, the node, the upkeep, Upgrade with its quote.
 void draw_station_budgets(const world& w, const recipe_registry& reg, entity_id nation, const space_station& st,
                           const station_budget& b, bool levers, space_ledger_state& m)
@@ -1444,7 +1420,7 @@ void draw_station_budgets(const world& w, const recipe_registry& reg, entity_id 
         const pad_boost boost = home_pad_boost(w, sp, nation);
         std::string why;
         if (!nation_has_mechanic(w, nation, key))
-            why = "Not researched yet.";
+            why = st.level == 0 ? "Research Cargo Rockets first." : "Research Transfer Network first.";
         else if (q.result == space_launch_result::rejected_boost)
             why = boost_refusal(boost, q.boost); // BL-1788
         else if (q.result != space_launch_result::launched)
@@ -1463,13 +1439,14 @@ void draw_station_budgets(const world& w, const recipe_registry& reg, entity_id 
         const std::string truss = "a truss launch, " + launch_price(q);
         same_line_if_text_fits(truss.c_str());
         ImGui::TextDisabled("%s", truss.c_str());
+        ImGui::TextDisabled("Its Dock would pass %.0f weight a month.", static_cast<double>(station_dock_limit(st.level + 1)));
         draw_boost_need(boost, q); // BL-1788
     }
     if (levers && !m.message.empty() && !is_pad_message(m.message))
         ImGui::TextWrapped("%s", m.message.c_str());
 }
 
-/// Right column: what the picked slot offers, then every module research has
+/// Right column: the Dock's month with no slot picked, else what the slot offers; then every module research has
 /// unlocked, one row each with its power, crew, life support and room, and its
 /// boost and credit quote. A module press fits it into the picked empty slot.
 void draw_station_modules(const world& w, const recipe_registry& reg, entity_id nation, const space_station& st,
@@ -1483,7 +1460,10 @@ void draw_station_modules(const world& w, const recipe_registry& reg, entity_id 
 
     // The picked slot: an empty one takes a module below; a filled one offers Remove or Move.
     if (m.slot < 0)
+    {
         ImGui::TextDisabled("Press a slot to fit, remove or move.");
+        draw_station_dock(w, st);
+    }
     else if (pick_empty)
         ImGui::Text("Slot %d%s: choose a module", m.slot, edge ? " (edge)" : "");
     else if (m.slot != st.centre())
@@ -2078,8 +2058,7 @@ void draw_prospecting(const world& w, entity_id nation, ui_state& s)
             row.action_text = "Send a rover: Launch view, class Rover, to this body's surface.";
         }
         if (pt.total > 0 && pt.prospected >= pt.mapped)
-            row.wait_text = "Prospecting waits for mapping: a satellite at this body, "
-                            "or an Observatory with it in coverage, maps more.";
+            row.wait_text = "Prospecting waits for mapping: a satellite at this body maps more.";
     }
     // Wrapped: the ledger is narrow, and the rate is the half of the line that matters.
     ImGui::PushStyleColor(ImGuiCol_Text, (done || rovers > 0)

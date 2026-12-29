@@ -124,20 +124,20 @@ hydrology and deposits, all generated. Effects land on `extraction_rate`, the mo
 
 **Solar storms (Ben, 2026-11-10)** are the environmental family's space event. A storm is scheduled
 from the world seed and the tick, so it is seeded and replayable. It strikes every station and
-satellite outside a planet's shelter — at a Lagrange point, or at an asteroid's nodes — and stops their modules and roles for one calendar quarter, three monthly ticks. A station Observatory sees a storm a
-calendar quarter ahead, and its owner is told.
+satellite outside a planet's shelter — at a Lagrange point, or at an asteroid's nodes — and stops their modules and roles for one calendar quarter, three monthly ticks. A satellite sees a storm a
+calendar quarter ahead, and its owner is told (Ben, 2026-12-28).
 
 - **The schedule.** Time runs in **solar cycles** of twelve calendar quarters. A cycle carries at most one
   storm; a seeded draw per cycle says whether it does and in which calendar quarter. So storms never bunch,
   and a decade holds about three.
 - **Shelter.** A planet's or a moon's low and high orbit are sheltered. Every Lagrange point and
   every orbit of an asteroid is exposed. Exposure is all or nothing; no module shields a station.
-- **What stops.** A struck satellite is dark: it gives no role effect and no coverage. A struck
+- **What stops.** A struck satellite is dark: it does none of its jobs. A struck
   station's modules all stop. Nothing is worn or lost, upkeep is still paid, and the next calendar quarter
   works as before.
 - **Nothing is saved.** The storm is derived from the world seed and the tick, so a world with
   nothing in space is untouched.
-- **Who is told.** The struck owner is told what went dark; an Observatory's owner is warned. A
+- **Who is told.** The struck owner is told what went dark; a satellite's owner is warned. A
   rival's losses stay in the fog.
 
 **2. Economic** — a glut, a shortage, a supplier's failure. Reads market state and procurement.

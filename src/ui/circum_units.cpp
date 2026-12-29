@@ -600,7 +600,7 @@ void draw_space_orders(const world& w, ui_state& ui, entity_id card, const std::
             }
         }
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Fill the tanks.\nNeeds: a Fuel depot, or your Launchpad below.");
+            ImGui::SetTooltip("Fill the tanks.\nNeeds: a station's Dock, or your Launchpad below.");
         publish("refuel", true, nullptr);
     }
 

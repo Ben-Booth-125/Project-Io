@@ -314,7 +314,7 @@ bool same(const snap& x, const snap& y)
 int slot_of(int c, int r) { return r * station_grid_width(0) + c; }
 
 /// A home-low-orbit station for @p nation with power, habitation, life support, a
-/// Dock, a Shipyard and a Fuel depot, all arrived and working.
+/// Dock, a Shipyard, all arrived and working.
 entity_id build_station(fixture& f, entity_id nation, bool yard, bool depot)
 {
     world& w = f.w;
@@ -328,8 +328,6 @@ entity_id build_station(fixture& f, entity_id nation, bool yard, bool depot)
     fit_station_module(w, sp, stp, nation, s.station, slot_of(3, 0), station_module_kind::power);
     fit_station_module(w, sp, stp, nation, s.station, slot_of(4, 0), station_module_kind::habitation);
     fit_station_module(w, sp, stp, nation, s.station, slot_of(0, 2), station_module_kind::life_support);
-    if (depot)
-        fit_station_module(w, sp, stp, nation, s.station, slot_of(1, 2), station_module_kind::fuel_depot);
     run_space_asset_step(w, sp, 1);
     run_station_step(w, stp, 1);
     return s.station;

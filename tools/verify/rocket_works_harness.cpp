@@ -639,6 +639,7 @@ int main()
         fixture f;
         build(f, reg, base);
         world& w = f.w;
+        w.nation_tech[f.a].es_held.reset(); // the fixture holds the station grid's node, Cargo Rockets
         const rocket_stats s0 = rocket_stats_of(w, f.a, rp);
         check(s0.payload == rp.payload && s0.range_dv == rp.range_dv && s0.wear == rp.wear
                   && s0.boost_per_dv_weight == rp.boost_per_dv_weight,
@@ -650,7 +651,7 @@ int main()
             {"ES-NE-IC-A1", 1, 1.05f, 1, 1}, {"ES-NE-IC-A2", 1, 1.05f, 1, 1}, {"ES-NE-IC-A", 1.5f, 1, 1, 1},
             {"ES-NE-IC-B1", 1, 1.1f, 1, 1},  {"ES-NE-IC-B2", 1, 1, 0.8f, 1},  {"ES-NE-IC-B", 1, 1, 0.5f, 1},
             {"ES-NE-IC-C1", 1, 1, 1, 0.95f}, {"ES-NE-IC-C2", 1, 1.1f, 1, 1},  {"ES-NE-IC-M", 1, 1, 1, 0.97f},
-            {"ES-NE-IC-Q", 1, 1, 1, 0.95f},
+            {"ES-NE-IC-Q", 1, 1, 1, 0.95f}, {"ES-ST-SF-C2", 1.1f, 1, 1, 1}, // Heavy Truss
         };
         row all{"", 1, 1, 1, 1};
         std::string bad;
@@ -672,7 +673,7 @@ int main()
             all.wear *= r.wear;
             all.boost *= r.boost;
         }
-        check(bad.empty(), "S2", "each Interplanetary Convoys node moves its own stat alone" + bad);
+        check(bad.empty(), "S2", "each rocket node moves its own stat alone" + bad);
         w.nation_tech[f.a].es_held.set();
         const rocket_stats s = rocket_stats_of(w, f.a, rp);
         check(at(s.payload, rp.payload, all.payload) && at(s.range_dv, rp.range_dv, all.range)

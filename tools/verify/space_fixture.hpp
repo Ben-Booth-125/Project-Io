@@ -10,6 +10,7 @@
 
 #include "world/components.hpp"
 #include "world/digitisation_tree_data.hpp"
+#include "world/early_space_tree_data.hpp"
 #include "world/nation_tech.hpp"
 #include "world/space_tech_keys.hpp"
 #include "world/world.hpp"
@@ -34,8 +35,8 @@ inline bool carries_space_key(int n)
 
 /// Every Digitisation node @p nation may hold at once — every node, less one
 /// side of each pick-one pair (the save refuses both held; the side carrying no
-/// space key goes) — so Rocketry, every role and module key and the 7x5 upgrade
-/// are held. Far-space keys stay closed by construction.
+/// space key goes) — so Rocketry, every role and module key are held; and the
+/// far-space node of the 7x5 upgrade (Cargo Rockets). Other far-space keys stay closed.
 inline void hold_every_node(world& w, entity_id nation)
 {
     auto& held = w.nation_tech[nation].held;
@@ -47,6 +48,9 @@ inline void hold_every_node(world& w, entity_id nation)
             continue;
         held.reset(static_cast<std::size_t>(carries_space_key(n) ? ex : n));
     }
+    for (const io::es::effect& e : io::es::effects)
+        if (e.node >= 0 && e.target != nullptr && space_keys::grid_7x5 == e.target)
+            w.nation_tech[nation].es_held.set(static_cast<std::size_t>(e.node));
 }
 
 /// Release every node carrying mechanic @p key from @p nation.
@@ -55,6 +59,9 @@ inline void drop_key(world& w, entity_id nation, std::string_view key)
     for (int i = 0; i < io::dg::node_count; ++i)
         if (node_has_mechanic(i, key))
             w.nation_tech[nation].held.reset(static_cast<std::size_t>(i));
+    for (const io::es::effect& e : io::es::effects)
+        if (e.node >= 0 && e.target != nullptr && key == e.target)
+            w.nation_tech[nation].es_held.reset(static_cast<std::size_t>(e.node));
 }
 
 /// A tile on @p body (no grid: the fixture's bodies carry none).

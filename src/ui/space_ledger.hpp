@@ -20,7 +20,7 @@ namespace ui {
 ///   the home surface — and the quote: goods off the home shelf, credits, travel,
 ///   crew drawn. A refused launch says why, in the seam's own refusal.
 /// - **Assets**: one row per satellite, station and mission — class, role, node,
-///   state, upkeep, comms coverage; a satellite row expands in place to Retask it.
+///   state, upkeep; a satellite row expands in place to say what it does.
 /// - **Stations**: the inventory — one row per station; a row SELECTS it, and the
 ///   Selection element manages it (draw_station_selection below).
 /// - **Crew**: the astronaut pool, its cap, the training centres and their rate,

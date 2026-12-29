@@ -513,8 +513,9 @@ these come once mass production and trade off-world begin. They double as the pr
 space. Helium-3 is a **by-product of regolith processing**, not a new deposit layer.
 
 **Orbital crystals are made only on a station (Ben, 2026-12-12).** A station's Microgravity factory
-module always grows orbital crystals from silicon bought off the home shelf, and sells them onto
-the home market (`SPACE_ASSETS.md` § Space stations). They need no other research.
+module always grows orbital crystals from silicon, and sells them on its body's orbital
+market (Ben, 2026-12-28; `SPACE_ASSETS.md` § The orbital market); a rocket carries them down. They need no
+other research.
 
 **Antimatter enters now, as a placeholder (Ben, 2026-12-12).** It has an enum value and one
 recipe, the Antimatter Works (fusion cells into a trace of antimatter). That recipe names a

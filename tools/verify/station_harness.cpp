@@ -228,7 +228,7 @@ void programme(fixture& f, const space_asset_params& sp, const station_params& s
     const station_op s = found_station(w, sp, stp, f.a, {f.home, orbital_node_kind::high_orbit});
     fit_station_module(w, sp, stp, f.a, s.station, slot_of(0, 0, 0), station_module_kind::power);
     fit_station_module(w, sp, stp, f.a, s.station, slot_of(0, 1, 0), station_module_kind::dock);
-    fit_station_module(w, sp, stp, f.a, s.station, slot_of(0, 3, 1), station_module_kind::research);
+    fit_station_module(w, sp, stp, f.a, s.station, slot_of(0, 3, 1), station_module_kind::defence);
     station_template t;
     t.level = 0;
     t.kinds.assign(15, k_no_station_module);
@@ -248,7 +248,14 @@ void programme(fixture& f, const space_asset_params& sp, const station_params& s
 int main()
 {
     const space_asset_params sp{};
-    const station_params     stp{};
+    // The rows' two generic crewed modules, at figures that add up by hand: Defence draws 3
+    // power, the factory 2, each with one aboard.
+    const station_params stp = [] {
+        station_params p{};
+        p.modules[static_cast<std::size_t>(station_module_kind::defence)] = {3.0f, 0.0f, 1, 0, 0, false};
+        p.modules[static_cast<std::size_t>(station_module_kind::microgravity_factory)] = {2.0f, 0.0f, 1, 0, 0, false};
+        return p;
+    }();
     std::printf("station_harness — BL-1583 + BL-1585\n");
     std::printf("dials: core power %.1f crew %d room %d life %d; refit %d q; training %d/q cap %d/centre;\n"
                 "       core launch %.0f upkeep %.0f; module launch %.0f upkeep %.0f\n",
@@ -327,13 +334,13 @@ int main()
         const int s_in = slot_of(0, 1, 1); // interior (6)
         const int pool = w.nations.at(f.a).astronauts;
         const float t = w.nations.at(f.a).treasury;
-        const station_op r = fit_station_module(w, sp, stp, f.a, st_id, s_in, station_module_kind::research);
+        const station_op r = fit_station_module(w, sp, stp, f.a, st_id, s_in, station_module_kind::defence);
         research = r.asset;
         check(r.result == station_result::ok && w.stations.at(st_id).slots[6] == research
-                  && w.space_assets.at(research).module == static_cast<uint8_t>(station_module_kind::research)
+                  && w.space_assets.at(research).module == static_cast<uint8_t>(station_module_kind::defence)
                   && w.space_assets.at(research).station_slot == 6
                   && w.space_assets.at(research).cls == space_asset_class::station_module,
-              "S3", "a Research module launches into empty slot 6 and holds it while in transit");
+              "S3", "a Defence module launches into empty slot 6 and holds it while in transit");
         check(w.nations.at(f.a).astronauts == pool - 1 && w.space_assets.at(research).crew == 1
                   && w.nations.at(f.a).treasury == t,
               "S3", "it draws its crew (1) from the pool and charges no credits (Ben, 2026-12-24)");
@@ -377,9 +384,9 @@ int main()
         const int keep = w.nations.at(f.a).astronauts;
         w.nations.at(f.a).astronauts = 0;
         const snap b0 = take(f);
-        const station_op rc0 = fit_station_module(w, sp, stp, f.a, st_id, 0, station_module_kind::observatory);
+        const station_op rc0 = fit_station_module(w, sp, stp, f.a, st_id, 0, station_module_kind::microgravity_factory);
         check(rc0.result == station_result::rejected_no_crew && same(b0, take(f)), "S3",
-              "a crewed module (observatory) with an empty pool: rejected_no_crew, nothing moved");
+              "a crewed module (factory) with an empty pool: rejected_no_crew, nothing moved");
         const station_op rc1 = fit_station_module(w, sp, stp, f.a, st_id, 0, station_module_kind::power);
         check(rc1.result == station_result::ok && w.space_assets.at(rc1.asset).crew == 0, "S3",
               "an uncrewed module (power) launches with an empty pool");
@@ -398,7 +405,7 @@ int main()
     // ---- S4 remove --------------------------------------------------------
     std::printf("--- S4 remove ---\n");
     {
-        const station_op hab = fit_station_module(w, sp, stp, f.a, st_id, slot_of(0, 0, 2), station_module_kind::observatory);
+        const station_op hab = fit_station_module(w, sp, stp, f.a, st_id, slot_of(0, 0, 2), station_module_kind::microgravity_factory);
         w.current_econ_tick = 12;
         quarter(w, sp, stp, 12);
         const space_station& st = w.stations.at(st_id);
@@ -456,7 +463,7 @@ int main()
     {
         // Core power 4 at 1 AU. Research (draw 3) works. Add an observatory (draw 2):
         // power 5 > 4 -> the observatory (newest) stops, not the research.
-        const station_op ob = fit_station_module(w, sp, stp, f.a, st_id, slot_of(0, 3, 1), station_module_kind::observatory);
+        const station_op ob = fit_station_module(w, sp, stp, f.a, st_id, slot_of(0, 3, 1), station_module_kind::microgravity_factory);
         quarter(w, sp, stp, 15);
         quarter(w, sp, stp, 16);
         const station_budget b = evaluate_station_budget(w, stp, st_id, 16);
@@ -470,7 +477,7 @@ int main()
         quarter(w, sp, stp, 17);
         const station_budget b2 = evaluate_station_budget(w, stp, st_id, 17);
         check(contains(b2.working, pw.asset) && contains(b2.working, research) && contains(b2.stopped, ob.asset),
-              "S6", "with a newer Power module, crew room 2 < need 3: the newest CREWED module (observatory) stops; the power module, drawing on no short budget, is passed over");
+              "S6", "with a newer Power module, crew room 2 < need 3: the newest CREWED module (factory) stops; the power module, drawing on no short budget, is passed over");
         // Now the power module is newest. Remove the research so the observatory alone
         // has room; then a newer Microgravity factory (draw 4, crew 2) overdraws and stops first.
         const station_op hab = fit_station_module(w, sp, stp, f.a, st_id, slot_of(0, 2, 0), station_module_kind::habitation);
@@ -484,11 +491,11 @@ int main()
         check(contains(b3.working, ob.asset) && contains(b3.working, hab.asset) && contains(b3.working, ls.asset)
                   && b3.stopped.empty(),
               "S6", "habitation + life support cover the crew and power covers the draw: everything works");
-        const station_op sy = fit_station_module(w, sp, stp, f.a, st_id, slot_of(0, 4, 0), station_module_kind::microgravity_factory); // BL-1582: the Shipyard is far space's (closed); the factory draws as much
+        const station_op sy = fit_station_module(w, sp, stp, f.a, st_id, slot_of(0, 4, 0), station_module_kind::defence); // BL-1582: the Shipyard is far space's (closed)
         quarter(w, sp, stp, 19);
         const station_budget b4 = evaluate_station_budget(w, stp, st_id, 19);
         check(b4.stopped.size() == 1 && b4.stopped[0] == sy.asset && b4.working.size() == b3.working.size(),
-              "S6", fmt("a newer Microgravity factory overdraws power (%.0f > %.0f): it alone stops", 8.0 + 4.0,
+              "S6", fmt("a newer Defence module overdraws power (%.0f > %.0f): it alone stops", 8.0 + 3.0,
                         static_cast<double>(b4.power_supply)));
         remove_station_module(w, f.a, st_id, slot_of(0, 4, 0));
     }
@@ -613,9 +620,9 @@ int main()
         };
         put(0, 0, station_module_kind::power);
         put(1, 0, station_module_kind::dock);        // crew 1
-        put(1, 1, station_module_kind::research);    // crew 1 — the pool will be dry
-        put(3, 1, station_module_kind::observatory); // the station holds a defence here
-        put(4, 2, station_module_kind::cargo_hold);
+        put(1, 1, station_module_kind::defence);    // crew 1 — the pool will be dry
+        put(3, 1, station_module_kind::microgravity_factory); // the station holds a defence here
+        put(4, 2, station_module_kind::power);
         check(save_station_template(g.w, g.a, "Outpost", t) == station_result::ok
                   && g.w.station_templates.at(g.a).count("Outpost") == 1,
               "S9", "a 5x3 template saves");
@@ -650,7 +657,7 @@ int main()
             && rep.skipped[0] == std::make_pair(6, station_result::rejected_no_crew)
             && rep.skipped[1] == std::make_pair(8, station_result::rejected_slot_occupied);
         check(rep.result == station_result::ok && fitted_ok && g.w.space_assets.size() == n + 3, "S9",
-              "apply fits power, dock and cargo hold, each its own launch (3 assets)");
+              "apply fits power, dock and a second power, each its own launch (3 assets)");
         check(skipped_ok && g.w.space_assets.at(st.slots[8]).module == static_cast<uint8_t>(station_module_kind::defence),
               "S9", "skipped and reported: the research (no crew) and the observatory slot holding a defence");
         g.w.nations.at(g.a).astronauts = 5;
@@ -663,7 +670,7 @@ int main()
         station_template t2;
         t2.level = 0;
         t2.kinds.assign(15, k_no_station_module);
-        t2.kinds[static_cast<std::size_t>(slot_of(0, 0, 2))] = static_cast<uint8_t>(station_module_kind::fuel_depot);
+        t2.kinds[static_cast<std::size_t>(slot_of(0, 0, 2))] = static_cast<uint8_t>(station_module_kind::power);
         save_station_template(g.w, g.a, "Depot", t2);
         const station_template_report rep3 = apply_station_template(g.w, sp, stp, g.a, s.station, "Depot");
         check(rep3.fitted == std::vector<int>{slot_of(1, 1, 3)}, "S9",
@@ -746,7 +753,7 @@ int main()
         build(g);
         g.w.current_econ_tick = 0;
         const station_op s = found_station(g.w, sp, stp, g.a, hi);
-        const station_op rs = fit_station_module(g.w, sp, stp, g.a, s.station, 6, station_module_kind::research);
+        const station_op rs = fit_station_module(g.w, sp, stp, g.a, s.station, 6, station_module_kind::defence);
         const station_op dk = fit_station_module(g.w, sp, stp, g.a, s.station, 1, station_module_kind::dock);
         for (int q = 0; q < 2; ++q)
             quarter(g.w, sp, stp, q);
@@ -777,7 +784,7 @@ int main()
         build(h);
         h.w.current_econ_tick = 0;
         const station_op hs = found_station(h.w, sp, stp, h.a, hi);
-        const station_op hm = fit_station_module(h.w, sp, stp, h.a, hs.station, 6, station_module_kind::research);
+        const station_op hm = fit_station_module(h.w, sp, stp, h.a, hs.station, 6, station_module_kind::defence);
         quarter(h.w, sp, stp, 0);
         h.w.space_assets.at(hm.asset).state = space_asset_state::lost; // as the asset step would
         h.w.space_assets.at(hm.asset).unpaid_quarters = sp.quarters_to_loss;
@@ -801,11 +808,11 @@ int main()
         station_template t;
         t.level = 1;
         t.kinds.assign(35, k_no_station_module);
-        t.kinds[0] = static_cast<uint8_t>(station_module_kind::comms_relay);
+        t.kinds[0] = static_cast<uint8_t>(station_module_kind::power);
         save_station_template(g.w, g.a, "Big", t);
         g.w.current_econ_tick = 9;
         const station_op extra = fit_station_module(g.w, sp, stp, g.a, g.w.stations.begin()->first, 0,
-                                                    station_module_kind::comms_relay);
+                                                    station_module_kind::power);
         const entity_id dk = g.w.stations.begin()->second.slots[static_cast<std::size_t>(slot_of(1, 2, 1))];
         refit_station_module(g.w, stp, g.a, g.w.stations.begin()->first, slot_of(1, 2, 1), slot_of(1, 6, 0));
         g.w.nations.at(g.b).astronauts = 7;
@@ -867,7 +874,7 @@ int main()
         // Tamper the tail. Station record 0 starts the section: id 0, owner 4, core 8,
         // body 12, kind 16, level 17, count 18, slots 22.
         const std::size_t sec = b.size() - world_save_station_section_bytes(w2) - world_save_early_space_section_bytes(w2)
-                              - (world_save_space_node_section_bytes(w2) + (world_save_space_unit_section_bytes(w2) + (world_save_space_battle_section_bytes(w2) + (world_save_prospecting_section_bytes(w2) + (world_save_space_convoy_section_bytes(w2) + (world_save_debris_section_bytes(w2) + (world_save_space_bombard_section_bytes(w2) + (world_save_offworld_base_section_bytes(w2) + (world_save_space_firsts_section_bytes(w2) + world_save_transit_origin_section_bytes(w2) + world_save_launch_boost_section_bytes(w2) + world_save_province_names_section_bytes(w2) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w2) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w2) + (world_save_class_sized_section_bytes(w2) + world_save_sub_unit_section_bytes(w2) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w2) + world_save_space_books_section_bytes(w2) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w2) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w2) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w2) + (world_save_migration_carry_section_bytes(w2) + (world_save_carve_pricing_section_bytes(w2) + (world_save_seats_section_bytes(w2) + (world_save_rival_held_section_bytes(w2) + world_save_qualification_score_section_bytes(w2) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w2) /* BL-1920 (v122) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))))); // v82 + v83 follow
+                              - (world_save_space_node_section_bytes(w2) + (world_save_space_unit_section_bytes(w2) + (world_save_space_battle_section_bytes(w2) + (world_save_prospecting_section_bytes(w2) + (world_save_space_convoy_section_bytes(w2) + (world_save_debris_section_bytes(w2) + (world_save_space_bombard_section_bytes(w2) + (world_save_offworld_base_section_bytes(w2) + (world_save_space_firsts_section_bytes(w2) + world_save_transit_origin_section_bytes(w2) + world_save_launch_boost_section_bytes(w2) + world_save_province_names_section_bytes(w2) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w2) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w2) + (world_save_class_sized_section_bytes(w2) + world_save_sub_unit_section_bytes(w2) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w2) + world_save_space_books_section_bytes(w2) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w2) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w2) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w2) + (world_save_migration_carry_section_bytes(w2) + (world_save_carve_pricing_section_bytes(w2) + (world_save_seats_section_bytes(w2) + (world_save_rival_held_section_bytes(w2) + world_save_qualification_score_section_bytes(w2) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w2) /* BL-1920 (v122) */ + world_save_upgrade_sites_section_bytes(w2) + world_save_shq_section_bytes(w2) + world_save_orbital_section_bytes(w2)) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))))); // v82 + v83 follow
         const std::size_t r0 = sec + 4;
         auto refused = [&](std::size_t off, const void* v, std::size_t n) {
             std::string tb = b;
@@ -915,7 +922,7 @@ int main()
         // The astronaut part: the last 4 + 8n bytes; the last record's count.
         const std::int32_t over = k_astronaut_pool_max + 1, zero = 0;
         const std::size_t pools_end = b.size() - world_save_early_space_section_bytes(w2)
-                                    - (world_save_space_node_section_bytes(w2) + (world_save_space_unit_section_bytes(w2) + (world_save_space_battle_section_bytes(w2) + (world_save_prospecting_section_bytes(w2) + (world_save_space_convoy_section_bytes(w2) + (world_save_debris_section_bytes(w2) + (world_save_space_bombard_section_bytes(w2) + (world_save_offworld_base_section_bytes(w2) + (world_save_space_firsts_section_bytes(w2) + world_save_transit_origin_section_bytes(w2) + world_save_launch_boost_section_bytes(w2) + world_save_province_names_section_bytes(w2) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w2) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w2) + (world_save_class_sized_section_bytes(w2) + world_save_sub_unit_section_bytes(w2) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w2) + world_save_space_books_section_bytes(w2) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w2) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w2) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w2) + (world_save_migration_carry_section_bytes(w2) + (world_save_carve_pricing_section_bytes(w2) + (world_save_seats_section_bytes(w2) + (world_save_rival_held_section_bytes(w2) + world_save_qualification_score_section_bytes(w2) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w2) /* BL-1920 (v122) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))))); // v82 + v83 follow
+                                    - (world_save_space_node_section_bytes(w2) + (world_save_space_unit_section_bytes(w2) + (world_save_space_battle_section_bytes(w2) + (world_save_prospecting_section_bytes(w2) + (world_save_space_convoy_section_bytes(w2) + (world_save_debris_section_bytes(w2) + (world_save_space_bombard_section_bytes(w2) + (world_save_offworld_base_section_bytes(w2) + (world_save_space_firsts_section_bytes(w2) + world_save_transit_origin_section_bytes(w2) + world_save_launch_boost_section_bytes(w2) + world_save_province_names_section_bytes(w2) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w2) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w2) + (world_save_class_sized_section_bytes(w2) + world_save_sub_unit_section_bytes(w2) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w2) + world_save_space_books_section_bytes(w2) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w2) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w2) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w2) + (world_save_migration_carry_section_bytes(w2) + (world_save_carve_pricing_section_bytes(w2) + (world_save_seats_section_bytes(w2) + (world_save_rival_held_section_bytes(w2) + world_save_qualification_score_section_bytes(w2) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w2) /* BL-1920 (v122) */ + world_save_upgrade_sites_section_bytes(w2) + world_save_shq_section_bytes(w2) + world_save_orbital_section_bytes(w2)) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))))); // v82 + v83 follow
         check(refused(pools_end - 4, &over, 4), "S12", "a pool past the ceiling refuses the stream whole");
         check(refused(pools_end - 4, &zero, 4), "S12", "a listed pool of 0 refuses the stream whole");
         {
@@ -938,6 +945,48 @@ int main()
         }
     }
 
+    // ---- S17 the retired modules (Ben, 2026-12-28) --------------------------
+    {
+        std::printf("--- S17 retired modules ---\n");
+        fixture g;
+        build(g);
+        const station_op s = found_station(g.w, sp, stp, g.a, hi);
+        const snap b0 = take(g);
+        bool shut = true;
+        for (const station_module_kind k : {station_module_kind::research, station_module_kind::observatory,
+                                            station_module_kind::comms_relay, station_module_kind::fuel_depot,
+                                            station_module_kind::cargo_hold, station_module_kind::market})
+            shut = shut && fit_station_module(g.w, sp, stp, g.a, s.station, 0, k).result == station_result::rejected_invalid;
+        check(shut && same(b0, take(g)), "S17", "no retired module can be fitted");
+
+        // A save that holds them: a depot on the edge, one inside, a research module with crew.
+        const station_op d0 = fit_station_module(g.w, sp, stp, g.a, s.station, 0, station_module_kind::power);
+        const station_op d6 = fit_station_module(g.w, sp, stp, g.a, s.station, 6, station_module_kind::power);
+        const station_op r1 = fit_station_module(g.w, sp, stp, g.a, s.station, 1, station_module_kind::defence);
+        g.w.space_assets.at(d0.asset).module = static_cast<uint8_t>(station_module_kind::fuel_depot);
+        g.w.space_assets.at(d6.asset).module = static_cast<uint8_t>(station_module_kind::fuel_depot);
+        g.w.space_assets.at(r1.asset).module = static_cast<uint8_t>(station_module_kind::research);
+        const int pool = g.w.nations.at(g.a).astronauts, crew = g.w.space_assets.at(r1.asset).crew;
+        world back;
+        const bool read = from_bytes(to_bytes(g.w), back);
+        const space_station& st = back.stations.at(s.station);
+        int docks = 0, old = 0;
+        for (const auto& [id, a] : back.space_assets)
+            if (a.cls == space_asset_class::station_module)
+            {
+                docks += a.module == static_cast<uint8_t>(station_module_kind::dock) ? 1 : 0;
+                old   += station_module_fittable(a.module) ? 0 : 1;
+            }
+        std::printf("    read %d: %d dock(s), %d retired, slots 0/1/6 = %u/%u/%u, pool %d -> %d (crew %d)\n", read ? 1 : 0, docks,
+                    old, st.slots[0], st.slots[1], st.slots[6], pool, back.nations.at(g.a).astronauts, crew);
+        check(read && old == 0 && docks >= 1 && st.slots[0] == d0.asset, "S17", "a Fuel depot reads as a Dock");
+        check(st.slots[6] == null_entity && st.slots[1] == d6.asset && back.space_assets.count(r1.asset) == 0
+                  && back.nations.at(g.a).astronauts == pool + crew - docks, "S17",
+              "a Research module is gone, its crew home; the inner depot takes the edge slot it left; each Dock takes the one it needs");
+        world twice;
+        check(from_bytes(to_bytes(back), twice) && to_bytes(twice) == to_bytes(back), "S17", "converted once: the next save is itself");
+    }
+
     // ---- S14 keys (BL-1582) -----------------------------------------------
     std::printf("--- S14 module, upgrade and centre keys ---\n");
     {
@@ -947,11 +996,11 @@ int main()
         const station_op s = found_station(g.w, sp, stp, g.a, hi);
         // One tech opens every near-space module (Ben, 2026-12-28), so the held case runs first.
         const station_op pw = fit_station_module(g.w, sp, stp, g.a, s.station, 5, station_module_kind::power);
-        space_fixture::drop_key(g.w, g.a, space_keys::module_research);
+        space_fixture::drop_key(g.w, g.a, space_keys::module_defence);
         const snap b0 = take(g);
-        const station_op r = fit_station_module(g.w, sp, stp, g.a, s.station, 6, station_module_kind::research);
+        const station_op r = fit_station_module(g.w, sp, stp, g.a, s.station, 6, station_module_kind::defence);
         check(s.result == station_result::ok && r.result == station_result::rejected_tech_locked && same(b0, take(g)),
-              "S14", "a Research module without space_module_research: rejected_tech_locked, nothing moved");
+              "S14", "a Defence module without space_module_defence: rejected_tech_locked, nothing moved");
         check(pw.result == station_result::ok, "S14", "a module whose key IS held still fits (power)");
         const snap b1 = take(g);
         const station_op sy = fit_station_module(g.w, sp, stp, g.a, s.station, 0, station_module_kind::shipyard);
@@ -1052,7 +1101,7 @@ int main()
         g.w.current_econ_tick = 5;
         space_command f2 = fit;
         f2.slot = 0;
-        fit_station_module(g.w, sp, stp, g.a, moon.station, 0, station_module_kind::cargo_hold); // the slot fills first (a direct, in-process fit)
+        fit_station_module(g.w, sp, stp, g.a, moon.station, 0, station_module_kind::power); // the slot fills first (a direct, in-process fit)
         const snap q0 = take(g);
         const space_command_outcome q2 = apply_space_command(g.w, reg, f2);
         check(q2.result == space_command_result::rejected_refused
