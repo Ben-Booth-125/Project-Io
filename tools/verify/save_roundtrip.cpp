@@ -1328,6 +1328,64 @@ int main()
                         m.nation_tech.at(a).queue.size(), (unsigned)b,
                         m.nation_tech.at(b).queue.size());
 
+            // THE QUEST TRIM (Ben, 2026-12-28): a save written while the tree held 132 nodes
+            // loads with every technology it still has, its cut quests dropped. The stream is
+            // today's with each tech record rewritten as that build wrote it (layout 1).
+            {
+                constexpr uint16_t gone[] = {45, 56, 76, 89, 125, 131};
+                const auto old_index = [&](uint16_t n) {
+                    for (const uint16_t g : gone) n = static_cast<uint16_t>(n + (g <= n ? 1 : 0));
+                    return n;
+                };
+                const auto record = [](const nation_tech_state& st, uint32_t count, uint32_t layout,
+                                       const std::vector<uint16_t>& held, const std::vector<uint16_t>& queue) {
+                    std::string o;
+                    const auto put = [&o](const auto& v) { o.append(reinterpret_cast<const char*>(&v), sizeof v); };
+                    put(static_cast<int64_t>(st.pool_milli));
+                    put(static_cast<uint32_t>(count | (layout << 16)));
+                    std::vector<uint32_t> words((count + 31) / 32, 0u);
+                    for (const uint16_t h : held) words[h / 32] |= 1u << (h % 32);
+                    for (const uint32_t v : words) put(v);
+                    put(static_cast<uint32_t>(queue.size()));
+                    for (const uint16_t q : queue) put(q);
+                    return o;
+                };
+                world full = m;
+                // Every node after the last cut index must move, so A also holds the tree's last one.
+                full.nation_tech[a].held.set(static_cast<std::size_t>(io::dg::node_count - 1));
+                std::string bytes = to_bytes(full);
+                int rewritten = 0;
+                for (const auto& [nid, st] : full.nation_tech)
+                {
+                    std::vector<uint16_t> held, held_old, queue_old;
+                    for (uint16_t n = 0; n < io::dg::node_count; ++n)
+                        if (st.held.test(n)) { held.push_back(n); held_old.push_back(old_index(n)); }
+                    for (const uint16_t q : st.queue) queue_old.push_back(old_index(q));
+                    if (nid == a)
+                    {
+                        held_old.push_back(76);                         // a cut quest held
+                        queue_old.insert(queue_old.begin(), uint16_t{56}); // and one queued at the head
+                    }
+                    const std::string now = record(st, static_cast<uint32_t>(io::dg::node_count), 2, held, st.queue);
+                    const std::string was = record(st, 132, 1, held_old, queue_old);
+                    const std::size_t at = bytes.find(now);
+                    if (at == std::string::npos || bytes.find(now, at + 1) != std::string::npos) continue;
+                    bytes.replace(at, now.size(), was);
+                    ++rewritten;
+                }
+                world older;
+                const bool read = rewritten == static_cast<int>(full.nation_tech.size()) && from_bytes(bytes, older);
+                bool kept = read && older.nation_tech.size() == full.nation_tech.size();
+                if (kept)
+                    for (const auto& [nid, st] : full.nation_tech)
+                        kept = kept && older.nation_tech.at(nid).held == st.held && older.nation_tech.at(nid).queue == st.queue
+                            && older.nation_tech.at(nid).pool_milli == st.pool_milli;
+                std::printf("     quest trim: %d of %zu tech records rewritten as the 132-node build's\n",
+                            rewritten, full.nation_tech.size());
+                check(read, "P5b a save from before the quest trim loads");
+                check(kept, "P5b ...with its technologies, queue and pool intact, and the cut quests gone");
+            }
+
             // A corrupt queue entry (an index past the tree) refuses the stream
             // whole and leaves the destination untouched.
             world bad = m;

@@ -5,7 +5,7 @@
 -- the research target, the old queue behind it; hover alone inspects).
 --
 -- Captures (screenshots/):
---   tech_tree_inspect      the ring: 132 nodes in ten branches, four cost rings, AND links in
+--   tech_tree_inspect      the ring: 126 nodes in ten branches, four cost rings, AND links in
 --                          the accent, pairs outlined red, quests as amber
 --                          diamonds, placeholders dashed; each tree's name in
 --                          its own sector; the legend; the queue column.

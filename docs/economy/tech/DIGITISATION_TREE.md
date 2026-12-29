@@ -160,14 +160,14 @@ computers off the shelf.
 **Naval is a branch of its own (Ben, 2026-11-05).** It opens ships' hulls, armament and sensors in the
 three slots of `../../military/MILITARY.md` § Sea, for the four classes. It obeys the grammar every branch
 does (`../RESEARCH.md` § The shape of an age's tree): travel nodes with one stacking buff, clusters of
-one or two minors feeding a major, a mastery, and one quest keying the next age's branch.
+one or two minors feeding a major, and a mastery. It carries no quest (§ Quests and the next age).
 No Naval kit node requires a node of another branch.
 
 It closes the Military tree on the ring. Its clusters follow the slots: the first opens hulls, the
 second armament, the third sensors, each with one minor opening the slot's first items for the
 surface classes and the submarine alike, and a major for the later rung of every class. Six nodes
 open the ships' 22 later items. Its travel nodes carry one
-stacking buff to every ship, and its quest's deed is keeping a sea zone through a war.
+stacking buff to every ship.
 
 **Kit clusters lengthen the existing arms (Ben, 2026-11-03).** Each is one or two minors feeding a
 major, laid in line along an arm: its minors hang off the arm node before them, and the arm's next
@@ -260,7 +260,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 
 <!-- BEGIN GENERATED NODES (tools/session/tech_tree_store.js) -->
 
-**132 nodes** — 40 travel (0 joints, 10 masteries), 40 minor, 41 major, 11 quest; 0 placeholder nodes. Whole age: 399 cost units.
+**126 nodes** — 40 travel (0 joints, 10 masteries), 40 minor, 41 major, 5 quest; 0 placeholder nodes. Whole age: 381 cost units.
 
 ### Production — what the nation can extract and make
 
@@ -331,7 +331,6 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-NE-MK-B1` | Trunk Dialling | minor | 3 | your markets pull +5% harder: they win ground at the edges | Trade Desk II |
 | `DG-NE-MK-B` | Packet Networks | major | 4 | trade capacity +30% at every Marketplace; national research +10%; stock holding cost and spoilage -20%; the Internet: households of stratum 2 and up buy computers, and six buildings may run a computer-using method | Trunk Dialling |
 | `DG-NE-MK-M` | Market Depth | mastery | 4 | +3% trade capacity at every Marketplace | Packet Networks |
-| `DG-NE-MK-Q` | Open Markets | quest | 2 | trade points +5%. **Deed:** trade with the markets of 3 other nations in three months. **Keys next age:** Off-World Exchange | Electronic Settlement |
 | `DG-NE-MK-E` | Orbital Stations | major | 4 | station modules may be fitted: Power, Habitation, Life support, Research, Observatory, Comms relay, Dock, Fuel depot, Microgravity factory and Defence; station grids may be upgraded to 7 x 5 | Rocketry |
 
 #### Freight (`NE-FR`)
@@ -348,7 +347,6 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-NE-FR-C2` | Air Traffic Control | minor | 3 | -4% logistics cost | Route Planning III |
 | `DG-NE-FR-C` | Jet Freight | major | 4 | perishables and computers travel time -40% | Air Traffic Control |
 | `DG-NE-FR-M` | Logistics Backbone | mastery | 4 | -3% logistics cost | Motorway Grid + Jet Freight |
-| `DG-NE-FR-Q` | Ten Lanes | quest | 4 | logistics cost -5%. **Deed:** 10 convoy routes served every month for 12 months. **Keys next age:** Orbital Port & Depots | Motorway Grid |
 
 #### Accord (`NE-AC`)
 
@@ -366,7 +364,6 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-NE-AC-C2` | Confidence Measures | minor | 3 | Alarm toward you -5% | Diplomatic Corps III |
 | `DG-NE-AC-C` | Arms Control Verification | major | 4 | every nation’s Alarm toward you -25%; every nation’s Alarm toward every other decays 10% faster | Confidence Measures |
 | `DG-NE-AC-M` | Diplomatic Standing | mastery | 4 | -3% Alarm toward you | Strategic Deterrent or Survivable Forces + Arms Control Verification |
-| `DG-NE-AC-Q` | Quiet Borders | quest | 2 | Alarm toward you decays 10% faster. **Deed:** no nation’s Alarm toward you rises for 24 months. **Keys next age:** Planetary Accords | Free-Trade Accords or Import Substitution |
 
 #### Order (`NE-OR`)
 
@@ -381,7 +378,6 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-NE-OR-Ba` | Mass Television | major (pair) | 4 | tax yield +10%; Discontent -15%; assimilation +20% | Opinion Polling |
 | `DG-NE-OR-Bb` | Mass Surveillance | major (pair) | 4 | Discontent -30% now, but its floor rises 5 points a year. Destabiliser | Opinion Polling |
 | `DG-NE-OR-M` | Civic Trust | mastery | 4 | -3% Discontent in every province | Mass Television or Mass Surveillance |
-| `DG-NE-OR-Q` | Broad Consensus | quest | 4 | tax yield +5%. **Deed:** unrest below the floor in every province for 24 months. **Keys next age:** Settlement Charters | Mass Television or Mass Surveillance |
 
 ### Military — what the nation can field, on land, in the air and at sea
 
@@ -432,7 +428,6 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-ST-AS-T3` | Flight Hours II | travel | 2 | Airframe Works +1% and Drone Works +1% throughput | Thermal Imaging |
 | `DG-ST-AS-T5` | Flight Hours III | travel | 2 | Airframe Works +1% and Drone Works +1% throughput | Thermal Imaging |
 | `DG-ST-AS-M` | Air Power | mastery | 4 | Airframe Works +2% and Drone Works +2% throughput | Long-Range Precision Strike |
-| `DG-ST-AS-Q` | Command of the Air | quest | 2 | Airframe Works +3% throughput. **Deed:** an enemy air wing destroyed in a war. **Keys next age:** Orbital Reconnaissance | Thermal Imaging |
 
 #### Naval (`ST-NV`)
 
@@ -448,7 +443,6 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-ST-NV-C1` | Search Radar | minor | 3 | opens variable-depth sonar, surface search radar, warning radar; opens passive sonar array | Seamanship III |
 | `DG-ST-NV-C` | Fleet Data Link | major | 4 | opens towed sonar array, towed array and data link, phased-array radar, convoy data link | Search Radar |
 | `DG-ST-NV-M` | Sea Power | mastery | 4 | +3% strength for every ship | Anti-Ship Missiles + Fleet Data Link |
-| `DG-ST-NV-Q` | Blue Water | quest | 2 | ship muster time -20%. **Deed:** a fleet keeps a sea zone through a war. **Keys next age:** Orbital Fleet | Reactor Propulsion |
 
 
 <!-- END GENERATED NODES -->

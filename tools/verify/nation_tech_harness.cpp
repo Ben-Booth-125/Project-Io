@@ -1281,7 +1281,7 @@ void rows_t1(const recipe_registry& reg)
         }
     }
     check(placeholders, "T1f every placeholder carries one unread effect waiting on its system");
-    check(quests && quests_n == 11, "T1g all eleven quest deeds are declared unread (no deed reader exists)");
+    check(quests && quests_n == 5, "T1g the tree carries five quests (Ben, 2026-12-28), and all five deeds are declared unread (no deed reader exists)");
     std::printf("     quests whose deed can complete today: %d of %d\n", deeds_open, quests_n);
 }
 

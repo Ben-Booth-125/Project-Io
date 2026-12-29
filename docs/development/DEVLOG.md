@@ -10,6 +10,18 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-29 — Public military strength, and five Digitisation quests
+
+**Runtime:** about an hour; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.
+
+- Ben, changing the same day's first answer on NR-1463: military strength is public, technology included. The Diplomacy ledger's Nations view shows land units and an estimate of their strength for any nation, with air wings and ships by number.
+- A rival weighs a war on the same strength (AI_OPPONENT.md § 11). Its front pushes inside a war still read strength without technology.
+- Six Digitisation quests are cut: Open Markets, Ten Lanes, Broad Consensus, Quiet Borders, Blue Water, Command of the Air. The tree is 126 nodes. They keyed only branches the next age never authored, so no branch of it closes.
+- Held technology is saved by index, so an older save's records are converted on load (tech layout 2); save_roundtrip P5b loads a 132-node record.
+- Left in BL-1967 (Space Colonisation reshape): the next age's own branches, its trim and the late goods chain.
+
+---
+
 ## 2026-12-28 — Dead techs, first half
 
 **Runtime:** about two hours; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.

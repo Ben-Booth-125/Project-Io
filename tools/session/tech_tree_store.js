@@ -49,12 +49,12 @@ for (const n of nodes) {
   if (n.tier === 'major' && !n.placeholder && n.requires.length < 1) err(`${n.id}: a major needs its minors`);
   if (n.tier === 'quest' && (!n.deed || !n.keys_next_branch)) err(`${n.id}: a quest needs a deed and the branch it keys`);
 }
-// Every branch: a quest (two where two branches were merged: Ben, 2026-12-28), one mastery; every major either needs >=2 minors or is a pair side.
+// Every branch: one quest at most (Ben, 2026-12-28; RESEARCH.md § Quests key the next age), one mastery; every major either needs >=2 minors or is a pair side.
 const branches = store.trees.flatMap(t => t.branches.map(b => b.key));
 for (const b of branches) {
   const inB = nodes.filter(n => n.branch === b);
   const quests = inB.filter(n => n.tier === 'quest').length;
-  if (quests < 1 || quests > 2) err(`${b}: needs one quest, or two`);
+  if (quests > 1) err(`${b}: carries ${quests} quests; one at most`);
   if (inB.filter(n => n.mastery).length !== 1) err(`${b}: needs exactly one mastery`);
   for (const m of inB.filter(n => n.tier === 'major')) {
     if (!m.excludes && (m.requires.length < 1 || m.requires.length > 2)) err(`${m.id}: a major outside a pair needs one or two paths in (RESEARCH.md: a cluster has one minor or two)`);
@@ -196,8 +196,8 @@ if (age === 'digitisation') {
 
 // ---- the keying (RESEARCH.md § Quests key the next age; BL-1607) ---------------------------
 // A tree keyed by an earlier age's tree: every branch names the quest that keys it (keyed_by), and
-// its name is that quest's keys_next_branch. The authored branches plus reserved_branches are
-// exactly the earlier tree's keys_next_branch names, each once.
+// its name is that quest's keys_next_branch. The authored branches are exactly
+// the earlier tree's keys_next_branch names, each once: no tree reserves a branch.
 const loadStore = a => JSON.parse(fs.readFileSync(path.join(dir, `${a}_tree.json`), 'utf8'));
 let prior = null;
 if (store.keyed_by_tree) {
@@ -212,11 +212,7 @@ if (store.keyed_by_tree) {
     if (seen.has(b.name)) err(`${b.key}: branch name "${b.name}" used twice`);
     seen.set(b.name, b.key);
   }
-  for (const r of store.reserved_branches || []) {
-    if (seen.has(r)) err(`reserved branch "${r}" is also authored`);
-    seen.set(r, 'reserved');
-  }
-  for (const k of keyed) if (!seen.has(k)) err(`${store.keyed_by_tree} keys "${k}", which is neither authored nor reserved`);
+  for (const k of keyed) if (!seen.has(k)) err(`${store.keyed_by_tree} keys "${k}", which is no authored branch`);
   for (const k of seen.keys()) if (!keyed.has(k)) err(`branch "${k}" is keyed by no ${store.keyed_by_tree} quest`);
 } else if (store.trees.some(t => t.branches.some(b => b.keyed_by))) err('a branch names keyed_by but the store has no keyed_by_tree');
 

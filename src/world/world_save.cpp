@@ -22,6 +22,7 @@
 
 #include <sstream>
 #include <algorithm>
+#include <array>
 #include <cassert> // BL-1632: world_save_tail_bytes_after's version floor
 #include <cmath> // std::isfinite -- the sentiment record's own rejection (BL-546)
 #include <istream>
@@ -855,33 +856,54 @@ bool r_law(std::istream& i, law& l)
 // THE LAYOUT (Ben, 2026-12-28: Signal & Orbit merged into Markets): the count's high half
 // names the order the indices were written under. Layout 0 is the tree before the merge;
 // its six removed research nodes are dropped and every index after them moves down, so an
-// older save keeps the technologies it still has.
-constexpr uint32_t k_tech_layout        = 1;
-constexpr uint32_t k_tech_layout0_count = 138;
-constexpr uint32_t k_tech_layout0_gone[] = {34, 35, 36, 37, 38, 41};
-
-/// This build's index of layout 0's node @p n, or -1 for a removed one.
-int from_tech_layout0(uint32_t n)
+// older save keeps the technologies it still has. Layout 1 is the tree before the quest
+// trim (Ben, 2026-12-28: five quests), and its six cut quests go the same way.
+constexpr uint32_t k_tech_layout = 2;
+/// Each older layout, by number: its node count, and the indices the NEXT layout dropped.
+struct tech_layout_step
 {
-    int down = 0;
-    for (const uint32_t g : k_tech_layout0_gone)
-    {
-        if (g == n)
-            return -1;
-        down += g < n ? 1 : 0;
-    }
-    return static_cast<int>(n) - down;
+    uint32_t count;
+    std::array<uint32_t, 6> gone;
+};
+constexpr tech_layout_step k_tech_layouts[k_tech_layout] = {
+    {138, {34, 35, 36, 37, 38, 41}},
+    {132, {45, 56, 76, 89, 125, 131}},
+};
+// Removing nodes again needs another step here.
+static_assert(io::dg::node_count == 126, "the tree changed size: appended nodes need only this figure, removed ones a layout step");
+
+/// The node count an index written under @p layout may run to.
+int tech_layout_limit(uint32_t layout)
+{
+    return layout < k_tech_layout ? static_cast<int>(k_tech_layouts[layout].count) : io::dg::node_count;
 }
 
-/// A layout-0 queue in this build's indices: removed nodes go, and so does an entry whose
+/// This build's index of @p layout's node @p n, or -1 for a removed one.
+int from_tech_layout(uint32_t layout, uint32_t n)
+{
+    for (; layout < k_tech_layout; ++layout)
+    {
+        uint32_t down = 0;
+        for (const uint32_t g : k_tech_layouts[layout].gone)
+        {
+            if (g == n)
+                return -1;
+            down += g < n ? 1 : 0;
+        }
+        n -= down;
+    }
+    return static_cast<int>(n);
+}
+
+/// An older layout's queue in this build's indices: removed nodes go, and so does an entry whose
 /// requirements are now neither held nor queued ahead of it.
-void requeue_from_layout0(const std::bitset<io::dg::node_count>& held, std::vector<uint16_t>& queue)
+void requeue_from_layout(uint32_t layout, const std::bitset<io::dg::node_count>& held, std::vector<uint16_t>& queue)
 {
     std::bitset<io::dg::node_count> have = held;
     std::vector<uint16_t> kept;
     for (const uint16_t old : queue)
     {
-        const int n = from_tech_layout0(old);
+        const int n = from_tech_layout(layout, old);
         if (n < 0 || n >= io::dg::node_count)
             continue;
         const io::dg::node& nd = io::dg::nodes[static_cast<std::size_t>(n)];
@@ -917,18 +939,19 @@ void w_nation_tech(std::ostream& o, const nation_tech_state& t)
     w_vec(o, t.queue, [](std::ostream& s, const uint16_t& n) { w_u16(s, n); });
 }
 
-bool r_nation_tech(std::istream& i, nation_tech_state& t, bool& layout0)
+bool r_nation_tech(std::istream& i, nation_tech_state& t, uint32_t& layout)
 {
     uint32_t count = 0;
     if (!(r_i64(i, t.pool_milli) && r_u32(i, count)))
         return false;
     if (t.pool_milli < 0)
         return false;
-    const uint32_t layout = count >> 16;
+    layout = count >> 16;
     count &= 0xFFFFu;
-    layout0 = layout == 0;
-    const uint32_t limit = layout0 ? k_tech_layout0_count : static_cast<uint32_t>(io::dg::node_count);
-    if (layout > k_tech_layout || count > limit)
+    if (layout > k_tech_layout)
+        return false;
+    const uint32_t limit = static_cast<uint32_t>(tech_layout_limit(layout));
+    if (count > limit)
         return false;
     t.held.reset();
     for (uint32_t base = 0; base < count; base += 32)
@@ -942,19 +965,19 @@ bool r_nation_tech(std::istream& i, nation_tech_state& t, bool& layout0)
                 continue;
             if (base + b >= count)
                 return false; // a bit past the written count: corrupt
-            const int n = layout0 ? from_tech_layout0(base + b) : static_cast<int>(base + b);
+            const int n = from_tech_layout(layout, base + b);
             if (n >= 0)
                 t.held.set(static_cast<std::size_t>(n));
         }
     }
     if (!r_vec(i, t.queue, [](std::istream& s, uint16_t& n) { return r_u16(s, n); }))
         return false;
-    if (layout0)
+    if (layout != k_tech_layout)
     {
         for (const uint16_t n : t.queue)
             if (n >= limit)
                 return false;
-        requeue_from_layout0(t.held, t.queue);
+        requeue_from_layout(layout, t.held, t.queue);
     }
     std::bitset<io::dg::node_count> queued;
     for (const uint16_t n : t.queue)
@@ -5064,9 +5087,9 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // BL-1273 (v47): the nation tech map, where the per-corp earned set and
     // corp_modifiers used to sit. An entry whose nation is not in the stream's
     // nation store is refused: the map is keyed by nation, never by anything else.
-    bool tech_layout0 = false; // the order the stream's tech indices are in, for the held queues below
+    uint32_t tech_layout = k_tech_layout; // the order the stream's tech indices are in, for the held queues below
     if (!r_map(in, s.nation_tech, [](std::istream& st, entity_id& k) { return r_id(st, k); },
-               [&tech_layout0](std::istream& st, nation_tech_state& t) { return r_nation_tech(st, t, tech_layout0); }))
+               [&tech_layout](std::istream& st, nation_tech_state& t) { return r_nation_tech(st, t, tech_layout); }))
         return false;
     for (const auto& [nid, st] : s.nation_tech)
         if (s.nations.find(nid) == s.nations.end())
@@ -8813,13 +8836,13 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         for (const entity_id seat : s.rival_held_seats)
         {
             world::held_research q;
-            if (!read_queue(q.queue, tech_layout0 ? static_cast<int>(k_tech_layout0_count) : io::dg::node_count)
+            if (!read_queue(q.queue, tech_layout_limit(tech_layout))
                 || !read_queue(q.es_queue, io::es::node_count))
                 return false;
-            if (tech_layout0)
+            if (tech_layout != k_tech_layout)
             {
                 const auto tit = s.nation_tech.find(seat);
-                requeue_from_layout0(tit != s.nation_tech.end() ? tit->second.held : std::bitset<io::dg::node_count>{}, q.queue);
+                requeue_from_layout(tech_layout, tit != s.nation_tech.end() ? tit->second.held : std::bitset<io::dg::node_count>{}, q.queue);
             }
             kept.emplace(seat, std::move(q));
         }

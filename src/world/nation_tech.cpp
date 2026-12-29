@@ -469,12 +469,9 @@ constexpr std::string_view k_unread_systems[] = {
     "national stock and demand ledger", "plastics recipe", // "offshore placement" is read (BL-1522);
     // "espionage", "politics" and "port handling by nation" left with the BL-1712 trim
     "roads", // "province building ceiling by type": read since BL-1733, type-agnostic
-    "sea control", "sentiment", "ship muster time",
-    "tariffs", "tax yield", // read since BL-1966; Broad Consensus still names it (cut by BL-1967)
-     "trade partners by nation", "trade points",
+    "sentiment", "tariffs", "trade points",
     "trade settlement timing", "travel time by nation", "unit movement",
     "unit unlock", "unit_upkeep",
-    "unrest", // Broad Consensus's deed alone (cut by BL-1967)
     "wage_floor", "war outcomes",
 };
 

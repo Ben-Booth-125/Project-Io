@@ -1399,34 +1399,6 @@
    "cost_units": 1
   },
   {
-   "id": "DG-NE-MK-Q",
-   "name": "Open Markets",
-   "tier": "quest",
-   "ring": 2,
-   "tree": "NE",
-   "branch": "NE-MK",
-   "requires": [
-    [
-     "DG-NE-MK-A"
-    ]
-   ],
-   "deed": "trade with the markets of 3 other nations in three months",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "trade partners by nation"
-   },
-   "advantage": "trade points +5%",
-   "effects": [
-    {
-     "kind": "unread",
-     "what": "trade points +5%",
-     "waits_on": "trade points"
-    }
-   ],
-   "keys_next_branch": "Off-World Exchange",
-   "cost_units": 3
-  },
-  {
    "id": "DG-NE-FR-T1",
    "name": "Route Planning I",
    "tier": "travel",
@@ -1683,36 +1655,6 @@
     }
    ],
    "cost_units": 1
-  },
-  {
-   "id": "DG-NE-FR-Q",
-   "name": "Ten Lanes",
-   "tier": "quest",
-   "ring": 4,
-   "tree": "NE",
-   "branch": "NE-FR",
-   "requires": [
-    [
-     "DG-NE-FR-B"
-    ]
-   ],
-   "deed": "10 convoy routes served every month for 12 months",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "deed history"
-   },
-   "advantage": "logistics cost -5%",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "logistics_cost",
-     "scope": "all",
-     "op": "multiply",
-     "value": 0.95
-    }
-   ],
-   "keys_next_branch": "Orbital Port & Depots",
-   "cost_units": 3
   },
   {
    "id": "DG-ST-FO-T1",
@@ -2239,35 +2181,6 @@
    "cost_units": 1
   },
   {
-   "id": "DG-NE-OR-Q",
-   "name": "Broad Consensus",
-   "tier": "quest",
-   "ring": 4,
-   "tree": "NE",
-   "branch": "NE-OR",
-   "requires": [
-    [
-     "DG-NE-OR-Ba",
-     "DG-NE-OR-Bb"
-    ]
-   ],
-   "deed": "unrest below the floor in every province for 24 months",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "unrest"
-   },
-   "advantage": "tax yield +5%",
-   "effects": [
-    {
-     "kind": "unread",
-     "what": "tax yield +5%",
-     "waits_on": "tax yield"
-    }
-   ],
-   "keys_next_branch": "Settlement Charters",
-   "cost_units": 3
-  },
-  {
    "id": "DG-NE-AC-T1",
    "name": "Diplomatic Corps I",
    "tier": "travel",
@@ -2590,37 +2503,6 @@
     }
    ],
    "cost_units": 1
-  },
-  {
-   "id": "DG-NE-AC-Q",
-   "name": "Quiet Borders",
-   "tier": "quest",
-   "ring": 2,
-   "tree": "NE",
-   "branch": "NE-AC",
-   "requires": [
-    [
-     "DG-NE-AC-Aa",
-     "DG-NE-AC-Ab"
-    ]
-   ],
-   "deed": "no nation’s Alarm toward you rises for 24 months",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "Alarm"
-   },
-   "advantage": "Alarm toward you decays 10% faster",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "alarm_decay",
-     "scope": "all",
-     "op": "multiply",
-     "value": 1.1
-    }
-   ],
-   "keys_next_branch": "Planetary Accords",
-   "cost_units": 3
   },
   {
    "id": "DG-ST-FO-D1",
@@ -3576,34 +3458,6 @@
    "cost_units": 1
   },
   {
-   "id": "DG-ST-NV-Q",
-   "name": "Blue Water",
-   "tier": "quest",
-   "ring": 2,
-   "tree": "ST",
-   "branch": "ST-NV",
-   "requires": [
-    [
-     "DG-ST-NV-A"
-    ]
-   ],
-   "deed": "a fleet keeps a sea zone through a war",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "sea control"
-   },
-   "advantage": "ship muster time -20%",
-   "effects": [
-    {
-     "kind": "unread",
-     "what": "ship muster time -20%",
-     "waits_on": "ship muster time"
-    }
-   ],
-   "keys_next_branch": "Orbital Fleet",
-   "cost_units": 3
-  },
-  {
    "id": "DG-NE-MK-E",
    "name": "Orbital Stations",
    "tier": "major",
@@ -3805,36 +3659,6 @@
     }
    ],
    "cost_units": 1
-  },
-  {
-   "id": "DG-ST-AS-Q",
-   "name": "Command of the Air",
-   "tier": "quest",
-   "ring": 2,
-   "tree": "ST",
-   "branch": "ST-AS",
-   "requires": [
-    [
-     "DG-ST-AS-A"
-    ]
-   ],
-   "deed": "an enemy air wing destroyed in a war",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "war outcomes"
-   },
-   "keys_next_branch": "Orbital Reconnaissance",
-   "advantage": "Airframe Works +3% throughput",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "processing_rate",
-     "scope": "group:Airframe Works",
-     "op": "multiply",
-     "value": 1.03
-    }
-   ],
-   "cost_units": 3
   }
  ]
 }
