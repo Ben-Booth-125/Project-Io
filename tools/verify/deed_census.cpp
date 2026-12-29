@@ -5,8 +5,8 @@
 //
 // Per nation, the longest run of months each reading held:
 //   mines  - five Mines or Oil Platforms; chips - one Computer Works; prop - one Propellant Plant.
-//            "full" asks target 100 % shown (200 internal) and the whole labour grant;
-//            "granted" asks only that it got every worker it asked for, at any target above 0.
+//            "staffed" is the deed's own reading: every worker asked for came, at any target;
+//            "at_100" asks for a target of 100 % shown (200 internal) besides.
 //   units  - ten land units at full supply.
 // Then the pooled count of nations whose run reached each deed's length.
 
@@ -37,9 +37,9 @@
 
 namespace {
 
-enum reading { mines_full, mines_granted, chips_full, chips_granted, prop_full, prop_granted, units_full, reading_count };
-constexpr const char* k_names[reading_count] = { "mines_full", "mines_granted", "chips_full", "chips_granted",
-                                                 "prop_full", "prop_granted", "units" };
+enum reading { mines_full, mines_at_100, chips_full, chips_at_100, prop_full, prop_at_100, units_full, reading_count };
+constexpr const char* k_names[reading_count] = { "mines_staffed", "mines_at_100", "chips_staffed", "chips_at_100",
+                                                 "prop_staffed", "prop_at_100", "units" };
 constexpr int k_need[reading_count]  = { 5, 5, 1, 1, 1, 1, 10 };
 constexpr int k_months[reading_count] = { 12, 12, 24, 24, 24, 24, 24 };
 
@@ -100,7 +100,7 @@ int run(std::uint32_t seed, int months, std::array<int, reading_count>& reached,
             // reading is "every worker it asked for came" and nothing about the air.
             const auto hit = r.report.body_habitability.find(w.tiles.at(b.tile).body);
             const float eff = workforce_efficiency(hit != r.report.body_habitability.end() ? hit->second : 1.0f);
-            if (b.workforce_target <= 0 || grant < 0.995f * eff)
+            if (b.workforce_target < workforce_target_max || grant < 0.995f * eff)
                 continue;
             int k = -1;
             if (b.type == building_type::extraction_site && is_mine(b.target_resource))

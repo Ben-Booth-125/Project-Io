@@ -137,7 +137,8 @@ Rocketry, which the gate asks for anyway. The cheapest four with Rocketry cost 1
 
 **What each deed reads.**
 
-- **Fully staffed**: the building stands at 100 % workforce, and every worker it asked for came that month.
+- **Fully staffed**: every worker the building asked for came that month, at whatever level the game sets its workforce
+  (Ben, 2026-12-29). A building asking for none is not staffed.
 - **Mines or Oil Platforms**: the two buildings of that name (`../PRODUCTION.md` § Extraction buildings), which are also
   the ground the quest's bonus pays on.
 - **One rocket delivers**: a trade rocket sets cargo down on another body. A Lander's founding is not a delivery.

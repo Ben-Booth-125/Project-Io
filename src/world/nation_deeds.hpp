@@ -56,8 +56,8 @@ struct nation_deed_record
 void mark_deed(world& w, entity_id nation, deed_mark m);
 
 /// Whether building @p id is FULLY STAFFED this month (DIGITISATION_TREE.md § Quests and the next
-/// age): finished, standing, its workforce target at full employment (the card's 100 %), and every
-/// worker it asked for came.
+/// age): finished, standing, asking for workers, and every worker it asked for came — at whatever
+/// workforce target the game sets (Ben, 2026-12-29: no nation orders its target).
 bool building_fully_staffed(const world& w, const economy_report& report, entity_id id,
                             const building_component& b);
 

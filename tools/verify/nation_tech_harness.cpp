@@ -1941,7 +1941,10 @@ void rows_deeds(const recipe_registry& reg)
         rep.building_labour[rig] = 1.0f;
         f.w.buildings.at(rig).workforce_target = 150;
         advance_deeds(f.w, reg, rep);
-        check(months_of(f, deed_counter::mines_staffed) == 0, "DE1d a mine asking for 75% of full employment is not fully staffed");
+        check(months_of(f, deed_counter::mines_staffed) == 1, "DE1d a mine the game sets to 75% counts once its workers come (Ben, 2026-12-29)");
+        f.w.buildings.at(rig).workforce_target = 0;
+        advance_deeds(f.w, reg, rep);
+        check(months_of(f, deed_counter::mines_staffed) == 0, "DE1d' a mine asking for no workers does not");
         f.w.buildings.at(rig).workforce_target = workforce_target_max;
         check(months_to(f, rep, q, 40) == 12, "DE1e Strategic Reserve completes on the 12th month in a row");
         rep.building_labour.clear();

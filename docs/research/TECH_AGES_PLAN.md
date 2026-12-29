@@ -375,7 +375,7 @@ than the old ones did, but that is a guess until measured.
 **Making rivals pursue deeds would be new AI behaviour, and is not proposed here.** The first step is to count, over the seed library,
 how many rivals meet four on their own. `tools/verify/deed_census.cpp` counts it.
 
-**A first reading, 2026-12-29: ten years, two seeds, 73 nations, the player idle.** 47 met Strategic Reserve and
+**A first reading, 2026-12-29: ten years, two seeds, 73 nations, the player idle.** 49 met Strategic Reserve and
 8 met Proven Readiness, all by winning a war: none held ten supplied units. No rocket delivered. **No nation had built a Computer Works or a Propellant Plant**,
 so those two quests were out of reach before staffing came into it.
 

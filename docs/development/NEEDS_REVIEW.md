@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*279 entries — 115 open, 164 resolved.*
+*279 entries — 114 open, 165 resolved.*
 
 ---
 
@@ -1352,21 +1352,6 @@ Mass Surveillance promises Discontent -30% now for a floor that rises 5 points a
 > **Recommendation:** A.
 
 *Files: `docs/economy/tech/DIGITISATION_TREE.md`, `docs/politics/NATIONS.md`*
-
-### NR-1465 — Three quests ask for full staffing, which the player cannot order
-*question · raised 2026-12-29 · from BL-1968 (nation deed record), 2026-12-29*
-
-Strategic Reserve, Domestic Chips and Propellant at Scale count months at 100% workforce. The game moves the workforce target itself, one 25% step a quarter toward the best profit, and the player has no control over it. One step down in month 23 starts a 24-month count again. How often that happens to a Computer Works or a Propellant Plant is not known: in ten years over two seeds, no rival built either. For mines it is rare: 47 of 73 nations met Strategic Reserve at 100%, and 49 would have at any target.
-
-**Why it matters.** A goal the player cannot act on reads as luck. Three of the five quests work this way, and four of the five will open the next age.
-
-- A) Fully staffed means every worker the building asks for came, whatever its target. The player acts on it by where and how much it builds.
-- B) Keep 100%, and let a building the player marks hold full staffing at a loss.
-- C) Keep 100% as built, and judge it in play.
-
-> **Recommendation:** A. It keeps the staffing goal, leaves the player something to do, and barely moves the mines count.
-
-*Files: `docs/economy/tech/DIGITISATION_TREE.md`, `src/world/nation_deeds.cpp`*
 
 ---
 
@@ -3576,4 +3561,21 @@ Strength technologies now scale battles, wings and ships, but not the strength f
 > **RESOLVED.** Ben, 2026-12-29: B, changing the same day's first answer (A, keep it hidden) - 'Military strength should be publicly visible alongside number of units in the nation ledger - this should be an estimate of the strength of forces, so it includes technology.' The Diplomacy ledger shows units and strength for any nation, and a rival weighs a war on the same strength. Taken on his behalf: air wings and ships are listed apart, by number with their worth on the hover; a rival's front pushes inside a war still read strength without technology; a rival's unit card carries no technology term.
 
 *Files: `docs/military/MILITARY.md`, `docs/ai/AI_OPPONENT.md`*
+
+### NR-1465 — Three quests ask for full staffing, which the player cannot order
+*question · raised 2026-12-29 · from BL-1968 (nation deed record), 2026-12-29*
+
+Strategic Reserve, Domestic Chips and Propellant at Scale count months at 100% workforce. The game moves the workforce target itself, one 25% step a quarter toward the best profit, and the player has no control over it. One step down in month 23 starts a 24-month count again. How often that happens to a Computer Works or a Propellant Plant is not known: in ten years over two seeds, no rival built either. For mines it is rare: 47 of 73 nations met Strategic Reserve at 100%, and 49 would have at any target.
+
+**Why it matters.** A goal the player cannot act on reads as luck. Three of the five quests work this way, and four of the five will open the next age.
+
+- A) Fully staffed means every worker the building asks for came, whatever its target. The player acts on it by where and how much it builds.
+- B) Keep 100%, and let a building the player marks hold full staffing at a loss.
+- C) Keep 100% as built, and judge it in play.
+
+> **Recommendation:** A. It keeps the staffing goal, leaves the player something to do, and barely moves the mines count.
+
+> **RESOLVED.** Ben, 2026-12-29: A - 'Yes, any level'. A building is fully staffed when every worker it asks for came, whatever its workforce target; one asking for none is not.
+
+*Files: `docs/economy/tech/DIGITISATION_TREE.md`, `src/world/nation_deeds.cpp`*
 

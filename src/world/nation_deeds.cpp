@@ -99,7 +99,7 @@ void mark_deed(world& w, entity_id nation, deed_mark m)
 bool building_fully_staffed(const world& w, const economy_report& report, entity_id id,
                             const building_component& b)
 {
-    if (b.ticks_remaining > 0 || b.decommissioned || b.state_idle || b.workforce_target < workforce_target_max
+    if (b.ticks_remaining > 0 || b.decommissioned || b.state_idle || b.workforce_target <= 0
         || !(b.workforce_assigned > 0.0f))
         return false;
     const auto git = report.building_labour.find(id);
