@@ -27,6 +27,7 @@
 
 #include "world/battle_system.hpp"
 #include "world/components.hpp"
+#include "world/digitisation_tree_data.hpp" // BL-1968
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
 #include "world/recipe_registry.hpp"
@@ -182,6 +183,12 @@ int main()
         const entity_id u = add_unit(f, levy, f.nation, f.home);
         f.w.units.at(u).order.dest = f.abroad; // a standing march order
         const float before = f.w.nations.at(f.nation).treasury;
+        {
+            fixture g = f; // BL-1968
+            g.w.nation_tech[g.nation].held.set(static_cast<std::size_t>(io::dg::find_node("DG-ST-FO-Q")));
+            check(refit(g, reg, g.nation, u, rifle) == corp_command_result::applied && g.w.units.at(u).refit_days == 72,
+                  "R1a2 with Proven Readiness held the 90-day refit takes 72");
+        }
         const auto r = refit(f, reg, f.nation, u, rifle);
         const unit_component& uc = f.w.units.at(u);
         const float paid = before - f.w.nations.at(f.nation).treasury;

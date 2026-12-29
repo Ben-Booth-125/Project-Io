@@ -219,6 +219,13 @@ const sentiment_factor& weight(const sentiment_params& p, sentiment_factor_kind 
     return p.factors[static_cast<std::size_t>(k)];
 }
 
+/// BL-1968: whether @p n carries the war-won mark.
+bool won_war(const world& w, entity_id n)
+{
+    const auto it = w.nation_deeds.find(n);
+    return it != w.nation_deeds.end() && it->second.has(deed_mark::war_won);
+}
+
 } // namespace
 
 // The ACTIONS.json entries name these numbers (corp_verb is append-only).
@@ -695,6 +702,7 @@ int main()
         check(offer_peace(w, f.A, f.B, peace_terms{}) == war_result::applied
                   && accept_peace(w, sp, f.B, f.A) == war_result::applied,
               "P2h (a white peace closes the war)");
+        check(w.nation_deeds.empty(), "P2h' an agreed white peace is won by nobody (BL-1968)");
         const float r0 = w.war_exhaustion_residual.count(f.A) ? w.war_exhaustion_residual.at(f.A) : -1.0f;
         run_war_quarter(w);
         const float r1 = w.war_exhaustion_residual.count(f.A) ? w.war_exhaustion_residual.at(f.A) : -1.0f;
@@ -762,6 +770,8 @@ int main()
                   && w.war_history.back().end == war_end::cession && w.war_history.back().gainer == f.A
                   && w.war_history.back().ceded == std::vector<uint32_t>({ dg[0] }),
               "P3k at peace both hostility rows clear and the record closes into the history");
+        check(won_war(w, f.A) && !won_war(w, f.B) && !won_war(w, f.C),
+              "P3k' the cession's gainer won the war, nobody else (BL-1968)");
         check(w.province_cessions.size() == 1 && w.province_cessions[0].from == f.B && w.province_cessions[0].to == f.A
                   && w.province_cessions[0].province == dg[0]
                   && province_holder_for(w, dg[0]) == f.A && province_owner(w, dg[0]) == f.A,
@@ -907,6 +917,32 @@ int main()
                   && w.war_history.back().gainer == f.B && w.province_cessions.size() == 2
                   && w.province_cessions[0].from == f.A && w.province_cessions[0].to == f.B,
               "P3x at -100 the defender imposes its cession of the declarer's provinces without acceptance");
+        check(won_war(w, f.B) && !won_war(w, f.A), "P3x' ...and the defender won it (BL-1968)");
+    }
+    {
+        // BL-1968, a war won: an imposed WHITE peace has a winner though it cedes nothing, and
+        // an ally still in the war won it too.
+        fixture f; build(f);
+        world& w = f.w;
+        const std::vector<uint32_t> dg = { f.provs[f.B][0] };
+        (void)declare_war(w, sp, f.A, f.B, dg);
+        war_record& rec = w.wars.at({ f.A, f.B });
+        war_member ally; ally.nation = f.C; ally.side = 0;
+        rec.joiners.push_back(ally);
+        w.province_holder[holder_index(w, dg[0])] = f.A;
+        rec.defender_men_lost = 50;
+        check(impose_peace(w, sp, f.A, f.B, peace_terms{}) == war_result::applied
+                  && w.war_history.back().end == war_end::imposed_white
+                  && won_war(w, f.A) && won_war(w, f.C) && !won_war(w, f.B),
+              "P3y an imposed white peace is won by the imposer and its ally, not the other side");
+    }
+    {
+        fixture f; build(f);
+        world& w = f.w;
+        (void)declare_war(w, sp, f.A, f.B, { f.provs[f.B][0] });
+        check(capitulate(w, sp, f.A, { f.A, f.B }) == war_result::applied
+                  && won_war(w, f.B) && !won_war(w, f.A),
+              "P3z a leader's capitulation is won by the other side");
     }
     {
         // A last province MAY be ceded (Ben, 2026-11-09, overturning NR-1102).
@@ -1161,6 +1197,7 @@ int main()
         world cleared = w;
         cleared.nations.at(f.B).ended = false;
         check(cleared.state_hash(0) != w.state_hash(0), "E11b state_hash moves with the ended flag");
+        cleared.nation_deeds.clear(); // BL-1968: nor does a v82 stream carry the war A won
         {
             std::ostringstream o(std::ios::binary);
             write_world_snapshot_pre_ended(w, o);

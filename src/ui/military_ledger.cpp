@@ -1014,7 +1014,7 @@ space_raise_reading read_space_raise(const world& w, const recipe_registry& reg,
             r.reason = "The body is blockaded: no launch reaches orbit.";
         if (!r.reason.empty())
             return r;
-        r.boost  = space_climb_boost(w, up, body, st.dry_mass + st.tank);
+        r.boost  = space_climb_boost(w, up, nation, body, st.dry_mass + st.tank);
         r.banked = space_pad_boost(w, pad);
         market   = space_market_on_body(w, b.tile, body);
     }

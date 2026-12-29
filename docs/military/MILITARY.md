@@ -1516,7 +1516,9 @@ checked before either is debited, so a refusal leaves the nation wholly uncharge
 a building enters construction, and becomes a unit when its muster completes; the Military
 ledger's **Recruit** tab (rail slot 7, `../ui/ledgers/military.md`) shows the queue and is the
 door to every hire. A muster takes **90 days** for infantry, motorised infantry and light armour,
-**135** for artillery and air defence, and **180** for mechanised infantry and armour (`muster_days_for`). **A muster progresses daily (Ben,
+**135** for artillery and air defence, and **180** for mechanised infantry and armour (`muster_days_for`). A *muster time* bonus (*Proven
+Readiness*) shortens every muster and refit its holder orders, of land units, wings and ships alike, and none already
+under way (`nation_muster_days`). **A muster progresses daily (Ben,
 2026-11-19):** each day of the walk takes one day off it, so a unit appears on the day its muster
 ends, not at the next month's close. A hire still mustering counts against a
 rival nation's force sizing (§ What a force costs). An order whose base is demolished or decommissioned is

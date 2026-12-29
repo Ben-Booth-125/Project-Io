@@ -2364,7 +2364,8 @@ void draw_unit_selection_body(const world& w, const recipe_registry& reg, ui_sta
                               t == u.type ? " (live design)" : "",
                               roster_row_obsolete(w, nation, t) ? " (obsolete)" : "",
                               fmt::credits(refit_credit_cost(reg, u.type, t)).c_str(),
-                              kit ? " + kit" : "", slot_text.c_str(), muster_days_for(t),
+                              kit ? " + kit" : "", slot_text.c_str(),
+                              nation_muster_days(w, nation, muster_days_for(t)),
                               static_cast<unsigned>(t));
                 ImGui::BeginDisabled(!ok);
                 if (ImGui::Selectable(label) && ok)

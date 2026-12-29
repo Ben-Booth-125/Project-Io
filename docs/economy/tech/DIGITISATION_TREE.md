@@ -135,6 +135,18 @@ Rocketry, which the gate asks for anyway. The cheapest four with Rocketry cost 1
 | Markets & Orbit | First Cargo to Orbit | Rocketry | One rocket delivers to another body |
 | Force | Proven Readiness | Combined Arms | A war won, or ten land units kept in full supply for 24 months |
 
+**What each deed reads.**
+
+- **Fully staffed**: the building stands at 100 % workforce, and every worker it asked for came that month.
+- **Mines or Oil Platforms**: the two buildings of that name (`../PRODUCTION.md` § Extraction buildings), which are also
+  the ground the quest's bonus pays on.
+- **One rocket delivers**: a trade rocket sets cargo down on another body. A Lander's founding is not a delivery.
+- **In full supply**: the unit's supply reads 100 %, ashore or aboard a transport.
+- **A war won**: the nation was on the winning side when the war ended — the side that gained the cession, imposed the
+  peace, or took the capitulation. An ally still in the war won it too. An agreed white peace has no winner.
+  A separate peace is won by a side that gains ground in it. When a nation is ended, whoever is left standing
+  against it won.
+
 **Six quests are cut**: Open Markets, Ten Lanes, Broad Consensus, Quiet Borders, Blue Water and Command of the Air. Each
 keyed a branch the next age never held. Freight, Order, Accord, Air & Signals and Naval carry no quest.
 
@@ -251,8 +263,9 @@ advantage in machine form, one entry per lever (`../RESEARCH.md` § Effects no s
 | `unread` | `what`, `waits_on` | Nothing: the lever is a system the game does not carry; `waits_on` names it |
 
 An effect has two states and no third: a system reads it, or it is `unread`. A modifier's sign and
-size match its advantage's prose. A quest's **deed** has the same pair: a machine form, or a `deed_effect` of kind `unread`
-naming the system it waits on.
+size match its advantage's prose. A quest's **deed** has the same pair. Read, its `deed_effect` is `any` of one or
+more `ways`: `months` (a `count` of a `measure`, that many `months` in a row) or a `mark`. Otherwise it is `unread`,
+naming the system it waits on. A measure serves one quest, so its count has one length.
 Held effects fold in node order. `tools/session/tech_tree_store.js --check` holds the store's
 shape; `nation_tech_harness` holds the store to what the code reads.
 
@@ -278,7 +291,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-PR-EX-C2` | Desalination | minor | 3 | coastal Water extraction sites; Water extraction throughput +5% | Field Practice III |
 | `DG-PR-EX-C` | Green Revolution | major | 4 | Farms +10% throughput; Chemical Plants unlock the fertiliser recipe | Desalination |
 | `DG-PR-EX-M` | Resource Base | mastery | 4 | +2% throughput at every extraction building | Deep-Shaft Mining + Green Revolution |
-| `DG-PR-EX-Q` | Strategic Reserve | quest | 2 | Mines and Oil Platforms +3% throughput. **Deed:** your own stock of crude oil and iron ore covers 12 months of your demand. **Keys next age:** Asteroid Prospecting | Offshore Drilling |
+| `DG-PR-EX-Q` | Strategic Reserve | quest | 2 | Mines and Oil Platforms +3% throughput. **Deed:** five Mines or Oil Platforms fully staffed for 12 months in a row. **Keys next age:** Asteroid Prospecting | Offshore Drilling |
 
 #### Processing (`PR-PC`)
 
@@ -294,7 +307,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-PR-PC-C1` | Numerical Control | minor | 3 | Machine Works +3%, Alloy Works +3%, Ordnance Works +3% and Spacecraft Assembly Plants +3% throughput; opens lightweight composite tracks (armour) | Shop-Floor Practice III |
 | `DG-PR-PC-C` | Industrial Robotics | major | 4 | every processing building +5% throughput and wages -10%; Computer Works may run Crystal-Wafer computers on the crystals they grow | Numerical Control |
 | `DG-PR-PC-M` | Industrial Depth | mastery | 4 | +2% throughput at every processing building | Semiconductor Foundry + Industrial Robotics |
-| `DG-PR-PC-Q` | Domestic Chips | quest | 4 | Silicon Works +5%, Rare Earth Refineries +5% and Computer Works +5% throughput. **Deed:** your microchip output covers your own computers demand for 12 months. **Keys next age:** Orbital Assembly | Semiconductor Foundry |
+| `DG-PR-PC-Q` | Domestic Chips | quest | 4 | Silicon Works +5%, Rare Earth Refineries +5% and Computer Works +5% throughput. **Deed:** a Computer Works fully staffed for 24 months in a row. **Keys next age:** Orbital Assembly | Semiconductor Foundry |
 
 #### Energy (`PR-EN`)
 
@@ -311,7 +324,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-PR-EN-C1` | Cryogenic Storage | minor | 3 | propellant holding losses -50%; Propellant Plants +3% throughput | Fuel Economy III |
 | `DG-PR-EN-C` | Propellant Synthesis | major | 4 | propellant throughput +10% | Cryogenic Storage |
 | `DG-PR-EN-M` | Energy Security | mastery | 4 | -3% power draw at every building; Battery Works may make lithium-ion cells; Drone Works may make battery-electric drones | Civil Nuclear Power + Propellant Synthesis |
-| `DG-PR-EN-Q` | Propellant at Scale | quest | 4 | propellant throughput +5%. **Deed:** a propellant plant fully staffed for 24 months. **Keys next age:** In-Situ Propellant | Propellant Synthesis |
+| `DG-PR-EN-Q` | Propellant at Scale | quest | 4 | propellant throughput +5%. **Deed:** a Propellant Plant fully staffed for 24 months in a row. **Keys next age:** In-Situ Propellant | Propellant Synthesis |
 | `DG-PR-EN-W` | Wind Power | major | 2 | unlocks the Wind Turbine: land power with no fuel; unlocks the Solar Panel Works and the Solar Array: power from panels and batteries, with no fuel chain | Fuel Economy II + Fuel Economy III |
 
 ### Network — how the nation moves goods and word, and keeps its people and neighbours calm
@@ -322,7 +335,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 |---|---|---|---|---|---|
 | `DG-NE-MK-D1` | Pad Ground Support | minor | 3 | Launchpad build cost -25% | Trade Desk III |
 | `DG-NE-MK-D` | Rocketry | major | 3 | the Launchpad may operate (with the staffed pad and propellant reserve); convoys may dispatch to other bodies; satellites and station cores may be launched; the Astronaut Training Centre may be built | Pad Ground Support |
-| `DG-NE-MK-Q2` | First Cargo to Orbit | quest | 4 | launch propellant -5%. **Deed:** one convoy completed to another body. **Keys next age:** Interplanetary Convoys | Rocketry |
+| `DG-NE-MK-Q2` | First Cargo to Orbit | quest | 4 | launch propellant -5%. **Deed:** one rocket of yours delivers cargo to another body. **Keys next age:** Interplanetary Convoys | Rocketry |
 | `DG-NE-MK-T1` | Trade Desk I | travel | 1 | +2% trade capacity at every Marketplace | — (open) |
 | `DG-NE-MK-A2` | Consumer Credit | minor | 1 | household demand in your markets +3% | Trade Desk I |
 | `DG-NE-MK-A` | Electronic Settlement | major | 2 | trades settle the tick they clear; Ports earn +25% trade points; your markets pull +5% harder | Consumer Credit |
@@ -394,7 +407,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-ST-FO-B2` | Precision Munitions | minor | 3 | land units +10% strength when attacking; opens guided shells, laser-guided and guided bombs, and drone guided missiles; opens the radar-laid howitzer (artillery gun): counter-battery radar finds hostile artillery in range and answers it first | Fire-and-Forget Missiles |
 | `DG-ST-FO-B` | Airmobile Forces | major | 4 | unit movement +50% along reach; opens the dedicated attack helicopter (helicopter airframe) | Precision Munitions |
 | `DG-ST-FO-M` | Combined Arms | mastery | 4 | +3% strength for every land unit and air wing | Airmobile Forces |
-| `DG-ST-FO-Q` | Proven Readiness | quest | 2 | muster time -20%. **Deed:** every home province held through a war, or a war won. **Keys next age:** Space Force | Mechanised Divisions |
+| `DG-ST-FO-Q` | Proven Readiness | quest | 2 | muster time -20%. **Deed:** a war won, or ten land units in full supply for 24 months in a row. **Keys next age:** Space Force | Mechanised Divisions |
 | `DG-ST-FO-D1` | Assault Rifles | minor | 2 | opens the assault rifle (infantry, motorised and mechanised weapon); opens the flak vest (infantry, motorised and mechanised armour) | Drill & Training II |
 | `DG-ST-FO-D` | Anti-Tank Missiles | major | 2 | opens the wire-guided anti-tank missile (infantry and motorised weapon, helicopter armament) | Assault Rifles |
 | `DG-ST-FO-E2` | Short-Range Missiles | minor | 2 | opens short-range missiles (air defence launcher, fighter radar-guided armament, recon self-defence) | Anti-Tank Missiles |

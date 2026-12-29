@@ -230,6 +230,7 @@ void build(fixture& f)
     {
         auto& held = w.nation_tech[n].held;
         held.set();
+        held.reset(static_cast<std::size_t>(io::dg::find_node("DG-NE-MK-Q2"))); // BL-1968: it cuts a flight's propellant
         for (int i = 0; i < io::dg::node_count; ++i)
         {
             const int ex = io::dg::nodes[static_cast<std::size_t>(i)].excludes;
@@ -699,6 +700,7 @@ void flight_rows(const recipe_registry& reg)
         std::vector<orbital_node> stood;
         int day = 0;
         float paid = 0.0f;
+        bool marked_before = false;
         for (bool down = false; day < 60 && !down; ++day)
         {
             if (!w.rocket_flights.empty())
@@ -708,6 +710,7 @@ void flight_rows(const recipe_registry& reg)
                     stood.push_back(n);
             }
             const float t0 = w.nations.at(f.a).treasury;
+            marked_before = marked_before || !w.nation_deeds.empty();
             down = days(w, reg, 1).landed == 1;
             paid = t0 - w.nations.at(f.a).treasury;
         }
@@ -720,6 +723,9 @@ void flight_rows(const recipe_registry& reg)
                          path.nodes.size()));
         const rocket_flight back = the_flight(w);
         const float ore = flown.empty() ? -1.0f : aboard(flown[0].load, ORE);
+        check(!marked_before && w.nation_deeds.count(f.a) == 1 && w.nation_deeds.at(f.a).has(deed_mark::rocket_delivered)
+                  && w.nation_deeds.size() == 1,
+              "F1d", "the landing marks the delivery for its owner alone, and nothing did in flight (BL-1968)");
         check(near_to(arrived(w, f.moon_mkt, ORE), ore, 1e-4) && back.phase == rocket_flight_phase::returning
                   && back.hop_days > 0 && back.cargo.size() == 1 && back.cargo[0].resource == rt::silica
                   && near_to(back.cargo[0].qty, 20.0, 1e-3) && near_to(paid, 1000.0, 0.5)

@@ -10,6 +10,20 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-29 — The five quests can be completed
+
+**Runtime:** about two hours; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.
+
+- BL-1968 (nation deed record): each nation keeps months in a row and once-only marks, saved at v128. The five Digitisation quests complete from it, and the research panel shows where each stands.
+- First Cargo to Orbit now cuts launch propellant 5%, and Proven Readiness cuts muster and refit days 20%.
+- Calls taken: a done deed stays done; an agreed white peace is won by nobody; a separate peace is won by whoever gains ground in it; a side whose last enemy is ended won; units aboard a transport count.
+- Cold review: units at sea were not counted, a joiner that ended the enemy leader won nothing, silica and peat mines were left out, and a loaded save read poor-air crews as short. All fixed.
+- Measured with the new deed_census: over ten years and two seeds, 47 of 73 nations met Strategic Reserve, 8 won a war, and no rocket delivered. No rival built a Computer Works or a Propellant Plant at all.
+- The player cannot order full staffing, which three quests ask for: NR-1465, for Ben.
+- Left: BL-1969 (four-quest gate) and BL-1970 (quest gate pacing).
+
+---
+
 ## 2026-12-29 — Public military strength, and five Digitisation quests
 
 **Runtime:** about an hour; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.

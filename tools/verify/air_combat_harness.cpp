@@ -42,6 +42,7 @@
 #include "world/components.hpp"
 #include "world/construction.hpp"
 #include "world/corp_ai.hpp"
+#include "world/digitisation_tree_data.hpp" // BL-1968
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
 #include "world/logistics.hpp"
@@ -284,6 +285,25 @@ void rows_technology(const recipe_registry& reg, int rifle, int ad_row)
         if (id != nullptr) hold(f.w, f.a, id);
         return f;
     };
+    // BL-1968: Proven Readiness shortens a wing's muster. Run here: A1's own hires fail on the base.
+    const auto muster = [&](bool ready) {
+        fixture f;
+        build(f);
+        f.w.nations.at(f.a).treasury = 1.0e6f;
+        f.w.nations.at(f.a).capital_tile = tile(f, 30, 1); // BL-1868: a hire draws on the capital's SHQ
+        f.w.shqs[tile(f, 30, 1)].nation = f.a;
+        f.w.shqs[tile(f, 30, 1)].stock.fill(10000.0f);
+        for (auto& [mid, m] : f.w.markets) m.inventory.fill(10000.0f);
+        f.w.nation_tech[f.a].held.set(); // every class unlocked
+        if (!ready) f.w.nation_tech[f.a].held.reset(static_cast<std::size_t>(io::dg::find_node("DG-ST-FO-Q")));
+        entity_id id = null_entity;
+        const auto r = hire(f, reg, f.a, tile(f, 30, 1), air_row(air_class::fighter), &id);
+        return r == corp_command_result::applied ? f.w.wings.at(id).muster_days : -static_cast<int>(r);
+    };
+    const int plain = muster(false), quick = muster(true);
+    check(plain == reg.military().air.cls[0].muster_days && quick == static_cast<int>(std::lround(plain * 0.8)),
+          "Th with Proven Readiness held a wing musters in a fifth fewer days (" + std::to_string(plain) + " -> "
+              + std::to_string(quick) + ")");
     const auto dogfight = [&](const char* id) {
         fixture f = world_of(id);
         const uint32_t p = strip(f, 10);
@@ -431,8 +451,8 @@ int main()
         const float al0 = shelf_of(f, f.a_market, resource_type::alloys);
         const std::size_t units0 = f.w.units.size();
         entity_id wid = null_entity;
-        const auto r = hire(f, reg, f.a, tile(f, 30, 1), FTR, &wid);
         const air_class_stats& cs = reg.military().air.cls[0];
+        const auto r = hire(f, reg, f.a, tile(f, 30, 1), FTR, &wid);
         check(r == corp_command_result::applied && f.w.wings.count(wid) == 1
                   && f.w.units.size() == units0 && f.w.units.count(wid) == 0,
               "A1h at the airbase the hire applies: a wing in world::wings, none in world::units");

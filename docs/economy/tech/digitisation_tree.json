@@ -376,10 +376,17 @@
      "DG-PR-EX-A"
     ]
    ],
-   "deed": "your own stock of crude oil and iron ore covers 12 months of your demand",
+   "deed": "five Mines or Oil Platforms fully staffed for 12 months in a row",
    "deed_effect": {
-    "kind": "unread",
-    "waits_on": "national stock and demand ledger"
+    "kind": "any",
+    "ways": [
+     {
+      "kind": "months",
+      "measure": "mines_staffed",
+      "count": 5,
+      "months": 12
+     }
+    ]
    },
    "advantage": "Mines and Oil Platforms +3% throughput",
    "effects": [
@@ -733,10 +740,17 @@
      "DG-PR-PC-B"
     ]
    ],
-   "deed": "your microchip output covers your own computers demand for 12 months",
+   "deed": "a Computer Works fully staffed for 24 months in a row",
    "deed_effect": {
-    "kind": "unread",
-    "waits_on": "microchip recipe"
+    "kind": "any",
+    "ways": [
+     {
+      "kind": "months",
+      "measure": "computer_works_staffed",
+      "count": 1,
+      "months": 24
+     }
+    ]
    },
    "advantage": "Silicon Works +5%, Rare Earth Refineries +5% and Computer Works +5% throughput",
    "effects": [
@@ -1060,10 +1074,17 @@
      "DG-PR-EN-C"
     ]
    ],
-   "deed": "a propellant plant fully staffed for 24 months",
+   "deed": "a Propellant Plant fully staffed for 24 months in a row",
    "deed_effect": {
-    "kind": "unread",
-    "waits_on": "deed history"
+    "kind": "any",
+    "ways": [
+     {
+      "kind": "months",
+      "measure": "propellant_plants_staffed",
+      "count": 1,
+      "months": 24
+     }
+    ]
    },
    "advantage": "propellant throughput +5%",
    "effects": [
@@ -1144,17 +1165,24 @@
      "DG-NE-MK-D"
     ]
    ],
-   "deed": "one convoy completed to another body",
+   "deed": "one rocket of yours delivers cargo to another body",
    "deed_effect": {
-    "kind": "unread",
-    "waits_on": "deed history"
+    "kind": "any",
+    "ways": [
+     {
+      "kind": "mark",
+      "measure": "rocket_delivered"
+     }
+    ]
    },
    "advantage": "launch propellant -5%",
    "effects": [
     {
-     "kind": "unread",
-     "what": "launch propellant -5%",
-     "waits_on": "launch draw by nation"
+     "kind": "modifier",
+     "subject": "launch_propellant",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.95
     }
    ],
    "keys_next_branch": "Interplanetary Convoys",
@@ -1930,17 +1958,30 @@
      "DG-ST-FO-A"
     ]
    ],
-   "deed": "every home province held through a war, or a war won",
+   "deed": "a war won, or ten land units in full supply for 24 months in a row",
    "deed_effect": {
-    "kind": "unread",
-    "waits_on": "war outcomes"
+    "kind": "any",
+    "ways": [
+     {
+      "kind": "mark",
+      "measure": "war_won"
+     },
+     {
+      "kind": "months",
+      "measure": "land_units_supplied",
+      "count": 10,
+      "months": 24
+     }
+    ]
    },
    "advantage": "muster time -20%",
    "effects": [
     {
-     "kind": "unread",
-     "what": "muster time -20%",
-     "waits_on": "muster time"
+     "kind": "modifier",
+     "subject": "muster_time",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.8
     }
    ],
    "keys_next_branch": "Space Force",

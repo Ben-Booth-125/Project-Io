@@ -26,7 +26,8 @@ rocket_stats rocket_stats_of(const world& w, entity_id nation, const rocket_para
     s.payload  = folded(w, nation, modifier_subject::rocket_payload, p.payload);
     s.range_dv = folded(w, nation, modifier_subject::rocket_range, p.range_dv);
     s.wear     = std::clamp(folded(w, nation, modifier_subject::rocket_wear, p.wear), 0.0f, 1.0f);
-    s.boost_per_dv_weight = folded(w, nation, modifier_subject::flight_boost, p.boost_per_dv_weight);
+    s.boost_per_dv_weight = folded(w, nation, modifier_subject::flight_boost, p.boost_per_dv_weight)
+                          * launch_propellant_scale(w, nation); // BL-1968
     return s;
 }
 

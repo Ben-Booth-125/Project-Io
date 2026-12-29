@@ -251,10 +251,18 @@ bool node_requirements_met(const world& w, entity_id nation, int node);
 /// Whether a quest's deed is met. Non-quest nodes: true. A quest's deed has a
 /// machine form or is declared unread (`io::dg::node::deed_waits_on`, from the
 /// store's `deed_effect`); an unread deed reads false, so its quest waits in
-/// the queue. Every one of the nine Digitisation deeds is unread today: each
-/// reads a quantity over quarters (a streak, a first, a demand cover) or a
-/// system (Alarm, unrest, war outcomes) the campaign does not carry.
+/// the queue. The five Digitisation deeds are read off the nation's deed record
+/// (nation_deeds.hpp, BL-1968).
 bool deed_met(const world& w, entity_id nation, int node);
+
+/// BL-1968: what @p nation's held nodes scale the propellant of a launch by
+/// (subject `launch_propellant`). 1 for a nation holding none.
+float launch_propellant_scale(const world& w, entity_id nation);
+
+/// BL-1968: a muster or refit of @p days in @p nation's hands (subject
+/// `muster_time`), rounded to the day and at least 1. The table's own days for a
+/// nation holding none. An order under way keeps the days it was given.
+int nation_muster_days(const world& w, entity_id nation, int days);
 
 /// Queue @p node for @p nation with its unheld requirements ahead of it —
 /// every group, the cheapest member where a group offers a choice (cheapest =
@@ -402,9 +410,8 @@ int early_space_branch_key_node(int es_branch);
 
 /// Whether Early Space branch @p es_branch is keyed for @p nation: it holds the
 /// Digitisation quest that keys it - or, under the STAND-IN (BL-1612; see
-/// nation_tech.cpp `branch_keyed_in`, the one place it lives), the quest's deed is
-/// declared unread and the nation holds the quest's own requirement (its cluster's
-/// major). The KEY half of a branch's availability only; the gate half is
+/// nation_tech.cpp `branch_keyed_in`, the one place it lives), the nation holds the
+/// quest's own requirement (its cluster's major). The KEY half of a branch's availability only; the gate half is
 /// `nation_meets_space_gate`.
 bool early_space_branch_keyed(const world& w, entity_id nation, int es_branch);
 

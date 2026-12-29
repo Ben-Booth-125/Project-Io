@@ -201,6 +201,8 @@ void run_nation_step(world& w, const recipe_registry& reg, economy_report& repor
     // already covers the next pick takes it (at most the quarter's bound, spread
     // over its months). BL-1642: the idle-queue pick is ONE a quarter, as ruled -
     // taken on the quarter's last month - so a quarter's picks stay 1 + 8.
+    // BL-1968: the deed record first, so a deed met this month completes its quest this month.
+    advance_deeds(w, reg, report);
     run_nation_research_ai(w, reg, spectating, &report.research_picks); // Ben, 2026-11-14: monthly
     advance_research(w, reg.research(), &report.research);
     run_nation_research_repick(w, reg, spectating, &report.research_picks);

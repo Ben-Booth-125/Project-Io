@@ -10405,6 +10405,59 @@
      "evidence": "Capture on a staged holder: 60% reads 53%, output loss 3.0% to 0.9%, \"In 6 months 64%\"; absent for a nation without the node. The line takes no press."
     }
    ]
+  },
+  {
+   "brief": "nation-deed-record",
+   "title": "BL-1968: a saved deed record per nation, and the five Digitisation quests completed by it",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "complete",
+   "written": "2026-12-29",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Each of the five quests completes from its own deed, and not before it.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "nation_tech_harness DE1-DE5b, DE7."
+    },
+    {
+     "id": "R2",
+     "text": "A month that falls short starts a count again; a done deed stays done; the settle counts nothing.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "nation_tech_harness DE1c, DE1d, DE1f, DE2, DE3, DE5, DE6."
+    },
+    {
+     "id": "R3",
+     "text": "A rocket landing cargo on another body, and a war won, mark their nation alone.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "rocket_flight_harness F1d; war_harness P2h', P3k', P3x', P3y, P3z; war_join_harness J5h."
+    },
+    {
+     "id": "R4",
+     "text": "The record is saved (v128), hashed, read back, and a tampered section is refused whole; an older save loads with an empty record.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "save_roundtrip DR rows, 0 failures."
+    },
+    {
+     "id": "R5",
+     "text": "First Cargo to Orbit cuts launch propellant 5%, Proven Readiness cuts muster and refit days 20%, for the holder alone.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "nation_tech_harness DE8; muster_queue Q1e; refit_units R1a2; air_combat_harness Th; sea_theatre_harness Tc."
+    },
+    {
+     "id": "R6",
+     "text": "The research panel shows each quest's count now and its months in a row, and the queue row its month.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "scripts/verify/quest_deeds.lua captures quest_deed_mines, _ready, _cargo, _queue. Not clicked in the live game."
+    }
+   ]
   }
  ]
 }

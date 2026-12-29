@@ -3391,6 +3391,25 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END BL-1868 =====
+    // ===== BEGIN BL-1968 (v128): THE DEED RECORD, the last section =====
+    if (world_stream_has_deeds(version))
+    {
+        uint32_t n = 0;
+        for (const auto& [nid, d] : w.nation_deeds)
+            n += d.empty() ? 0 : 1;
+        w_u32(out, n);
+        for (const auto& [nid, d] : w.nation_deeds) // std::map: ascending nation
+        {
+            if (d.empty())
+                continue;
+            w_id(out, nid);
+            w_u8(out, static_cast<uint8_t>(deed_counter_count));
+            for (const uint16_t m : d.months)
+                w_u16(out, m);
+            w_u32(out, d.marks);
+        }
+    }
+    // ===== END BL-1968 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3692,6 +3711,20 @@ void write_world_snapshot_pre_shq(const world& w, std::ostream& out)
     write_world_snapshot_at(w, out, k_world_save_version_pre_shq);
 }
 
+void write_world_snapshot_pre_deeds(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1968): the v125 stream shape - no deed record.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_deeds);
+}
+
+std::size_t world_save_deeds_section_bytes(const world& w)
+{
+    std::size_t n = 4;
+    for (const auto& [nid, d] : w.nation_deeds)
+        n += d.empty() ? 0 : 4 + 1 + 2 * deed_counter_count + 4;
+    return n;
+}
+
 std::size_t world_save_shq_section_bytes(const world& w)
 {
     std::size_t n = 8 + 8 * w.shq_supply_units.size(); // BL-1940
@@ -3800,7 +3833,8 @@ std::size_t world_save_engines_bytes(const world& w)
     write_world_snapshot(w, wide);
     write_world_snapshot_pre_engines(w, narrow);
     return wide.str().size() - narrow.str().size() - world_save_upgrade_sites_section_bytes(w)
-         - world_save_shq_section_bytes(w); // BL-1868 (v125)
+         - world_save_shq_section_bytes(w) // BL-1868 (v125)
+         - world_save_deeds_section_bytes(w); // BL-1968 (v128)
 }
 
 void write_world_snapshot_pre_upgrade_sites(const world& w, std::ostream& out)
@@ -3841,7 +3875,8 @@ std::size_t world_save_rocket_width_bytes(const world& w)
     write_world_snapshot_pre_rockets(w, narrow);
     return wide.str().size() - narrow.str().size() - world_save_rockets_section_bytes(w)
          - world_save_upgrade_sites_section_bytes(w)
-         - world_save_shq_section_bytes(w); // BL-1868 (v125)
+         - world_save_shq_section_bytes(w) // BL-1868 (v125)
+         - world_save_deeds_section_bytes(w); // BL-1968 (v128)
 }
 
 std::size_t world_save_era_goods_bytes(const world& w)
@@ -3860,7 +3895,8 @@ std::size_t world_save_era_goods_bytes(const world& w)
          - world_save_qualification_score_section_bytes(w) // BL-1885 (v121)
          - world_save_rockets_section_bytes(w) // BL-1920 (v122)
          - world_save_upgrade_sites_section_bytes(w) // BL-1931 (v124)
-         - world_save_shq_section_bytes(w);    // BL-1868 (v125)
+         - world_save_shq_section_bytes(w)     // BL-1868 (v125)
+         - world_save_deeds_section_bytes(w);  // BL-1968 (v128)
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4706,6 +4742,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_upgrade_sites, world_save_upgrade_sites_section_bytes }, // v124
         // BL-1868: after the rockets in writer order.
         { 2 * k_space_key + k_world_save_version_shq, world_save_shq_section_bytes }, // v125
+        // BL-1968: after the SHQ stockpiles in writer order.
+        { 2 * k_space_key + k_world_save_version_deeds, world_save_deeds_section_bytes }, // v128
     };
     // BL-1891: v113 adds no section either (it widens the arrays: world_save_era_goods_bytes).
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
@@ -4735,7 +4773,9 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1867: v123 widens the arrays (engines, automobiles), no section.
     // BL-1931: v124 the upgrade sites.
     // BL-1868: v125 the SHQ stockpiles.
-    static_assert(world_save_version == k_world_save_version_shq
+    // BL-1968: v128 the deed record (v126 and v127 are another branch's).
+    static_assert(world_save_version == k_world_save_version_deeds
+                      && k_world_save_version_pre_deeds == k_world_save_version_shq
                       && k_world_save_version_shq == k_world_save_version_upgrade_sites + 1
                       && k_world_save_version_upgrade_sites == k_world_save_version_engines + 1
                       && k_world_save_version_engines == k_world_save_version_rockets + 1
@@ -4884,6 +4924,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_seats // BL-1899: v116, one seat or none
             && version != k_world_save_version_pre_seat_views // BL-1882: v117, no seat's own views
             && version != k_world_save_version_pre_rival_held // BL-1880: v118, no seat held by the rival layer
+            && version != k_world_save_version_pre_deeds // BL-1968: v125, every deed record empty
             && version != k_world_save_version_pre_shq // BL-1868: v124, no SHQ record
             && version != k_world_save_version_pre_rockets // BL-1920: v121, 66 wide, no rocket
             && version != k_world_save_version_pre_held_research // NR-1412: v119, no held seat's research queue
@@ -9102,6 +9143,32 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
     }
     // ===== END BL-1868 =====
+    // ===== BEGIN BL-1968 (v128): the deed record. Untrusted, refused whole on any breach of
+    // world_save.hpp's v128 paragraph. An older stream ends before it: every run starts at 0. =====
+    if (world_stream_has_deeds(version))
+    {
+        uint32_t n = 0;
+        if (!r_u32(in, n) || n > s.nations.size())
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id nid = null_entity;
+            uint8_t counters = 0;
+            if (!r_id(in, nid) || !r_u8(in, counters) || (k > 0 && nid <= prev)
+                || s.nations.find(nid) == s.nations.end() || counters > deed_counter_count)
+                return false;
+            nation_deed_record rec;
+            for (uint8_t c = 0; c < counters; ++c)
+                if (!r_u16(in, rec.months[c]) || rec.months[c] > k_deed_months_max)
+                    return false;
+            if (!r_u32(in, rec.marks) || (rec.marks >> deed_mark_count) != 0 || rec.empty())
+                return false;
+            s.nation_deeds.emplace(nid, rec);
+            prev = nid;
+        }
+    }
+    // ===== END BL-1968 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

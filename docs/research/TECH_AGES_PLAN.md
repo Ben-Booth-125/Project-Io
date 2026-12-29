@@ -354,9 +354,8 @@ This age is a direction. It should not be authored before Space Industrialisatio
 
 ## 5. Tracking the quests
 
-**None can be completed today**: `deed_met` returns false for every quest, and the quest's required major stands in for it.
-
-**One small system covers all five: a saved deed record for each nation.** It holds two kinds of entry:
+**One small system covers all five: a saved deed record for each nation** (`RESEARCH.md` § Quests key the next age).
+It holds two kinds of entry:
 a count of months in a row, and a mark that something happened once. § 3.2 says which each quest needs.
 
 That was designed before as BL-1285 (quest deed state). Ben dropped it on 2026-10-15 with "reinvent if needed".
@@ -364,8 +363,8 @@ Its rule was good and should return: a deed reads a real quantity, never a count
 
 **The same record serves the later ages.** All six goals in § 4.2 fit it.
 
-**Two kept quests also give a bonus nothing reads**: First Cargo to Orbit (launch propellant) and Proven Readiness (muster time).
-With quests no longer opening branches, that bonus is what the player gets beyond the count, so both need wiring.
+**Two kept quests also give a bonus of their own**: First Cargo to Orbit (launch propellant) and Proven Readiness (muster time).
+With quests no longer opening branches, that bonus is what the player gets beyond the count.
 
 ### Rivals and quests
 
@@ -374,7 +373,13 @@ So a rival leaves home only when ordinary play happens to meet four of these dee
 than the old ones did, but that is a guess until measured.
 
 **Making rivals pursue deeds would be new AI behaviour, and is not proposed here.** The first step is to count, over the seed library,
-how many rivals meet four on their own. If too few do, Ben chooses between a lower number and a new grant.
+how many rivals meet four on their own. `tools/verify/deed_census.cpp` counts it.
+
+**A first reading, 2026-12-29: ten years, two seeds, 73 nations, the player idle.** 47 met Strategic Reserve and
+8 met Proven Readiness, all by winning a war: none held ten supplied units. No rocket delivered. **No nation had built a Computer Works or a Propellant Plant**,
+so those two quests were out of reach before staffing came into it.
+
+If too few do, Ben chooses between a lower number and a new grant.
 
 ---
 

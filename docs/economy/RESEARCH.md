@@ -166,6 +166,16 @@ Holding it gives a small bonus. A deed is visible before it is met, and so is th
 **A deed is something the player can watch happen**: a building kept staffed for so many months, a rocket that lands, a war
 won. It is never a counter invented to unlock a node.
 
+**A nation keeps a deed record.** It holds two kinds of entry: a count of months in a row, and a mark for a thing done
+once. The month passes before research flows, so a deed met this month completes its quest this month.
+
+- **A month that falls short starts the count again**, from nothing.
+- **A done deed stays done.** Losing the plant afterwards costs the quest nothing, even one not yet researched.
+- **Counts start at zero in play.** No month of the settle counts, and a save from before the record loads at zero.
+- **Every nation has a record, by the same rules.** A rival reads its own and never works toward a deed.
+
+The research panel shows each quest's deed as it stands: how many hold this month, and how many months in a row.
+
 ### No placeholders
 
 **A tree reserves no room for a system that does not exist (Ben, 2026-11-19; superseding the

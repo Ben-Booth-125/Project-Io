@@ -158,6 +158,9 @@ goods, bought off the shelf as the unit is raised (`../military/SPACE_FLEETS.md`
 is in space it burns the propellant aboard it
 (`../military/SPACE_FLEETS.md`), not boost.
 
+**Research cuts the propellant share.** A *launch propellant* bonus (*First Cargo to Orbit*) lowers what every climb
+burns: a launch, a hull's climb, a rocket's flight. The components in a launch's boost are not touched.
+
 **Every climb through a pad spends boost** (Ben, 2026-11-14). A rocket's whole trip is fuelled at the
 pad it leaves (`TRADE.md` § Trade between bodies: rockets; Ben, 2026-12-15), and every other launch
 spends boost and uses one rocket up.

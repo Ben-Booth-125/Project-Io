@@ -1323,7 +1323,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
             // interface). The hire is paid now and QUEUED at the base; the unit
             // appears when its muster completes (advance_musters, economy_system).
             // So there is no unit to hand back: `out_building` is cleared.
-            const int days = muster_days_for(cmd.unit_type);
+            const int days = nation_muster_days(w, cmd.corp, muster_days_for(cmd.unit_type));
             muster_order m;
             m.id             = w.next_muster_id++;
             m.base           = muster_base;
@@ -1370,7 +1370,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
             wg.owner       = cmd.corp;
             wg.airbase     = base;
             wg.type        = cmd.unit_type;
-            wg.muster_days = cs.muster_days;
+            wg.muster_days = nation_muster_days(w, cmd.corp, cs.muster_days);
             wg.kit         = design;
             w.wings.emplace(wid, std::move(wg));
             if (out_building)
@@ -1423,7 +1423,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
             s.home_port   = port;
             s.tile        = port_mouth_tile(w, port);
             s.type        = cmd.unit_type;
-            s.muster_days = cs.muster_days;
+            s.muster_days = nation_muster_days(w, cmd.corp, cs.muster_days);
             s.kit         = design;
             w.ships.emplace(sid, std::move(s));
             if (out_building)
@@ -1460,7 +1460,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
                 return corp_command_result::rejected_funds;
             debit_kit_goods(w, cmd.corp, goods, building_tile_of(w, s.home_port)); // BL-1868: off the SHQ
             s.kit = live;
-            s.muster_days = reg.military().sea.cls[static_cast<std::size_t>(cls)].muster_days;
+            s.muster_days = nation_muster_days(w, cmd.corp, reg.military().sea.cls[static_cast<std::size_t>(cls)].muster_days);
             s.refitting = true;
             return corp_command_result::applied;
         }
@@ -2006,7 +2006,7 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
             *purse_of(w, cmd.corp) -= credits; // the actor exists: proven at the seam's top
             u.refit_kit  = live;
             u.refit_type = cmd.unit_type;
-            u.refit_days = muster_days_for(cmd.unit_type);
+            u.refit_days = nation_muster_days(w, cmd.corp, muster_days_for(cmd.unit_type));
             // Re-equipping is done in place: a standing march order is cleared.
             u.order = movement_order{};
             return corp_command_result::applied;

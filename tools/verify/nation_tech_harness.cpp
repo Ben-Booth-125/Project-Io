@@ -107,8 +107,12 @@
 #include "world/sea_combat.hpp"     // BL-1966: ship_strength_permille
 #include "world/stance.hpp"
 #include "world/supply_system.hpp"
+#include "world/rocket_trade.hpp"   // BL-1968: rocket_stats_of
+#include "world/space_assets.hpp"   // BL-1968: space_launch_boost
+#include "world/space_units.hpp"    // BL-1968: space_climb_boost
 #include "world/trade.hpp"          // BL-1966: market_trade_points
 #include "world/unit_roster.hpp"
+#include "world/workforce.hpp"      // BL-1968: workforce_efficiency
 #include "world/world.hpp"
 #include "world/world_save.hpp"
 
@@ -128,6 +132,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -829,8 +834,7 @@ void rows_r2()
         for (const char* id : {"DG-PR-EX-T1", "DG-PR-EX-A1", "DG-PR-EX-A", "DG-PR-EX-T3"})
             path += node_cost_milli(node(id), p);
         st.pool_milli = path + node_cost_milli(q, p);
-        check(!deed_met(f.w, f.nation, q) && io::dg::nodes[static_cast<std::size_t>(q)].deed_waits_on[0] != '\0',
-              "R2o a deed declared unread reads unmet");
+        check(!deed_met(f.w, f.nation, q), "R2o a deed with nothing recorded reads unmet");
         const int done = flow_research_queue(f.w, f.nation, p);
         check(done == 4 && st.held.test(static_cast<std::size_t>(node("DG-PR-EX-T3")))
                   && !st.held.test(static_cast<std::size_t>(q)),
@@ -1241,6 +1245,8 @@ void rows_t1(const recipe_registry& reg)
     }
     for (const io::dg::node& n : io::dg::nodes)
         if (n.deed_waits_on[0] != '\0') ++waits[n.deed_waits_on];
+    for (const io::es::node& n : io::es::nodes) // the next age's deeds wait on systems too (BL-1968)
+        if (n.deed_waits_on[0] != '\0') ++waits[n.deed_waits_on];
     for (const auto& [k, c] : tally) std::printf("     %-34s %3d rows\n", k.c_str(), c);
     check(invalid == 0, "T1c every effect row is read or declared unread (none INVALID)");
     check(kind_mismatch == 0, "T1d the store's kind agrees with the code: unread rows unread, the rest read");
@@ -1276,12 +1282,13 @@ void rows_t1(const recipe_registry& reg)
         if (n.is_quest)
         {
             ++quests_n;
-            quests = quests && n.deed_waits_on[0] != '\0'; // no deed reader exists: every deed is declared
-            if (n.deed_waits_on[0] == '\0') ++deeds_open;
+            const bool read = !deed_progress_of(world{}, null_entity, static_cast<int>(i)).empty();
+            quests = quests && read && n.deed_waits_on[0] == '\0'; // BL-1968: every deed is read
+            deeds_open += read ? 1 : 0;
         }
     }
     check(placeholders, "T1f every placeholder carries one unread effect waiting on its system");
-    check(quests && quests_n == 5, "T1g the tree carries five quests (Ben, 2026-12-28), and all five deeds are declared unread (no deed reader exists)");
+    check(quests && quests_n == 5, "T1g the tree carries five quests (Ben, 2026-12-28), and every deed is read off the record (BL-1968)");
     std::printf("     quests whose deed can complete today: %d of %d\n", deeds_open, quests_n);
 }
 
@@ -1339,6 +1346,8 @@ void rows_t2(const recipe_registry& reg)
                      : s == "marketplace_trade_points" ? modifier_subject::marketplace_trade_points
                      : s == "power_draw" ? modifier_subject::power_draw
                      : s == "tax_yield" ? modifier_subject::tax_yield
+                     : s == "launch_propellant" ? modifier_subject::launch_propellant // BL-1968
+                     : s == "muster_time" ? modifier_subject::muster_time
                      : modifier_subject::extraction_rate;
             }
             fixture f = make_fixture();
@@ -1863,6 +1872,214 @@ void rows_quote_running(world& w, const recipe_registry& reg)
 void hold(world& w, entity_id nation, const char* id)
 {
     w.nation_tech[nation].held.set(static_cast<std::size_t>(node(id)));
+}
+
+/// BL-1968: the deed record and the five Digitisation quests it completes.
+void rows_deeds(const recipe_registry& reg)
+{
+    std::printf("\nDE the deed record completes the five quests (BL-1968)\n");
+    const research_params p{};
+    std::uint16_t chips = no_recipe, prop = no_recipe;
+    for (std::uint16_t r = 0; r < 512; ++r)
+        if (const recipe* rc = reg.get_recipe(r))
+        {
+            if (rc->group == "Computer Works" && chips == no_recipe) chips = r;
+            if (rc->group == "Propellant Plant" && prop == no_recipe) prop = r;
+        }
+    check(chips != no_recipe && prop != no_recipe, "DE0 the registry has a Computer Works and a Propellant Plant method");
+
+    // A staged quest: its requirement held, itself at the head of the queue, its RP in the pool.
+    const auto stage = [&](fixture& f, const char* id) {
+        const int q = node(id);
+        nation_tech_state& st = f.w.nation_tech[f.nation];
+        for (const std::int16_t m : io::dg::nodes[static_cast<std::size_t>(q)].groups[0])
+            if (m >= 0) st.held.set(static_cast<std::size_t>(m));
+        st.queue = { static_cast<std::uint16_t>(q) };
+        st.pool_milli = node_cost_milli(q, p, research_price_ppm(f.w, p));
+        return q;
+    };
+    const auto works = [&](fixture& f, economy_report& rep, building_type type, resource_type good, std::uint16_t method) {
+        const entity_id b = add_building(f.w, f.nation, add_tile(f.w, f.body, f.nation), type, 0, false, 0.5f);
+        building_component& bc = f.w.buildings.at(b);
+        bc.target_resource = good;
+        bc.recipe = method;
+        bc.workforce_target = workforce_target_max;
+        rep.building_labour[b] = 1.0f;
+        return b;
+    };
+    // Months until the quest is held, or -1 inside the limit.
+    const auto months_to = [&](fixture& f, const economy_report& rep, int q, int limit) {
+        for (int m = 1; m <= limit; ++m)
+        {
+            advance_deeds(f.w, reg, rep);
+            (void)flow_research_queue(f.w, f.nation, p);
+            if (nation_holds(f.w, f.nation, q)) return m;
+        }
+        return -1;
+    };
+    const auto months_of = [](const fixture& f, deed_counter c) -> int {
+        const auto it = f.w.nation_deeds.find(f.nation);
+        return it == f.w.nation_deeds.end() ? 0 : it->second.months[static_cast<std::size_t>(c)];
+    };
+    constexpr resource_type k_mines[5] = { resource_type::iron_ore, resource_type::coal, resource_type::copper_ore,
+                                           resource_type::rare_earth_ore, resource_type::petroleum };
+
+    {
+        fixture f = make_fixture(); economy_report rep;
+        const int q = stage(f, "DG-PR-EX-Q");
+        std::vector<entity_id> pits;
+        for (int i = 0; i < 4; ++i) pits.push_back(works(f, rep, building_type::extraction_site, k_mines[i], no_recipe));
+        works(f, rep, building_type::extraction_site, resource_type::stone, no_recipe); // a quarry is no mine
+        check(months_to(f, rep, q, 30) == -1 && f.w.nation_deeds.empty(),
+              "DE1 four mines and a quarry are not five mines: nothing is recorded");
+        const entity_id rig = works(f, rep, building_type::extraction_site, k_mines[4], no_recipe);
+        for (int m = 0; m < 11; ++m) advance_deeds(f.w, reg, rep);
+        check(months_of(f, deed_counter::mines_staffed) == 11 && !deed_met(f.w, f.nation, q), "DE1b with an oil platform it runs: 11 months, not met");
+        rep.building_labour[rig] = 0.9f; // a tenth of its workers did not come
+        advance_deeds(f.w, reg, rep);
+        check(months_of(f, deed_counter::mines_staffed) == 0, "DE1c one month short of workers and the run starts again");
+        rep.building_labour[rig] = 1.0f;
+        f.w.buildings.at(rig).workforce_target = 150;
+        advance_deeds(f.w, reg, rep);
+        check(months_of(f, deed_counter::mines_staffed) == 0, "DE1d a mine asking for 75% of full employment is not fully staffed");
+        f.w.buildings.at(rig).workforce_target = workforce_target_max;
+        check(months_to(f, rep, q, 40) == 12, "DE1e Strategic Reserve completes on the 12th month in a row");
+        rep.building_labour.clear();
+        for (int m = 0; m < 3; ++m) advance_deeds(f.w, reg, rep);
+        check(deed_met(f.w, f.nation, q) && months_of(f, deed_counter::mines_staffed) == 12
+                  && f.w.nation_deeds.size() == 1, "DE1f a done deed stays done, and the other nation's record is empty");
+    }
+    const auto one_works = [&](const char* id, std::uint16_t method, std::uint16_t wrong, deed_counter c, const char* what) {
+        fixture f = make_fixture(); economy_report rep;
+        const int q = stage(f, id);
+        works(f, rep, building_type::processing_facility, resource_type::iron_ore, wrong);
+        const bool none = months_to(f, rep, q, 30) == -1;
+        const entity_id b = works(f, rep, building_type::processing_facility, resource_type::iron_ore, method);
+        for (int m = 0; m < 23; ++m) advance_deeds(f.w, reg, rep);
+        const int at = months_of(f, c);
+        f.w.buildings.at(b).decommissioned = true;
+        advance_deeds(f.w, reg, rep);
+        const int broken = months_of(f, c);
+        f.w.buildings.at(b).decommissioned = false;
+        check(none && at == 23 && broken == 0 && months_to(f, rep, q, 60) == 24, what);
+    };
+    one_works("DG-PR-PC-Q", chips, prop, deed_counter::computer_works_staffed,
+              "DE2 Domestic Chips: another works never counts, a break at month 23 starts again, done on the 24th in a row");
+    one_works("DG-PR-EN-Q", prop, chips, deed_counter::propellant_plants_staffed,
+              "DE3 Propellant at Scale: the same for a Propellant Plant");
+    {
+        fixture f = make_fixture(); const economy_report rep;
+        const int q = stage(f, "DG-NE-MK-Q2");
+        const bool before = months_to(f, rep, q, 5) == -1;
+        mark_deed(f.w, null_entity, deed_mark::rocket_delivered); // no such nation: nothing
+        const bool nobody = f.w.nation_deeds.empty();
+        mark_deed(f.w, f.nation, deed_mark::rocket_delivered);
+        check(before && nobody && months_to(f, rep, q, 5) == 1, "DE4 First Cargo to Orbit completes the month a delivery is marked");
+    }
+    {
+        // The grant is kept after the habitability rescale: on poor air a full crew still counts,
+        // read off the report or, after a load, off the body's centres.
+        fixture f = make_fixture(); economy_report rep;
+        const entity_id b = works(f, rep, building_type::extraction_site, k_mines[0], no_recipe);
+        const float eff = workforce_efficiency(0.3f);
+        rep.building_labour[b] = eff;
+        const bool raw = building_fully_staffed(f.w, rep, b, f.w.buildings.at(b));
+        rep.body_habitability[f.body] = 0.3f;
+        const bool full = building_fully_staffed(f.w, rep, b, f.w.buildings.at(b));
+        rep.building_labour[b] = 0.9f * eff;
+        const bool less = building_fully_staffed(f.w, rep, b, f.w.buildings.at(b));
+        check(eff < 0.9f && !raw && full && !less, "DE4b a full crew on poor air is fully staffed, a tenth short is not");
+    }
+    const auto army = [&](fixture& f, int n) {
+        std::vector<entity_id> out;
+        for (int i = 0; i < n; ++i)
+        {
+            const entity_id u = f.w.create_entity();
+            unit_component uc{};
+            uc.owner = f.nation; uc.count = 500; uc.position = f.w.nations.at(f.nation).tiles.empty() ? add_tile(f.w, f.body, f.nation) : f.w.nations.at(f.nation).tiles.front();
+            f.w.units[u] = uc;
+            out.push_back(u);
+        }
+        return out;
+    };
+    {
+        fixture f = make_fixture(); const economy_report rep;
+        const int q = stage(f, "DG-ST-FO-Q");
+        (void)army(f, 9);
+        const bool nine = months_to(f, rep, q, 30) == -1;
+        const entity_id tenth = army(f, 1).front();
+        for (int m = 0; m < 20; ++m) advance_deeds(f.w, reg, rep);
+        {
+            sea_ship s{};
+            s.owner = f.nation;
+            s.aboard.push_back({ tenth, f.w.units.at(tenth) });
+            f.w.ships[f.w.create_entity()] = s;
+            const unit_component ashore = f.w.units.at(tenth);
+            f.w.units.erase(tenth);
+            advance_deeds(f.w, reg, rep);
+            check(months_of(f, deed_counter::land_units_supplied) == 21, "DE5a the tenth unit counts aboard a transport");
+            f.w.ships.clear();
+            f.w.units[tenth] = ashore;
+        }
+        const int at = months_of(f, deed_counter::land_units_supplied);
+        f.w.units.at(tenth).supply_factor_permille = 990;
+        advance_deeds(f.w, reg, rep);
+        const int broken = months_of(f, deed_counter::land_units_supplied);
+        f.w.units.at(tenth).supply_factor_permille = 1000;
+        check(nine && at == 21 && broken == 0 && months_to(f, rep, q, 60) == 24,
+              "DE5 Proven Readiness at peace: nine units never count, a short month starts again, done on the 24th");
+    }
+    {
+        fixture f = make_fixture(); const economy_report rep;
+        const int q = stage(f, "DG-ST-FO-Q");
+        mark_deed(f.w, f.nation, deed_mark::war_won);
+        check(months_to(f, rep, q, 5) == 1, "DE5b ...or a war won, with no army at all");
+    }
+    {
+        // The settle counts nothing, and the handover clears what a harness counted.
+        fixture f = make_fixture(); const economy_report rep;
+        (void)army(f, 10);
+        f.w.settle_build_gate = true;
+        advance_deeds(f.w, reg, rep);
+        const bool none = f.w.nation_deeds.empty();
+        f.w.settle_build_gate = false;
+        advance_deeds(f.w, reg, rep);
+        const bool one = months_of(f, deed_counter::land_units_supplied) == 1;
+        clear_research_at_handover(f.w);
+        check(none && one && f.w.nation_deeds.empty(), "DE6 no month of the settle counts");
+    }
+    {
+        // The store's rows and the code agree: every measure known, every counter used once.
+        std::set<std::string> used;
+        bool ok = true;
+        for (const io::dg::deed& d : io::dg::deeds)
+        {
+            deed_counter c{}; deed_mark m{};
+            ok = ok && (d.months > 0 ? parse_deed_counter(d.measure, c) : parse_deed_mark(d.measure, m)) && used.insert(d.measure).second;
+        }
+        check(ok && used.size() == deed_counter_count + deed_mark_count, "DE7 every deed row names a measure the code counts, once");
+    }
+    {
+        // First Cargo to Orbit's bonus at its three read sites, for its holder alone.
+        fixture f = make_fixture();
+        const rocket_params rp{};
+        const space_asset_params sp{};
+        const space_unit_params up{};
+        const float climb0 = space_climb_boost(f.w, up, f.nation, f.body, 10.0f);
+        const float boost0 = rocket_stats_of(f.w, f.nation, rp).boost_per_dv_weight;
+        const float sat = space_launch_boost(sp, space_asset_class::satellite, 10.0, launch_propellant_scale(f.w, f.nation));
+        hold(f.w, f.nation, "DG-NE-MK-Q2");
+        const float scale = launch_propellant_scale(f.w, f.nation);
+        const std::size_t si = static_cast<std::size_t>(space_asset_class::satellite);
+        const float after = space_launch_boost(sp, space_asset_class::satellite, 10.0, scale);
+        check(scale == 0.95f && launch_propellant_scale(f.w, f.other) == 1.0f
+                  && std::fabs(rocket_stats_of(f.w, f.nation, rp).boost_per_dv_weight - boost0 * 0.95f) < 1e-7f
+                  && rocket_stats_of(f.w, f.other, rp).boost_per_dv_weight == boost0
+                  && climb0 > 0.0f && space_climb_boost(f.w, up, f.nation, f.body, 10.0f) < climb0
+                  && space_climb_boost(f.w, up, f.other, f.body, 10.0f) == climb0
+                  && std::fabs((sat - after) - sp.propellant_per_dv[si] * 10.0f * 0.05f) < 1e-4f,
+              "DE8 First Cargo to Orbit: a launch, a hull's climb and a rocket flight burn 5% less propellant, the components untouched");
+    }
 }
 
 /// One day of a real battle on a 6x6 plain; returns {attacker's, defender's} men x 1000 + readiness.
@@ -3646,6 +3863,7 @@ int main(int argc, char** argv)
         rows_t1(reg);
         rows_t2(reg);
         rows_t4(reg); // BL-1966
+        rows_deeds(reg); // BL-1968
         rows_r6(reg);
         rows_es_surfaces(reg); // BL-1613
         // BL-1432 review: Alarm's capability factors are authored as the level

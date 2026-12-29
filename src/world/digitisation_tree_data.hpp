@@ -82,7 +82,7 @@ inline constexpr std::array<node, node_count> nodes = {{
     /*   7 */ {"DG-PR-EX-C2", "Desalination", tier::minor, 3, 2, 1, {{{4, -1}, {-1, -1}}}, -1, false, false, false, false, false, "PR-EX", "", "", "coastal Water extraction sites; Water extraction throughput +5%", 21, 23, ""},
     /*   8 */ {"DG-PR-EX-C", "Green Revolution", tier::major, 4, 6, 1, {{{7, -1}, {-1, -1}}}, -1, false, false, false, false, false, "PR-EX", "", "", "Farms +10% throughput; Chemical Plants unlock the fertiliser recipe", 23, 25, ""},
     /*   9 */ {"DG-PR-EX-M", "Resource Base", tier::travel, 4, 1, 2, {{{6, -1}, {8, -1}}}, -1, false, false, false, true, false, "PR-EX", "", "", "+2% throughput at every extraction building", 25, 26, ""},
-    /*  10 */ {"DG-PR-EX-Q", "Strategic Reserve", tier::quest, 2, 3, 1, {{{2, -1}, {-1, -1}}}, -1, true, false, false, false, false, "PR-EX", "", "your own stock of crude oil and iron ore covers 12 months of your demand", "Mines and Oil Platforms +3% throughput", 26, 33, "national stock and demand ledger"},
+    /*  10 */ {"DG-PR-EX-Q", "Strategic Reserve", tier::quest, 2, 3, 1, {{{2, -1}, {-1, -1}}}, -1, true, false, false, false, false, "PR-EX", "", "five Mines or Oil Platforms fully staffed for 12 months in a row", "Mines and Oil Platforms +3% throughput", 26, 33, ""},
     /*  11 */ {"DG-PR-PC-T1", "Shop-Floor Practice I", tier::travel, 1, 1, 0, {{{-1, -1}, {-1, -1}}}, -1, false, false, true, false, false, "PR-PC", "", "", "+1% throughput at every processing building", 33, 34, ""},
     /*  12 */ {"DG-PR-PC-A2", "Polymer Chemistry", tier::minor, 1, 2, 1, {{{11, -1}, {-1, -1}}}, -1, false, false, false, false, false, "PR-PC", "", "", "plastics recipe throughput +5%; Consumer Goods Factories +3% throughput", 34, 36, ""},
     /*  13 */ {"DG-PR-PC-A", "Bulk Petrochemicals", tier::major, 2, 6, 1, {{{12, -1}, {-1, -1}}}, -1, false, false, false, false, false, "PR-PC", "", "", "Chemical Plants unlock the plastics recipe; Fuel Refineries +10% throughput", 36, 38, ""},
@@ -93,7 +93,7 @@ inline constexpr std::array<node, node_count> nodes = {{
     /*  18 */ {"DG-PR-PC-C1", "Numerical Control", tier::minor, 3, 2, 1, {{{15, -1}, {-1, -1}}}, -1, false, false, false, false, false, "PR-PC", "", "", "Machine Works +3%, Alloy Works +3%, Ordnance Works +3% and Spacecraft Assembly Plants +3% throughput; opens lightweight composite tracks (armour)", 47, 52, ""},
     /*  19 */ {"DG-PR-PC-C", "Industrial Robotics", tier::major, 4, 6, 1, {{{18, -1}, {-1, -1}}}, -1, false, false, false, false, false, "PR-PC", "", "", "every processing building +5% throughput and wages -10%; Computer Works may run Crystal-Wafer computers on the crystals they grow", 52, 55, ""},
     /*  20 */ {"DG-PR-PC-M", "Industrial Depth", tier::travel, 4, 1, 2, {{{17, -1}, {19, -1}}}, -1, false, false, false, true, false, "PR-PC", "", "", "+2% throughput at every processing building", 55, 56, ""},
-    /*  21 */ {"DG-PR-PC-Q", "Domestic Chips", tier::quest, 4, 3, 1, {{{17, -1}, {-1, -1}}}, -1, true, false, false, false, false, "PR-PC", "", "your microchip output covers your own computers demand for 12 months", "Silicon Works +5%, Rare Earth Refineries +5% and Computer Works +5% throughput", 56, 59, "microchip recipe"},
+    /*  21 */ {"DG-PR-PC-Q", "Domestic Chips", tier::quest, 4, 3, 1, {{{17, -1}, {-1, -1}}}, -1, true, false, false, false, false, "PR-PC", "", "a Computer Works fully staffed for 24 months in a row", "Silicon Works +5%, Rare Earth Refineries +5% and Computer Works +5% throughput", 56, 59, ""},
     /*  22 */ {"DG-PR-EN-T1", "Fuel Economy I", tier::travel, 1, 1, 0, {{{-1, -1}, {-1, -1}}}, -1, false, false, true, false, false, "PR-EN", "", "", "-2% power draw at every building", 59, 60, ""},
     /*  23 */ {"DG-PR-EN-A1", "Pipeline Networks", tier::minor, 1, 2, 1, {{{22, -1}, {-1, -1}}}, -1, false, false, false, false, false, "PR-EN", "", "", "fuel logistics cost -10%", 60, 63, ""},
     /*  24 */ {"DG-PR-EN-A", "Catalytic Cracking", tier::major, 2, 6, 1, {{{23, -1}, {-1, -1}}}, -1, false, false, false, false, false, "PR-EN", "", "", "Fuel Refineries +10% throughput", 63, 64, ""},
@@ -105,10 +105,10 @@ inline constexpr std::array<node, node_count> nodes = {{
     /*  30 */ {"DG-PR-EN-C1", "Cryogenic Storage", tier::minor, 3, 2, 1, {{{26, -1}, {-1, -1}}}, -1, false, false, false, false, false, "PR-EN", "", "", "propellant holding losses -50%; Propellant Plants +3% throughput", 70, 72, ""},
     /*  31 */ {"DG-PR-EN-C", "Propellant Synthesis", tier::major, 4, 6, 1, {{{30, -1}, {-1, -1}}}, -1, false, false, false, false, false, "PR-EN", "", "", "propellant throughput +10%", 72, 73, ""},
     /*  32 */ {"DG-PR-EN-M", "Energy Security", tier::travel, 4, 1, 2, {{{29, -1}, {31, -1}}}, -1, false, false, false, true, false, "PR-EN", "", "", "-3% power draw at every building; Battery Works may make lithium-ion cells; Drone Works may make battery-electric drones", 73, 76, ""},
-    /*  33 */ {"DG-PR-EN-Q", "Propellant at Scale", tier::quest, 4, 3, 1, {{{31, -1}, {-1, -1}}}, -1, true, false, false, false, false, "PR-EN", "", "a propellant plant fully staffed for 24 months", "propellant throughput +5%", 76, 77, "deed history"},
+    /*  33 */ {"DG-PR-EN-Q", "Propellant at Scale", tier::quest, 4, 3, 1, {{{31, -1}, {-1, -1}}}, -1, true, false, false, false, false, "PR-EN", "", "a Propellant Plant fully staffed for 24 months in a row", "propellant throughput +5%", 76, 77, ""},
     /*  34 */ {"DG-NE-MK-D1", "Pad Ground Support", tier::minor, 3, 2, 1, {{{41, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-MK", "", "", "Launchpad build cost -25%", 77, 78, ""},
     /*  35 */ {"DG-NE-MK-D", "Rocketry", tier::major, 3, 6, 1, {{{34, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-MK", "", "", "the Launchpad may operate (with the staffed pad and propellant reserve); convoys may dispatch to other bodies; satellites and station cores may be launched; the Astronaut Training Centre may be built", 78, 81, ""},
-    /*  36 */ {"DG-NE-MK-Q2", "First Cargo to Orbit", tier::quest, 4, 3, 1, {{{35, -1}, {-1, -1}}}, -1, true, false, false, false, false, "NE-MK", "", "one convoy completed to another body", "launch propellant -5%", 81, 82, "deed history"},
+    /*  36 */ {"DG-NE-MK-Q2", "First Cargo to Orbit", tier::quest, 4, 3, 1, {{{35, -1}, {-1, -1}}}, -1, true, false, false, false, false, "NE-MK", "", "one rocket of yours delivers cargo to another body", "launch propellant -5%", 81, 82, ""},
     /*  37 */ {"DG-NE-MK-T1", "Trade Desk I", tier::travel, 1, 1, 0, {{{-1, -1}, {-1, -1}}}, -1, false, false, true, false, false, "NE-MK", "", "", "+2% trade capacity at every Marketplace", 82, 83, ""},
     /*  38 */ {"DG-NE-MK-A2", "Consumer Credit", tier::minor, 1, 2, 1, {{{37, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-MK", "", "", "household demand in your markets +3%", 83, 84, ""},
     /*  39 */ {"DG-NE-MK-A", "Electronic Settlement", tier::major, 2, 6, 1, {{{38, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-MK", "", "", "trades settle the tick they clear; Ports earn +25% trade points; your markets pull +5% harder", 84, 87, ""},
@@ -136,7 +136,7 @@ inline constexpr std::array<node, node_count> nodes = {{
     /*  61 */ {"DG-ST-FO-B2", "Precision Munitions", tier::minor, 3, 2, 1, {{{89, -1}, {-1, -1}}}, -1, false, false, false, false, false, "ST-FO", "", "", "land units +10% strength when attacking; opens guided shells, laser-guided and guided bombs, and drone guided missiles; opens the radar-laid howitzer (artillery gun): counter-battery radar finds hostile artillery in range and answers it first", 128, 134, ""},
     /*  62 */ {"DG-ST-FO-B", "Airmobile Forces", tier::major, 4, 6, 1, {{{61, -1}, {-1, -1}}}, -1, false, false, false, false, false, "ST-FO", "", "", "unit movement +50% along reach; opens the dedicated attack helicopter (helicopter airframe)", 134, 136, ""},
     /*  63 */ {"DG-ST-FO-M", "Combined Arms", tier::travel, 4, 1, 1, {{{62, -1}, {-1, -1}}}, -1, false, false, false, true, false, "ST-FO", "", "", "+3% strength for every land unit and air wing", 136, 137, ""},
-    /*  64 */ {"DG-ST-FO-Q", "Proven Readiness", tier::quest, 2, 3, 1, {{{58, -1}, {-1, -1}}}, -1, true, false, false, false, false, "ST-FO", "", "every home province held through a war, or a war won", "muster time -20%", 137, 138, "war outcomes"},
+    /*  64 */ {"DG-ST-FO-Q", "Proven Readiness", tier::quest, 2, 3, 1, {{{58, -1}, {-1, -1}}}, -1, true, false, false, false, false, "ST-FO", "", "a war won, or ten land units in full supply for 24 months in a row", "muster time -20%", 137, 138, ""},
     /*  65 */ {"DG-NE-OR-T1", "Civil Service I", tier::travel, 1, 1, 0, {{{-1, -1}, {-1, -1}}}, -1, false, false, true, false, false, "NE-OR", "", "", "-2% Discontent in every province", 138, 139, ""},
     /*  66 */ {"DG-NE-OR-A2", "Social Insurance", tier::minor, 1, 2, 1, {{{65, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-OR", "", "", "tax yield +3%", 139, 140, ""},
     /*  67 */ {"DG-NE-OR-A", "Welfare State", tier::major, 2, 6, 1, {{{66, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-OR", "", "", "Discontent -10% in every province; wage floor +5% (a cost)", 140, 142, ""},
@@ -282,7 +282,7 @@ inline constexpr std::array<effect, effect_count> effects = {{
     /*  78 */ {35, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_dispatch", "the Launchpad may operate; satellites may be launched; convoys may dispatch to other bodies", ""},
     /*  79 */ {35, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_station_core", "station cores may be launched", ""},
     /*  80 */ {35, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "astronaut_training", "the Astronaut Training Centre may be built", ""},
-    /*  81 */ {36, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "launch propellant -5%", "launch draw by nation"},
+    /*  81 */ {36, effect_kind::modifier, "launch_propellant", "all", effect_op::multiply, 0.95f, "", "", ""},
     /*  82 */ {37, effect_kind::modifier, "marketplace_trade_points", "all", effect_op::multiply, 1.02f, "", "", ""},
     /*  83 */ {38, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "household demand in your markets +3%", "household demand by nation"},
     /*  84 */ {39, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "trades settle the tick they clear", "trade settlement timing"},
@@ -338,7 +338,7 @@ inline constexpr std::array<effect, effect_count> effects = {{
     /* 134 */ {62, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "unit movement +50% along reach", "unit movement"},
     /* 135 */ {62, effect_kind::unlock_kit, "", "", effect_op::multiply, 1.0f, "hel.airframe.attack", "", ""},
     /* 136 */ {63, effect_kind::modifier, "unit_strength", "all", effect_op::multiply, 1.03f, "", "", ""},
-    /* 137 */ {64, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "muster time -20%", "muster time"},
+    /* 137 */ {64, effect_kind::modifier, "muster_time", "all", effect_op::multiply, 0.8f, "", "", ""},
     /* 138 */ {65, effect_kind::modifier, "discontent", "all", effect_op::multiply, 0.98f, "", "", ""},
     /* 139 */ {66, effect_kind::modifier, "tax_yield", "all", effect_op::multiply, 1.03f, "", "", ""},
     /* 140 */ {67, effect_kind::modifier, "discontent", "all", effect_op::multiply, 0.9f, "", "", ""},
@@ -652,6 +652,26 @@ inline constexpr std::array<const char*, node_count> keys_next_branch = {{
     /* 123 */ "",
     /* 124 */ "",
     /* 125 */ "",
+}};
+
+/// One way quest `node`'s deed is met; any one of its rows met is the deed met. `months` above 0:
+/// `count` of `measure` held that many months in a row. 0: `measure` is a mark, a thing done once.
+/// The measures are nation_deeds.cpp's.
+struct deed
+{
+    std::int16_t node;
+    const char*  measure;
+    int          count;
+    int          months;
+};
+
+inline constexpr std::array<deed, 6> deeds = {{
+    {10, "mines_staffed", 5, 12},
+    {21, "computer_works_staffed", 1, 24},
+    {33, "propellant_plants_staffed", 1, 24},
+    {36, "rocket_delivered", 0, 0},
+    {64, "war_won", 0, 0},
+    {64, "land_units_supplied", 10, 24},
 }};
 
 /// The index of the node with store id @p id, or -1. Linear over 126 nodes: a lookup, not a hot path.

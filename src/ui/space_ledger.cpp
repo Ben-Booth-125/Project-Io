@@ -903,7 +903,7 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, u
                 // BL-1788: the boost this launch needs, greyed with its wait when short.
                 ImGui::TableNextColumn();
                 const orbital_path_result path = orbital_path(w, orbital_graph_params{}, home_surface, n);
-                const float need = path.ok ? space_launch_boost(sp, cls, path.dv)
+                const float need = path.ok ? space_launch_boost(sp, cls, path.dv, launch_propellant_scale(w, nation))
                                            : std::numeric_limits<float>::infinity();
                 if (!std::isfinite(need))
                     ImGui::TextDisabled("-");
@@ -2431,7 +2431,8 @@ void draw_satellite_orders(const world& w, const recipe_registry& reg, ui_state&
         if (path.ok)
             std::snprintf(label, sizeof label, "%s: %d of %d free, %.1f boost##sat%d",
                           orbital_node_display_name(w, n).c_str(), free, cap,
-                          static_cast<double>(space_launch_boost(sp, space_asset_class::satellite, path.dv)),
+                          static_cast<double>(space_launch_boost(sp, space_asset_class::satellite, path.dv,
+                                                                 launch_propellant_scale(w, me))),
                           static_cast<int>(n.kind));
         else
             std::snprintf(label, sizeof label, "%s: no route##sat%d", orbital_node_display_name(w, n).c_str(),

@@ -1893,7 +1893,7 @@ far_space_block quote_far_raise(const world& w, const space_unit_params& sup, en
     lot[k_far_prop] += st.tank;
     if (market == null_entity || !space_quote_lot(w, sup, market, lot, &cost))
         return far_space_block::shelf_short;
-    if (!(space_pad_boost(w, pad) >= space_climb_boost(w, sup, body, st.dry_mass + st.tank)))
+    if (!(space_pad_boost(w, pad) >= space_climb_boost(w, sup, nation, body, st.dry_mass + st.tank)))
         return far_space_block::boost_short;
     if (!rocket_pad_has_rocket(w, pad)) // BL-1922: a raise uses one up
         return far_space_block::no_rocket;

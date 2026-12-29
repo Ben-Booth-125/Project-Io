@@ -4883,7 +4883,7 @@ void app::render()
 
     // F9 research canvas, also reachable from nav rail slot 4: the Digitisation
     // tree's ring (BL-1276) — inspect, and plan the seat's nation's queue.
-    ui::draw_tech_tree_panel(m_world, m_registry, m_ui);
+    ui::draw_tech_tree_panel(m_world, m_registry, m_last_econ_report, m_ui);
 
     // F11 frame-budget HUD (BL-249) — the v0.1.0 audit instrument. Drawn last so it
     // measures a full frame's worth of panels, and anchored (first use only; it is

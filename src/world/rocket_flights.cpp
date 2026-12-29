@@ -796,6 +796,10 @@ void run_rocket_day(world& w, const recipe_registry& reg, rocket_day_report* out
                 continue;
             }
             const entity_id market = pad_market(w, target_pad(f));
+            // BL-1968: cargo set down on another body, the first time and every time.
+            if (f.phase == rocket_flight_phase::outbound && f.from_body != f.to_body
+                && std::any_of(f.cargo.begin(), f.cargo.end(), [](const rocket_cargo& g) { return g.qty > 0.0f; }))
+                mark_deed(w, f.nation, deed_mark::rocket_delivered);
             for (const rocket_cargo& g : f.cargo)
                 land_goods_at(w, f.nation, market, g.src_market, g.resource, g.qty);
             f.cargo.clear();

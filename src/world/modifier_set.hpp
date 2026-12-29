@@ -159,6 +159,12 @@ enum class modifier_subject : uint8_t
                          ///  is an input"). WIRED: `building_power_need` (economy_system.cpp).
                          ///  Scope: all, the building type, the recipe or its group.
     tax_yield,           ///< The wage tax a nation takes back. WIRED: `apply_budget`. Scope "all".
+    // BL-1968 (the quest bonuses). Appended, never inserted.
+    launch_propellant,   ///< The propellant a climb off a pad burns: a satellite's or a station part's
+                         ///  launch, a hull's climb, a rocket flight. The components in a launch's
+                         ///  boost are not touched. WIRED: `launch_propellant_scale`. Scope "all".
+    muster_time,         ///< The days a land unit, wing or ship takes to raise or refit. WIRED:
+                         ///  `nation_muster_days` (nation_tech.cpp). Scope "all".
     count,
 };
 

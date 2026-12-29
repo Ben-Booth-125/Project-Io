@@ -21,6 +21,7 @@
 
 #include "world/unit_designs.hpp"
 #include "world/components.hpp"
+#include "world/digitisation_tree_data.hpp" // BL-1968: a quest by id
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
 #include "world/recipe_registry.hpp"
@@ -117,6 +118,16 @@ int main()
                       && m.days_total == muster_days_for(levy) && m.days_remaining == m.days_total
                       && m.days_total == 90,
                   "Q1d the order names its base, owner and row, with the row's 90 muster days");
+        }
+        {
+            // BL-1968: Proven Readiness takes a fifth off the days, for its holder alone.
+            fixture g;
+            build(g);
+            g.w.nation_tech[g.nation].held.set(static_cast<std::size_t>(io::dg::find_node("DG-ST-FO-Q")));
+            check(hire(g, reg, levy) == corp_command_result::applied && g.w.musters.front().days_total == 72
+                      && g.w.musters.front().days_remaining == 72 && nation_muster_days(g.w, null_entity, 90) == 90
+                      && nation_muster_days(g.w, g.nation, 1) == 1,
+                  "Q1e with Proven Readiness held the row's 90 days are 72");
         }
         advance_musters_days(f.w, 89, 1089);
         check(f.w.units.empty() && f.w.musters.size() == 1 && f.w.musters.front().days_remaining == 1,

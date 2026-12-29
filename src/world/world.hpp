@@ -7,6 +7,7 @@
 #include "faithful_unordered_map.hpp" // every unordered store below (BL-1034: copies tick as their source)
 #include "fronts.hpp"       // front_cache (BL-1427 fronts, below)
 #include "law.hpp"          // law (BL-343 enacted-law list, below)
+#include "nation_deeds.hpp" // nation_deed_record (BL-1968)
 #include "nation_tech.hpp"  // nation_tech_state (BL-1273: the nation holds technology, below)
 #include "nation_budget.hpp" // nation_budget (Sprint N3 T2: the persistent weight map, below)
 #include "province.hpp"     // province_partition (BL-466 province partition, below)
@@ -1320,6 +1321,13 @@ struct world
     /// the four hand-authored tech gates (NR-1022): what they gated is open to
     /// every nation.
     std::map<entity_id, nation_tech_state> nation_tech;
+
+    /// BL-1968 — each nation's deed record (nation_deeds.hpp): months in a row and
+    /// things done once, as the quests read them. Written once a month by
+    /// `advance_deeds` (the nation step), and by the two events that leave a mark. An
+    /// ABSENT entry is an empty record. SERIALISED (world_save.cpp, format v128) and
+    /// folded into `state_hash` where a record holds anything.
+    std::map<entity_id, nation_deed_record> nation_deeds;
 
     /// BL-1327 — every space asset, keyed by its entity id (SPACE_ASSETS.md;
     /// space_assets.hpp). A NATION owns each one. A `std::map` so the quarterly

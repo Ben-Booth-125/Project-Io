@@ -19,6 +19,7 @@
 #include "world/battle_system.hpp"
 #include "world/components.hpp"
 #include "world/corp_ai.hpp"      // BL-1533: score_nation_sea
+#include "world/digitisation_tree_data.hpp" // BL-1968
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
 #include "world/logistic_points.hpp"
@@ -35,6 +36,7 @@
 #include "world/world_save.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <sstream>
@@ -376,6 +378,39 @@ void hold(world& w, entity_id nation, const char* id)
 void rows_technology(const recipe_registry& reg)
 {
     std::printf("\nT - technology scales what a ship does (BL-1966)\n");
+    // BL-1968: Proven Readiness shortens a ship's muster and its refit alike.
+    const auto muster = [&](bool ready) {
+        fixture f;
+        build(f);
+        f.w.nations.at(f.a).treasury = 1.0e6f;
+        f.w.nations.at(f.a).capital_tile = tile(f, 7, 3); // BL-1868: a hire draws on the capital's SHQ
+        f.w.shqs[tile(f, 7, 3)].nation = f.a;
+        f.w.shqs[tile(f, 7, 3)].stock.fill(10000.0f);
+        for (auto& [mid, m] : f.w.markets) m.inventory.fill(10000.0f);
+        f.w.nation_tech[f.a].held.set(); // every class unlocked
+        if (!ready) f.w.nation_tech[f.a].held.reset(static_cast<std::size_t>(io::dg::find_node("DG-ST-FO-Q")));
+        f.w.nations.at(f.a).sea_recruits = 100000;
+        entity_id id = null_entity;
+        const auto r = hire(f, reg, f.a, tile(f, 7, 3), DES, &id);
+        if (r != corp_command_result::applied) return std::pair<int, int>{ -static_cast<int>(r), 0 };
+        sea_ship& s = f.w.ships.at(id);
+        const int raised = s.muster_days;
+        s.muster_days = 0;
+        s.kit = unit_design{}; // an older ship: a refit has something to change
+        s.kit.fit[0] = 1;
+        corp_command c;
+        c.tick = 1; c.corp = f.a; c.verb = corp_verb::refit_ship; c.subject = id;
+        const auto rr = apply_corp_command(f.w, reg, c);
+        return std::pair<int, int>{ raised, rr == corp_command_result::applied ? f.w.ships.at(id).muster_days
+                                                                               : -static_cast<int>(rr) };
+    };
+    const std::pair<int, int> plain = muster(false), quick = muster(true);
+    const int full = reg.military().sea.cls[static_cast<std::size_t>(ship_class::destroyer)].muster_days;
+    const int fifth_off = static_cast<int>(std::lround(full * 0.8));
+    check(plain == std::pair<int, int>{ full, full } && quick == std::pair<int, int>{ fifth_off, fifth_off },
+          "Tc with Proven Readiness held a ship musters and refits in a fifth fewer days ("
+              + std::to_string(plain.first) + "/" + std::to_string(plain.second) + " -> "
+              + std::to_string(quick.first) + "/" + std::to_string(quick.second) + ")");
     const auto sail = [&](fixture& f, bool held) {
         build(f);
         declare_hostile(f.w, f.a, f.b);
