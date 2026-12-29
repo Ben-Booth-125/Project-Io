@@ -4820,6 +4820,28 @@
     "src/world/nation_deeds.cpp"
    ],
    "resolution": "Ben, 2026-12-29: A - 'Yes, any level'. A building is fully staffed when every worker it asks for came, whatever its workforce target; one asking for none is not."
+  },
+  {
+   "id": "NR-1466",
+   "title": "First Cargo to Orbit cannot be done before the age it opens",
+   "raised": "2026-12-29",
+   "kind": "question",
+   "status": "open",
+   "source": "Rival quest census, 2026-12-29",
+   "what": "A cargo rocket flies between two Launchpads of your own on two bodies. A pad off home needs a base, and a base needs Off-World Bases, a Space Colonisation technology. Once four quests guard that age, nobody can do this quest first, so any four of five means the other four, all of them. Today the technology can still be reached early, so the quest works until the gate goes in.",
+   "why_it_matters": "It must be settled before BL-1969 (four-quest gate) is built. In fifty years on two worlds no rival met more than three quests.",
+   "options": [
+    "A) Change the deed to a satellite of yours reaching another body. It needs only Rocketry and a Launchpad.",
+    "B) Drop the quest and ask for any three of the four left.",
+    "C) Keep it, and move Off-World Bases ahead of the gate."
+   ],
+   "recommendation": "A. It keeps the quest's place and meaning, and any four of five stays a real choice.",
+   "files": [
+    "docs/economy/tech/DIGITISATION_TREE.md",
+    "docs/economy/ERAS.md",
+    "docs/research/TECH_AGES_PLAN.md"
+   ],
+   "resolution": null
   }
  ]
 }

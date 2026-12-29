@@ -356,6 +356,46 @@ seed_result run_seed(std::uint32_t seed, int last_year, bool quiet, bool stage_s
                         "propellant stocked %d (%.0f units) admitted %d\n",
                         pr.no_market, pr.sc_stocked, pr.sc_units, pr.sc_admitted,
                         pr.pr_stocked, pr.pr_units, pr.pr_admitted);
+            // The five Digitisation deeds (nation_deeds.hpp): how many rivals have met each by now, and how
+            // many of the five a rival has met. Four open the next age.
+            {
+                int met[5] = {}, by_count[6] = {};
+                const char* const quest[5] = {"DG-PR-EX-Q", "DG-PR-PC-Q", "DG-PR-EN-Q", "DG-NE-MK-Q2", "DG-ST-FO-Q"};
+                for (const auto& [nid, n] : w.nations)
+                {
+                    if (nid == player || n.ended)
+                        continue;
+                    int have = 0;
+                    for (int q = 0; q < 5; ++q)
+                        if (deed_met(w, nid, io::dg::find_node(quest[q])))
+                        {
+                            ++met[q];
+                            ++have;
+                        }
+                    ++by_count[have];
+                }
+                std::printf("      deeds met: mines %d, chips %d, propellant %d, rocket %d, readiness %d; rivals by deeds met: "
+                            "0:%d 1:%d 2:%d 3:%d 4:%d 5:%d\n", met[0], met[1], met[2], met[3], met[4], by_count[0],
+                            by_count[1], by_count[2], by_count[3], by_count[4], by_count[5]);
+            }
+            // Who wants computers: the posted demand and any unposted bid, by market, beside the nations
+            // holding the Internet (the key that opens the household buyer).
+            {
+                const std::size_t C = static_cast<std::size_t>(resource_type::computers);
+                int posted = 0, bid = 0, net = 0;
+                float total = 0.0f, most = 0.0f;
+                for (const auto& [mid, m] : w.markets)
+                {
+                    if (m.demand[C] > 0.0f) ++posted;
+                    if (composite_bid(m, C, w.current_econ_tick, 12) > 0.0f) ++bid;
+                    total += m.demand[C];
+                    most = std::max(most, m.demand[C]);
+                }
+                for (const auto& [nid, n] : w.nations)
+                    if (!n.ended && nation_has_mechanic(w, nid, "internet")) ++net;
+                std::printf("      computers wanted: %d of %zu markets post demand (total %.2f, most %.2f), %d hold any bid; "
+                            "nations with the Internet %d\n", posted, w.markets.size(), total, most, bid, net);
+            }
             // The chain beneath a launch (NR-1229): for each good, the plants whose recipe
             // makes it (built / standing / staffed and not idled), the world's spare (listed
             // supply over demand, summed over the markets where it is positive), and the
@@ -365,7 +405,9 @@ seed_result run_seed(std::uint32_t seed, int last_year, bool quiet, bool stage_s
                 const resource_type chain[] = {resource_type::spacecraft_components, resource_type::alloys,
                                                resource_type::machinery, resource_type::computers,
                                                resource_type::steel, resource_type::ree_alloy,
-                                               resource_type::refined_copper};
+                                               resource_type::refined_copper,
+                                               resource_type::silicon, resource_type::refined_fuel,
+                                               resource_type::propellant};
                 for (const resource_type g : chain)
                 {
                     const std::size_t G = static_cast<std::size_t>(g);

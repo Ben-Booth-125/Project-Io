@@ -379,7 +379,27 @@ how many rivals meet four on their own. `tools/verify/deed_census.cpp` counts it
 8 met Proven Readiness, all by winning a war: none held ten supplied units. No rocket delivered. **No nation had built a Computer Works or a Propellant Plant**,
 so those two quests were out of reach before staffing came into it.
 
-If too few do, Ben chooses between a lower number and a new grant.
+**Why neither plant stands (2026-12-29, fifty years, the same two worlds).** Neither needs a technology. No rival met four quests
+by 2010; three was the most, and 12 of 67 held that many.
+
+| Plant | What stops it | First one stands |
+|---|---|---|
+| Computer Works | Its demand test. Every market wants computers and most sites can get the inputs, but the build is vetoed for want of buyers | 1996-2000 in one world, never in the other |
+| Propellant Plant | No spare refined fuel; Launchpads, its buyers, start about 1975 | 1971-1980 |
+
+**The demand test is on the wrong scale.** It sets a plant's output over its build time against one tick's demand. In quarters that
+was three quarters of output against a quarter's demand. When the tick became a month it became seven months against one month,
+2.3 times stricter. A works makes 2.7 computers a month, and was refused by every market wanting under about 9; the best wanted under 8.
+
+**Trial, not kept:** with the old scale back, rivals hold 2 and 7 Computer Works by 1970, and by 1995 10 and 15 rivals have met
+Domestic Chips. One rival of 70 holds four quests by 1995. Two warnings: silicon was overbuilt (about 170 and 150 plants, with full shelves), and
+Propellant Plants came later in one world. Turning on startups (`../politics/NATIONS.md` § 3) did not help.
+
+**First Cargo to Orbit cannot be met before the gate, by anyone.** A cargo rocket flies between two Launchpads of your own on two bodies.
+A pad off home needs a base, a base needs *Off-World Bases*, and that is a Space Colonisation technology behind the gate.
+So "any four of five" would mean the other four, all of them.
+
+If too few still reach four, Ben chooses between a lower number and a new grant.
 
 ---
 

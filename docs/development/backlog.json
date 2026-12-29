@@ -3113,7 +3113,7 @@
     "docs/economy/tech/digitisation_tree.json"
    ],
    "title": "Any four of five quests open Space Colonisation, with every branch open on arrival",
-   "design": "Ben, 2026-12-28: ERAS.md § Era 1 -> Era 2 gate, RESEARCH.md § Quests key the next age. WORK: the gate counts held quests beside the space gate; branch_keyed_in and its stand-in on the quest's major go; the panel shows the count and what is missing; ACTIONS.json preconditions follow. RULED (Ben, 2026-12-28): Strategic Reserve, Domestic Chips, Propellant at Scale and Proven Readiness each require their branch's mastery; First Cargo to Orbit stays on Rocketry. Changing requires is save-safe. RULED (Ben, 2026-12-28): it binds campaigns already under way, his own included, so no save carries a rule flag. A Space Colonisation tech or a base a nation already holds is kept; month counts start at zero when an older save loads. DONE WHEN: three quests do not open the age and any four do, on every combination, and a live click confirms the panel. Plan: docs/research/TECH_AGES_PLAN.md § 3.2."
+   "design": "Ben, 2026-12-28: ERAS.md § Era 1 -> Era 2 gate, RESEARCH.md § Quests key the next age. WORK: the gate counts held quests beside the space gate; branch_keyed_in and its stand-in on the quest's major go; the panel shows the count and what is missing; ACTIONS.json preconditions follow. RULED (Ben, 2026-12-28): Strategic Reserve, Domestic Chips, Propellant at Scale and Proven Readiness each require their branch's mastery; First Cargo to Orbit stays on Rocketry. Changing requires is save-safe. RULED (Ben, 2026-12-28): it binds campaigns already under way, his own included, so no save carries a rule flag. A Space Colonisation tech or a base a nation already holds is kept; month counts start at zero when an older save loads. DONE WHEN: three quests do not open the age and any four do, on every combination, and a live click confirms the panel. Plan: docs/research/TECH_AGES_PLAN.md § 3.2. HELD ON NR-1466: First Cargo to Orbit cannot be met before this gate, so the count is four of four until it is ruled."
   },
   {
    "glyph": "✓",
@@ -3134,10 +3134,11 @@
    "short_name": "QUEST_GATE_PACING",
    "authority_doc": "docs/economy/RESEARCH.md",
    "files": [
-    "tools/verify/deed_census.cpp"
+    "tools/verify/deed_census.cpp",
+    "tools/verify/space_launch_census.cpp"
    ],
    "title": "Measure the quest gate: rivals' quests met, first launch and first base over the seed library",
-   "design": "Rivals research a quest only once its deed is met and never pursue one; making them pursue deeds would be a new AI grant, which is Ben's to give. WORK: over the sixteen library seeds, report how many nations hold four quests and when, the first launch, and the first base. Re-measure the first launch at about 1995 in RESEARCH.md § Cost, which predates the present tree. DONE WHEN: the figures are recorded and put to Ben if few rivals reach the age. Plan: docs/research/TECH_AGES_PLAN.md § 5. FIRST READING 2026-12-29 (deed_census, ten years, seeds 0 and 46, 73 nations, the player idle): 49 met Strategic Reserve; 8 met Proven Readiness, all by a war won; no Computer Works and no Propellant Plant stood anywhere; no rocket delivered. So no nation could have met more than two of the five. See NR-1465."
+   "design": "Rivals research a quest only once its deed is met and never pursue one; making them pursue deeds would be a new AI grant, which is Ben's to give. WORK: over the sixteen library seeds, report how many nations hold four quests and when, the first launch, and the first base. Re-measure the first launch at about 1995 in RESEARCH.md § Cost, which predates the present tree. DONE WHEN: the figures are recorded and put to Ben if few rivals reach the age. Plan: docs/research/TECH_AGES_PLAN.md § 5. FIRST READING 2026-12-29 (deed_census, ten years, seeds 0 and 46, 73 nations, the player idle): 49 met Strategic Reserve; 8 met Proven Readiness, all by a war won; no Computer Works and no Propellant Plant stood anywhere; no rocket delivered. So no nation could have met more than two of the five. See NR-1465. CAUSE FOUND 2026-12-29 (space_launch_census, to 2010, seeds 0 and 46): no rival ever met four, three at most. Computer Works are vetoed by a demand test on the wrong scale (BL-1979, demand test scale); Propellant Plants wait on refined fuel and on Launchpads, about 1975; First Cargo to Orbit cannot be met before the gate (NR-1466)."
   },
   {
    "glyph": "~",
@@ -3337,6 +3338,30 @@
    ],
    "title": "Rename Early Space to Space Colonisation on screen, in the action dictionary and in the tree tables",
    "design": "Ben, 2026-12-28: ERAS.md § The ladder. The research panel's tab and its action entries still say Early Space. Code identifiers, the store's key and its file names stay. DONE WHEN: no player-facing text says Early Space, and the generated mirrors are re-rendered. Plan: docs/research/TECH_AGES_PLAN.md § 2."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-29",
+   "parked": false,
+   "blocked_on": null,
+   "requires": [],
+   "author": "Claude (2026-12-29), from the quest census",
+   "category": "Economy",
+   "status": "designed",
+   "priority": "A",
+   "difficulty": 3,
+   "id": "BL-1979",
+   "short_name": "DEMAND_TEST_SCALE",
+   "authority_doc": "docs/ai/AI_OPPONENT.md",
+   "files": [
+    "src/world/corp_ai.cpp",
+    "docs/ai/AI_OPPONENT.md",
+    "tools/verify/corp_ai_predictive_harness.cpp"
+   ],
+   "title": "A rival's demand test weighs seven months of output against one month's demand",
+   "design": "forecast_glut_multiplier adds rate x (build ticks + 1) to listed supply and divides by one tick's demand. Written on quarters (3 quarters against 1); the monthly tick (BL-1642) made it 7 months against 1, 2.3 times stricter, so rivals refuse a Computer Works at every market wanting under about 9 a month. AI_OPPONENT.md already treats correcting an estimate inside the scorer grant as no new behaviour, but it moves every world, the opening included: Ben's go first. TRIAL (2026-12-29, old scale, seeds 0 and 46): Computer Works 0/0 -> 2/7 by 1970; Domestic Chips met 0/0 -> 10/15 rivals by 1995; silicon plants overbuilt to 176/152 with full shelves; Propellant Plants later on seed 46. WORK: restore the scale, or compare month with month and count the stock on the shelf; watch the silicon glut. DONE WHEN: market_viability, opening_parity and world_determinism are read before and after, the quest census is reread, and any digest move is put to Ben. Reading: docs/research/TECH_AGES_PLAN.md § 5."
   }
  ]
 }

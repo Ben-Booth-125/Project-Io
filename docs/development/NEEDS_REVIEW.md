@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*279 entries — 114 open, 165 resolved.*
+*280 entries — 115 open, 165 resolved.*
 
 ---
 
@@ -1352,6 +1352,21 @@ Mass Surveillance promises Discontent -30% now for a floor that rises 5 points a
 > **Recommendation:** A.
 
 *Files: `docs/economy/tech/DIGITISATION_TREE.md`, `docs/politics/NATIONS.md`*
+
+### NR-1466 — First Cargo to Orbit cannot be done before the age it opens
+*question · raised 2026-12-29 · from Rival quest census, 2026-12-29*
+
+A cargo rocket flies between two Launchpads of your own on two bodies. A pad off home needs a base, and a base needs Off-World Bases, a Space Colonisation technology. Once four quests guard that age, nobody can do this quest first, so any four of five means the other four, all of them. Today the technology can still be reached early, so the quest works until the gate goes in.
+
+**Why it matters.** It must be settled before BL-1969 (four-quest gate) is built. In fifty years on two worlds no rival met more than three quests.
+
+- A) Change the deed to a satellite of yours reaching another body. It needs only Rocketry and a Launchpad.
+- B) Drop the quest and ask for any three of the four left.
+- C) Keep it, and move Off-World Bases ahead of the gate.
+
+> **Recommendation:** A. It keeps the quest's place and meaning, and any four of five stays a real choice.
+
+*Files: `docs/economy/tech/DIGITISATION_TREE.md`, `docs/economy/ERAS.md`, `docs/research/TECH_AGES_PLAN.md`*
 
 ---
 
