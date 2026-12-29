@@ -3387,6 +3387,30 @@
    ],
    "title": "A rival saves for its Launchpad before building more plants",
    "design": "Ben's grant, 2026-12-29 (NR-1467 A). While its Launchpad waits on the treasury alone, a rival builds no plant, if its mean net over the last year would close the gap within launchpad_saving_months (36). Limits of 36, 72 and 120 were tried on seeds 0 and 46 to 1995; 36 gave the most rivals with four quests (3 and 3). Rule: AI_OPPONENT.md § 11. Reading: docs/research/TECH_AGES_PLAN.md § 5."
+  },
+  {
+   "glyph": "○",
+   "sprint": null,
+   "version_goal": null,
+   "written": "2026-12-29",
+   "parked": false,
+   "blocked_on": "NR-1468",
+   "requires": [],
+   "author": "Claude (2026-12-29), on Ben's \"Yes, try it\"",
+   "category": "Economy",
+   "status": "pending",
+   "priority": "B",
+   "difficulty": 3,
+   "id": "BL-1981",
+   "short_name": "PRICE_AHEAD",
+   "authority_doc": "docs/ai/AI_OPPONENT.md",
+   "files": [
+    "src/world/corp_ai.cpp",
+    "src/world/corp_ai.hpp",
+    "src/world/building_profit.cpp"
+   ],
+   "title": "A rival prices a new works at the prices it will leave",
+   "design": "Ben, 2026-12-29: price new plants at the prices they will leave, counting the buildings in the queue. Built and held on claude/price-ahead (cad423424) for NR-1468: it misses month 50 (78.7% against 80.1%). If taken: run the full gates at that setting first. Reading: docs/research/TECH_AGES_PLAN.md § 5."
   }
  ]
 }

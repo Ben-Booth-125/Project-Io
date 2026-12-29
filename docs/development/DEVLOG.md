@@ -18,6 +18,7 @@ sessions can be scoped and paced with less waste.
 - BL-1980 (rival saves for its Launchpad), Ben's grant: a rival short of the money for its pad builds no plants while its surplus would reach it within 36 months.
 - By 1995, on two worlds, three rivals in each hold four quests; before, none did.
 - Cold review: the saving stops plants outright, and army spending can stretch it past the limit. Both are now said in the rule, and works and generators have their own tests.
+- BL-1981 (price ahead), tried and held on claude/price-ahead: pricing new plants at the prices they will leave reads 78.7% at month 50, and a margin that lifts it further stops rivals building Computer Works.
 - Left: plants running at month 50 read 77.7% against 80.1% (NR-1468). Traced to food: rivals rush a market short of it, and the weakest plants close after a year of losses. `market_viability --dump-books` prints each plant's monthly books.
 
 ---

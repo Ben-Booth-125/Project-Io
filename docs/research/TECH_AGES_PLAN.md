@@ -430,7 +430,22 @@ outbid each other for produce, and the weakest closed. A rival prices a new plan
 The strict old test had held the rush back by accident.
 
 **Two stricter checks, tried and not kept:** counting every buyer of the input, households included, reads 78.3%. That and stopping at
-what the market wants reads 76.6%, with fewer plants. Not tried: pricing a new plant at the prices it will leave.
+what the market wants reads 76.6%, with fewer plants.
+
+**Pricing a new plant at the prices it will leave (2026-12-29, held on `claude/price-ahead`).** It counts the plants under
+construction and in the build queue. Each row is one setting; the quest columns are seeds 0 / 46 by 1995.
+
+| Setting | Month 50 | Running of built | Domestic Chips | Four quests |
+|---|---|---|---|---|
+| Today's prices | 77.7% | 3,201 of 4,122 | 10 / 11 | 3 / 3 |
+| Forecast, buyers' demand held still, 35% margin | 81.1% | 3,191 of 3,934 | 0 / 0 | 0 / 0 |
+| Forecast, buyers answer the price, 35% margin | 79.8% | 3,154 of 3,951 | 0 / 3 | 0 / 0 |
+| The same, 15% margin | 78.7% | 3,174 of 4,031 | 3 / 3 | 1 / 1 |
+| The same, no margin | 78.7% | 3,207 of 4,073 | 8 / 7 | 3 / 2 |
+
+The one setting that passes month 50 does it on a wrong forecast. Where nobody makes a good it sits at the price ceiling and few buy;
+holding those few still makes every first Computer Works look like a loss. No setting passes and keeps the quests (NR-1468).
+Forecasting mines' prices as well was worse, 77.8%.
 
 **First Cargo to Orbit cannot be met before the gate, by anyone.** A cargo rocket flies between two Launchpads of your own on two bodies.
 A pad off home needs a base, a base needs *Off-World Bases*, and that is a Space Colonisation technology behind the gate.

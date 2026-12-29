@@ -10,7 +10,7 @@ the live sessions is in [`DEVLOG.md`](DEVLOG.md); older volumes are under
 
 | Date | Session | Items | Volume |
 |---|---|---|---|
-| 2026-12-29 | [Rivals build Computer Works, and save for a Launchpad](DEVLOG.md) | BL-1979 BL-1980 | DEVLOG.md |
+| 2026-12-29 | [Rivals build Computer Works, and save for a Launchpad](DEVLOG.md) | BL-1979 BL-1980 BL-1981 | DEVLOG.md |
 | 2026-12-29 | [The five quests can be completed](DEVLOG.md) | BL-1968 BL-1969 BL-1970 | DEVLOG.md |
 | 2026-12-29 | [Public military strength, and five Digitisation quests](DEVLOG.md) | BL-1967 | DEVLOG.md |
 | 2026-12-28 | [Dead techs, first half](DEVLOG.md) | BL-1897 BL-1966 | DEVLOG.md |
