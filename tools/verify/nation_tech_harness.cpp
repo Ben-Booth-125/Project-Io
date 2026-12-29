@@ -96,6 +96,7 @@
 #include "world/nation_budget.hpp"
 #include "world/market_found.hpp"
 #include "world/nation_step.hpp"    // BL-1966: nation_discontent
+#include "world/military_estimate.hpp"
 #include "world/nation_tech.hpp"
 #include "world/province.hpp"
 #include "world/recipe_registry.hpp"
@@ -1986,6 +1987,34 @@ void rows_t4(const recipe_registry& reg)
         };
         std::printf("     absorb alone, 5 rounds: lost %lld at x1.00, %lld at x1.20\n", (long long)lost(1000), (long long)lost(1200));
         check(lost(1200) < lost(1000), "T4w a side that hits for nothing still loses less with stronger units");
+
+        // The PUBLIC estimate (Ben, 2026-12-29): units counted, strength with technology in it.
+        {
+            fixture g = make_fixture();
+            unit_component u{};
+            u.owner = g.nation; u.type = 0; u.count = 5000;
+            const entity_id id1 = static_cast<entity_id>(990001), id2 = static_cast<entity_id>(990002), id3 = static_cast<entity_id>(990003);
+            g.w.units[id1] = u; g.w.units[id2] = u;
+            u.count = 0; g.w.units[id3] = u; // an empty unit is no unit
+            const military_estimate b0 = nation_military_estimate(g.w, reg, g.nation);
+            const std::int64_t raw = unit_strength(g.w, g.w.units[id1]) * 2;
+            check(b0.land_units == 2 && raw > 0 && b0.land_strength == raw, "T4y a nation holding nothing is estimated at its units' own strength, empty units left out");
+            hold(g.w, g.nation, "DG-ST-FO-A"); // land +20%
+            const military_estimate b1 = nation_military_estimate(g.w, reg, g.nation);
+            check(b1.land_units == 2 && b1.land_strength == raw * 12 / 10, "T4z ...and one holding Mechanised Divisions at x1.2 of it");
+            hold(g.w, g.nation, "DG-ST-FO-B2"); // Precision Munitions: attacking only
+            check(nation_military_estimate(g.w, reg, g.nation).land_strength == b1.land_strength, "T4za ...an attack-only technology adds nothing to it");
+            check(nation_military_estimate(g.w, reg, g.other).land_units == 0, "T4zb ...and another nation's units are not in it");
+            sea_ship ferry{}; ferry.owner = g.nation; ferry.type = 0;
+            ferry.aboard.emplace_back(id1, g.w.units[id1]);
+            g.w.units.erase(id1);
+            g.w.ships[static_cast<entity_id>(990004)] = ferry;
+            const military_estimate b2 = nation_military_estimate(g.w, reg, g.nation);
+            check(b2.land_units == 2 && b2.land_strength == b1.land_strength && b2.ships == 1, "T4zc a unit aboard ship is still counted, and the ship apart");
+            check(estimate_round(0) == 0 && estimate_round(99) == 99 && estimate_round(124) == 120 && estimate_round(125) == 130
+                      && estimate_round(996) == 1000 && estimate_round(1249999) == 1200000,
+                  "T4zd the estimate rounds to two figures");
+        }
 
         fixture f = make_fixture();
         air_wing wa{}, wb{};

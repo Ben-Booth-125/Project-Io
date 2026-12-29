@@ -3558,7 +3558,7 @@ Strength technologies now scale battles, wings and ships, but not the strength f
 
 > **Recommendation:** A for now; C is the natural next step if rivals look too timid or too bold.
 
-> **RESOLVED.** Ben, 2026-12-29: A, keep it hidden - technology stays out of the strength figure rivals weigh. Written in MILITARY.md, Technology and strength; no code change.
+> **RESOLVED.** Ben, 2026-12-29: B, changing the same day's first answer (A, keep it hidden) - 'Military strength should be publicly visible alongside number of units in the nation ledger - this should be an estimate of the strength of forces, so it includes technology.' The Diplomacy ledger shows units and strength for any nation, and a rival weighs a war on the same strength. Taken on his behalf: air wings and ships are listed apart, by number with their worth on the hover; a rival's front pushes inside a war still read strength without technology; a rival's unit card carries no technology term.
 
 *Files: `docs/military/MILITARY.md`, `docs/ai/AI_OPPONENT.md`*
 

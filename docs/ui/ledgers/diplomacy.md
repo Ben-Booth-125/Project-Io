@@ -47,8 +47,11 @@ The selector lists hostile nations first, then by Alarm toward you, highest firs
 
 - **Your sentiment toward them** — the same three bars, the other direction.
 - **Power comparison** — their reach and market share (public), their GDP (public), beside yours.
-  Then **front strength**: your summed unit strength on the fronts you share against theirs, or "no
-  border". Their numbers are what the canvas already shows; nothing private is read.
+  Then **forces (Ben, 2026-12-29)**: the number of land units and an estimate of their **military
+  strength**, technology included and shown to two figures; then air wings and ships by number, each
+  with its worth in full wings or full ships on the hover, because neither shares a scale with a land
+  unit. Then **front strength**: your summed strength on the fronts you share against theirs, on the
+  same terms, or "no border". A treasury and what a nation has researched stay private.
 - **Trade exposure** — the share of your imports that come from them, and of your exports that go
   to them. This is what a war would cut, since hostile cargo is intercepted (RELATIONS § 1).
 - **Friendship** — Offer, Withdraw, or Accept an offer they made, read from the offer table.
@@ -125,7 +128,8 @@ flow, not an `overlay_mode`.
 | Sentiment bars | `world::sentiment`, both directions; the largest contributor per row |
 | Alarm | the Alarm dimension (RELATIONS § 6) |
 | Power | `standing` reach and market share; GDP (`../../economy/FINANCE.md` § Disclosure) |
-| Front strength | the shared fronts (`../../military/MILITARY.md` § Fronts) and `unit_strength` of the units standing on them |
+| Forces | `nation_military_estimate` (`../../military/MILITARY.md` § Technology and strength) |
+| Front strength | the shared fronts (`../../military/MILITARY.md` § Fronts) and `public_unit_strength` of the units standing on them |
 | Trade exposure | cargo landed between the pair over the last four ticks, as shares of the player's imports and exports |
 | Embargo | `nation_embargoes`; the press is the `set_embargo` verb |
 | Wars, offers, truces | the war record (RELATIONS § 7) |

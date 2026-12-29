@@ -363,8 +363,9 @@ float nation_scalar(const world& w, entity_id nation, modifier_subject subject,
 /// and the hits it absorbs, with the attacking bonus on a battle's attacking side only; a wing's
 /// and a ship's scale the strength their day is worth.
 ///
-/// NOT folded into `unit_strength` (unit_roster.hpp): the rivals' scorers sum that figure over
-/// an ENEMY's units, and what a nation holds is not theirs to read.
+/// NOT folded into `unit_strength` (unit_roster.hpp), which stays the unit alone. The PUBLIC
+/// figure - what a rival weighs a war on, and what the ledgers show - is that scaled by this:
+/// `public_unit_strength` (military_estimate.hpp; Ben, 2026-12-29).
 int land_tech_permille(const world& w, entity_id nation, bool attacking);
 int wing_tech_permille(const world& w, entity_id nation);
 int ship_tech_permille(const world& w, entity_id nation);

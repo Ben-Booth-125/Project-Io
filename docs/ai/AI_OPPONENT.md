@@ -2821,3 +2821,11 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   men only while its SHQ could feed them at the posted price and its treasury (`shq_feeds`), so an
   army trimmed to what it can feed is not hired straight back. Pure, seeded, deterministic,
   replayable, legal verbs only, never a planner.
+  **A rival weighs a war on strength with technology in it — granted (Ben, 2026-12-29; NR-1463).** A
+  widening of what the war scorer reads: both sides' strength on a shared front now carries what each
+  nation's technology adds. Asked whether rivals should count it, he ruled strength public:
+  *"Military strength should be publicly visible alongside number of units in the nation ledger - this
+  should be an estimate of the strength of forces, so it includes technology."* The scorer reads the
+  strength the ledger shows (`public_unit_strength`). **Not admitted:** reading which technologies a
+  nation holds or is researching; a front's push inside a war, which still reads strength without
+  technology. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.

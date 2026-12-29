@@ -15,6 +15,7 @@
 #include "nation_generation.hpp" // BL-1540: unit_tile_cover_permille, the claim's own read
 #include "air_combat.hpp"      // BL-1451: a rival flies air wings
 #include "sea_combat.hpp"      // BL-1533: a rival sails its fleet
+#include "military_estimate.hpp" // public_strength_memo: what a war is weighed on
 #include "missiles.hpp"        // BL-1431: a rival fires missiles
 #include "unit_designs.hpp"    // BL-1533: the ship kit a rival designs with
 #include "campaign_settle.hpp" // BL-1452: k_campaign_settle_ticks - the settle assigns no fronts
@@ -4354,7 +4355,9 @@ constexpr int   k_war_ai_demand_score       = 25;   ///< an offer asks for held 
 /// One shared border, read from the nation's side.
 struct war_pair_front
 {
-    int64_t mine = 0, theirs = 0;      ///< standing strength on the front's provinces
+    /// Standing strength on the front's provinces, each side's technology included (Ben,
+    /// 2026-12-29: strength is public; AI_OPPONENT.md § 11).
+    int64_t mine = 0, theirs = 0;
     /// Ben, 2026-11-14 (MILITARY.md § Force sizing, "A war is declared only on a supplied
     /// front"): the declarer's strength in the front zone that stands on its OWN network's
     /// cover at or past break-even - a unit that would not starve where it stands.
@@ -4418,12 +4421,13 @@ std::map<entity_id, war_pair_front> war_pair_fronts(world& w, const recipe_regis
     std::map<uint32_t, int64_t> fed_force; // the declarer's own fed strength, per province
     std::map<entity_id, int> fed_at;       // the declarer's own fed units, per tile
     unit_draw_memo memo; // its OWN network's cover; the network does not move inside the pass
+    public_strength_memo strength; // each owner's technology, folded once
     const carried_supply_params& sup = reg.military().supplies;
     for (const auto& [uid, u] : w.units)
         if (u.count > 0 && u.position != null_entity)
             if (const uint32_t p = w.provinces.province_of(u.position); p != 0)
             {
-                const int64_t st = unit_strength(w, u);
+                const int64_t st = strength.of(w, u);
                 force[{ p, u.owner }] += st;
                 if (u.owner == nation
                     && carried_hunger_price_permille(sup, 1000, std::min(unit_tile_cover_permille(w, memo, nation, u.position),

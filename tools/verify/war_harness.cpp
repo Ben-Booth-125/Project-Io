@@ -22,6 +22,7 @@
 #include "world/campaign_settle.hpp" // k_campaign_settle_ticks (RW7f: live play)
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
+#include "world/digitisation_tree_data.hpp" // RW7h: a strength node by id
 #include "world/embargo.hpp"      // BL-1562: set_embargo refuses an ended nation
 #include "world/fronts.hpp"       // BL-1461: derive_fronts (where the RW rows stand a unit)
 #include "world/province.hpp"
@@ -1790,6 +1791,24 @@ int main()
                     std::printf("  [info] RW7 front toward %llu: %d tiles, %d fed on it, edge all %.2f fed %.2f\n",
                                 static_cast<unsigned long long>(r.neighbour), r.front_tiles, r.fed_on_front,
                                 static_cast<double>(r.edge_all), static_cast<double>(r.edge_fed));
+            }
+            {
+                // RW7h (Ben, 2026-12-29): a war is weighed on strength with technology in it, both sides'.
+                world both = w;
+                (void)stand_front(both, f.B, f.A, 2000, 2, true);
+                const auto edge = [&](entity_id holder) {
+                    world probe = both;
+                    if (holder != null_entity)
+                        probe.nation_tech[holder].held.set(static_cast<std::size_t>(io::dg::find_node("DG-ST-FO-A"))); // land +20%
+                    for (const war_front_reading& r : read_war_fronts(probe, reg, f.A))
+                        if (r.neighbour == f.B) return r.edge_all;
+                    return -2.0f;
+                };
+                const float bare = edge(null_entity), ours = edge(f.A), theirs = edge(f.B);
+                std::printf("  [info] RW7h front edge: bare %.4f, own +20%% %.4f, theirs +20%% %.4f\n",
+                            static_cast<double>(bare), static_cast<double>(ours), static_cast<double>(theirs));
+                check(bare > -1.0f && bare < 1.0f && ours > bare && theirs < bare,
+                      "RW7h a side's strength technology moves the edge a war is weighed on, its way");
             }
             {
                 world no_edge = w;
