@@ -51,6 +51,7 @@
 #include "world/world.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -322,12 +323,58 @@ seed_result run_seed(std::uint32_t seed, int last_year, bool quiet, bool stage_s
         seen.insert(aid);
     std::map<int, int> by_class;
     int rival_launches = 0;
+    // BL-1980: how long each rival has held its plants back for a Launchpad without a break.
+    // A save ends when the money is there and the pad goes up at the next evaluation, so an
+    // ended run is judged two months on.
+    std::map<entity_id, int> saving;
+    std::vector<std::array<int, 3>> ended; // nation, length, month it ended
+    int save_runs = 0, save_pad = 0, save_quit = 0, save_long = 0, save_long_pad = 0, save_most = 0;
     const int last_tick = (last_year - k_epoch_year + 1) * k_econ_ticks_per_year - 1;
     for (int step = k_campaign_settle_ticks, k = 1; step <= last_tick; ++step, ++k)
     {
         advance_orbits(w, static_cast<double>(k_econ_tick_days));
         w.current_day_tick = k * k_econ_tick_days;
         (void)run_settle_tick(w, reg, step, k * k_econ_tick_days, /*spectating=*/false);
+        {
+            const corp_ai_params ap;
+            std::vector<entity_id> rivals;
+            for (const auto& [nid, n] : w.nations)
+                if (nid != player && !n.ended)
+                    rivals.push_back(nid);
+            for (const entity_id nid : rivals)
+            {
+                const space_ground_pick k = score_nation_space_ground(w, reg, nid, step, /*apply=*/false);
+                if (launchpad_saving(w, nid, k, ap) > 0.0f)
+                {
+                    const int run = ++saving[nid];
+                    if (run == 1) ++save_runs;
+                    if (run == ap.launchpad_saving_months + 1) ++save_long;
+                    save_most = std::max(save_most, run);
+                }
+                else if (const auto it = saving.find(nid); it != saving.end())
+                {
+                    ended.push_back({static_cast<int>(nid), it->second, step});
+                    saving.erase(it);
+                }
+            }
+            for (std::size_t i = 0; i < ended.size();)
+            {
+                if (step < ended[i][2] + 2)
+                {
+                    ++i;
+                    continue;
+                }
+                bool pad = false;
+                if (const auto nit = w.nations.find(static_cast<entity_id>(ended[i][0])); nit != w.nations.end())
+                    for (const entity_id b : nit->second.state_assets)
+                        if (const auto bi = w.buildings.find(b); bi != w.buildings.end() && bi->second.type == building_type::launchpad)
+                            pad = true;
+                ++(pad ? save_pad : save_quit);
+                if (pad && ended[i][1] > ap.launchpad_saving_months)
+                    ++save_long_pad;
+                ended.erase(ended.begin() + static_cast<std::ptrdiff_t>(i));
+            }
+        }
         for (const auto& [aid, a] : w.space_assets)
         {
             if (!seen.insert(aid).second || a.owner == player)
@@ -356,6 +403,9 @@ seed_result run_seed(std::uint32_t seed, int last_year, bool quiet, bool stage_s
                         "propellant stocked %d (%.0f units) admitted %d\n",
                         pr.no_market, pr.sc_stocked, pr.sc_units, pr.sc_admitted,
                         pr.pr_stocked, pr.pr_units, pr.pr_admitted);
+            std::printf("      saving for a pad: %zu now, %d runs, %d ended in a pad, %d ended without; "
+                        "%d ran past the limit (%d of them ended in a pad), longest %d months\n",
+                        saving.size(), save_runs, save_pad, save_quit, save_long, save_long_pad, save_most);
             // The five Digitisation deeds (nation_deeds.hpp): how many rivals have met each by now, and how
             // many of the five a rival has met. Four open the next age.
             {

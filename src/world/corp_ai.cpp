@@ -1018,7 +1018,12 @@ float forecast_glut_multiplier(const world& w, entity_id tile, resource_type tar
     const float demand = m.demand[r]; // PUBLIC aggregate only (BL-068) — same fact a rival sees.
     if (demand <= 0.0f)
         return zero_bid_veto(w, m, r, std::max(1, p.cadence_k)) ? 0.0f : 1.0f; // BL-1227: read by what it lists
-    const float horizon = static_cast<float>(std::max(1, horizon_ticks));
+    // BL-1979 (demand test scale): the run is weighed against a QUARTER of the market's demand,
+    // so the horizon is read in quarters. `demand` and `supply` are one tick's, and a tick is a
+    // month (BL-1642): read in ticks, the run was months of output against one month's demand,
+    // and a plant was refused wherever the market wanted under three or four times its output.
+    const float horizon = static_cast<float>(std::max(1, horizon_ticks))
+                        / static_cast<float>(k_econ_ticks_per_quarter);
     // BL-1442 (AI_OPPONENT.md, "The glut forecast counts the plants already
     // building"): the sites under construction at this market list their output
     // here once they stand, so their nominal rate joins the listed supply - a
@@ -3965,6 +3970,25 @@ space_ground_pick score_nation_space_ground(world& w, const recipe_registry& reg
     return pick;
 }
 
+float launchpad_saving(const world& w, entity_id nation, const space_ground_pick& pick, const corp_ai_params& p)
+{
+    if (pick.type != building_type::launchpad || pick.block != space_ground_block::treasury
+        || !(pick.cost > 0.0f) || p.launchpad_saving_months <= 0)
+        return 0.0f;
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end() || nit->second.returns.empty())
+        return 0.0f;
+    const std::vector<quarterly_return>& r = nit->second.returns;
+    const std::size_t n = std::min<std::size_t>(r.size(), static_cast<std::size_t>(k_econ_ticks_per_year));
+    double net = 0.0;
+    for (std::size_t i = r.size() - n; i < r.size(); ++i)
+        net += r[i].net;
+    net /= static_cast<double>(n);
+    const float target = 2.0f * pick.cost; // what the build asks to see in hand
+    const float short_ = target - state_uncommitted_treasury(w, nation);
+    return net > 0.0 && static_cast<double>(short_) <= net * static_cast<double>(p.launchpad_saving_months) ? target : 0.0f;
+}
+
 // ---------------------------------------------------------------------------
 // BL-1773 — a nation at war lays truck stations behind its armies (AI_OPPONENT.md
 // § 11, "AI lays stations to feed its armies at war", Ben 2026-11-28). The grant and
@@ -5523,8 +5547,9 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         // Ben 2026-11-10): its own Launchpad, then its own Astronaut Training Centre,
         // once the keys are held - at most one build an evaluation. Refuses the
         // player's nation (spectated or not) and the settle itself as well.
+        space_ground_pick space_ground;
         if (actor.is_nation)
-            (void)score_nation_space_ground(w, reg, corp, tick);
+            space_ground = score_nation_space_ground(w, reg, corp, tick);
         // BL-1773 grant (§ 11, Ben 2026-11-28): at war, the hub chain to its worst-fed
         // army on ground it holds - at most one chain an evaluation.
         if (actor.is_nation)
@@ -5694,6 +5719,9 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         // one" enforcement for the only bucket that carries capex.
         const float should_have_buffer = corp_should_have_buffer(w, reg, report, corp);
         const float nice_to_have_floor = floor_ + should_have_buffer;
+        // BL-1980 (AI_OPPONENT.md § 11, "A rival saves for its Launchpad"): what its plants
+        // must leave in hand this evaluation, 0 when it is not saving.
+        const float pad_saving = actor.is_nation ? launchpad_saving(w, corp, space_ground, p) : 0.0f;
 
         std::vector<candidate> cands;
 
@@ -8232,8 +8260,15 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             // spent their last credits on the build.
             const float run_bound = (actor.is_nation && is_build)
                 ? build_run_bound(w, reg, c.cmd) : 0.0f;
+            // BL-1980: while it saves for its Launchpad, a plant waits (the saving is more than
+            // it holds). A generator its grid is short of does not: a dark grid idles the
+            // plants the saving is made from.
+            const bool a_plant = is_build && !c.grid_fed
+                && (c.cmd.type == building_type::extraction_site
+                    || c.cmd.type == building_type::processing_facility);
             const bool over_room = actor.is_nation
-                && actor_money(w, actor) - spent_now - c.spend - run_reserved - run_bound < 0.0f;
+                && actor_money(w, actor) - spent_now - c.spend - run_reserved - run_bound
+                       < (a_plant ? pad_saving : 0.0f);
             if (c.spend > 0.0f &&
                 (floor_money - spent_now - c.spend <= required_floor || over_room))
             {

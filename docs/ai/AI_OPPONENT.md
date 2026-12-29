@@ -896,7 +896,9 @@ the floor; stage B layers priority buckets and predictive spending over it (§ 2
   floor.
 - **Predictive spending.** `forecast_glut_multiplier` forecasts a candidate build's added supply
   (`base_rate × richness × workforce × (1 − hazard)`) over a horizon of
-  `build_duration_ticks + forecast_clearing_ticks` (1 — "one clearing pass") against the **local
+  `build_duration_ticks + forecast_clearing_ticks` (a quarter — "one clearing pass"), **read in
+  quarters against the market's demand** (Ben, 2026-12-29), so a six-month plant is weighed as three
+  quarters of output against one quarter's want, whatever a tick is. It reads the **local
   market's PUBLIC `supply`/`demand` aggregates only** — the same facts `export_corp_blackboard`
   would show a rival (BL-068, competitor visibility; DISCOVERY.md), never a private read. **A
   market with no bid is read by what it lists (Ben, 2026-10-07; BL-1227, idle mines).** No bid
@@ -2441,6 +2443,16 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   is out of range or the best return load would not pay its boost; otherwise, and always at home, "Round
   trip only". Both settings change only when the new reading beats the standing one by a margin. A pad
   that feeds a base and can only be reached one way takes one-way trips whatever rockets fetch there.
+
+  **A rival saves for its Launchpad — granted (Ben, 2026-12-29, NR-1467: "Yes, let them save").** A rival nation
+  that holds Rocketry and has no Launchpad on its home body may hold its extraction sites and processing plants
+  back until it has the money for one. **Not admitted:** saving for anything else, a Rocket Works included; choosing a build
+  for a later month; any saving for the player's nation. Pure, deterministic, replayable, legal verbs only, never a planner.
+  *The rule:* read afresh each month and never stored. While its Launchpad waits on the treasury alone (it asks to
+  see twice its cost uncommitted), the nation builds no extraction site and no processing plant, new or upgraded, at home or
+  away. It saves only when its mean monthly net over the last year would close the gap within `launchpad_saving_months`, so a
+  poor nation goes on building. A generator its grid is short of never waits, and neither does any other spending: a
+  nation at war may spend its surplus as it comes in, and its Launchpad then waits longer than the limit.
 
   **A rival may order food and water to its own bases — granted (Ben, 2026-12-15, NR-1432).** A rival
   nation may set and clear standing orders (`../economy/TRADE.md` § What flies) for **water and food

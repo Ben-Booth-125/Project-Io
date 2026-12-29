@@ -395,18 +395,24 @@ was three quarters of output against a quarter's demand. When the tick became a 
 Domestic Chips. One rival of 70 holds four quests by 1995. Two warnings: silicon was overbuilt (about 170 and 150 plants, with full shelves), and
 Propellant Plants came later in one world.
 
-**Built in full and held (2026-12-29).** The corrected test does open Computer Works, but rivals then spend the money their
+**Built, with saving (2026-12-29).** The corrected test does open Computer Works, but rivals then spend the money their
 Launchpads need: a rival builds one only with twice its cost in hand.
 
-| By 1995, seeds 0 / 46 | Today | Corrected |
-|---|---|---|
-| Rivals meeting Domestic Chips | 0 / 0 | 13 / 12 |
-| Rivals meeting Propellant at Scale | 10 / 9 | 0 / 3 |
-| Launchpads | 13 / 12 | 2 / 2 |
-| Plants running at month 50, sixteen worlds (target 80.1%) | 80.5% | 77.7% |
+| By 1995, seeds 0 / 46 | Before | Corrected | Corrected, and rivals save |
+|---|---|---|---|
+| Rivals meeting Domestic Chips | 0 / 0 | 13 / 12 | 10 / 11 |
+| Rivals meeting Propellant at Scale | 10 / 9 | 0 / 3 | 11 / 9 |
+| Launchpads | 13 / 12 | 2 / 2 | 14 / 19 |
+| Rivals with four quests | 0 / 0 | 0 / 1 | 3 / 3 |
+| Plants running at month 50, sixteen worlds (target 80.1%) | 80.5% | 77.7% | 77.7% |
 
 Capping a market at 1.25 or 1.5 times what it wants did not help: 79.6% and 78.1%, with 1 to 3 Launchpads by 1990. The strict test
-had been leaving the space money unspent by accident. The choice is NR-1467.
+had been leaving the space money unspent by accident. **Ruled: a rival may save for its Launchpad (Ben, 2026-12-29)**;
+the rule is in `../ai/AI_OPPONENT.md` § 11.
+
+**Two things to know.** Month 50 is still missed: rivals build more plants early, more of them run, but a smaller share.
+No rival is saving that early, so saving does not help it (NR-1468). And some saves are long. Across both
+worlds, 22 of 57 ran past 36 months, 10 of those ending in a Launchpad; the longest was 90. A nation spending on its army is the likely cause.
  Turning on startups (`../politics/NATIONS.md` § 3) did not help.
 
 **First Cargo to Orbit cannot be met before the gate, by anyone.** A cargo rocket flies between two Launchpads of your own on two bodies.

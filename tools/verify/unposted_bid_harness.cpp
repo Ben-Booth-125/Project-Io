@@ -106,7 +106,7 @@ fixture make_fixture()
 
 bool vetoed(const fixture& f, resource_type good)
 {
-    return forecast_glut_multiplier(f.w, f.tile, good, 5.0f, 3) <= 0.0f;
+    return forecast_glut_multiplier(f.w, f.tile, good, 5.0f, 3 * k_econ_ticks_per_quarter) <= 0.0f;
 }
 
 nation_budget budget_for(budget_priority line)

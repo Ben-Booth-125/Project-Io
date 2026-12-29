@@ -10458,6 +10458,52 @@
      "evidence": "scripts/verify/quest_deeds.lua captures quest_deed_mines, _ready, _cargo, _queue. Not clicked in the live game."
     }
    ]
+  },
+  {
+   "brief": "rival-demand-test-and-pad-saving",
+   "title": "BL-1979 and BL-1980: the demand test on its true scale, and a rival that saves for its Launchpad",
+   "difficulty": 3,
+   "importance": "A",
+   "evaluated_difficulty": 3,
+   "status": "pending",
+   "written": "2026-12-29",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A plant's run is weighed against a quarter of its market's demand.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "corp_ai_predictive_harness: a works making 2.7 a month is admitted at demand 7.5 and vetoed at 3.9."
+    },
+    {
+     "id": "R2",
+     "text": "A rival whose Launchpad waits on money alone, and whose surplus reaches it within 36 months, builds no mine or works.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "space_ai_harness G8."
+    },
+    {
+     "id": "R3",
+     "text": "No saving for a nation too poor, with nowhere to stand a pad, or for the player's; a generator on a short grid does not wait.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "space_ai_harness G8."
+    },
+    {
+     "id": "R4",
+     "text": "Rivals keep their Launchpads and their Computer Works by 1995.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "space_launch_census, seeds 0 and 46: Launchpads 14 and 19, Domestic Chips 10 and 11, rivals with four quests 3 and 3."
+    },
+    {
+     "id": "R5",
+     "text": "market_viability holds on sixteen worlds.",
+     "kind": "logic",
+     "status": "failed",
+     "evidence": "G1 at tick 50 reads 77.7% against 80.1%; the other four pass. NR-1468."
+    }
+   ]
   }
  ]
 }

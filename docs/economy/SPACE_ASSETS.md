@@ -125,7 +125,8 @@ the player does"). Once it holds Rocketry and has no pad on its home body, it bu
 ground, on the admitted tile nearest its capital. Once it also holds the astronaut-training
 technology and that pad is complete, it builds one Astronaut Training Centre the same way. One such
 build at a time, paid from the treasury, and only while the uncommitted treasury holds twice the
-build's cost. Never for the player's nation.
+build's cost. While it saves for that pad it may hold its new plants back (§ 11, "A rival saves for
+its Launchpad"). Never for the player's nation.
 
 ### Boost (Ben, 2026-11-10)
 

@@ -10,6 +10,18 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-29 — Rivals build Computer Works, and save for a Launchpad
+
+**Runtime:** about five hours, mostly measuring; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.
+
+- BL-1979 (demand test scale): a rival weighs a plant's output against a quarter of its market's demand again, not one month's.
+- BL-1980 (rival saves for its Launchpad), Ben's grant: a rival short of the money for its pad builds no plants while its surplus would reach it within 36 months.
+- By 1995, on two worlds, three rivals in each hold four quests; before, none did.
+- Cold review: the saving stops plants outright, and army spending can stretch it past the limit. Both are now said in the rule, and works and generators have their own tests.
+- Left: plants running at month 50 read 77.7% against 80.1% (NR-1468).
+
+---
+
 ## 2026-12-29 — The five quests can be completed
 
 **Runtime:** about two hours; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.

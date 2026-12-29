@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*281 entries — 116 open, 165 resolved.*
+*282 entries — 116 open, 166 resolved.*
 
 ---
 
@@ -1368,20 +1368,19 @@ A cargo rocket flies between two Launchpads of your own on two bodies. A pad off
 
 *Files: `docs/economy/tech/DIGITISATION_TREE.md`, `docs/economy/ERAS.md`, `docs/research/TECH_AGES_PLAN.md`*
 
-### NR-1467 — Letting rivals build Computer Works costs them their space programme
-*question · raised 2026-12-29 · from BL-1979 (demand test scale), 2026-12-29*
+### NR-1468 — Plants running at month 50 now read 77.7% against your 80.1% target
+*question · raised 2026-12-29 · from BL-1979 (demand test scale) and BL-1980 (rival saves for its Launchpad), 2026-12-29*
 
-With the demand test corrected, 13 and 12 rivals meet Domestic Chips by 1995 on seeds 0 and 46, up from none. But they spend their money on plants, and a rival builds a Launchpad only with twice its cost in hand. Launchpads by 1995 fall from 13 and 12 to 2 and 2, and plants running at month 50 read 77.7% against your 80.1% target. A tighter cap on overfilling a market did not bring the Launchpads back.
+Rivals build more plants early on: at month 50, 3,201 of 4,122 run, against 2,790 of 3,467 before. More run in total, but a smaller share. Saving does not change this, because no rival is saving that early. Every other gate passes; G3 fell from 94.7% to 88.9% (target 70%). Separately, 22 of 57 saves ran past 36 months, and 12 of those built no Launchpad.
 
-**Why it matters.** Rivals need both to have any chance at four quests. The fix is built and held on its own branch.
+**Why it matters.** The work is committed on its branch and not merged. The gate stays red until this is settled.
 
-- A) Let a rival with Rocketry and no Launchpad set money aside for one before building more plants. This is new rival behaviour, so it is yours to grant. It is untested, and the month-50 target must be read again with it.
-- B) Take the fix alone, with a much later rival space race and a lower month-50 target.
-- C) Leave the test as it is: rivals reach space but build almost no computers.
+- A) Find what idles the extra plants, and fix that, before merging.
+- B) Lower the month-50 target, since more plants run in total.
 
 > **Recommendation:** A.
 
-*Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`, `docs/research/TECH_AGES_PLAN.md`*
+*Files: `src/world/corp_ai.cpp`, `docs/research/TECH_AGES_PLAN.md`*
 
 ---
 
@@ -3608,4 +3607,21 @@ Strategic Reserve, Domestic Chips and Propellant at Scale count months at 100% w
 > **RESOLVED.** Ben, 2026-12-29: A - 'Yes, any level'. A building is fully staffed when every worker it asks for came, whatever its workforce target; one asking for none is not.
 
 *Files: `docs/economy/tech/DIGITISATION_TREE.md`, `src/world/nation_deeds.cpp`*
+
+### NR-1467 — Letting rivals build Computer Works costs them their space programme
+*question · raised 2026-12-29 · from BL-1979 (demand test scale), 2026-12-29*
+
+With the demand test corrected, 13 and 12 rivals meet Domestic Chips by 1995 on seeds 0 and 46, up from none. But they spend their money on plants, and a rival builds a Launchpad only with twice its cost in hand. Launchpads by 1995 fall from 13 and 12 to 2 and 2, and plants running at month 50 read 77.7% against your 80.1% target. A tighter cap on overfilling a market did not bring the Launchpads back.
+
+**Why it matters.** Rivals need both to have any chance at four quests. The fix is built and held on its own branch.
+
+- A) Let a rival with Rocketry and no Launchpad set money aside for one before building more plants. This is new rival behaviour, so it is yours to grant. It is untested, and the month-50 target must be read again with it.
+- B) Take the fix alone, with a much later rival space race and a lower month-50 target.
+- C) Leave the test as it is: rivals reach space but build almost no computers.
+
+> **Recommendation:** A.
+
+> **RESOLVED.** Ben, 2026-12-29: A - 'Yes, let them save'. Launchpads by 1995 are back to 14 and 19 with Computer Works kept. The month-50 target is still missed; that question is NR-1468.
+
+*Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`, `docs/research/TECH_AGES_PLAN.md`*
 
