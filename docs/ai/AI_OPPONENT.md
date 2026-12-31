@@ -936,6 +936,22 @@ the floor; stage B layers priority buckets and predictive spending over it (§ 2
   its siblings mid-build, every nation due while they built read the same thin supply and built
   into one glut: on one curated seed 14 oil-fired plants were started on one market in 42 ticks,
   power priced at 0.55 of base by play tick 50, and the loss reflex then idled most of them.
+- **Price ahead (Ben, 2026-12-29).** A new works is priced at the prices it will leave, not at
+  today's: its output at the lower of the two, each input at the dearer. The price it will leave is
+  the clearing's own target (`../economy/MARKETS.md` § Price resolution) once this works and every
+  plant to come stand. **Plants to come are those under construction and those waiting in a build
+  queue** (Ben: *"Pricing should include the buildings in the queue as well, not just its own
+  price"*); an upgrade counts by what it changes over the plant it replaces. The shelf is read where
+  it is heading: a market that will list more than it wants fills its shelf, so a month's want on it
+  counts as supply; one that will list less drains it, so it counts for nothing.
+  - **Buyers answer the price.** Households and background buyers want more as a price falls, so the
+    want is re-read at the price it leads to, on their own elasticity curve
+    (`../economy/POPULATION.md` § Population demand).
+  - **It must pay at those prices**, by `new_works_min_margin` of its revenue (0: any profit).
+  - **Asked again after each pick**, so a nation's second works is priced behind its first.
+  - **Where it does not apply.** A generator for a short grid is judged on its grid. A good nobody
+    wants in public reads today's price, since its buyer may post no demand. An imported input keeps
+    its import cost. Mines, upgrades and startups read today's prices.
 
 Verified by `tools/verify/corp_ai_predictive_harness.cpp` (R1: the reason→bucket mapping; R2: the
 Should-Have buffer is well-defined and never loosens the floor; R3: the forecast is

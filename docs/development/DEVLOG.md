@@ -10,6 +10,17 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-31 — Rivals price a new plant at the prices it will leave
+
+**Runtime:** about two hours, mostly gates; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.
+
+- BL-1981 (price ahead), Ben's call on NR-1468: a rival prices a new works at the prices it and every plant building or queued will leave. No profit margin on top.
+- Ben lowers the month-50 target from 80.1% to 78%. It reads 78.7% on the library worlds, and 80.9% on sixteen unseen ones (79.2% without the forecast).
+- Cost: by 1995, on two worlds, 8 and 7 rivals meet Domestic Chips (10 and 11 before), and 3 and 2 hold four quests (3 and 3).
+- Rivals read the player's waiting build orders as part of the plants to come.
+
+---
+
 ## 2026-12-29 — Rivals build Computer Works, and save for a Launchpad
 
 **Runtime:** about five hours, mostly measuring; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.

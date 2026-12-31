@@ -432,7 +432,7 @@ The strict old test had held the rush back by accident.
 **Two stricter checks, tried and not kept:** counting every buyer of the input, households included, reads 78.3%. That and stopping at
 what the market wants reads 76.6%, with fewer plants.
 
-**Pricing a new plant at the prices it will leave (2026-12-29, held on `claude/price-ahead`).** It counts the plants under
+**Pricing a new plant at the prices it will leave (2026-12-29).** It counts the plants under
 construction and in the build queue. Each row is one setting; the quest columns are seeds 0 / 46 by 1995.
 
 | Setting | Month 50 | Running of built | Domestic Chips | Four quests |
@@ -444,7 +444,9 @@ construction and in the build queue. Each row is one setting; the quest columns 
 | The same, no margin | 78.7% | 3,207 of 4,073 | 8 / 7 | 3 / 2 |
 
 The one setting that passes month 50 does it on a wrong forecast. Where nobody makes a good it sits at the price ceiling and few buy;
-holding those few still makes every first Computer Works look like a loss. No setting passes and keeps the quests (NR-1468).
+holding those few still makes every first Computer Works look like a loss. No setting reaches 80.1% and keeps the quests.
+**Ruled: use the forecast with no margin, and lower the month-50 target to 78% (Ben, 2026-12-31, NR-1468).** On sixteen
+unseen worlds it reads 80.9%, against 79.2% without it. The rule is in `../ai/AI_OPPONENT.md` § 2B.
 Forecasting mines' prices as well was worse, 77.8%.
 
 **First Cargo to Orbit cannot be met before the gate, by anyone.** A cargo rocket flies between two Launchpads of your own on two bodies.

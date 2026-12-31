@@ -24,7 +24,7 @@ This queue is **transient**: resolved entries are pruned promptly rather than ke
 posterity — the reasoning lands in code, an authority doc, or a backlog item at the moment
 the work happens, and that is the durable record. What stays here is what is still open.
 
-*282 entries — 116 open, 166 resolved.*
+*282 entries — 115 open, 167 resolved.*
 
 ---
 
@@ -1367,21 +1367,6 @@ A cargo rocket flies between two Launchpads of your own on two bodies. A pad off
 > **Recommendation:** A. It keeps the quest's place and meaning, and any four of five stays a real choice.
 
 *Files: `docs/economy/tech/DIGITISATION_TREE.md`, `docs/economy/ERAS.md`, `docs/research/TECH_AGES_PLAN.md`*
-
-### NR-1468 — Plants running at month 50 now read 77.7% against your 80.1% target
-*question · raised 2026-12-29 · from BL-1979 (demand test scale) and BL-1980 (rival saves for its Launchpad), 2026-12-29*
-
-Rivals build more plants early on: at month 50, 3,201 of 4,122 run, against 2,790 of 3,467 before. More run in total, but a smaller share. Saving does not change this, because no rival is saving that early. Every other gate passes; G3 fell from 94.7% to 88.9% (target 70%). Separately, 22 of 57 saves ran past 36 months, and 12 of those built no Launchpad. CAUSE (2026-12-29): food plants. Rivals rush markets short of food; food falls below two thirds of its base price, farm produce nearly doubles, and the weakest plants close after a year of losses. Two stricter checks read 78.3% and 76.6%, so neither helps. TRIED (2026-12-29), option A, with plants building and queued counted. Price forecast alone: 78.7%, 3,207 of 4,073 running; by 1995, seeds 0 and 46, Domestic Chips 8 and 7 (10 and 11 without it), rivals with four quests 3 and 2 (3 and 3). Also asking a 35% profit margin: 79.8%, but Chips 0 and 3 and no rival with four quests. No setting passes month 50 and keeps the quests.
-
-**Why it matters.** The branch is not merged. The gate stays red until this is settled. The forecast is held on claude/price-ahead (cad423424), its full gates not run at that setting.
-
-- A) Leave the forecast out and lower the month-50 target to 77%. The quests stay as they are.
-- B) Take the forecast with no margin and lower the target to 78%. One point more plants run; rivals reach slightly fewer quests.
-- C) Take it with the 35% margin and lower the target to 79%. Rivals almost stop building Computer Works.
-
-> **Recommendation:** A. The forecast is worth one point and costs some Computer Works. B if you want queued plants priced in regardless.
-
-*Files: `src/world/corp_ai.cpp`, `docs/research/TECH_AGES_PLAN.md`*
 
 ---
 
@@ -3625,4 +3610,21 @@ With the demand test corrected, 13 and 12 rivals meet Domestic Chips by 1995 on 
 > **RESOLVED.** Ben, 2026-12-29: A - 'Yes, let them save'. Launchpads by 1995 are back to 14 and 19 with Computer Works kept. The month-50 target is still missed; that question is NR-1468.
 
 *Files: `src/world/corp_ai.cpp`, `docs/ai/AI_OPPONENT.md`, `docs/research/TECH_AGES_PLAN.md`*
+
+### NR-1468 — Plants running at month 50 now read 77.7% against your 80.1% target
+*question · raised 2026-12-29 · from BL-1979 (demand test scale) and BL-1980 (rival saves for its Launchpad), 2026-12-29*
+
+Rivals build more plants early on: at month 50, 3,201 of 4,122 run, against 2,790 of 3,467 before. More run in total, but a smaller share. Saving does not change this, because no rival is saving that early. Every other gate passes; G3 fell from 94.7% to 88.9% (target 70%). Separately, 22 of 57 saves ran past 36 months, and 12 of those built no Launchpad. CAUSE (2026-12-29): food plants. Rivals rush markets short of food; food falls below two thirds of its base price, farm produce nearly doubles, and the weakest plants close after a year of losses. Two stricter checks read 78.3% and 76.6%, so neither helps. TRIED (2026-12-29), option A, with plants building and queued counted. Price forecast alone: 78.7%, 3,207 of 4,073 running; by 1995, seeds 0 and 46, Domestic Chips 8 and 7 (10 and 11 without it), rivals with four quests 3 and 2 (3 and 3). Also asking a 35% profit margin: 79.8%, but Chips 0 and 3 and no rival with four quests. No setting passes month 50 and keeps the quests.
+
+**Why it matters.** The branch is not merged. The gate stays red until this is settled. The forecast is held on claude/price-ahead (cad423424), its full gates not run at that setting.
+
+- A) Leave the forecast out and lower the month-50 target to 77%. The quests stay as they are.
+- B) Take the forecast with no margin and lower the target to 78%. One point more plants run; rivals reach slightly fewer quests.
+- C) Take it with the 35% margin and lower the target to 79%. Rivals almost stop building Computer Works.
+
+> **Recommendation:** A. The forecast is worth one point and costs some Computer Works. B if you want queued plants priced in regardless.
+
+> **RESOLVED.** Ben, 2026-12-31: B - 'Use the forecast'. No margin; the month-50 target is 78%. Full gates at that setting: 78.7% on the sixteen library worlds and 80.9% on sixteen unseen ones, every other gate passing.
+
+*Files: `src/world/corp_ai.cpp`, `docs/research/TECH_AGES_PLAN.md`*
 

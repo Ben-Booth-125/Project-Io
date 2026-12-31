@@ -297,6 +297,11 @@ struct corp_ai_params
     float glut_taper_ratio = 1.0f;
     float glut_veto_ratio  = 2.0f;
 
+    /// BL-1981 (price ahead; AI_OPPONENT.md § 2B): the share of its revenue a new works must
+    /// clear at the prices it and the plants to come will leave. 0 asks only that it pays:
+    /// 0.15 and 0.35 were measured and cost rivals their Computer Works (NR-1468).
+    float new_works_min_margin = 0.0f;
+
     /// BL-1980 (AI_OPPONENT.md § 11, "A rival saves for its Launchpad"): a rival holds its
     /// plants back for a Launchpad only when its own surplus would reach the sum within
     /// this many months. A poorer one goes on building. 0 turns the saving off.
@@ -480,6 +485,26 @@ float forecast_glut_multiplier(const world& w, entity_id tile, resource_type tar
 /// yield (`building_output`'s nominal reading, read as if complete) — summed per
 /// (its tile's market, good). Ascending building id. Pure.
 pending_output_map pending_plant_output(const world& w, const recipe_registry& reg);
+
+/// BL-1981 (price ahead; AI_OPPONENT.md § 2B): what every mine and works still to come - under
+/// construction, or waiting in `world::build_queue` (Ben, 2026-12-29) - will make and draw a
+/// month, per (its tile's market, good), at the staffing construction gives it. An upgrade
+/// counts by what it changes: the plant it replaces is taken off. Fixed order. Pure.
+struct plants_to_come
+{
+    pending_output_map makes, draws;
+};
+plants_to_come coming_plants(const world& w, const recipe_registry& reg);
+
+/// BL-1981: the price of good @p r market @p m is heading for once @p add_supply more is listed
+/// and @p add_demand more is wanted a month - the clearing's own law (`price_target`)
+/// on the market's public figures. The shelf is not today's: it is read where it is heading:
+/// a market listing more than is wanted fills it, so its share is whole; one listing less
+/// drains it, so its share is none. The people's bids are re-read at the price they lead
+/// to, on their own elasticity curve. The posted price where the good is unpriced or shared
+/// over a grid, or where no one wants it in public. Pure.
+float price_ahead(const recipe_registry& reg, const market_component& m, std::size_t r,
+                  float add_supply, float add_demand);
 
 /// The corp's solvency reserve floor under `p` (exposed for the harness).
 /// BL-1651 (majors hoard treasury): what happened to a nation's build candidates,

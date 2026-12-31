@@ -165,10 +165,12 @@ building_profit estimate_building_reading(const world& w, const recipe_registry&
 ///                  existing caller - the rival scorer above all, whose LP read is a
 ///                  separate gate - byte-identical; the Build door and the site ledger
 ///                  pass the tile's real cover, so the two surfaces quote one figure.
+/// @param output_unit_price  Optional: what each output sells for. Null reads the posted price.
 building_profit estimate_prospective_profit(const world& w, const recipe_registry& reg,
                                             entity_id tile_id, building_type type,
                                             resource_type target,
                                             std::uint16_t recipe_id = no_recipe,
                                             const building_component* existing = nullptr,
                                             const std::array<float, resource_count>* input_unit_cost = nullptr,
-                                            float lp_cover = 1.0f);
+                                            float lp_cover = 1.0f,
+                                            const std::array<float, resource_count>* output_unit_price = nullptr);

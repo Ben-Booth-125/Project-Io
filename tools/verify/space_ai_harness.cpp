@@ -42,6 +42,8 @@
 //   G7  DETERMINISM: two groundwork runs end byte-identical.
 //   G8  SAVING (BL-1980): a rival holds its plants back for a Launchpad it can reach
 //       in time, and only then; never the player's nation; through the step as well.
+//   G9  PRICE AHEAD (BL-1981): a works is priced at what it and the plants to come will
+//       leave, the build queue's orders included, and must clear the margin at that.
 //
 // BL-1637 (launch boost), on the first fixture (run_pad_intake):
 //   B1  INTAKE: every keyed nation's staffed pad, the player's included, posts and
@@ -1974,7 +1976,9 @@ int main()
     {
         enum class work { mine, works, generator };
         const int limit = corp_ai_params{}.launchpad_saving_months;
-        const auto run = [&](float treasury, int months, work what = work::mine) {
+        // @p queued >= 0 stages G9: a works with upkeep in a small market, that many of the same
+        // works waiting in the player's build queue, and @p margin to clear.
+        const auto run = [&](float treasury, int months, work what = work::mine, int queued = -1, float margin = 0.0f) {
             ground g;
             build_ground(g);
             world& w = g.w;
@@ -2004,6 +2008,8 @@ int main()
                                                                                      : resource_type::power);
                 building_economics pe = e;
                 pe.base_rate = 2.0f;
+                if (queued >= 0)
+                    pe.maintenance = 25.0f;
                 mreg.set_economics(building_type::processing_facility, pe);
                 recipe r;
                 r.name  = "test_works";
@@ -2011,7 +2017,17 @@ int main()
                 r.outputs[out] = 3.0f;
                 mreg.add_recipe(r);
                 shelf.base_price[out] = shelf.price[out] = 40.0f;
-                shelf.demand[out] = 1000.0f;
+                shelf.demand[out] = queued >= 0 ? 20.0f : 1000.0f;
+                for (int i = 0; i < queued; ++i)
+                {
+                    world::queued_build o;
+                    o.nation = g.player;
+                    o.tile   = g.tiles_a[1];
+                    o.type   = building_type::processing_facility;
+                    o.target = resource_type::steel;
+                    o.recipe = mreg.recipe_id("test_works");
+                    w.build_queue.push_back(o);
+                }
                 shelf.centre_tile = g.tiles_a[1]; // the plant stands at the market, so nothing is hauled
                 if (what == work::generator)
                 {
@@ -2054,6 +2070,8 @@ int main()
             }
             corp_ai_params q;
             q.launchpad_saving_months = months;
+            if (queued >= 0)
+                q.new_works_min_margin = margin;
             economy_report rep;
             run_corp_strategic_step(w, mreg, rep, k_campaign_settle_ticks, q);
             struct { int first, second, works; } n{
@@ -2071,6 +2089,13 @@ int main()
               fmt("a works waits as a mine does (%d with the dial off, %d saving)", w_off.works, w_on.works));
         check(g_off.works > 0 && g_on.works > 0 && g_on.second == 0, "G8",
               fmt("a generator its grid is short of does not wait (%d with the dial off, %d saving)", g_off.works, g_on.works));
+
+        const float ask = 0.35f;
+        const auto alone = run(900.0f, 0, work::works, 0, ask), behind = run(900.0f, 0, work::works, 100, ask),
+                   lax   = run(900.0f, 0, work::works, 100, 0.0f);
+        check(alone.works > 0, "G9", fmt("nothing else to come: the works is built (%d)", alone.works));
+        check(behind.works == 0, "G9", fmt("a build queue that will floor its price: it is not (%d)", behind.works));
+        check(lax.works > 0, "G9", fmt("it is the margin that stops it: with none asked it is built (%d)", lax.works));
     }
 
     // ---- G7 determinism of the groundwork ---------------------------------------------------

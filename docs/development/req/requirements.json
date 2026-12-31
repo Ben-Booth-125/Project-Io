@@ -10500,8 +10500,8 @@
      "id": "R5",
      "text": "market_viability holds on sixteen worlds.",
      "kind": "logic",
-     "status": "failed",
-     "evidence": "G1 at tick 50 reads 77.7% against 80.1%; the other four pass. NR-1468."
+     "status": "complete",
+     "evidence": "With BL-1981 (price ahead) and the target at 78% (Ben, 2026-12-31, NR-1468): G1 at tick 50 reads 78.7%, and 80.9% on seeds 101-116; the other four pass on both."
     }
    ]
   }

@@ -294,6 +294,96 @@ int main()
     }
 
     // =====================================================================
+    // R5 — price_ahead (BL-1981): the clearing's own law at the supply and
+    // want to come.
+    // =====================================================================
+    {
+        recipe_registry reg = make_registry();
+        constexpr std::size_t fe = static_cast<std::size_t>(resource_type::iron_ore);
+        const auto near = [](float a, float b) { return a > b - 0.001f && a < b + 0.001f; };
+        market_component m{};
+        m.base_price[fe] = 4.0f;
+        m.price[fe]      = 6.0f;
+        m.supply[fe]     = 10.0f;
+        m.demand[fe]     = 40.0f;
+        check(near(price_ahead(reg, m, fe, 0.0f, 0.0f), 8.0f), "BL-1981 R5: base x sqrt(want / supply)");
+        check(near(price_ahead(reg, m, fe, 30.0f, 0.0f), 4.0f), "BL-1981 R5: the supply to come lowers it");
+        check(near(price_ahead(reg, m, fe, 0.0f, 50.0f), 12.0f), "BL-1981 R5: the want to come raises it");
+        check(near(price_ahead(reg, m, fe, 1.0e6f, 0.0f), 1.0f), "BL-1981 R5: never under the band's floor");
+        price_band_params pb = reg.price_band();
+        pb.shelf_supply_ticks = 1.0f;
+        reg.set_price_band(pb);
+        m.inventory[fe] = 500.0f;
+        check(near(price_ahead(reg, m, fe, 0.0f, 0.0f), 8.0f), "BL-1981 R5: a shelf the want will drain adds nothing");
+        check(near(price_ahead(reg, m, fe, 110.0f, 0.0f), 2.0f), "BL-1981 R5: a shelf the listings will fill counts a month's want");
+        // The people's bids answer the price: 10 bid at the ceiling (4 x base, factor 0.33) is
+        // about 30 at base, so 30 made leaves it near base, not at the half that 10 would.
+        {
+            market_component dear{};
+            dear.base_price[fe] = 4.0f;
+            dear.price[fe]      = 16.0f;
+            dear.demand[fe]     = 10.0f;
+            const float fixed = price_ahead(reg, dear, fe, 30.0f, 0.0f);
+            dear.household_bid[fe] = 10.0f;
+            const float answered = price_ahead(reg, dear, fe, 30.0f, 0.0f);
+            check(near(fixed, 4.0f * 0.5f) && answered > 3.5f && answered < 4.5f,
+                  "BL-1981 R5: the people's want is re-read at the price it leads to");
+        }
+        m.demand[fe] = 0.0f;
+        check(near(price_ahead(reg, m, fe, 30.0f, 0.0f), 6.0f), "BL-1981 R5: nothing wanted in public reads today's price");
+
+        // coming_plants: what is building and what is queued, and an upgrade by its change.
+        world w;
+        const entity_id body = w.create_entity();
+        body_component  bd{};
+        bd.type = body_type::planet;
+        bd.grid_width = bd.grid_height = 2;
+        w.bodies[body] = bd;
+        const entity_id tile = make_tile(w, body, 0, 0, terrain_substrate::rocky, 0.0f);
+        const entity_id mid  = w.create_entity();
+        m.body = body;
+        w.markets[mid] = m;
+        constexpr std::size_t st = static_cast<std::size_t>(resource_type::steel);
+        recipe lo, hi;
+        lo.name = "lo";      hi.name = "hi";
+        lo.group = "Mill";   hi.group = "Mill";
+        lo.inputs[fe] = 1.0f; hi.inputs[fe] = 3.0f;
+        lo.outputs[st] = 2.0f; hi.outputs[st] = 5.0f;
+        hi.upgrade_of = "lo";
+        reg.add_recipe(lo);
+        reg.add_recipe(hi);
+        const auto plant = [&](const char* rec, float left) {
+            const entity_id id = w.create_entity();
+            building_component b{};
+            b.tile = tile;
+            b.type = building_type::processing_facility;
+            b.target_resource = resource_type::steel;
+            b.recipe = reg.recipe_id(rec);
+            b.workforce_assigned = 1.0f;
+            b.workforce_target = 100;
+            b.ticks_remaining = static_cast<int>(left);
+            w.buildings[id] = b;
+            return id;
+        };
+        const auto made  = [&] { auto c = coming_plants(w, reg); return c.makes[std::make_pair(mid, st)]; };
+        const auto drawn = [&] { auto c = coming_plants(w, reg); return c.draws[std::make_pair(mid, fe)]; };
+        const entity_id old = plant("lo", 0.0f);
+        check(made() == 0.0f && drawn() == 0.0f, "BL-1981 R5: a standing plant is not to come");
+        const entity_id up = plant("hi", 4.0f);
+        check(near(made(), 25.0f) && near(drawn(), 15.0f), "BL-1981 R5: a plant under construction is, whole");
+        w.buildings.at(up).replaces = old;
+        check(near(made(), 15.0f) && near(drawn(), 10.0f), "BL-1981 R5: an upgrade counts by what it changes");
+        const float m0 = made(), d0 = drawn();
+        world::queued_build q;
+        q.tile = tile;
+        q.type = building_type::processing_facility;
+        q.target = resource_type::steel;
+        q.recipe = reg.recipe_id("lo");
+        w.build_queue.push_back(q);
+        check(made() > m0 && drawn() > d0, "BL-1981 R5: an order waiting in the build queue is to come");
+    }
+
+    // =====================================================================
     // R4 — end-to-end: a forecast glut actually vetoes a build the plain
     // BL-202 scorer (net > 0, floor clears) would otherwise have taken.
     // =====================================================================
