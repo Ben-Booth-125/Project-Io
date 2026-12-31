@@ -66,8 +66,8 @@ A unit with an empty budget can still sit where it is; it cannot leave.
 
 **The fusion drive burns fusion cells (Ben, 2026-12-12).** It is the far-space drive: a hull fitted
 with it refuels with **fusion cells** rather than propellant, by the same two routes, and carries a
-Δv budget far beyond a chemical or nuclear thermal drive's for its mass. It is opened late in the
-Early Space tree, beside the Fusion Reactor (`../economy/RESOURCES.md` § Era goods).
+Δv budget far beyond a chemical or nuclear thermal drive's for its mass. It is opened by the
+Space Industrialisation tree, beside the Fusion Reactor (`../economy/RESOURCES.md` § Era goods).
 
 ## Where a space unit is (Ben, 2026-11-10)
 

@@ -10331,6 +10331,179 @@
      "status": "active"
     }
    ]
+  },
+  {
+   "brief": "dead-techs-first-half",
+   "title": "BL-1966: five levers that bring most unread Digitisation nodes to life",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "complete",
+   "written": "2026-12-28",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Discontent: a held node scales the Discontent reading its nation's ground, tax scorer and Budget ledger use; the stored figure is untouched, and one function carries it so a per-province figure reads the same way.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "nation_tech_harness T4a-T4g: ground, tax scorer, forecast; the stored figure untouched."
+    },
+    {
+     "id": "R2",
+     "text": "Unit strength: a held node scales a land unit's hits and the hits it absorbs, a wing's strength and the strength figure on its card; the attacking bonus applies to the attacking side only.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "battle rows T4h-T4n and T4w (hits and absorb apart, attacker-only bonus); air_combat_harness Ta-Tg; artillery_harness A4b. Unit card seen in a capture."
+    },
+    {
+     "id": "R3",
+     "text": "Ship strength: a held node scales a ship's strength wherever it is read.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "sea_theatre_harness Ta (fight), Tb (raid against an escort); T4o."
+    },
+    {
+     "id": "R4",
+     "text": "Marketplace trade capacity: a held node scales the trade points a Marketplace makes, and a Port's not at all.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "T4p Marketplace x1.30, T4q Port unmoved, through market_trade_points."
+    },
+    {
+     "id": "R5",
+     "text": "Power draw: a held node scales the power a building draws, billed and quoted alike; Hyperscale Cooling and Solar Electrolysis scale only their own building.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "T4r-T4t scopes; T4v 40 buildings billed x0.98 and 251 others unmoved through the live tick; T4x 16 door quotes x0.98."
+    },
+    {
+     "id": "R6",
+     "text": "Tax yield: a held node scales the wage tax its nation takes back.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "T4u through apply_budget: x1.03 for the holder, a rival unmoved."
+    },
+    {
+     "id": "R7",
+     "text": "A nation holding nothing is bit-identical: no digest, golden or pinned row moves on a world where nothing is held; any movement is explained, not re-blessed.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "Gate against the same tree before the work: no digest, hash or fail line differs in nine harnesses with a baseline; air_combat and sea_theatre have none (they crash on the base too, BL-1897)."
+    },
+    {
+     "id": "R8",
+     "text": "The store marks none of the wired effects unread, its check passes, and nation_tech_harness has a row per lever that fails without the lever.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "tech_tree_store --check OK for both trees (132, 88 nodes); a harness row per lever."
+    },
+    {
+     "id": "R9",
+     "text": "Opinion Polling shows the Discontent six months ahead on the Budget ledger to a nation holding it, and to no other.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "Capture on a staged holder: 60% reads 53%, output loss 3.0% to 0.9%, \"In 6 months 64%\"; absent for a nation without the node. The line takes no press."
+    }
+   ]
+  },
+  {
+   "brief": "nation-deed-record",
+   "title": "BL-1968: a saved deed record per nation, and the five Digitisation quests completed by it",
+   "difficulty": 4,
+   "importance": "A",
+   "evaluated_difficulty": 4,
+   "status": "complete",
+   "written": "2026-12-29",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "Each of the five quests completes from its own deed, and not before it.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "nation_tech_harness DE1-DE5b, DE7."
+    },
+    {
+     "id": "R2",
+     "text": "A month that falls short starts a count again; a done deed stays done; the settle counts nothing.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "nation_tech_harness DE1c, DE1d, DE1f, DE2, DE3, DE5, DE6."
+    },
+    {
+     "id": "R3",
+     "text": "A rocket landing cargo on another body, and a war won, mark their nation alone.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "rocket_flight_harness F1d; war_harness P2h', P3k', P3x', P3y, P3z; war_join_harness J5h."
+    },
+    {
+     "id": "R4",
+     "text": "The record is saved (v128), hashed, read back, and a tampered section is refused whole; an older save loads with an empty record.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "save_roundtrip DR rows, 0 failures."
+    },
+    {
+     "id": "R5",
+     "text": "First Cargo to Orbit cuts launch propellant 5%, Proven Readiness cuts muster and refit days 20%, for the holder alone.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "nation_tech_harness DE8; muster_queue Q1e; refit_units R1a2; air_combat_harness Th; sea_theatre_harness Tc."
+    },
+    {
+     "id": "R6",
+     "text": "The research panel shows each quest's count now and its months in a row, and the queue row its month.",
+     "kind": "visual",
+     "status": "complete",
+     "evidence": "scripts/verify/quest_deeds.lua captures quest_deed_mines, _ready, _cargo, _queue. Not clicked in the live game."
+    }
+   ]
+  },
+  {
+   "brief": "rival-demand-test-and-pad-saving",
+   "title": "BL-1979 and BL-1980: the demand test on its true scale, and a rival that saves for its Launchpad",
+   "difficulty": 3,
+   "importance": "A",
+   "evaluated_difficulty": 3,
+   "status": "pending",
+   "written": "2026-12-29",
+   "requirements": [
+    {
+     "id": "R1",
+     "text": "A plant's run is weighed against a quarter of its market's demand.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "corp_ai_predictive_harness: a works making 2.7 a month is admitted at demand 7.5 and vetoed at 3.9."
+    },
+    {
+     "id": "R2",
+     "text": "A rival whose Launchpad waits on money alone, and whose surplus reaches it within 36 months, builds no mine or works.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "space_ai_harness G8."
+    },
+    {
+     "id": "R3",
+     "text": "No saving for a nation too poor, with nowhere to stand a pad, or for the player's; a generator on a short grid does not wait.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "space_ai_harness G8."
+    },
+    {
+     "id": "R4",
+     "text": "Rivals keep their Launchpads and their Computer Works by 1995.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "space_launch_census, seeds 0 and 46: Launchpads 14 and 19, Domestic Chips 10 and 11, rivals with four quests 3 and 3."
+    },
+    {
+     "id": "R5",
+     "text": "market_viability holds on sixteen worlds.",
+     "kind": "logic",
+     "status": "complete",
+     "evidence": "With BL-1981 (price ahead) and the target at 78% (Ben, 2026-12-31, NR-1468): G1 at tick 50 reads 78.7%, and 80.9% on seeds 101-116; the other four pass on both."
+    }
+   ]
   }
  ]
 }

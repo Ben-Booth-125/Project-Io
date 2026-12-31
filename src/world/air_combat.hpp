@@ -79,6 +79,9 @@ air_wing_stats wing_stats(const recipe_registry& reg, const air_wing& wg);
 
 /// HP fraction x morale x supply, per-mille. A drone's morale reads 1000.
 int wing_strength_permille(const recipe_registry& reg, const air_wing& wg);
+/// BL-1966: that, scaled by what the wing's owner holds (`wing_tech_permille`): the strength a
+/// day's sortie is worth. May pass 1000.
+int wing_strength_permille(const world& w, const recipe_registry& reg, const air_wing& wg);
 
 /// May class @p c fly mission @p m (its authored mission list)? `none` always.
 bool air_class_flies(const recipe_registry& reg, air_class c, air_mission m);
@@ -192,7 +195,9 @@ struct air_day_tick
 
 /// Fly ONE day (see the file comment). @p report receives the repair draws' wants
 /// and purchases, as every shelf draw's.
-air_day_tick run_air_day(world& w, const recipe_registry& reg, economy_report& report);
+/// @p day (the campaign day) only decides which days a few per cent of technology lands a whole
+/// extra hit (BL-1966).
+air_day_tick run_air_day(world& w, const recipe_registry& reg, economy_report& report, int day);
 
 /// Fly @p days days, summed. The call `run_economy_step` makes beside the battles.
 air_day_tick run_air_missions(world& w, const recipe_registry& reg, economy_report& report,

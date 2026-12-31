@@ -4715,6 +4715,176 @@
     "src/world/world_save.cpp",
     "docs/economy/MARKETS.md"
    ]
+  },
+  {
+   "id": "NR-1461",
+   "title": "Tech ages: two calls left open by the 2026-12-28 rulings",
+   "raised": "2026-12-28",
+   "kind": "question",
+   "status": "open",
+   "source": "Tech ages planning session, 2026-12-28",
+   "what": "Ben ruled the four ages, the five quests with any four opening Space Colonisation, open branches, and dead techs first. Of five calls recommended to him, (1) is ANSWERED (Ben, 2026-12-28): superconductors, fusion, nanotubes and quantum computing move to Space Industrialisation. (2) is ANSWERED the same day: four of the five quests sit at the ends of their branches. (3) is ANSWERED against the recommendation: the new gate binds running campaigns too, his own included. Two are open: (4) ask for any three of six quests to leave each later age, beside one large deed; (5) price later ages at 1.5 times the RP unit, about 45 years an age.",
+   "why_it_matters": "Both shape how long the later ages last. Neither blocks current work: they can wait until those ages are designed.",
+   "options": [
+    "A) Take the remaining two as recommended.",
+    "B) Change named calls (say which)."
+   ],
+   "recommendation": "A. Calls 4 and 5 can wait until the later ages are designed.",
+   "files": [
+    "docs/research/TECH_AGES_PLAN.md",
+    "docs/economy/ERAS.md",
+    "docs/economy/RESEARCH.md",
+    "docs/economy/tech/EARLY_SPACE_TREE.md"
+   ],
+   "resolution": null
+  },
+  {
+   "id": "NR-1462",
+   "title": "Energy technologies cut power, not fuel",
+   "raised": "2026-12-28",
+   "kind": "decision",
+   "status": "open",
+   "source": "BL-1966 (dead techs, first half), 2026-12-28",
+   "what": "Four Energy nodes promised \"fuel draw -2% (or -3%) at every building\". No building draws fuel as an input any more: every one draws Power (PRODUCTION.md, Power is an input). Taken on Ben's behalf: they cut power draw, and the card says so. The node names (Fuel Economy I-III, Energy Security) are unchanged, and a power plant's own fuel is not cut.",
+   "why_it_matters": "A plant burning fuel for the grid is the only fuel draw left, so the literal reading would touch a handful of buildings.",
+   "options": [
+    "A) Keep power draw.",
+    "B) Keep power draw and rename Fuel Economy.",
+    "C) Cut power plants' fuel instead."
+   ],
+   "recommendation": "A.",
+   "files": [
+    "docs/economy/PRODUCTION.md",
+    "docs/economy/tech/DIGITISATION_TREE.md"
+   ],
+   "resolution": null
+  },
+  {
+   "id": "NR-1463",
+   "title": "Should rivals see what your forces' technology is worth?",
+   "raised": "2026-12-28",
+   "kind": "question",
+   "status": "resolved",
+   "source": "BL-1966 (dead techs, first half), 2026-12-28",
+   "what": "Strength technologies now scale battles, wings and ships, but not the strength figure rivals sum over an enemy's units when they weigh a war. A rival facing a researched army therefore underrates it, and the player reading a rival's unit sees it without technology too.",
+   "why_it_matters": "Adding it would let rivals read private research and changes how they pick wars, which needs a grant (AI_OPPONENT.md section 11).",
+   "options": [
+    "A) Leave technology out of the figure.",
+    "B) Let every nation see it in the figure, player and rival alike.",
+    "C) Rivals count only their own technology."
+   ],
+   "recommendation": "A for now; C is the natural next step if rivals look too timid or too bold.",
+   "files": [
+    "docs/military/MILITARY.md",
+    "docs/ai/AI_OPPONENT.md"
+   ],
+   "resolution": "Ben, 2026-12-29: B, changing the same day's first answer (A, keep it hidden) - 'Military strength should be publicly visible alongside number of units in the nation ledger - this should be an estimate of the strength of forces, so it includes technology.' The Diplomacy ledger shows units and strength for any nation, and a rival weighs a war on the same strength. Taken on his behalf: air wings and ships are listed apart, by number with their worth on the hover; a rival's front pushes inside a war still read strength without technology; a rival's unit card carries no technology term."
+  },
+  {
+   "id": "NR-1464",
+   "title": "Mass Surveillance still does nothing",
+   "raised": "2026-12-28",
+   "kind": "question",
+   "status": "open",
+   "source": "BL-1966 (dead techs, first half), 2026-12-28",
+   "what": "Mass Surveillance promises Discontent -30% now for a floor that rises 5 points a year. Only the first half can be read today: the floor needs a figure saved per nation. Wiring the relief alone would make the trap a free 30%, so both halves stay unread. Its paired choice, Mass Television, works.",
+   "why_it_matters": "Until then the pair is not a real choice. The floor belongs in the per-province Discontent model (BL-1934, Discontent per province) on the politics branch, so building it before that merge would be thrown away.",
+   "options": [
+    "A) Build the floor after the politics branch merges, with BL-1971 (dead techs, the rest).",
+    "B) Build a national floor now and move it later."
+   ],
+   "recommendation": "A.",
+   "files": [
+    "docs/economy/tech/DIGITISATION_TREE.md",
+    "docs/politics/NATIONS.md"
+   ],
+   "resolution": null
+  },
+  {
+   "id": "NR-1465",
+   "title": "Three quests ask for full staffing, which the player cannot order",
+   "raised": "2026-12-29",
+   "kind": "question",
+   "status": "resolved",
+   "source": "BL-1968 (nation deed record), 2026-12-29",
+   "what": "Strategic Reserve, Domestic Chips and Propellant at Scale count months at 100% workforce. The game moves the workforce target itself, one 25% step a quarter toward the best profit, and the player has no control over it. One step down in month 23 starts a 24-month count again. How often that happens to a Computer Works or a Propellant Plant is not known: in ten years over two seeds, no rival built either. For mines it is rare: 47 of 73 nations met Strategic Reserve at 100%, and 49 would have at any target.",
+   "why_it_matters": "A goal the player cannot act on reads as luck. Three of the five quests work this way, and four of the five will open the next age.",
+   "options": [
+    "A) Fully staffed means every worker the building asks for came, whatever its target. The player acts on it by where and how much it builds.",
+    "B) Keep 100%, and let a building the player marks hold full staffing at a loss.",
+    "C) Keep 100% as built, and judge it in play."
+   ],
+   "recommendation": "A. It keeps the staffing goal, leaves the player something to do, and barely moves the mines count.",
+   "files": [
+    "docs/economy/tech/DIGITISATION_TREE.md",
+    "src/world/nation_deeds.cpp"
+   ],
+   "resolution": "Ben, 2026-12-29: A - 'Yes, any level'. A building is fully staffed when every worker it asks for came, whatever its workforce target; one asking for none is not."
+  },
+  {
+   "id": "NR-1466",
+   "title": "First Cargo to Orbit cannot be done before the age it opens",
+   "raised": "2026-12-29",
+   "kind": "question",
+   "status": "open",
+   "source": "Rival quest census, 2026-12-29",
+   "what": "A cargo rocket flies between two Launchpads of your own on two bodies. A pad off home needs a base, and a base needs Off-World Bases, a Space Colonisation technology. Once four quests guard that age, nobody can do this quest first, so any four of five means the other four, all of them. Today the technology can still be reached early, so the quest works until the gate goes in.",
+   "why_it_matters": "It must be settled before BL-1969 (four-quest gate) is built. In fifty years on two worlds no rival met more than three quests.",
+   "options": [
+    "A) Change the deed to a satellite of yours reaching another body. It needs only Rocketry and a Launchpad.",
+    "B) Drop the quest and ask for any three of the four left.",
+    "C) Keep it, and move Off-World Bases ahead of the gate."
+   ],
+   "recommendation": "A. It keeps the quest's place and meaning, and any four of five stays a real choice.",
+   "files": [
+    "docs/economy/tech/DIGITISATION_TREE.md",
+    "docs/economy/ERAS.md",
+    "docs/research/TECH_AGES_PLAN.md"
+   ],
+   "resolution": null
+  },
+  {
+   "id": "NR-1467",
+   "title": "Letting rivals build Computer Works costs them their space programme",
+   "raised": "2026-12-29",
+   "kind": "question",
+   "status": "resolved",
+   "source": "BL-1979 (demand test scale), 2026-12-29",
+   "what": "With the demand test corrected, 13 and 12 rivals meet Domestic Chips by 1995 on seeds 0 and 46, up from none. But they spend their money on plants, and a rival builds a Launchpad only with twice its cost in hand. Launchpads by 1995 fall from 13 and 12 to 2 and 2, and plants running at month 50 read 77.7% against your 80.1% target. A tighter cap on overfilling a market did not bring the Launchpads back.",
+   "why_it_matters": "Rivals need both to have any chance at four quests. The fix is built and held on its own branch.",
+   "options": [
+    "A) Let a rival with Rocketry and no Launchpad set money aside for one before building more plants. This is new rival behaviour, so it is yours to grant. It is untested, and the month-50 target must be read again with it.",
+    "B) Take the fix alone, with a much later rival space race and a lower month-50 target.",
+    "C) Leave the test as it is: rivals reach space but build almost no computers."
+   ],
+   "recommendation": "A.",
+   "files": [
+    "src/world/corp_ai.cpp",
+    "docs/ai/AI_OPPONENT.md",
+    "docs/research/TECH_AGES_PLAN.md"
+   ],
+   "resolution": "Ben, 2026-12-29: A - 'Yes, let them save'. Launchpads by 1995 are back to 14 and 19 with Computer Works kept. The month-50 target is still missed; that question is NR-1468."
+  },
+  {
+   "id": "NR-1468",
+   "title": "Plants running at month 50 now read 77.7% against your 80.1% target",
+   "raised": "2026-12-29",
+   "kind": "question",
+   "status": "resolved",
+   "source": "BL-1979 (demand test scale) and BL-1980 (rival saves for its Launchpad), 2026-12-29",
+   "what": "Rivals build more plants early on: at month 50, 3,201 of 4,122 run, against 2,790 of 3,467 before. More run in total, but a smaller share. Saving does not change this, because no rival is saving that early. Every other gate passes; G3 fell from 94.7% to 88.9% (target 70%). Separately, 22 of 57 saves ran past 36 months, and 12 of those built no Launchpad. CAUSE (2026-12-29): food plants. Rivals rush markets short of food; food falls below two thirds of its base price, farm produce nearly doubles, and the weakest plants close after a year of losses. Two stricter checks read 78.3% and 76.6%, so neither helps. TRIED (2026-12-29), option A, with plants building and queued counted. Price forecast alone: 78.7%, 3,207 of 4,073 running; by 1995, seeds 0 and 46, Domestic Chips 8 and 7 (10 and 11 without it), rivals with four quests 3 and 2 (3 and 3). Also asking a 35% profit margin: 79.8%, but Chips 0 and 3 and no rival with four quests. No setting passes month 50 and keeps the quests.",
+   "why_it_matters": "The branch is not merged. The gate stays red until this is settled. The forecast is held on claude/price-ahead (cad423424), its full gates not run at that setting.",
+   "options": [
+    "A) Leave the forecast out and lower the month-50 target to 77%. The quests stay as they are.",
+    "B) Take the forecast with no margin and lower the target to 78%. One point more plants run; rivals reach slightly fewer quests.",
+    "C) Take it with the 35% margin and lower the target to 79%. Rivals almost stop building Computer Works."
+   ],
+   "recommendation": "A. The forecast is worth one point and costs some Computer Works. B if you want queued plants priced in regardless.",
+   "files": [
+    "src/world/corp_ai.cpp",
+    "docs/research/TECH_AGES_PLAN.md"
+   ],
+   "resolution": "Ben, 2026-12-31: B - 'Use the forecast'. No margin; the month-50 target is 78%. Full gates at that setting: 78.7% on the sixteen library worlds and 80.9% on sixteen unseen ones, every other gate passing."
   }
  ]
 }

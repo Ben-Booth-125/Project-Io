@@ -112,13 +112,13 @@ bool space_has_staffed_pad(const world& w, entity_id nation, entity_id body)
     return space_launch_pad_of(w, nation, body) != null_entity;
 }
 
-float space_launch_boost(const space_asset_params& p, space_asset_class cls, double dv)
+float space_launch_boost(const space_asset_params& p, space_asset_class cls, double dv, float propellant_scale)
 {
     const std::size_t ci = static_cast<std::size_t>(cls);
     if (ci >= space_asset_class_count || !std::isfinite(dv) || dv < 0.0)
         return std::numeric_limits<float>::infinity();
     const float c  = p.components_lot[ci];
-    const float pr = p.propellant_per_dv[ci] * static_cast<float>(dv);
+    const float pr = p.propellant_per_dv[ci] * static_cast<float>(dv) * propellant_scale;
     const float n  = c + pr;
     if (!std::isfinite(c) || c < 0.0f || !std::isfinite(pr) || pr < 0.0f || !std::isfinite(n))
         return std::numeric_limits<float>::infinity();
@@ -363,7 +363,7 @@ space_launch_quote quote_space_launch(const world& w, const space_asset_params& 
     // A class with no base charge flies free of credits (Ben, 2026-12-24): its rocket and boost pay.
     q.credits = p.launch_cost[ci] == 0.0f ? 0.0f
                                           : p.launch_cost[ci] + p.credits_per_dv * static_cast<float>(path.dv);
-    q.boost   = space_launch_boost(p, cls, path.dv);
+    q.boost   = space_launch_boost(p, cls, path.dv, launch_propellant_scale(w, nation));
     if (!std::isfinite(q.credits) || q.credits < 0.0f || q.travel_quarters < 0
         || !std::isfinite(p.upkeep[ci]) || p.upkeep[ci] < 0.0f || !std::isfinite(q.boost))
     {

@@ -1207,7 +1207,25 @@ inline constexpr uint32_t k_world_save_version_pre_upgrade_sites = k_world_save_
 /// units, i32 days left). Untrusted: a nation and a tile of the stream; units and days in
 /// [1, k_conscript_units_limit]. Refused whole otherwise. v129 is a STRICT PREFIX and is read too:
 /// nothing is under way in it.
-inline constexpr uint32_t world_save_version = 130;
+///
+/// **131 (BL-1968, NATION_DEED_RECORD; RESEARCH.md § Quests key the next age) - THE DEED
+/// RECORD.** Appended last, after v130's call-ups: a u32 count of `world::nation_deeds`
+/// records that hold anything, ascending nation id, each (nation, u8 counter count, that many u16
+/// months in a row, u32 marks). Untrusted: ids strictly ascending, each a nation of the stream; the
+/// counter count at most this build's; months at most 1200; no unknown mark bit; no empty record.
+/// Refused whole otherwise. v130 is a STRICT PREFIX of v131 and is read too
+/// (`k_world_save_version_pre_deeds`): every record empty, so every run starts at 0. The branch wrote it
+/// as v128 until the merge of 2026-12-31; no such stream is read.
+inline constexpr uint32_t world_save_version = 131;
+
+/// BL-1968: the first version carrying the deed record (see above).
+inline constexpr uint32_t k_world_save_version_deeds = 131;
+
+/// BL-1968: v130, a strict prefix of v131.
+inline constexpr uint32_t k_world_save_version_pre_deeds = 130;
+
+/// BL-1968: the longest run a stream may carry, months.
+inline constexpr uint16_t k_deed_months_max = 1200;
 
 /// The first version carrying the call-ups (see above).
 inline constexpr uint32_t k_world_save_version_conscript_musters = 130;
@@ -1746,6 +1764,8 @@ inline constexpr bool world_stream_has_rival_held(uint32_t v) { return v >= k_wo
 inline constexpr bool world_stream_has_upgrade_sites(uint32_t v) { return v >= k_world_save_version_upgrade_sites && !world_stream_is_space_line(v); }
 /// BL-1920: the rockets section.
 inline constexpr bool world_stream_has_rockets(uint32_t v) { return v >= k_world_save_version_rockets && !world_stream_is_space_line(v); }
+/// BL-1968: the deed record section.
+inline constexpr bool world_stream_has_deeds(uint32_t v) { return v >= k_world_save_version_deeds && !world_stream_is_space_line(v); }
 /// BL-1868: the SHQ stockpile section.
 inline constexpr bool world_stream_has_shq(uint32_t v) { return v >= k_world_save_version_shq && !world_stream_is_space_line(v); }
 /// Ben, 2026-12-28: the orbital markets section.
@@ -2222,6 +2242,11 @@ std::size_t world_save_conscript_musters_section_bytes(const world& w);
 
 /// The bytes the v129 fitting section takes for @p w.
 std::size_t world_save_fit_days_section_bytes(const world& w);
+
+/// BL-1968, VERIFICATION ONLY: the v130 stream shape - no deed record.
+void write_world_snapshot_pre_deeds(const world& w, std::ostream& out);
+/// BL-1968: the v131 trailing section's bytes.
+std::size_t world_save_deeds_section_bytes(const world& w);
 
 /// BL-1920: what widening the arrays from v121's 66 to today's width adds, the section apart.
 std::size_t world_save_rocket_width_bytes(const world& w);

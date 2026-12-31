@@ -429,9 +429,8 @@ and market combos). **Raise is a press, not a toggle** — it has no active stat
      resolver to fight a mixed unit, which it already can (a counter is a group of combatants).
    - **C — a free designer.** Choose chassis, weapon and armour, and the stats follow. The deepest,
      and the one the research note flagged as a skill wall in comparable games.
-3. **Is hiring instant?** Today a hire places a unit at once. A muster time (the Force branch's
-   quest *Proven Readiness* already promises "muster time -20%") would give
-   Recruit a queue like Construction's.
+3. **Is hiring instant?** No: a hire musters over days, and *Proven Readiness* shortens it
+   (`../../military/MILITARY.md` § The muster interface).
 4. **Where do fronts live** once BL-1427 exists — a third tab here, or the canvas only?
 5. **Manpower.** Answered (Ben, 2026-10-30): Recruit heads each theatre with its recruit pool; moved to the header (Ben, 2026-11-02).
 6. **Does a sighting last?** (BL-1454.) The stat grid reads a rival's design stats while its unit

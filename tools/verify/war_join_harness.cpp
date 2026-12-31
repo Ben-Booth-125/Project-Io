@@ -380,6 +380,33 @@ int main()
               "J5g B is truced with every member across; D's goal on B's ground dropped");
     }
 
+    {
+        // BL-1968, wars won: a joiner that takes the enemy leader's last ground in a separate
+        // peace won its war, and the side left standing won the one that then closes.
+        fixture f; build(f);
+        world& w = f.w;
+        const war_key_t key = open_war(f, sp);
+        const uint32_t last = f.provs[f.C][1];
+        (void)request_join_war(w, f.D, key, 0, { last });
+        (void)accept_join(w, sp, f.A, f.D);
+        for (const entity_id t : std::vector<entity_id>(w.nations.at(f.C).tiles)) // C is down to one province
+            if (w.provinces.province_of(t) != last)
+            {
+                w.set_tile_nation(t, f.E);
+                w.nations.at(f.E).tiles.push_back(t);
+            }
+        set_holder(w, last, f.D);
+        peace_terms all; all.kind = peace_kind::cession; all.gainer = f.D; all.provinces = { last };
+        const auto won = [&](entity_id n) {
+            const auto it = w.nation_deeds.find(n);
+            return it != w.nation_deeds.end() && it->second.has(deed_mark::war_won);
+        };
+        check(offer_peace(w, f.C, f.D, all) == war_result::applied
+                  && accept_peace(w, sp, f.D, f.C) == war_result::applied && nation_ended(w, f.C) && w.wars.empty()
+                  && won(f.D) && won(f.A) && !won(f.C) && !won(f.B),
+              "J5h the joiner that ended the enemy leader won, and so did the leader it fought beside");
+    }
+
     // =====================================================================
     std::printf("\nJ6 - capitulation: a joiner's cedes un-held goals; a leader's releases its joiners\n");
     {

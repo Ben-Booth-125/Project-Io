@@ -37,14 +37,18 @@
 // Run: air_combat_harness
 // ---------------------------------------------------------------------------
 
+#include "shq_fixture.hpp" // a hire draws its military goods at the capital's SHQ
 #include "world/air_combat.hpp"
 #include "world/battle_system.hpp"
+#include "world/campaign_settle.hpp" // k_campaign_settle_ticks
 #include "world/components.hpp"
 #include "world/construction.hpp"
 #include "world/corp_ai.hpp"
+#include "world/digitisation_tree_data.hpp" // BL-1968
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
 #include "world/logistics.hpp"
+#include "world/nation_tech.hpp" // BL-1966
 #include "world/province.hpp"
 #include "world/recipe_registry.hpp"
 #include "world/stance.hpp"
@@ -209,6 +213,8 @@ void build(fixture& f, float shelf = 1000.0f)
 
     f.a_market = add_market(f, 30, 1, shelf);
     f.b_market = add_market(f, 50, 1, shelf);
+    stock_shq(stand_shq(w, f.a, tile(f, 30, 1)), k_goods, shelf);
+    stock_shq(stand_shq(w, f.b, tile(f, 50, 1)), k_goods, shelf);
     f.airbase   = add_building(f, f.a, 30, 1, building_type::airbase);
     f.b_airbase = add_building(f, f.b, 50, 1, building_type::airbase);
     f.mil_base  = add_building(f, f.a, 28, 1, building_type::military_base);
@@ -262,6 +268,108 @@ air_day_tick fly(fixture& f, const recipe_registry& reg, int days = 1)
     return run_air_missions(f.w, reg, rep, days);
 }
 
+
+/// BL-1966: @p nation holds the Digitisation node @p id.
+void hold(world& w, entity_id nation, const char* id)
+{
+    for (std::size_t i = 0; i < io::dg::nodes.size(); ++i)
+        if (std::string(io::dg::nodes[i].id) == id)
+            w.nation_tech[nation].held.set(i);
+}
+
+/// BL-1966: technology at each place a wing's strength, or an air defence unit's, is read.
+void rows_technology(const recipe_registry& reg, int rifle, int ad_row)
+{
+    std::printf("\nT - technology scales what a wing and an air defence unit do (BL-1966)\n");
+    const auto world_of = [&](const char* id) {
+        fixture f;
+        build(f);
+        declare_hostile(f.w, f.a, f.b);
+        declare_hostile(f.w, f.b, f.a);
+        if (id != nullptr) hold(f.w, f.a, id);
+        return f;
+    };
+    // BL-1968: Proven Readiness shortens a wing's muster. Run here: A1's own hires fail on the base.
+    const auto muster = [&](bool ready) {
+        fixture f;
+        build(f);
+        f.w.nations.at(f.a).treasury = 1.0e6f;
+        stand_shq(f.w, f.a, tile(f, 30, 1)).stock.fill(10000.0f);
+        for (auto& [mid, m] : f.w.markets) m.inventory.fill(10000.0f);
+        f.w.nation_tech[f.a].held.set(); // every class unlocked
+        if (!ready) f.w.nation_tech[f.a].held.reset(static_cast<std::size_t>(io::dg::find_node("DG-ST-FO-Q")));
+        entity_id id = null_entity;
+        const auto r = hire(f, reg, f.a, tile(f, 30, 1), air_row(air_class::fighter), &id);
+        return r == corp_command_result::applied ? f.w.wings.at(id).muster_days : -static_cast<int>(r);
+    };
+    const int plain = muster(false), quick = muster(true);
+    check(plain == reg.military().air.cls[0].muster_days && quick == static_cast<int>(std::lround(plain * 0.8)),
+          "Th with Proven Readiness held a wing musters in a fifth fewer days (" + std::to_string(plain) + " -> "
+              + std::to_string(quick) + ")");
+    const auto dogfight = [&](const char* id) {
+        fixture f = world_of(id);
+        const uint32_t p = strip(f, 10);
+        add_wing(f, f.a, f.airbase, air_class::fighter, air_mission::superiority, {p});
+        const entity_id foe = add_wing(f, f.b, f.b_airbase, air_class::fighter, air_mission::superiority, {p});
+        fly(f, reg);
+        return f.w.wings.count(foe) ? f.w.wings.at(foe).hp_ppm : 0;
+    };
+    const auto bombed = [&](const char* id) {
+        fixture f = world_of(id);
+        add_wing(f, f.a, f.airbase, air_class::multirole, air_mission::tactical, {strip(f, 10)});
+        const entity_id foe = add_unit(f, f.b, 42, 1, rifle, 500);
+        std::int64_t hits = 0;
+        for (int d = 0; d < 100; ++d) // a day's bombs bank as milli-hits; a few per cent shows over days
+        {
+            f.w.current_day_tick = d;
+            f.w.air_hit_bank.clear();
+            f.w.units.at(foe).readiness_permille = 1000;
+            fly(f, reg);
+            const auto it = f.w.air_hit_bank.find(foe);
+            if (it != f.w.air_hit_bank.end()) hits += std::int64_t{it->second.first} + it->second.second;
+        }
+        return hits;
+    };
+    const auto wrecked = [&](const char* id) {
+        fixture f = world_of(id);
+        const entity_id foe = add_building(f, f.b, 42, 1, building_type::extraction_site);
+        add_wing(f, f.a, f.airbase, air_class::bomber, air_mission::strategic, {strip(f, 10)});
+        int lost = 0;
+        for (int d = 0; d < 100; ++d)
+        {
+            f.w.current_day_tick = d;
+            f.w.buildings.at(foe).condition_permille = 1000;
+            lost += fly(f, reg).condition_lost;
+        }
+        return lost;
+    };
+    const auto flak = [&](const char* id) {
+        fixture f = world_of(id);
+        add_unit(f, f.a, 38, 1, ad_row);
+        const entity_id foe = add_wing(f, f.b, f.b_airbase, air_class::fighter, air_mission::superiority, {strip(f, 9)});
+        fly(f, reg);
+        return f.w.wings.count(foe) ? f.w.wings.at(foe).hp_ppm : 0;
+    };
+    const auto recon = [&](const char* id) {
+        fixture f = world_of(id);
+        add_wing(f, f.a, f.airbase, air_class::recon, air_mission::recon, {strip(f, 10)});
+        return air_land_recon_milli(f.w, reg, strip(f, 10), f.a);
+    };
+    const char* every = "DG-ST-FO-M"; // Combined Arms: +3%, land units and wings
+    const char* land  = "DG-ST-FO-A"; // Mechanised Divisions: +20%, land units alone
+    std::printf("      dogfight foe HP %d -> %d, milli-hits banked %lld -> %lld, flak foe HP %d -> %d, recon %lld -> %lld\n",
+                dogfight(nullptr), dogfight(every), (long long)bombed(nullptr), (long long)bombed(every), flak(nullptr), flak(land),
+                (long long)recon(nullptr), (long long)recon(every));
+    check(dogfight(nullptr) < k_wing_hp_full && dogfight(every) < dogfight(nullptr), "Ta the holder's fighters do more damage");
+    check(bombed(nullptr) > 0 && bombed(every) > bombed(nullptr), "Tb the holder's strike wing does more damage");
+    std::printf("      100 days of a bomber: condition lost %d -> %d\n", wrecked(nullptr), wrecked(every));
+    check(wrecked(nullptr) > 0 && std::abs(wrecked(every) - wrecked(nullptr) * 1.03) <= 1.0, "Tf a bomber's 100 days wear a building x1.03");
+    check(std::llabs(bombed(every) * 100 - bombed(nullptr) * 103) <= 100, "Tg ...and a strike wing's 100 days land x1.03 hits");
+    check(flak(nullptr) < k_wing_hp_full && flak(land) < flak(nullptr), "Tc the holder's air defence fire does more damage");
+    check(recon(nullptr) > 0 && recon(every) > recon(nullptr), "Td the holder's recon wing gives more recon");
+    check(dogfight(land) == dogfight(nullptr), "Te a land-unit technology leaves a wing as it was");
+}
+
 template <typename Fn>
 void refused(fixture& f, Fn&& fn, corp_command_result want, const std::string& what)
 {
@@ -299,10 +407,12 @@ recipe_registry make_registry()
 
 int main()
 {
+    std::setvbuf(stdout, nullptr, _IONBF, 0); // a crash keeps every row before it
     std::printf("=== air combat (BL-1449) and rival air (BL-1451) ===\n");
     const recipe_registry reg = make_registry();
     const int rifle = unit_row("Rifle Infantry");
     const int ad_row = unit_row("Air Defence Battery");
+    rows_technology(reg, rifle, ad_row);
     const uint16_t FTR = air_row(air_class::fighter);
     const uint16_t MR  = air_row(air_class::multirole);
     const uint16_t BMR = air_row(air_class::bomber);
@@ -343,8 +453,8 @@ int main()
         const float al0 = shelf_of(f, f.a_market, resource_type::alloys);
         const std::size_t units0 = f.w.units.size();
         entity_id wid = null_entity;
-        const auto r = hire(f, reg, f.a, tile(f, 30, 1), FTR, &wid);
         const air_class_stats& cs = reg.military().air.cls[0];
+        const auto r = hire(f, reg, f.a, tile(f, 30, 1), FTR, &wid);
         check(r == corp_command_result::applied && f.w.wings.count(wid) == 1
                   && f.w.units.size() == units0 && f.w.units.count(wid) == 0,
               "A1h at the airbase the hire applies: a wing in world::wings, none in world::units");
@@ -646,11 +756,13 @@ int main()
             build(g);
             const entity_id gw = add_wing(g, g.b, g.b_airbase, air_class::fighter, air_mission::none, {});
             g.w.buildings.at(g.b_airbase).decommissioned = true;
-            const float fuel0 = shelf_of(g, g.b_market, resource_type::refined_fuel);
+            const std::size_t FUEL = static_cast<std::size_t>(resource_type::refined_fuel);
+            const float fuel0 = shq_nation_stock(g.w, g.b, FUEL); // a wing draws its fuel from the SHQ
+            check(fuel0 > 0.0f, "A7c0 fixture: B's SHQ holds fuel to draw");
             economy_report r2;
             const wing_upkeep_tick u = run_wing_upkeep(g.w, reg, r2);
             check(u.wings == 1 && g.w.wings.count(gw) == 1
-                      && shelf_of(g, g.b_market, resource_type::refined_fuel) == fuel0,
+                      && shq_nation_stock(g.w, g.b, FUEL) == fuel0,
                   "A7c a wing at a decommissioned airbase is grounded: kept, and draws no fuel");
         }
     }
@@ -843,8 +955,8 @@ int main()
         add_wing(f, f.a, f.airbase, air_class::fighter, air_mission::superiority, {strip(f, 10)});
         add_unit(f, f.b, 42, 2, ad_row);
         const economy_report rep = run_economy_step(f.w, reg);
-        check(rep.air.sorties == 90 && rep.air.ad_shots == 90 && rep.wing_upkeep.wings == 1,
-              "A11a run_economy_step flies the quarter's 90 days and upkeeps the wing ("
+        check(rep.air.sorties == k_econ_tick_days && rep.air.ad_shots == k_econ_tick_days && rep.wing_upkeep.wings == 1,
+              "A11a run_economy_step flies the month's 30 days and upkeeps the wing ("
                   + std::to_string(rep.air.sorties) + " sorties)");
     }
 
@@ -854,6 +966,14 @@ int main()
     // "not admitted" clause of the grant is a check of its own.
     std::printf("\nR - rival air (BL-1451)\n");
     {
+        // Force sizing weighs running cost against income: a head costs ten credits a month,
+        // so B reaches the air's part of its target before its recruits or its SHQ's goods run out.
+        recipe_registry waged = reg;
+        {
+            military_capability_params mil = waged.military();
+            mil.upkeep.credits_per_head = 10.0f;
+            waged.set_military(mil);
+        }
         auto rival_fixture = [&](fixture& g, entity_id& c) {
             build(g);
             // B builds its own airbase in R2: remove the fixture's.
@@ -878,8 +998,9 @@ int main()
                     const entity_id t = tile(g, col, r);
                     g.w.nations.at(g.w.tile_to_nation.at(t)).tiles.push_back(t);
                 }
-            g.w.nations.at(g.b).capital_tile = tile(g, 46, 1);
-            g.w.nations.at(g.a).capital_tile = tile(g, 30, 1);
+            // B's capital moves to column 46, and its SHQ with it (A's stays at 30).
+            g.w.shqs.erase(tile(g, 50, 1));
+            stock_shq(stand_shq(g.w, g.b, tile(g, 46, 1)), k_goods, 1000.0f);
         };
 
         fixture f;
@@ -916,8 +1037,18 @@ int main()
         const entity_id c_unit = add_unit(f, c, 58, 2, rifle); // in reach, a nation the rival is NOT hostile to
         add_unit(f, f.a, 38, 1, rifle);       // a target it is
         add_building(f, f.a, 37, 2, building_type::extraction_site);
-        for (int k = 0; k < 6; ++k)
-            score_nation_air(f.w, reg, f.b, 10 + k);
+        // Force sizing hires the wings (AI_OPPONENT.md § 11, Ben 2026-11-08: a target share of
+        // the nation's income in place of a cap of three); the air pass builds and assigns.
+        const auto borders = nation_land_borders(f.w);
+        for (int k = 0; k < 30; ++k)
+        {
+            score_nation_force(f.w, waged, f.b, 10 + k, borders);
+            score_nation_air(f.w, waged, f.b, 10 + k);
+        }
+        const std::size_t sized = f.w.wings.size();
+        const force_reading force = read_nation_force(f.w, waged, f.b, borders);
+        score_nation_force(f.w, waged, f.b, 40, borders);
+        const bool at_target = f.w.wings.size() == sized;
         // The seat's and the third nation's air, which the rival must never touch.
         const entity_id a_wing = add_wing(f, f.a, f.airbase, air_class::fighter, air_mission::none, {});
         const entity_id c_base = add_building(f, c, 58, 1, building_type::airbase);
@@ -935,8 +1066,10 @@ int main()
                 for (const uint32_t p : wg.provinces)
                     bombs_hostile_only = bombs_hostile_only && province_holder_for(f.w, p) == f.a;
         }
-        check(b_wings == 3 && at_own_base, "R3 it hires wings only at its own airbase, up to its cap of three ("
-                  + std::to_string(b_wings) + ")");
+        // With an airbase the air is a fifth of the force target (corp_ai.cpp, nation_theatre_parts).
+        check(b_wings >= 3 && at_target && force.running >= 0.20f * force.target && at_own_base,
+              "R3 it hires wings only at its own airbase, and stops at the air's fifth of its force target (" + std::to_string(b_wings)
+                  + " wings, running " + std::to_string(force.running) + " of " + std::to_string(force.target) + ")");
         // Raise them, then let it assign.
         for (auto& [wid, wg] : f.w.wings)
             if (wg.owner == f.b) wg.muster_days = 0;
@@ -962,7 +1095,7 @@ int main()
                                  && flown.units.at(c_unit).count == 50;
         }
         check(assigned >= 1 && bombing >= 1, "R4 it assigns its own raised wings missions (" + std::to_string(assigned)
-                  + " of 3, " + std::to_string(bombing) + " bombing)");
+                  + " of " + std::to_string(b_wings) + ", " + std::to_string(bombing) + " bombing)");
         check(bombs_hostile_only,
               "R5 not admitted: bombing a nation it is not already hostile to (strategic only over the enemy's provinces; the third nation's unit untouched)");
         check(f.w.corp_hostile_pairs == pairs0, "R6 not admitted: declaring the hostility a bombing mission needs");
@@ -991,7 +1124,8 @@ int main()
             economy_report rep;
             for (int k = 0; k < 8; ++k)
             {
-                score_nation_air(g.w, reg, g.b, k);
+                score_nation_force(g.w, waged, g.b, k, nation_land_borders(g.w));
+                score_nation_air(g.w, waged, g.b, k);
                 for (auto& kv : g.w.buildings) if (kv.second.type == building_type::airbase) { kv.second.ticks_remaining = 0; kv.second.days_remaining = 0; }
                 run_air_missions(g.w, reg, rep, 90);
                 run_wing_upkeep(g.w, reg, rep);
@@ -1007,6 +1141,7 @@ int main()
         // RB — BL-1426 rival bunkers (AI_OPPONENT.md § 11, "Rival nations build
         // bunkers on their own ground"). B's front toward A is column 40.
         std::printf("\nRB - rival bunkers (BL-1426)\n");
+        const int live = k_campaign_settle_ticks; // the first econ tick of play
         const auto road_on = [](fixture& g, int col, int row) {
             for (int side = 0; side < 6; ++side)
                 if (lay_road_edge(g.w, tile(g, col, row), side, 1))
@@ -1047,21 +1182,21 @@ int main()
             add_unit(g, g.a, 39, 2, rifle, 50);  // the seat's own front toward B
 
             const uint64_t h_peace = g.w.state_hash(1);
-            score_nation_bunkers(g.w, reg, g.b, 20);
+            score_nation_bunkers(g.w, reg, g.b, live + 8);
             check(g.w.state_hash(1) == h_peace, "RB2 at peace a rival builds no bunker");
 
             declare_hostile(g.w, g.b, g.a);
             const uint64_t h_settle = g.w.state_hash(1);
-            score_nation_bunkers(g.w, reg, g.b, 11);
-            check(g.w.state_hash(1) == h_settle, "RB3 no bunker in the settle (before econ tick 12)");
+            score_nation_bunkers(g.w, reg, g.b, live - 1);
+            check(g.w.state_hash(1) == h_settle, "RB3 no bunker in the settle (the econ tick before play opens)");
 
-            score_nation_bunkers(g.w, reg, g.b, 12);
+            score_nation_bunkers(g.w, reg, g.b, live);
             std::vector<entity_id> bk = bunkers_of(g, g.b);
             const bool first_ok = bk.size() == 1 && g.w.buildings.at(bk[0]).tile == tile(g, 40, 1)
                 && g.w.tile_to_nation.at(g.w.buildings.at(bk[0]).tile) == g.b;
             check(first_ok, "RB4 at war it builds ONE bunker an evaluation, on its own front tile where most of its men stand ("
                       + std::to_string(bk.size()) + ")");
-            score_nation_bunkers(g.w, reg, g.b, 13);
+            score_nation_bunkers(g.w, reg, g.b, live + 1);
             bk = bunkers_of(g, g.b);
             bool own = true;
             for (const entity_id bid : bk)
@@ -1074,14 +1209,14 @@ int main()
             add_building(g, g.b, 46, 1, building_type::bunker);
             add_unit(g, g.b, 40, 3, rifle, 40);
             const uint64_t h_cap = g.w.state_hash(1);
-            score_nation_bunkers(g.w, reg, g.b, 14);
+            score_nation_bunkers(g.w, reg, g.b, live + 2);
             check(g.w.state_hash(1) == h_cap && bunkers_of(g, g.b).size() == 4,
                   "RB6 at its cap of four it builds no more, though a candidate tile remains");
 
             // Never for the player's nation: the seat is hostile, has its own front unit.
             declare_hostile(g.w, g.a, g.b);
             const uint64_t h_seat = g.w.state_hash(1);
-            score_nation_bunkers(g.w, reg, g.a, 15);
+            score_nation_bunkers(g.w, reg, g.a, live + 3);
             check(g.w.state_hash(1) == h_seat && bunkers_of(g, g.a).empty(),
                   "RB7 not admitted: building for the player - its nation's pass changes nothing");
         }
@@ -1096,12 +1231,12 @@ int main()
             add_unit(g, g.b, 42, 1, rifle, 60);  // strip 10, two columns behind the front
             add_unit(g, g.b, 45, 1, rifle, 500); // strip 11: no hostile border
             declare_hostile(g.w, g.b, g.a);
-            score_nation_bunkers(g.w, reg, g.b, 12);
+            score_nation_bunkers(g.w, reg, g.b, live);
             const std::vector<entity_id> bk = bunkers_of(g, g.b);
             const bool post_ok = bk.size() == 1 && g.w.buildings.at(bk[0]).tile == tile(g, 42, 1);
             check(post_ok, "RB9 a post on a hostile border (own ground, a province on the hostile front) is a "
                            "candidate; a province on no hostile front is not (" + std::to_string(bk.size()) + ")");
-            score_nation_bunkers(g.w, reg, g.b, 13);
+            score_nation_bunkers(g.w, reg, g.b, live + 1);
             bool none_inland = true;
             for (const entity_id bid : bunkers_of(g, g.b))
                 none_inland = none_inland && g.w.provinces.province_of(g.w.buildings.at(bid).tile) == strip(g, 10);
@@ -1122,10 +1257,10 @@ int main()
                                                    resource_type::iron_ore);
             g.w.nations.at(g.b).treasury = 1.9f * capex;
             const uint64_t h_poor = g.w.state_hash(1);
-            score_nation_bunkers(g.w, priced, g.b, 12);
+            score_nation_bunkers(g.w, priced, g.b, live);
             const bool poor_none = g.w.state_hash(1) == h_poor;
             g.w.nations.at(g.b).treasury = 100.0f * capex;
-            score_nation_bunkers(g.w, priced, g.b, 13);
+            score_nation_bunkers(g.w, priced, g.b, live + 1);
             std::printf("        capex %.1f: at 1.9x it builds %s; at 100x %zu bunker(s)\n",
                         static_cast<double>(capex), poor_none ? "nothing" : "SOMETHING", bunkers_of(g, g.b).size());
             check(capex > 0.0f && poor_none && bunkers_of(g, g.b).size() == 1,

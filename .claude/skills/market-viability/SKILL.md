@@ -58,7 +58,7 @@ keep-awake (`tools/session/keepawake.ps1 -Process market_viability`) on an unatt
   state was input-starved (mothballed because its inputs never came), over built processors.
   Target: pooled <= 5% (Ben, 2026-10-08). G1 alone counts a plant idled for want of a buyer as
   a failure, which is the economy working; G1b is the starvation the sprint chases.
-- **G1 at tick 50** — the same share running, read at play tick 50. Target: pooled >= 80.1% (re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down; 81.9% re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1846 (reach-aware recipe picks) read 81.85; 81.9% re-pinned by Ben, 2026-12-06, NR-1351; 84% was Ben, 2026-11-04, re-ruled from 85% of
+- **G1 at tick 50** — the same share running, read at play tick 50. Target: pooled >= 78% (re-pinned by Ben, 2026-12-31, NR-1468: BL-1981 (price ahead) read 78.7, 3207/4073; 80.1% re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down; 81.9% re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1846 (reach-aware recipe picks) read 81.85; 81.9% re-pinned by Ben, 2026-12-06, NR-1351; 84% was Ben, 2026-11-04, re-ruled from 85% of
   2026-10-08, for trajectory noise of about ±1 point): a plant rescued at the handoff only to be mothballed in play does not count.
   **Deferred (Ben, 2026-10-09):** long-term viability moves to a later sprint, so this row is
   reported but does not gate sprint 50; its printed FAIL is expected until that sprint.

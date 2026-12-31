@@ -374,8 +374,9 @@ entity_id space_staffed_pad_on(const world& w, entity_id nation, entity_id body)
 /// BL-1637 (SPACE_ASSETS.md § Boost): the boost a climb of @p mass off @p body's
 /// surface to its low orbit spends - climb Δv x `launch_propellant_per_dv` x mass,
 /// the propellant the climb burned when it was bought off the shelf. +infinity for a
-/// non-finite result, 0 for a non-positive mass. Pure.
-float space_climb_boost(const world& w, const space_unit_params& p, entity_id body, float mass);
+/// non-finite result, 0 for a non-positive mass. Pure. @p nation's
+/// `launch_propellant_scale` applies (BL-1968).
+float space_climb_boost(const world& w, const space_unit_params& p, entity_id nation, entity_id body, float mass);
 
 /// THE RAISE VERBS. Rejected WHOLE — nothing written, not even the allocator.
 space_unit_op raise_space_unit_at_pad(world& w, const space_unit_params& p, entity_id nation,

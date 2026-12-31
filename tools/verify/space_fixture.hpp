@@ -41,6 +41,8 @@ inline void hold_every_node(world& w, entity_id nation)
 {
     auto& held = w.nation_tech[nation].held;
     held.set();
+    // BL-1968: these harnesses price the AUTHORED launch; First Cargo to Orbit cuts its propellant.
+    held.reset(static_cast<std::size_t>(io::dg::find_node("DG-NE-MK-Q2")));
     for (int n = 0; n < io::dg::node_count; ++n)
     {
         const int ex = io::dg::nodes[static_cast<std::size_t>(n)].excludes;

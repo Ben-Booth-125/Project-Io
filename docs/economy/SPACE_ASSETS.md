@@ -125,7 +125,8 @@ the player does"). Once it holds Rocketry and has no pad on its home body, it bu
 ground, on the admitted tile nearest its capital. Once it also holds the astronaut-training
 technology and that pad is complete, it builds one Astronaut Training Centre the same way. One such
 build at a time, paid from the treasury, and only while the uncommitted treasury holds twice the
-build's cost. Never for the player's nation.
+build's cost. While it saves for that pad it may hold its new plants back (§ 11, "A rival saves for
+its Launchpad"). Never for the player's nation.
 
 ### Boost (Ben, 2026-11-10)
 
@@ -158,6 +159,9 @@ goods, bought off the shelf as the unit is raised (`../military/SPACE_FLEETS.md`
 is in space it burns the propellant aboard it
 (`../military/SPACE_FLEETS.md`), not boost.
 
+**Research cuts the propellant share.** A *launch propellant* bonus (*First Cargo to Orbit*) lowers what every climb
+burns: a launch, a hull's climb, a rocket's flight. The components in a launch's boost are not touched.
+
 **Every climb through a pad spends boost** (Ben, 2026-11-14). A rocket's whole trip is fuelled at the
 pad it leaves (`TRADE.md` § Trade between bodies: rockets; Ben, 2026-12-15), and every other launch
 spends boost and uses one rocket up.
@@ -165,7 +169,7 @@ spends boost and uses one rocket up.
 **A pad makes boost by a production method** (Ben, 2026-12-15). A method names the goods a unit of
 boost takes and how many units a staffed pad banks a day, and the player picks one per pad as a
 processor's recipe is picked. The first burns spacecraft components and propellant; later ones are
-opened by the Early Space tree, and one burns propellant alone, for a base that makes its own.
+opened by the Space Colonisation tree, and one burns propellant alone, for a base that makes its own.
 
 | Method | A unit of boost takes | Boost a day | Opened by |
 |---|---|---|---|

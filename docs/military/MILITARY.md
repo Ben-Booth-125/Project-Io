@@ -233,6 +233,23 @@ splits between HP and readiness, readiness taking the larger share, so most figh
 retreat rather than a death — which is how real units fail. **There is no piercing-versus-armour
 check**: hardness alone carries "infantry cannot hurt tanks".
 
+### Technology and strength (Ben, 2026-12-28)
+
+What a nation has researched scales what its forces do: a few per cent a node, a major more.
+
+- **A land unit** deals more hits and absorbs more, in every battle it stands in; a battery's shelling
+  and an air defence unit's fire are scaled the same way. *Precision Munitions* counts for the side that attacks and never for the
+  side that defends.
+- **An air wing** and **a ship** are worth more strength each day, on whatever they do that day. A
+  bonus that names land units leaves wings out. One wing's bombs are a few whole hits a day, so the bonus
+  there lands as an extra hit on that share of days.
+- **Military strength is public, technology included (Ben, 2026-12-29).** *"Military strength should
+  be publicly visible alongside number of units in the nation ledger - this should be an estimate of
+  the strength of forces, so it includes technology."* The Diplomacy ledger's Nations view shows both
+  for any nation (`../ui/ledgers/diplomacy.md`), and a rival weighs a war on the same strength
+  (`../ai/AI_OPPONENT.md` § 11). *Precision Munitions* is left out of it, since it counts only on the
+  attack. What a nation has **researched** stays private: a rival's unit card carries no technology term.
+
 ### Carried supplies (Ben, 2026-10-29)
 
 **A unit carries three stocks — food, ammunition and equipment — each in per-mille of full.** A
@@ -1545,7 +1562,9 @@ checked before either is debited, so a refusal leaves the nation wholly uncharge
 a building enters construction, and becomes a unit when its muster completes; the Military
 ledger's **Recruit** tab (rail slot 7, `../ui/ledgers/military.md`) shows the queue and is the
 door to every hire. A muster takes **90 days** for infantry, motorised infantry and light armour,
-**135** for artillery and air defence, and **180** for mechanised infantry and armour (`muster_days_for`). **A muster progresses daily (Ben,
+**135** for artillery and air defence, and **180** for mechanised infantry and armour (`muster_days_for`). A *muster time* bonus (*Proven
+Readiness*) shortens every muster and refit its holder orders, of land units, wings and ships alike, and none already
+under way (`nation_muster_days`). **A muster progresses daily (Ben,
 2026-11-19):** each day of the walk takes one day off it, so a unit appears on the day its muster
 ends, not at the next month's close. A hire still mustering counts against a
 rival nation's force sizing (§ What a force costs). An order whose base is demolished or decommissioned is

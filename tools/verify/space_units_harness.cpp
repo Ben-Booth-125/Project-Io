@@ -227,6 +227,7 @@ void build(fixture& f)
     {
         auto& held = w.nation_tech[n].held;
         held.set();
+        held.reset(static_cast<std::size_t>(io::dg::find_node("DG-NE-MK-Q2"))); // BL-1968: it cuts a launch's propellant
         for (int i = 0; i < io::dg::node_count; ++i)
         {
             const int ex = io::dg::nodes[static_cast<std::size_t>(i)].excludes;

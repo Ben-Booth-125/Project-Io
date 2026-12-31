@@ -82,6 +82,9 @@
 
 #include "scripting/lua_state.hpp"
 #include "harness_params.hpp"
+#include "world/air_combat.hpp"     // BL-1966: wing_strength_permille
+#include "world/battle_system.hpp"  // BL-1966: open_tile_battle, run_battles
+#include "world/budget_system.hpp"  // BL-1966: apply_budget
 #include "world/campaign_settle.hpp"
 #include "world/components.hpp"
 #include "world/construction.hpp"
@@ -92,13 +95,24 @@
 #include "world/nation_ai.hpp"   // BL-1275: run_nation_research_ai, choose_research_node
 #include "world/nation_budget.hpp"
 #include "world/market_found.hpp"
+#include "world/nation_step.hpp"    // BL-1966: nation_discontent
+#include "world/military_estimate.hpp"
 #include "world/nation_tech.hpp"
+#include "world/province.hpp"
 #include "world/recipe_registry.hpp"
 #include "world/resource_names.hpp"
 #include "world/space_tech_keys.hpp" // BL-1592 SK1-SK4
 #include "world/corp_command.hpp"    // BL-1613: the Early Space verbs
 #include "world/spawn_seat.hpp"
+#include "world/sea_combat.hpp"     // BL-1966: ship_strength_permille
+#include "world/stance.hpp"
 #include "world/supply_system.hpp"
+#include "world/rocket_trade.hpp"   // BL-1968: rocket_stats_of
+#include "world/space_assets.hpp"   // BL-1968: space_launch_boost
+#include "world/space_units.hpp"    // BL-1968: space_climb_boost
+#include "world/trade.hpp"          // BL-1966: market_trade_points
+#include "world/unit_roster.hpp"
+#include "world/workforce.hpp"      // BL-1968: workforce_efficiency
 #include "world/world.hpp"
 #include "world/world_save.hpp"
 
@@ -118,6 +132,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -819,8 +834,7 @@ void rows_r2()
         for (const char* id : {"DG-PR-EX-T1", "DG-PR-EX-A1", "DG-PR-EX-A", "DG-PR-EX-T3"})
             path += node_cost_milli(node(id), p);
         st.pool_milli = path + node_cost_milli(q, p);
-        check(!deed_met(f.w, f.nation, q) && io::dg::nodes[static_cast<std::size_t>(q)].deed_waits_on[0] != '\0',
-              "R2o a deed declared unread reads unmet");
+        check(!deed_met(f.w, f.nation, q), "R2o a deed with nothing recorded reads unmet");
         const int done = flow_research_queue(f.w, f.nation, p);
         check(done == 4 && st.held.test(static_cast<std::size_t>(node("DG-PR-EX-T3")))
                   && !st.held.test(static_cast<std::size_t>(q)),
@@ -1145,7 +1159,8 @@ void rows_es()
 
         // Byte tampers on the tail itself. The section: count 0, then record 0 at 4 as
         // (id 4, node count 8, held words 12...).
-        const std::size_t sec = bytes.size() - world_save_early_space_section_bytes(f.w) - (world_save_space_node_section_bytes(f.w) + (world_save_space_unit_section_bytes(f.w) + (world_save_space_battle_section_bytes(f.w) + (world_save_prospecting_section_bytes(f.w) + (world_save_space_convoy_section_bytes(f.w) + (world_save_debris_section_bytes(f.w) + (world_save_space_bombard_section_bytes(f.w) + (world_save_offworld_base_section_bytes(f.w) + (world_save_space_firsts_section_bytes(f.w) + world_save_transit_origin_section_bytes(f.w) + world_save_launch_boost_section_bytes(f.w) + world_save_province_names_section_bytes(f.w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(f.w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(f.w) + (world_save_class_sized_section_bytes(f.w) + world_save_sub_unit_section_bytes(f.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(f.w) + world_save_space_books_section_bytes(f.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(f.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(f.w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(f.w) + (world_save_migration_carry_section_bytes(f.w) + (world_save_carve_pricing_section_bytes(f.w) + (world_save_seats_section_bytes(f.w) + (world_save_rival_held_section_bytes(f.w) + world_save_qualification_score_section_bytes(f.w) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(f.w) /* BL-1920 (v122) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */)))))))));
+        // Every section after the stations' (v81) is the Early Space one and what follows it.
+        const std::size_t sec = bytes.size() - world_save_space_tail_bytes_after(k_world_save_version_stations, f.w);
         auto tampered = [&](std::size_t off, std::uint32_t v) {
             std::string tb = bytes;
             std::memcpy(&tb[off], &v, 4);
@@ -1154,6 +1169,9 @@ void rows_es()
             vv.current_econ_tick = 77;
             return !read_world_snapshot(vv, ts) && vv.current_econ_tick == 77;
         };
+        std::uint32_t es_records = 0;
+        std::memcpy(&es_records, &bytes[sec], 4);
+        check(es_records == 1, "ES9 fixture: the Early Space section starts at the tail offset (its count, one record)");
         check(tampered(sec + 8, static_cast<std::uint32_t>(io::es::node_count + 1)),
               "ES9d a held set wider than this build's tree refuses the stream");
         check(tampered(sec + 8, 50u), "ES9e a held bit past the written node count refuses the stream");
@@ -1231,6 +1249,8 @@ void rows_t1(const recipe_registry& reg)
     }
     for (const io::dg::node& n : io::dg::nodes)
         if (n.deed_waits_on[0] != '\0') ++waits[n.deed_waits_on];
+    for (const io::es::node& n : io::es::nodes) // the next age's deeds wait on systems too (BL-1968)
+        if (n.deed_waits_on[0] != '\0') ++waits[n.deed_waits_on];
     for (const auto& [k, c] : tally) std::printf("     %-34s %3d rows\n", k.c_str(), c);
     check(invalid == 0, "T1c every effect row is read or declared unread (none INVALID)");
     check(kind_mismatch == 0, "T1d the store's kind agrees with the code: unread rows unread, the rest read");
@@ -1266,12 +1286,13 @@ void rows_t1(const recipe_registry& reg)
         if (n.is_quest)
         {
             ++quests_n;
-            quests = quests && n.deed_waits_on[0] != '\0'; // no deed reader exists: every deed is declared
-            if (n.deed_waits_on[0] == '\0') ++deeds_open;
+            const bool read = !deed_progress_of(world{}, null_entity, static_cast<int>(i)).empty();
+            quests = quests && read && n.deed_waits_on[0] == '\0'; // BL-1968: every deed is read
+            deeds_open += read ? 1 : 0;
         }
     }
     check(placeholders, "T1f every placeholder carries one unread effect waiting on its system");
-    check(quests && quests_n == 11, "T1g all eleven quest deeds are declared unread (no deed reader exists)");
+    check(quests && quests_n == 5, "T1g the tree carries five quests (Ben, 2026-12-28), and every deed is read off the record (BL-1968)");
     std::printf("     quests whose deed can complete today: %d of %d\n", deeds_open, quests_n);
 }
 
@@ -1321,6 +1342,16 @@ void rows_t2(const recipe_registry& reg)
                      : s == "alarm_decay" ? modifier_subject::alarm_decay
                      : s == "province_ceiling" ? modifier_subject::province_ceiling // BL-1733
                      : s == "province_ceiling_infrastructure" ? modifier_subject::province_ceiling_infrastructure
+                     : s == "discontent" ? modifier_subject::discontent // BL-1966
+                     : s == "unit_strength" ? modifier_subject::unit_strength
+                     : s == "land_unit_strength" ? modifier_subject::land_unit_strength
+                     : s == "unit_attack_strength" ? modifier_subject::unit_attack_strength
+                     : s == "ship_strength" ? modifier_subject::ship_strength
+                     : s == "marketplace_trade_points" ? modifier_subject::marketplace_trade_points
+                     : s == "power_draw" ? modifier_subject::power_draw
+                     : s == "tax_yield" ? modifier_subject::tax_yield
+                     : s == "launch_propellant" ? modifier_subject::launch_propellant // BL-1968
+                     : s == "muster_time" ? modifier_subject::muster_time
                      : modifier_subject::extraction_rate;
             }
             fixture f = make_fixture();
@@ -1849,6 +1880,527 @@ void rows_quote_running(world& w, const recipe_registry& reg)
     mc = saved;
 }
 
+// ---------------------------------------------------------------------------
+// T4 — the five levers of BL-1966 (dead techs, first half), each at its real reader:
+// Discontent, unit and ship strength, a Marketplace's trade points, power draw, tax yield.
+// Every row compares a holder with the same world holding nothing, and with a rival.
+// ---------------------------------------------------------------------------
+
+void hold(world& w, entity_id nation, const char* id)
+{
+    w.nation_tech[nation].held.set(static_cast<std::size_t>(node(id)));
+}
+
+/// BL-1968: the deed record and the five Digitisation quests it completes.
+void rows_deeds(const recipe_registry& reg)
+{
+    std::printf("\nDE the deed record completes the five quests (BL-1968)\n");
+    const research_params p{};
+    std::uint16_t chips = no_recipe, prop = no_recipe;
+    for (std::uint16_t r = 0; r < 512; ++r)
+        if (const recipe* rc = reg.get_recipe(r))
+        {
+            if (rc->group == "Computer Works" && chips == no_recipe) chips = r;
+            if (rc->group == "Propellant Plant" && prop == no_recipe) prop = r;
+        }
+    check(chips != no_recipe && prop != no_recipe, "DE0 the registry has a Computer Works and a Propellant Plant method");
+
+    // A staged quest: its requirement held, itself at the head of the queue, its RP in the pool.
+    const auto stage = [&](fixture& f, const char* id) {
+        const int q = node(id);
+        nation_tech_state& st = f.w.nation_tech[f.nation];
+        for (const std::int16_t m : io::dg::nodes[static_cast<std::size_t>(q)].groups[0])
+            if (m >= 0) st.held.set(static_cast<std::size_t>(m));
+        st.queue = { static_cast<std::uint16_t>(q) };
+        st.pool_milli = node_cost_milli(q, p, research_price_ppm(f.w, p));
+        return q;
+    };
+    const auto works = [&](fixture& f, economy_report& rep, building_type type, resource_type good, std::uint16_t method) {
+        const entity_id b = add_building(f.w, f.nation, add_tile(f.w, f.body, f.nation), type, 0, false, 0.5f);
+        building_component& bc = f.w.buildings.at(b);
+        bc.target_resource = good;
+        bc.recipe = method;
+        bc.workforce_target = workforce_target_max;
+        rep.building_labour[b] = 1.0f;
+        return b;
+    };
+    // Months until the quest is held, or -1 inside the limit.
+    const auto months_to = [&](fixture& f, const economy_report& rep, int q, int limit) {
+        for (int m = 1; m <= limit; ++m)
+        {
+            advance_deeds(f.w, reg, rep);
+            (void)flow_research_queue(f.w, f.nation, p);
+            if (nation_holds(f.w, f.nation, q)) return m;
+        }
+        return -1;
+    };
+    const auto months_of = [](const fixture& f, deed_counter c) -> int {
+        const auto it = f.w.nation_deeds.find(f.nation);
+        return it == f.w.nation_deeds.end() ? 0 : it->second.months[static_cast<std::size_t>(c)];
+    };
+    constexpr resource_type k_mines[5] = { resource_type::iron_ore, resource_type::coal, resource_type::copper_ore,
+                                           resource_type::rare_earth_ore, resource_type::petroleum };
+
+    {
+        fixture f = make_fixture(); economy_report rep;
+        const int q = stage(f, "DG-PR-EX-Q");
+        std::vector<entity_id> pits;
+        for (int i = 0; i < 4; ++i) pits.push_back(works(f, rep, building_type::extraction_site, k_mines[i], no_recipe));
+        works(f, rep, building_type::extraction_site, resource_type::stone, no_recipe); // a quarry is no mine
+        check(months_to(f, rep, q, 30) == -1 && f.w.nation_deeds.empty(),
+              "DE1 four mines and a quarry are not five mines: nothing is recorded");
+        const entity_id rig = works(f, rep, building_type::extraction_site, k_mines[4], no_recipe);
+        for (int m = 0; m < 11; ++m) advance_deeds(f.w, reg, rep);
+        check(months_of(f, deed_counter::mines_staffed) == 11 && !deed_met(f.w, f.nation, q), "DE1b with an oil platform it runs: 11 months, not met");
+        rep.building_labour[rig] = 0.9f; // a tenth of its workers did not come
+        advance_deeds(f.w, reg, rep);
+        check(months_of(f, deed_counter::mines_staffed) == 0, "DE1c one month short of workers and the run starts again");
+        rep.building_labour[rig] = 1.0f;
+        f.w.buildings.at(rig).workforce_target = 150;
+        advance_deeds(f.w, reg, rep);
+        check(months_of(f, deed_counter::mines_staffed) == 1, "DE1d a mine the game sets to 75% counts once its workers come (Ben, 2026-12-29)");
+        f.w.buildings.at(rig).workforce_target = 0;
+        advance_deeds(f.w, reg, rep);
+        check(months_of(f, deed_counter::mines_staffed) == 0, "DE1d' a mine asking for no workers does not");
+        f.w.buildings.at(rig).workforce_target = workforce_target_max;
+        check(months_to(f, rep, q, 40) == 12, "DE1e Strategic Reserve completes on the 12th month in a row");
+        rep.building_labour.clear();
+        for (int m = 0; m < 3; ++m) advance_deeds(f.w, reg, rep);
+        check(deed_met(f.w, f.nation, q) && months_of(f, deed_counter::mines_staffed) == 12
+                  && f.w.nation_deeds.size() == 1, "DE1f a done deed stays done, and the other nation's record is empty");
+    }
+    const auto one_works = [&](const char* id, std::uint16_t method, std::uint16_t wrong, deed_counter c, const char* what) {
+        fixture f = make_fixture(); economy_report rep;
+        const int q = stage(f, id);
+        works(f, rep, building_type::processing_facility, resource_type::iron_ore, wrong);
+        const bool none = months_to(f, rep, q, 30) == -1;
+        const entity_id b = works(f, rep, building_type::processing_facility, resource_type::iron_ore, method);
+        for (int m = 0; m < 23; ++m) advance_deeds(f.w, reg, rep);
+        const int at = months_of(f, c);
+        f.w.buildings.at(b).decommissioned = true;
+        advance_deeds(f.w, reg, rep);
+        const int broken = months_of(f, c);
+        f.w.buildings.at(b).decommissioned = false;
+        check(none && at == 23 && broken == 0 && months_to(f, rep, q, 60) == 24, what);
+    };
+    one_works("DG-PR-PC-Q", chips, prop, deed_counter::computer_works_staffed,
+              "DE2 Domestic Chips: another works never counts, a break at month 23 starts again, done on the 24th in a row");
+    one_works("DG-PR-EN-Q", prop, chips, deed_counter::propellant_plants_staffed,
+              "DE3 Propellant at Scale: the same for a Propellant Plant");
+    {
+        fixture f = make_fixture(); const economy_report rep;
+        const int q = stage(f, "DG-NE-MK-Q2");
+        const bool before = months_to(f, rep, q, 5) == -1;
+        mark_deed(f.w, null_entity, deed_mark::rocket_delivered); // no such nation: nothing
+        const bool nobody = f.w.nation_deeds.empty();
+        mark_deed(f.w, f.nation, deed_mark::rocket_delivered);
+        check(before && nobody && months_to(f, rep, q, 5) == 1, "DE4 First Cargo to Orbit completes the month a delivery is marked");
+    }
+    {
+        // The grant is kept after the habitability rescale: on poor air a full crew still counts,
+        // read off the report or, after a load, off the body's centres.
+        fixture f = make_fixture(); economy_report rep;
+        const entity_id b = works(f, rep, building_type::extraction_site, k_mines[0], no_recipe);
+        const float eff = workforce_efficiency(0.3f);
+        rep.building_labour[b] = eff;
+        const bool raw = building_fully_staffed(f.w, rep, b, f.w.buildings.at(b));
+        rep.body_habitability[f.body] = 0.3f;
+        const bool full = building_fully_staffed(f.w, rep, b, f.w.buildings.at(b));
+        rep.building_labour[b] = 0.9f * eff;
+        const bool less = building_fully_staffed(f.w, rep, b, f.w.buildings.at(b));
+        check(eff < 0.9f && !raw && full && !less, "DE4b a full crew on poor air is fully staffed, a tenth short is not");
+    }
+    const auto army = [&](fixture& f, int n) {
+        std::vector<entity_id> out;
+        for (int i = 0; i < n; ++i)
+        {
+            const entity_id u = f.w.create_entity();
+            unit_component uc{};
+            uc.owner = f.nation; uc.count = 500; uc.position = f.w.nations.at(f.nation).tiles.empty() ? add_tile(f.w, f.body, f.nation) : f.w.nations.at(f.nation).tiles.front();
+            f.w.units[u] = uc;
+            out.push_back(u);
+        }
+        return out;
+    };
+    {
+        fixture f = make_fixture(); const economy_report rep;
+        const int q = stage(f, "DG-ST-FO-Q");
+        (void)army(f, 9);
+        const bool nine = months_to(f, rep, q, 30) == -1;
+        const entity_id tenth = army(f, 1).front();
+        for (int m = 0; m < 20; ++m) advance_deeds(f.w, reg, rep);
+        {
+            sea_ship s{};
+            s.owner = f.nation;
+            s.aboard.push_back({ tenth, f.w.units.at(tenth) });
+            f.w.ships[f.w.create_entity()] = s;
+            const unit_component ashore = f.w.units.at(tenth);
+            f.w.units.erase(tenth);
+            advance_deeds(f.w, reg, rep);
+            check(months_of(f, deed_counter::land_units_supplied) == 21, "DE5a the tenth unit counts aboard a transport");
+            f.w.ships.clear();
+            f.w.units[tenth] = ashore;
+        }
+        const int at = months_of(f, deed_counter::land_units_supplied);
+        f.w.units.at(tenth).supply_factor_permille = 990;
+        advance_deeds(f.w, reg, rep);
+        const int broken = months_of(f, deed_counter::land_units_supplied);
+        f.w.units.at(tenth).supply_factor_permille = 1000;
+        check(nine && at == 21 && broken == 0 && months_to(f, rep, q, 60) == 24,
+              "DE5 Proven Readiness at peace: nine units never count, a short month starts again, done on the 24th");
+    }
+    {
+        fixture f = make_fixture(); const economy_report rep;
+        const int q = stage(f, "DG-ST-FO-Q");
+        mark_deed(f.w, f.nation, deed_mark::war_won);
+        check(months_to(f, rep, q, 5) == 1, "DE5b ...or a war won, with no army at all");
+    }
+    {
+        // The settle counts nothing, and the handover clears what a harness counted.
+        fixture f = make_fixture(); const economy_report rep;
+        (void)army(f, 10);
+        f.w.settle_build_gate = true;
+        advance_deeds(f.w, reg, rep);
+        const bool none = f.w.nation_deeds.empty();
+        f.w.settle_build_gate = false;
+        advance_deeds(f.w, reg, rep);
+        const bool one = months_of(f, deed_counter::land_units_supplied) == 1;
+        clear_research_at_handover(f.w);
+        check(none && one && f.w.nation_deeds.empty(), "DE6 no month of the settle counts");
+    }
+    {
+        // The store's rows and the code agree: every measure known, every counter used once.
+        std::set<std::string> used;
+        bool ok = true;
+        for (const io::dg::deed& d : io::dg::deeds)
+        {
+            deed_counter c{}; deed_mark m{};
+            ok = ok && (d.months > 0 ? parse_deed_counter(d.measure, c) : parse_deed_mark(d.measure, m)) && used.insert(d.measure).second;
+        }
+        check(ok && used.size() == deed_counter_count + deed_mark_count, "DE7 every deed row names a measure the code counts, once");
+    }
+    {
+        // First Cargo to Orbit's bonus at its three read sites, for its holder alone.
+        fixture f = make_fixture();
+        const rocket_params rp{};
+        const space_asset_params sp{};
+        const space_unit_params up{};
+        const float climb0 = space_climb_boost(f.w, up, f.nation, f.body, 10.0f);
+        const float boost0 = rocket_stats_of(f.w, f.nation, rp).boost_per_dv_weight;
+        const float sat = space_launch_boost(sp, space_asset_class::satellite, 10.0, launch_propellant_scale(f.w, f.nation));
+        hold(f.w, f.nation, "DG-NE-MK-Q2");
+        const float scale = launch_propellant_scale(f.w, f.nation);
+        const std::size_t si = static_cast<std::size_t>(space_asset_class::satellite);
+        const float after = space_launch_boost(sp, space_asset_class::satellite, 10.0, scale);
+        check(scale == 0.95f && launch_propellant_scale(f.w, f.other) == 1.0f
+                  && std::fabs(rocket_stats_of(f.w, f.nation, rp).boost_per_dv_weight - boost0 * 0.95f) < 1e-7f
+                  && rocket_stats_of(f.w, f.other, rp).boost_per_dv_weight == boost0
+                  && climb0 > 0.0f && space_climb_boost(f.w, up, f.nation, f.body, 10.0f) < climb0
+                  && space_climb_boost(f.w, up, f.other, f.body, 10.0f) == climb0
+                  && std::fabs((sat - after) - sp.propellant_per_dv[si] * 10.0f * 0.05f) < 1e-4f,
+              "DE8 First Cargo to Orbit: a launch, a hull's climb and a rocket flight burn 5% less propellant, the components untouched");
+    }
+}
+
+/// One day of a real battle on a 6x6 plain; returns {attacker's, defender's} men x 1000 + readiness.
+std::pair<std::int64_t, std::int64_t> battle_day_after(const recipe_registry& reg, const char* attacker_holds,
+                                                        const char* defender_holds, int days = 8)
+{
+    world w;
+    const entity_id body = w.create_entity();
+    body_component bc{};
+    bc.grid_width = bc.grid_height = 6;
+    w.bodies[body] = bc;
+    std::vector<entity_id> grid;
+    for (int r = 0; r < 6; ++r)
+        for (int c = 0; c < 6; ++c)
+        {
+            const entity_id t = w.create_entity();
+            tile_component tc{};
+            tc.body = body; tc.grid_x = c; tc.grid_y = r;
+            tc.substrate = terrain_substrate::sedimentary; tc.cover = terrain_cover::grass;
+            tc.cover_density = 150; tc.landform = terrain_landform::plains; tc.habitability = 0.5f;
+            w.tiles[t] = tc;
+            grid.push_back(t);
+        }
+    build_province_partition(w, 0xB467u);
+    const auto add = [&](const char* name) { const entity_id n = w.create_entity(); nation_component c{}; c.name = name; c.treasury = 10000.0f; w.nations[n] = c; return n; };
+    const auto raise = [&](entity_id n, entity_id t) { const entity_id u = w.create_entity(); unit_component c{}; c.owner = n; c.position = t; c.count = 500; c.type = 0; w.units[u] = c; return u; };
+    const entity_id a = add("Attacker"), d = add("Defender");
+    const entity_id from = grid[2 * 6 + 2], onto = grid[2 * 6 + 3];
+    const entity_id ua = raise(a, from), ud = raise(d, onto);
+    declare_hostile(w, a, d);
+    if (attacker_holds != nullptr) hold(w, a, attacker_holds);
+    if (defender_holds != nullptr) hold(w, d, defender_holds);
+    if (!open_tile_battle(w, 0, onto, a, d, { ua })) return { -1, -1 };
+    for (int day = 1; day <= days; ++day) (void)run_battles(w, reg, day);
+    const auto left = [&](entity_id u) -> std::int64_t {
+        const auto it = w.units.find(u);
+        return it == w.units.end() ? 0 : std::int64_t{it->second.count} * 1000 + it->second.readiness_permille;
+    };
+    return { left(ua), left(ud) };
+}
+
+void rows_t4(const recipe_registry& reg)
+{
+    std::printf("\nT4 the five levers of BL-1966, each at its real reader\n");
+
+    // --- Discontent ---------------------------------------------------------
+    {
+        fixture f = make_fixture();
+        const entity_id mine = add_tile(f.w, f.body, f.nation), theirs = add_tile(f.w, f.body, f.other);
+        f.w.nations.at(f.nation).discontent = f.w.nations.at(f.other).discontent = 1.0f;
+        const float bare = discontent_output_scalar(f.w, mine, reg.tax());
+        hold(f.w, f.nation, "DG-NE-OR-A"); // Welfare State: -10%
+        const float held = discontent_output_scalar(f.w, mine, reg.tax());
+        check(nation_discontent(f.w, f.nation) == 0.9f && nation_discontent(f.w, f.other) == 1.0f
+                  && held == 1.0f - discontent_penalty(0.9f, reg.tax()) && held > bare
+                  && discontent_output_scalar(f.w, theirs, reg.tax()) == bare,
+              "T4a Welfare State: full Discontent reads 0.9 on the holder's ground and cuts its output less; the rival's as before");
+        check(f.w.nations.at(f.nation).discontent == 1.0f, "T4b ...and the stored figure is untouched");
+
+        std::vector<tax_ai_pick> picks;
+        const economy_report rep;
+        const int k = std::max(1, reg.nation_ai().cadence_k);
+        for (int t = 0; t < k; ++t) (void)run_nation_tax_ai(f.w, reg, rep, t, true, &picks);
+        bool saw = false, right = true;
+        for (const tax_ai_pick& p : picks)
+        {
+            if (p.nation == f.nation) { saw = true; right = right && p.discontent == 0.9f; }
+            if (p.nation == f.other) right = right && p.discontent == 1.0f;
+        }
+        check(saw && right, "T4c the tax scorer weighs the Discontent the player sees");
+
+        // Every rung of the branch composes: 0.98^3 x 0.97 x 0.90 x 0.85.
+        for (const char* id : { "DG-NE-OR-T1", "DG-NE-OR-T3", "DG-NE-OR-T5", "DG-NE-OR-M", "DG-NE-OR-Ba" }) hold(f.w, f.nation, id);
+        const double want = 0.98 * 0.98 * 0.98 * 0.97 * 0.90 * 0.85;
+        check(std::fabs(nation_discontent(f.w, f.nation) - want) < 1e-5, "T4d the whole Order branch composes");
+
+        fixture g = make_fixture();
+        g.w.nations.at(g.nation).tax_tier = 5;
+        g.w.nations.at(g.nation).discontent = 0.1f;
+        const float six = 0.1f + 6.0f * reg.tax().pressure[4];
+        world calm = g.w;
+        hold(calm, g.nation, "DG-NE-OR-A");
+        check(std::fabs(nation_discontent_forecast(g.w, g.nation, reg.tax(), 6) - six) < 1e-5f
+                  && std::fabs(nation_discontent_forecast(calm, g.nation, reg.tax(), 6) - six * 0.9f) < 1e-5f,
+              "T4e the forecast is six months of the tier's pressure, felt through what the nation holds");
+        check(!nation_has_mechanic(g.w, g.nation, "discontent_forecast"), "T4f a nation without Opinion Polling is shown no forecast");
+        hold(g.w, g.nation, "DG-NE-OR-B1");
+        check(nation_has_mechanic(g.w, g.nation, "discontent_forecast") && !nation_has_mechanic(g.w, g.other, "discontent_forecast"),
+              "T4g ...and the holder is, alone");
+    }
+
+    // --- Unit strength ------------------------------------------------------
+    {
+        const auto bare = battle_day_after(reg, nullptr, nullptr);
+        const auto atk  = battle_day_after(reg, "DG-ST-FO-A", nullptr);  // Mechanised Divisions: land +20%
+        const auto def  = battle_day_after(reg, nullptr, "DG-ST-FO-A");
+        const auto pm_a = battle_day_after(reg, "DG-ST-FO-B2", nullptr); // Precision Munitions: attacking +10%
+        const auto pm_d = battle_day_after(reg, nullptr, "DG-ST-FO-B2");
+        const auto trav = battle_day_after(reg, "DG-ST-FO-M", nullptr);  // Combined Arms: every unit +3%
+        std::printf("     a battle's 8 days, attacker/defender left: bare %lld/%lld, attacker +20%% %lld/%lld, defender +20%% %lld/%lld,"
+                    " attacking +10%% %lld/%lld, +3%% %lld/%lld\n",
+                    (long long)bare.first, (long long)bare.second, (long long)atk.first, (long long)atk.second,
+                    (long long)def.first, (long long)def.second, (long long)pm_a.first, (long long)pm_a.second,
+                    (long long)trav.first, (long long)trav.second);
+        check(bare.first > 0 && atk.second < bare.second && atk.first >= bare.first, "T4h Mechanised Divisions: the holder's attack hurts the defender more and itself no more");
+        check(def.first < bare.first && def.second >= bare.second, "T4i ...and the same defending");
+        check(pm_a.second < bare.second, "T4j Precision Munitions: the attacking side hits harder");
+        check(pm_d == bare, "T4k ...and a defender holding it fights exactly as before");
+        check(trav.second < bare.second, "T4l Combined Arms: every unit hits harder");
+
+        // The absorb half alone: an army that hits for nothing, out-hit past what it absorbs (within
+        // that, absorbed hits land the same share whatever is left over).
+        const auto lost = [](int tech) {
+            land_combatant a{}, d{};
+            a.unit = 1; a.men = 5000; a.readiness = 1000; a.stats = land_class_stats(land_class::infantry);
+            d = a; d.unit = 2; d.men = 500; d.stats.soft = d.stats.hard = 0; d.tech = tech;
+            std::vector<land_combatant> at{ a }, df{ d };
+            campaign_battle_state st = begin_campaign_battle(campaign_battle_identity{}, at, df, terrain_substrate::sedimentary,
+                                                             terrain_cover::grass, 150, terrain_landform::plains);
+            for (int r = 0; r < 5 && step_campaign_battle(st, at, df); ++r) {}
+            return (std::int64_t{500} - df[0].men) * 1000 + 1000 - df[0].readiness;
+        };
+        std::printf("     absorb alone, 5 rounds: lost %lld at x1.00, %lld at x1.20\n", (long long)lost(1000), (long long)lost(1200));
+        check(lost(1200) < lost(1000), "T4w a side that hits for nothing still loses less with stronger units");
+
+        // The PUBLIC estimate (Ben, 2026-12-29): units counted, strength with technology in it.
+        {
+            fixture g = make_fixture();
+            unit_component u{};
+            u.owner = g.nation; u.type = 0; u.count = 5000;
+            const entity_id id1 = static_cast<entity_id>(990001), id2 = static_cast<entity_id>(990002), id3 = static_cast<entity_id>(990003);
+            g.w.units[id1] = u; g.w.units[id2] = u;
+            u.count = 0; g.w.units[id3] = u; // an empty unit is no unit
+            const military_estimate b0 = nation_military_estimate(g.w, reg, g.nation);
+            const std::int64_t raw = unit_strength(g.w, g.w.units[id1]) * 2;
+            check(b0.land_units == 2 && raw > 0 && b0.land_strength == raw, "T4y a nation holding nothing is estimated at its units' own strength, empty units left out");
+            hold(g.w, g.nation, "DG-ST-FO-A"); // land +20%
+            const military_estimate b1 = nation_military_estimate(g.w, reg, g.nation);
+            check(b1.land_units == 2 && b1.land_strength == raw * 12 / 10, "T4z ...and one holding Mechanised Divisions at x1.2 of it");
+            hold(g.w, g.nation, "DG-ST-FO-B2"); // Precision Munitions: attacking only
+            check(nation_military_estimate(g.w, reg, g.nation).land_strength == b1.land_strength, "T4za ...an attack-only technology adds nothing to it");
+            check(nation_military_estimate(g.w, reg, g.other).land_units == 0, "T4zb ...and another nation's units are not in it");
+            sea_ship ferry{}; ferry.owner = g.nation; ferry.type = 0;
+            ferry.aboard.emplace_back(id1, g.w.units[id1]);
+            g.w.units.erase(id1);
+            g.w.ships[static_cast<entity_id>(990004)] = ferry;
+            const military_estimate b2 = nation_military_estimate(g.w, reg, g.nation);
+            check(b2.land_units == 2 && b2.land_strength == b1.land_strength && b2.ships == 1, "T4zc a unit aboard ship is still counted, and the ship apart");
+            check(estimate_round(0) == 0 && estimate_round(99) == 99 && estimate_round(124) == 120 && estimate_round(125) == 130
+                      && estimate_round(996) == 1000 && estimate_round(1249999) == 1200000,
+                  "T4zd the estimate rounds to two figures");
+        }
+
+        fixture f = make_fixture();
+        air_wing wa{}, wb{};
+        wa.owner = f.nation; wb.owner = f.other;
+        const int base = wing_strength_permille(f.w, reg, wa);
+        hold(f.w, f.nation, "DG-ST-FO-A");
+        const int land_only = wing_strength_permille(f.w, reg, wa);
+        hold(f.w, f.nation, "DG-ST-FO-M");
+        check(base > 0 && land_only == base && wing_strength_permille(f.w, reg, wa) == base * 1030 / 1000
+                  && wing_strength_permille(f.w, reg, wb) == base,
+              "T4m a wing gains the every-unit bonus and not the land one; a rival's gains nothing");
+        unit_component u{};
+        u.owner = f.nation; u.count = 500;
+        const world none{};
+        check(unit_strength(f.w, u) == unit_strength(none, u), "T4n the scorers' strength figure does not read what a nation holds");
+    }
+
+    // --- Ship strength ------------------------------------------------------
+    {
+        fixture f = make_fixture();
+        sea_ship a{}, b{};
+        a.owner = f.nation; b.owner = f.other;
+        const int base = ship_strength_permille(f.w, a);
+        for (const char* id : { "DG-ST-NV-T1", "DG-ST-NV-T3", "DG-ST-NV-T5", "DG-ST-NV-M" }) hold(f.w, f.nation, id);
+        const int held = ship_strength_permille(f.w, a);
+        check(base > 0 && held == base * 1093 / 1000 && ship_strength_permille(f.w, b) == base,
+              "T4o Seamanship I-III and Sea Power: a ship's strength x1.093 for the holder, unmoved for a rival");
+    }
+
+    // --- Marketplace trade points --------------------------------------------
+    {
+        const auto points = [&](const char* id, building_type type) {
+            fixture f = make_fixture();
+            const entity_id t = add_tile(f.w, f.body, f.nation);
+            const entity_id m = f.w.create_entity();
+            market_component mc{};
+            mc.body = f.body; mc.centre_tile = t;
+            f.w.markets[m] = mc;
+            const entity_id bid = add_building(f.w, f.nation, t, type, 0, false, 0.5f);
+            f.w.buildings.at(bid).workforce_target = 100;
+            if (id != nullptr) hold(f.w, f.nation, id);
+            float sum = 0.0f;
+            for (const auto& [mid, p] : market_trade_points(f.w, reg, nullptr, f.nation)) sum += p;
+            return sum;
+        };
+        const float mk = points(nullptr, building_type::planetary_marketplace), mk_held = points("DG-NE-MK-B", building_type::planetary_marketplace);
+        const float port = points(nullptr, building_type::port), port_held = points("DG-NE-MK-B", building_type::port);
+        std::printf("     trade points: Marketplace %.4f -> %.4f, Port %.4f -> %.4f\n", mk, mk_held, port, port_held);
+        check(mk > 0.0f && mk_held == mk * 1.3f, "T4p Packet Networks: a Marketplace makes x1.30 trade points");
+        check(port > 0.0f && port_held == port, "T4q ...and a Port's are untouched");
+    }
+
+    // --- Power draw ----------------------------------------------------------
+    {
+        recipe_registry band = reg; // the campaign band: a bare registry has none, and nothing draws power
+        band.set_era(era_band::industrial);
+        fixture f = make_fixture();
+        const entity_id t = add_tile(f.w, f.body, f.nation);
+        const auto plant = [&](const char* rc) {
+            building_component b{};
+            b.tile = t; b.type = building_type::processing_facility; b.recipe = reg.recipe_id(rc);
+            b.workforce_assigned = 0.5f; b.workforce_target = 100;
+            return b;
+        };
+        const building_component steel = plant("steel"), data = plant("intelligence"), elec = plant("propellant_electrolysis");
+        const auto need = [&](const building_component& b, entity_id n) { return building_power_need(f.w, band, b, 1.0f, n); };
+        const float s0 = need(steel, f.nation), d0 = need(data, f.nation), e0 = need(elec, f.nation);
+        std::printf("     power draw: steel %.4f, Data Centre %.4f, Electrolysis Plant %.4f\n", s0, d0, e0);
+        hold(f.w, f.nation, "DG-PR-EN-M"); // Energy Security: -3%
+        check(s0 > 0.0f && need(steel, f.nation) == s0 * 0.97f && need(steel, f.other) == s0, "T4r Energy Security: a building draws x0.97 power for the holder alone");
+        fixture g = make_fixture();
+        const auto es = [&](const char* id) {
+            for (int i = 0; i < io::es::node_count; ++i)
+                if (std::string_view(io::es::nodes[static_cast<std::size_t>(i)].id) == id)
+                    g.w.nation_tech[g.nation].es_held.set(static_cast<std::size_t>(i));
+        };
+        const auto need_g = [&](const building_component& b) { return building_power_need(g.w, band, b, 1.0f, g.nation); };
+        es("ES-PR-OA-A2");
+        check(d0 > 0.0f && need_g(data) == d0 * 0.9f && need_g(steel) == s0 && need_g(elec) == e0, "T4s Hyperscale Cooling: a Data Centre draws x0.90, no other building");
+        es("ES-PR-IP-C2");
+        check(e0 > 0.0f && need_g(elec) == e0 * 0.9f && need_g(steel) == s0, "T4t Solar Electrolysis: an Electrolysis Plant draws x0.90, no other building");
+    }
+
+    // --- Tax yield -------------------------------------------------------------
+    {
+        const auto taxed = [&](const char* id) {
+            fixture f = make_fixture();
+            f.w.current_econ_tick = k_campaign_settle_ticks + 1;
+            for (const entity_id n : { f.nation, f.other })
+            {
+                f.w.nations.at(n).treasury = 10000.0f;
+                (void)add_building(f.w, n, add_tile(f.w, f.body, n), building_type::extraction_site, 0, false, 0.5f);
+            }
+            if (id != nullptr) hold(f.w, f.nation, id);
+            const std::unordered_map<entity_id, corp_cash_flow> flows;
+            const std::map<std::pair<entity_id, entity_id>, float> contention;
+            apply_budget(f.w, reg, flows, contention);
+            return std::pair<float, float>{ f.w.state_ledger[f.nation].taxes, f.w.state_ledger[f.other].taxes };
+        };
+        const auto bare = taxed(nullptr), held = taxed("DG-NE-OR-A2"); // Social Insurance: +3%
+        std::printf("     wage tax: holder %.5f -> %.5f, rival %.5f -> %.5f\n", bare.first, held.first, bare.second, held.second);
+        check(bare.first > 0.0f && held.first == bare.first * 1.03f && held.second == bare.second,
+              "T4u Social Insurance: the wage tax comes back x1.03 for the holder alone");
+    }
+}
+
+/// T4 (live) — power through the whole tick: every building of a holder draws x0.98 of what it
+/// draws with nothing held, and one no nation holds the node for draws the same.
+void rows_t4_live(const world& opened, const recipe_registry& reg)
+{
+    std::map<entity_id, std::int64_t> count;
+    for (const auto& [bid, b] : opened.buildings) ++count[owner_nation_of(opened, bid)];
+    entity_id holder = null_entity;
+    for (const auto& [n, c] : count)
+        if (opened.nations.count(n) != 0 && (holder == null_entity || c > count[holder])) holder = n;
+    world bare = opened, held = opened;
+    hold(held, holder, "DG-PR-EN-T1"); // Fuel Economy I: -2%
+    const economy_report a = run_economy_step(bare, reg), b = run_economy_step(held, reg);
+    std::map<entity_id, float> need;
+    for (const building_report& r : a.buildings) if (r.power_need > 0.0f) need[r.building] = r.power_need;
+    int mine = 0, others = 0, wrong = 0;
+    for (const building_report& r : b.buildings)
+    {
+        const auto it = need.find(r.building);
+        if (it == need.end()) continue;
+        const bool ours = owner_nation_of(held, r.building) == holder;
+        (ours ? mine : others) += 1;
+        if (r.power_need != (ours ? it->second * 0.98f : it->second)) ++wrong;
+    }
+    // The door's quote prices the same draw: a steel mill at every market centre on the holder's ground.
+    site_quote_context ca = make_site_quote_context(bare, reg, &a);
+    site_quote_context cb = make_site_quote_context(held, reg, &a);
+    int quoted = 0, off = 0;
+    for (const auto& [t, n] : opened.tile_to_nation)
+    {
+        if (quoted >= 20) break;
+        if (n != holder) continue;
+        const site_quote qa = quote_site(bare, reg, ca, t, building_type::extraction_site, resource_type::iron_ore, 0, 1.0f);
+        if (!(qa.profit.power_cost > 0.0f)) continue;
+        const site_quote qb = quote_site(held, reg, cb, t, building_type::extraction_site, resource_type::iron_ore, 0, 1.0f);
+        ++quoted;
+        if (std::fabs(qb.profit.power_cost / qa.profit.power_cost - 0.98f) > 0.002f) ++off;
+    }
+    std::printf("  T4 live: %d quotes with a power bill, %d not x0.98\n", quoted, off);
+    check(quoted > 0 && off == 0, "T4x the door's quote bills the holder's power x0.98 too");
+    std::printf("  T4 live: %d of the holder's buildings and %d others drew power, %d off\n", mine, others, wrong);
+    check(mine > 0 && others > 0 && wrong == 0, "T4v the tick bills the holder's buildings x0.98 power and every other building the same");
+}
+
 /// T2 (live) — logistics_cost through its real read site, price_trade_leg, on
 /// a generated world (a hand fixture cannot route a leg). The corp's home nation
 /// holds Freight Practice I (-1% logistics cost): an overland leg costs x0.99;
@@ -1886,6 +2438,7 @@ bool rows_t2_live(std::uint32_t seed, bool overland_rows)
         }
         check(quoted, "T2z the door quotes the wind turbine as running, buying nothing, selling at the post");
         rows_quote_running(w, reg);
+        rows_t4_live(w, reg); // BL-1966
     }
 
     const logistics_nodes nodes = collect_logistics_nodes(w);
@@ -3329,6 +3882,8 @@ int main(int argc, char** argv)
         reg.load_from_lua(lua);
         rows_t1(reg);
         rows_t2(reg);
+        rows_t4(reg); // BL-1966
+        rows_deeds(reg); // BL-1968
         rows_r6(reg);
         rows_es_surfaces(reg); // BL-1613
         // BL-1432 review: Alarm's capability factors are authored as the level

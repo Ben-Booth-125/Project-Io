@@ -1,6 +1,7 @@
 // BL-1643 — artillery fires shells. See artillery.hpp.
 
 #include "artillery.hpp"
+#include "nation_tech.hpp" // BL-1966: land_tech_permille
 
 #include "air_combat.hpp"         // air_tile_distance
 #include "battle_system.hpp"      // units_in_live_battles
@@ -132,6 +133,7 @@ artillery_day_tick run_artillery_day(world& w, const recipe_registry& reg, const
         hits = hits * std::clamp(ap.strike_share_permille, 0, 1000) / 1000;
         hits = hits * std::clamp(landed, 0, 1000) / 1000;
         hits = hits * std::clamp<int64_t>(b.readiness_permille, 0, 1000) / 1000;
+        hits = hits * land_tech_permille(w, b.owner, /*attacking=*/false) / 1000; // BL-1966
         if (hits > 0)
             strikes.push_back({ uid, target, b.owner, hits });
     }

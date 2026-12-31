@@ -154,7 +154,7 @@ the **Off-World Bases** technology, straight after Remote Prospecting
 (`../economy/tech/EARLY_SPACE_TREE.md`).
 
 - **Technology says which bodies** (Ben, 2026-12-28). Off-World Bases opens the home world's **moon** alone.
-  Every other body is opened by a later age than Early Space. A base already standing is never lost to this.
+  Every other body is opened by a later age than Space Colonisation. A base already standing is never lost to this.
 - **A body qualifies** when it is mapped from orbit and the landing province is fully prospected.
 - **It costs credits, goods, one rocket and boost.** The goods come off the shelf the pad stands in and
   the boost from the pad, by the path and the Lander's weight, one way. It is refused whole when any is
@@ -190,7 +190,7 @@ later base, of any nation, claims the province it stands in.
 **A nation may hold only so many bases, and technology raises the limit** (Ben, 2026-12-03;
 BL-1817 (base limit by tech): *"This prevents a single player from sending many moon bases at once,
 and encourages building a single larger base over many small ones."*). Every nation starts with a
-limit of **2 off-world bases in all**, across every body. Each later Early Space node that raises it
+limit of **2 off-world bases in all**, across every body. Each later Space Colonisation node that raises it
 adds **1**: Refuelled Off-World, Transfer Network and Orbital Defence Battery, one in each of the
 tree's three trees (`../economy/tech/EARLY_SPACE_TREE.md`; the node's `offworld_base_limit`
 modifier). A base counts while its nation holds its tile and it is not razed, so a razed base frees
@@ -419,6 +419,13 @@ What raises it, each read where it happens:
 - **Conquered ground** (Ben, 2026-12-18): a province taken at a peace opens high, and calms at the
   pace its Conquered ground law sets.
 - **Harsh laws**, at the pace each stance states (§ Laws, stances and Mandate).
+
+**Technology calms the reading (Ben, 2026-12-28).** The Order branch's civil service, welfare and
+broadcasting scale the Discontent a nation's ground *reads*: a province at 50% under a nation whose
+technologies take a tenth off reads 45%. The stored figure and what raises it are untouched, so
+the relief follows the technology and not the ground. The output loss, the tax scorer and the Budget
+ledger all read the scaled figure. **Opinion Polling** adds a forecast to the ledger: where Discontent
+stands in six months if the tax tier stays. The branch's tax technologies raise the share of wages a tier takes back.
 
 **The national figure is the headcount-weighted mean of the provinces.** It is derived, never
 stored, and it is what the tax scorer, Mandate and Alarm read.

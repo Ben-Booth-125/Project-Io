@@ -1,4 +1,5 @@
 #include "air_combat.hpp"
+#include "nation_tech.hpp" // BL-1966: wing_tech_permille
 
 #include "battle_system.hpp"   // units_in_live_battles
 #include "campaign_battle.hpp" // campaign_battle_params: the land round's hit conversion
@@ -90,6 +91,11 @@ int wing_strength_permille(const recipe_registry& reg, const air_wing& wg)
                                ? std::clamp<int64_t>(wg.morale_permille, 0, 1000) : 1000;
     const int64_t supply = std::clamp<int64_t>(wg.supply_factor_permille, 0, 1000);
     return static_cast<int>(hp * morale / 1000 * supply / 1000);
+}
+
+int wing_strength_permille(const world& w, const recipe_registry& reg, const air_wing& wg)
+{
+    return static_cast<int>(int64_t{wing_strength_permille(reg, wg)} * wing_tech_permille(w, wg.owner) / 1000);
 }
 
 bool air_class_flies(const recipe_registry& reg, air_class c, air_mission m)
@@ -426,6 +432,7 @@ struct sortie_wing
     air_mission    mission = air_mission::none;
     air_wing_stats st;
     int64_t        strength = 0; ///< per-mille, at the day's start
+    int64_t bare = 0, tech = 1000; ///< BL-1966: that strength before technology, and the technology.
     int64_t        n = 1;        ///< provinces it divides the day across
     std::vector<uint32_t> provinces;
 };
@@ -464,7 +471,7 @@ bool air_wing_flies(const world& w, const air_wing& wg)
     return wing_flies(w, wg);
 }
 
-air_day_tick run_air_day(world& w, const recipe_registry& reg, economy_report& report)
+air_day_tick run_air_day(world& w, const recipe_registry& reg, economy_report& report, int day)
 {
     air_day_tick out;
     const air_params& ap = reg.military().air;
@@ -485,7 +492,9 @@ air_day_tick run_air_day(world& w, const recipe_registry& reg, economy_report& r
         s.owner    = wg.owner;
         s.mission  = wg.mission;
         s.st       = wing_stats(reg, wg);
-        s.strength = wing_strength_permille(reg, wg);
+        s.strength = wing_strength_permille(w, reg, wg);
+        s.bare     = wing_strength_permille(reg, wg);
+        s.tech     = wing_tech_permille(w, wg.owner);
         for (const uint32_t p : wg.provinces)
             if (w.provinces.find(p) != nullptr) // a province merged away flies nothing
                 s.provinces.push_back(p);
@@ -569,7 +578,8 @@ air_day_tick run_air_day(world& w, const recipe_registry& reg, economy_report& r
         if (oit == over.end())
             continue;
         const int64_t fire = int64_t{ap.ad_attack} * unit_strength_permille(u) / 1000
-                             * (1000 + air_defence_kit_bonus_permille(u.kit)) / 1000;
+                             * (1000 + air_defence_kit_bonus_permille(u.kit)) / 1000
+                             * land_tech_permille(w, u.owner, /*attacking=*/false) / 1000; // BL-1966
         for (const std::size_t i : oit->second)
         {
             if (!hostile_either(w, u.owner, flying[i].owner))
@@ -635,7 +645,13 @@ air_day_tick run_air_day(world& w, const recipe_registry& reg, economy_report& r
             if (const auto rit = recon.find({p, s.owner}); rit != recon.end())
                 bonus = std::min<int64_t>(rit->second, ap.recon_cap_permille);
             // per-mille of a full day's attack this sortie lands
-            const int64_t factor = s.strength * scale / 1000 * (1000 + bonus) / 1000 / s.n;
+            const int64_t factor = s.bare * scale / 1000 * (1000 + bonus) / 1000 / s.n;
+            // BL-1966: one wing's day of bombs is a few whole hits, so a few per cent of
+            // technology would round away every day. It lands as a whole hit on that share of
+            // days instead, by the day's number: at x1.00 the figure is untouched.
+            const auto with_tech = [&](int64_t v) {
+                return (v * s.tech + (static_cast<int64_t>(std::max(0, day)) % 1000) * 617 % 1000) / 1000;
+            };
             if (factor <= 0)
                 continue;
 
@@ -669,7 +685,7 @@ air_day_tick run_air_day(world& w, const recipe_registry& reg, economy_report& r
                                      + int64_t{s.st.hard} * hardness) / 1000;
                 // BOMBING A UNIT TAKES THE LAND ROUND'S DAY SCALE (Ben, 2026-10-29;
                 // MILITARY.md § Air): a weeks-long battle is not ended by a week's sorties.
-                const int64_t hits = raw * factor / 1000 * std::max(0, land.day_damage_permille) / 1000;
+                const int64_t hits = with_tech(raw * factor / 1000 * std::max(0, land.day_damage_permille) / 1000);
                 if (hits <= 0)
                     continue;
                 ++out.tactical_hits;
@@ -714,7 +730,7 @@ air_day_tick run_air_day(world& w, const recipe_registry& reg, economy_report& r
                 }
                 if (target == null_entity || best <= 0)
                     continue;
-                const int64_t loss = int64_t{s.st.strategic} * factor / 1000;
+                const int64_t loss = with_tech(int64_t{s.st.strategic} * factor / 1000);
                 if (loss <= 0)
                     continue;
                 building_component& b = w.buildings.at(target);
@@ -815,7 +831,7 @@ int64_t air_land_recon_milli(const world& w, const recipe_registry& reg, uint32_
             continue;
         const int64_t pts = wing_class(wg) == air_class::recon ? rp.recon_wing_points : rp.wing_points;
         const int64_t n   = std::max<int64_t>(1, static_cast<int64_t>(wg.provinces.size()));
-        milli += pts * 1000 * wing_strength_permille(reg, wg) / 1000 / n;
+        milli += pts * 1000 * wing_strength_permille(w, reg, wg) / 1000 / n;
     }
     // SUPERIORITY ADDS IN PROPORTION TO ITS SHARE — for the side that flies it there.
     const auto own = w.air_superiority.find({province, nation});
@@ -850,7 +866,7 @@ air_day_tick run_air_missions(world& w, const recipe_registry& reg, economy_repo
     }
     for (int d = 0; d < days; ++d)
     {
-        const air_day_tick t = run_air_day(w, reg, report);
+        const air_day_tick t = run_air_day(w, reg, report, w.current_day_tick + d);
         sum.sorties += t.sorties;
         sum.wings_hit += t.wings_hit;
         sum.ad_shots += t.ad_shots;

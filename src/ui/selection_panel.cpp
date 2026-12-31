@@ -1205,7 +1205,8 @@ void draw_method_card(const world& w, const recipe_registry& reg, const std::vec
             b.workforce_assigned = 0.5f; // the staffing a placed building is authored with, as
             b.workforce_target   = 100;  // judged_batches reads an unstaffed works
         }
-        in[static_cast<std::size_t>(resource_type::power)] += std::max(0.0f, building_power_need(reg, b, 1.0f));
+        in[static_cast<std::size_t>(resource_type::power)] +=
+            std::max(0.0f, building_power_need(w, reg, b, 1.0f, owner_nation_of(w, id)));
         if (m->extraction)
         {
             dug[{b.tile, b.target_resource}] += std::max(0.0f, extraction_nominal(w, reg, b, 1.0f, viewing_seat(w)));
@@ -1893,11 +1894,16 @@ static void draw_unit_strength_lines(const world& w, const recipe_registry& reg,
 {
     ImGui::TextDisabled("Strength");
     ImGui::SameLine();
-    ImGui::Text("%lld", static_cast<long long>(unit_strength(w, u)));
+    // BL-1966: the player's own technology is on its own card; `unit_strength` leaves it out.
+    const int tech = land_tech_permille(w, u.owner, /*attacking=*/false);
+    ImGui::Text("%lld", static_cast<long long>(unit_strength(w, u) * tech / 1000));
     ImGui::SameLine();
-    ImGui::TextDisabled("= %d x %.2f quality x %.2f supply", u.count,
+    char tech_part[32] = "";
+    if (tech != 1000)
+        std::snprintf(tech_part, sizeof tech_part, " x %.2f tech", tech / 1000.0f);
+    ImGui::TextDisabled("= %d x %.2f quality x %.2f supply%s", u.count,
                         static_cast<float>(roster_type_quality_permille(u.type) * unit_conscript_scale(u)) / 1000000.0f,
-                        u.supply_factor_permille / 1000.0f);
+                        u.supply_factor_permille / 1000.0f, tech_part);
 
     const unit_upkeep_draw d = resolve_unit_upkeep(u, reg.military().upkeep);
     if (d.credits > 0.0f || d.any_goods)
@@ -2361,7 +2367,8 @@ void draw_unit_selection_body(const world& w, const recipe_registry& reg, ui_sta
                               t == u.type ? " (live design)" : "",
                               roster_row_obsolete(w, nation, t) ? " (obsolete)" : "",
                               fmt::credits(refit_credit_cost(reg, u.type, t)).c_str(),
-                              kit ? " + kit" : "", slot_text.c_str(), muster_days_for(t),
+                              kit ? " + kit" : "", slot_text.c_str(),
+                              nation_muster_days(w, nation, muster_days_for(t)),
                               static_cast<unsigned>(t));
                 ImGui::BeginDisabled(!ok);
                 if (ImGui::Selectable(label) && ok)
@@ -3659,7 +3666,7 @@ std::string building_method_line(const world& w, const recipe_registry& reg,
                     contention = cit->second;
             // The market rides the hover (the card's column fits ~30 characters);
             // the figure is the line.
-            const float pts = building_trade_points(reg, b, contention, /*upkeep_met=*/true);
+            const float pts = building_trade_points(w, reg, b, corp, contention, /*upkeep_met=*/true);
             if (b.type == building_type::port && w.closed_ports.count(b.tile) != 0)
                 std::snprintf(buf, sizeof buf, "Blockaded: makes no trade points");
             else if (pts > 0.0f)

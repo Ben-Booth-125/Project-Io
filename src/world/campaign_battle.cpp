@@ -130,7 +130,8 @@ int64_t unit_hits(const land_combatant& c, int64_t target_hardness, int64_t targ
                            + static_cast<int64_t>(std::max(0, c.stats.hard)) * target_hardness) / 1000;
     return ref_milli(c) * per_man / 1000 // BL-1748: per reference man
          * clamp_permille(c.morale) / 1000 * clamp_permille(c.supply) / 1000
-         * clamp_permille(c.terrain) / 1000; // BL-1455: the class's ground
+         * clamp_permille(c.terrain) / 1000 // BL-1455: the class's ground
+         * std::max(0, c.tech) / 1000;      // BL-1966: the owner's technology
 }
 
 /// Milli-hits a side deals: per unit, its line's share of `unit_hits`. A fallen-back
@@ -159,7 +160,8 @@ int64_t side_absorb(const std::vector<land_combatant>& side, bool defending)
             absorb += ref_milli(c) // BL-1748: per reference man
                     * std::max(0, defending ? c.stats.defence : c.stats.breakthrough) / 1000
                     * clamp_permille(c.carried) / 1000
-                    * clamp_permille(c.terrain) / 1000; // BL-1455: the class's ground
+                    * clamp_permille(c.terrain) / 1000 // BL-1455: the class's ground
+                    * std::max(0, c.tech) / 1000;      // BL-1966: the owner's technology
     return absorb;
 }
 

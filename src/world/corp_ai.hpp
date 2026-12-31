@@ -209,8 +209,9 @@ struct corp_ai_params
     /// Predictive-spending horizon padding (AI_OPPONENT.md §2B): a build's
     /// forecast horizon is its own build_duration_ticks (post-completion,
     /// so the projection lands after the building is live) plus this many
-    /// ticks for "one clearing pass". 1 by default.
-    int forecast_clearing_ticks = 1;
+    /// ticks for "one clearing pass": a quarter, the span the forecast weighs
+    /// demand over (forecast_glut_multiplier).
+    int forecast_clearing_ticks = k_econ_ticks_per_quarter;
 
     // --- Standing (BL-700). WEIGHTS ARE DATA, SO TUNING IS A DATA CHANGE ------
     //
@@ -295,6 +296,16 @@ struct corp_ai_params
     /// between the two; ratio <= glut_taper_ratio is unpenalised.
     float glut_taper_ratio = 1.0f;
     float glut_veto_ratio  = 2.0f;
+
+    /// BL-1981 (price ahead; AI_OPPONENT.md § 2B): the share of its revenue a new works must
+    /// clear at the prices it and the plants to come will leave. 0 asks only that it pays:
+    /// 0.15 and 0.35 were measured and cost rivals their Computer Works (NR-1468).
+    float new_works_min_margin = 0.0f;
+
+    /// BL-1980 (AI_OPPONENT.md § 11, "A rival saves for its Launchpad"): a rival holds its
+    /// plants back for a Launchpad only when its own surplus would reach the sum within
+    /// this many months. A poorer one goes on building. 0 turns the saving off.
+    int launchpad_saving_months = 36;
 };
 
 /// One corporation's standing, component by component plus the weighted total.
@@ -443,7 +454,7 @@ entity_id running_consumer_market(const world& w, const recipe_registry& reg,
 /// Predictive-spending score multiplier for a candidate build of `type`
 /// producing `target` at `tile`, given its expected per-tick output
 /// `added_rate_per_tick` once live. Forecasts the added supply over
-/// `horizon_ticks` against the LOCAL MARKET'S supply/demand aggregates and
+/// `horizon_ticks` (read in quarters) against the LOCAL MARKET'S supply/demand aggregates and
 /// returns 1.0 (no penalty) when the forecast supply/demand ratio stays at or
 /// below `p.glut_taper_ratio`, tapering linearly to 0.0 (veto) at
 /// `p.glut_veto_ratio`. With NO posted demand (BL-1227, AI_OPPONENT.md § 2B) the
@@ -474,6 +485,27 @@ float forecast_glut_multiplier(const world& w, entity_id tile, resource_type tar
 /// yield (`building_output`'s nominal reading, read as if complete) — summed per
 /// (its tile's market, good). Ascending building id. Pure.
 pending_output_map pending_plant_output(const world& w, const recipe_registry& reg);
+
+/// BL-1981 (price ahead; AI_OPPONENT.md § 2B): what every mine and works still to come - under
+/// construction, or waiting in @p viewer's own `world::build_queue` orders (Ben, 2026-12-29) - will make and
+/// draw a month, per (its tile's market, good), at the staffing construction gives it. An upgrade
+/// counts by what it changes: the plant it replaces is taken off. Another nation's waiting
+/// orders are private and never read (Ben, 2026-12-31). Fixed order. Pure.
+struct plants_to_come
+{
+    pending_output_map makes, draws;
+};
+plants_to_come coming_plants(const world& w, const recipe_registry& reg, entity_id viewer);
+
+/// BL-1981: the price of good @p r market @p m is heading for once @p add_supply more is listed
+/// and @p add_demand more is wanted a month - the clearing's own law (`price_target`)
+/// on the market's public figures. The shelf is not today's: it is read where it is heading:
+/// a market listing more than is wanted fills it, so its share is whole; one listing less
+/// drains it, so its share is none. The people's bids are re-read at the price they lead
+/// to, on their own elasticity curve. The posted price where the good is unpriced or shared
+/// over a grid, or where no one wants it in public. Pure.
+float price_ahead(const recipe_registry& reg, const market_component& m, std::size_t r,
+                  float add_supply, float add_demand);
 
 /// The corp's solvency reserve floor under `p` (exposed for the harness).
 /// BL-1651 (majors hoard treasury): what happened to a nation's build candidates,
@@ -714,6 +746,13 @@ struct space_ground_pick
 /// issued (the reach-field cache may warm; no state the hash reads moves).
 space_ground_pick score_nation_space_ground(world& w, const recipe_registry& reg, entity_id nation, int tick,
                                             bool apply = true);
+
+/// BL-1980 (AI_OPPONENT.md § 11, "A rival saves for its Launchpad", Ben 2026-12-29): what
+/// @p nation's plants must leave uncommitted this evaluation, given its space-groundwork
+/// pick: twice the Launchpad's capex while the pick is a Launchpad stopped by the treasury
+/// ALONE and the nation's mean monthly net over its last year would close the gap within
+/// `launchpad_saving_months`; else 0. Pure; nothing is stored, so it is read afresh monthly.
+float launchpad_saving(const world& w, entity_id nation, const space_ground_pick& pick, const corp_ai_params& p);
 
 /// BL-1773: why a war-hub pass laid nothing (none: it laid, or a preview would).
 enum class war_hub_block : uint8_t

@@ -681,7 +681,7 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
                   << ", \"research_queue\": " << queued
                   << ", \"rp_pool\": " << json_num(static_cast<double>(pool_milli) / 1000.0)
                   << ", \"tax_tier\": " << nc.tax_tier              // BL-1335
-                  << ", \"discontent\": " << json_num(nc.discontent); // BL-1335
+                  << ", \"discontent\": " << json_num(nation_discontent(w, n)); // BL-1335; as felt, BL-1966
             {   // BL-1589: the space census, the stdout `[space]` line's fields
                 const space_census c = census_of(n);
                 years << ", \"space\": {\"rocketry\": " << (c.rocketry ? "true" : "false")
@@ -797,7 +797,7 @@ int run_spectate_headless(int until_year, std::uint32_t seed, const std::string&
             for (const entity_id n : nation_ids)
             {
                 tiers.push_back(w.nations.at(n).tax_tier);
-                if (w.nations.at(n).discontent > 0.5f) ++biting;
+                if (nation_discontent(w, n) > 0.5f) ++biting;
             }
             std::sort(tiers.begin(), tiers.end());
             const int median_tier = tiers.empty() ? 0 : tiers[tiers.size() / 2];

@@ -24,6 +24,7 @@
 
 #include <sstream>
 #include <algorithm>
+#include <array>
 #include <cassert> // BL-1632: world_save_tail_bytes_after's version floor
 #include <cmath> // std::isfinite -- the sentiment record's own rejection (BL-546)
 #include <istream>
@@ -857,33 +858,55 @@ bool r_law(std::istream& i, law& l)
 // THE LAYOUT (Ben, 2026-12-28: Signal & Orbit merged into Markets): the count's high half
 // names the order the indices were written under. Layout 0 is the tree before the merge;
 // its six removed research nodes are dropped and every index after them moves down, so an
-// older save keeps the technologies it still has.
-constexpr uint32_t k_tech_layout        = 1;
-constexpr uint32_t k_tech_layout0_count = 138;
-constexpr uint32_t k_tech_layout0_gone[] = {34, 35, 36, 37, 38, 41};
-
-/// This build's index of layout 0's node @p n, or -1 for a removed one.
-int from_tech_layout0(uint32_t n)
+// older save keeps the technologies it still has. Layout 1 is the tree before the quest
+// trim (Ben, 2026-12-28: five quests), and its six cut quests go the same way.
+// The conscript techs were appended to it (its count is the most it ever held).
+constexpr uint32_t k_tech_layout = 2;
+/// Each older layout, by number: its node count, and the indices the NEXT layout dropped.
+struct tech_layout_step
 {
-    int down = 0;
-    for (const uint32_t g : k_tech_layout0_gone)
-    {
-        if (g == n)
-            return -1;
-        down += g < n ? 1 : 0;
-    }
-    return static_cast<int>(n) - down;
+    uint32_t count;
+    std::array<uint32_t, 6> gone;
+};
+constexpr tech_layout_step k_tech_layouts[k_tech_layout] = {
+    {138, {34, 35, 36, 37, 38, 41}},
+    {135, {45, 56, 76, 89, 125, 131}},
+};
+// Removing nodes again needs another step here.
+static_assert(io::dg::node_count == 129, "the tree changed size: appended nodes need only this figure, removed ones a layout step");
+
+/// The node count an index written under @p layout may run to.
+int tech_layout_limit(uint32_t layout)
+{
+    return layout < k_tech_layout ? static_cast<int>(k_tech_layouts[layout].count) : io::dg::node_count;
 }
 
-/// A layout-0 queue in this build's indices: removed nodes go, and so does an entry whose
+/// This build's index of @p layout's node @p n, or -1 for a removed one.
+int from_tech_layout(uint32_t layout, uint32_t n)
+{
+    for (; layout < k_tech_layout; ++layout)
+    {
+        uint32_t down = 0;
+        for (const uint32_t g : k_tech_layouts[layout].gone)
+        {
+            if (g == n)
+                return -1;
+            down += g < n ? 1 : 0;
+        }
+        n -= down;
+    }
+    return static_cast<int>(n);
+}
+
+/// An older layout's queue in this build's indices: removed nodes go, and so does an entry whose
 /// requirements are now neither held nor queued ahead of it.
-void requeue_from_layout0(const std::bitset<io::dg::node_count>& held, std::vector<uint16_t>& queue)
+void requeue_from_layout(uint32_t layout, const std::bitset<io::dg::node_count>& held, std::vector<uint16_t>& queue)
 {
     std::bitset<io::dg::node_count> have = held;
     std::vector<uint16_t> kept;
     for (const uint16_t old : queue)
     {
-        const int n = from_tech_layout0(old);
+        const int n = from_tech_layout(layout, old);
         if (n < 0 || n >= io::dg::node_count)
             continue;
         const io::dg::node& nd = io::dg::nodes[static_cast<std::size_t>(n)];
@@ -919,18 +942,19 @@ void w_nation_tech(std::ostream& o, const nation_tech_state& t)
     w_vec(o, t.queue, [](std::ostream& s, const uint16_t& n) { w_u16(s, n); });
 }
 
-bool r_nation_tech(std::istream& i, nation_tech_state& t, bool& layout0)
+bool r_nation_tech(std::istream& i, nation_tech_state& t, uint32_t& layout)
 {
     uint32_t count = 0;
     if (!(r_i64(i, t.pool_milli) && r_u32(i, count)))
         return false;
     if (t.pool_milli < 0)
         return false;
-    const uint32_t layout = count >> 16;
+    layout = count >> 16;
     count &= 0xFFFFu;
-    layout0 = layout == 0;
-    const uint32_t limit = layout0 ? k_tech_layout0_count : static_cast<uint32_t>(io::dg::node_count);
-    if (layout > k_tech_layout || count > limit)
+    if (layout > k_tech_layout)
+        return false;
+    const uint32_t limit = static_cast<uint32_t>(tech_layout_limit(layout));
+    if (count > limit)
         return false;
     t.held.reset();
     for (uint32_t base = 0; base < count; base += 32)
@@ -944,19 +968,19 @@ bool r_nation_tech(std::istream& i, nation_tech_state& t, bool& layout0)
                 continue;
             if (base + b >= count)
                 return false; // a bit past the written count: corrupt
-            const int n = layout0 ? from_tech_layout0(base + b) : static_cast<int>(base + b);
+            const int n = from_tech_layout(layout, base + b);
             if (n >= 0)
                 t.held.set(static_cast<std::size_t>(n));
         }
     }
     if (!r_vec(i, t.queue, [](std::istream& s, uint16_t& n) { return r_u16(s, n); }))
         return false;
-    if (layout0)
+    if (layout != k_tech_layout)
     {
         for (const uint16_t n : t.queue)
             if (n >= limit)
                 return false;
-        requeue_from_layout0(t.held, t.queue);
+        requeue_from_layout(layout, t.held, t.queue);
     }
     std::bitset<io::dg::node_count> queued;
     for (const uint16_t n : t.queue)
@@ -3461,6 +3485,25 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END v130 =====
+    // ===== BEGIN BL-1968 (v131): THE DEED RECORD, the last section =====
+    if (world_stream_has_deeds(version))
+    {
+        uint32_t n = 0;
+        for (const auto& [nid, d] : w.nation_deeds)
+            n += d.empty() ? 0 : 1;
+        w_u32(out, n);
+        for (const auto& [nid, d] : w.nation_deeds) // std::map: ascending nation
+        {
+            if (d.empty())
+                continue;
+            w_id(out, nid);
+            w_u8(out, static_cast<uint8_t>(deed_counter_count));
+            for (const uint16_t m : d.months)
+                w_u16(out, m);
+            w_u32(out, d.marks);
+        }
+    }
+    // ===== END BL-1968 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3805,6 +3848,20 @@ std::size_t world_save_orbital_section_bytes(const world& w)
     return n;
 }
 
+void write_world_snapshot_pre_deeds(const world& w, std::ostream& out)
+{
+    // VERIFICATION ONLY (BL-1968): the v130 stream shape - no deed record.
+    write_world_snapshot_at(w, out, k_world_save_version_pre_deeds);
+}
+
+std::size_t world_save_deeds_section_bytes(const world& w)
+{
+    std::size_t n = 4;
+    for (const auto& [nid, d] : w.nation_deeds)
+        n += d.empty() ? 0 : 4 + 1 + 2 * deed_counter_count + 4;
+    return n;
+}
+
 std::size_t world_save_shq_section_bytes(const world& w)
 {
     std::size_t n = 8 + 8 * w.shq_supply_units.size(); // BL-1940
@@ -3916,7 +3973,8 @@ std::size_t world_save_engines_bytes(const world& w)
          - world_save_shq_section_bytes(w) // BL-1868 (v125)
          - world_save_orbital_section_bytes(w) // v128
          - world_save_fit_days_section_bytes(w) // v129
-         - world_save_conscript_musters_section_bytes(w); // v130
+         - world_save_conscript_musters_section_bytes(w) // v130
+         - world_save_deeds_section_bytes(w); // BL-1968 (v131)
 }
 
 void write_world_snapshot_pre_upgrade_sites(const world& w, std::ostream& out)
@@ -3960,7 +4018,8 @@ std::size_t world_save_rocket_width_bytes(const world& w)
          - world_save_shq_section_bytes(w) // BL-1868 (v125)
          - world_save_orbital_section_bytes(w) // v128
          - world_save_fit_days_section_bytes(w) // v129
-         - world_save_conscript_musters_section_bytes(w); // v130
+         - world_save_conscript_musters_section_bytes(w) // v130
+         - world_save_deeds_section_bytes(w); // BL-1968 (v131)
 }
 
 std::size_t world_save_era_goods_bytes(const world& w)
@@ -3982,7 +4041,8 @@ std::size_t world_save_era_goods_bytes(const world& w)
          - world_save_shq_section_bytes(w)    // BL-1868 (v125)
          - world_save_orbital_section_bytes(w) // v128
          - world_save_fit_days_section_bytes(w) // v129
-         - world_save_conscript_musters_section_bytes(w); // v130
+         - world_save_conscript_musters_section_bytes(w) // v130
+         - world_save_deeds_section_bytes(w); // BL-1968 (v131)
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4831,6 +4891,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         { 2 * k_space_key + k_world_save_version_orbital, world_save_orbital_section_bytes }, // v128
         { 2 * k_space_key + k_world_save_version_fit_days, world_save_fit_days_section_bytes }, // v129
         { 2 * k_space_key + k_world_save_version_conscript_musters, world_save_conscript_musters_section_bytes }, // v130
+        // BL-1968: after the call-ups in writer order.
+        { 2 * k_space_key + k_world_save_version_deeds, world_save_deeds_section_bytes }, // v131
     };
     // BL-1891: v113 adds no section either (it widens the arrays: world_save_era_goods_bytes).
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
@@ -4863,7 +4925,10 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // v128 the orbital markets (126 and 127 are another branch's).
     // v129 the station parts' fitting days.
     // v130 the conscripts called up.
-    static_assert(world_save_version == k_world_save_version_conscript_musters
+    // BL-1968: v131 the deed record.
+    static_assert(world_save_version == k_world_save_version_deeds
+                      && k_world_save_version_deeds == k_world_save_version_conscript_musters + 1
+                      && k_world_save_version_pre_deeds == k_world_save_version_conscript_musters
                       && k_world_save_version_conscript_musters == k_world_save_version_fit_days + 1
                       && k_world_save_version_fit_days == k_world_save_version_orbital + 1
                       && k_world_save_version_pre_orbital == k_world_save_version_shq
@@ -5015,6 +5080,7 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_seats // BL-1899: v116, one seat or none
             && version != k_world_save_version_pre_seat_views // BL-1882: v117, no seat's own views
             && version != k_world_save_version_pre_rival_held // BL-1880: v118, no seat held by the rival layer
+            && version != k_world_save_version_pre_deeds // BL-1968: v130, every deed record empty
             && version != k_world_save_version_fit_days // v129, no call-ups under way
             && version != k_world_save_version_orbital // v128, no fitting days
             && version != k_world_save_version_pre_orbital // v125, no orbital market
@@ -5221,9 +5287,9 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
     // BL-1273 (v47): the nation tech map, where the per-corp earned set and
     // corp_modifiers used to sit. An entry whose nation is not in the stream's
     // nation store is refused: the map is keyed by nation, never by anything else.
-    bool tech_layout0 = false; // the order the stream's tech indices are in, for the held queues below
+    uint32_t tech_layout = k_tech_layout; // the order the stream's tech indices are in, for the held queues below
     if (!r_map(in, s.nation_tech, [](std::istream& st, entity_id& k) { return r_id(st, k); },
-               [&tech_layout0](std::istream& st, nation_tech_state& t) { return r_nation_tech(st, t, tech_layout0); }))
+               [&tech_layout](std::istream& st, nation_tech_state& t) { return r_nation_tech(st, t, tech_layout); }))
         return false;
     for (const auto& [nid, st] : s.nation_tech)
         if (s.nations.find(nid) == s.nations.end())
@@ -8970,13 +9036,13 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         for (const entity_id seat : s.rival_held_seats)
         {
             world::held_research q;
-            if (!read_queue(q.queue, tech_layout0 ? static_cast<int>(k_tech_layout0_count) : io::dg::node_count)
+            if (!read_queue(q.queue, tech_layout_limit(tech_layout))
                 || !read_queue(q.es_queue, io::es::node_count))
                 return false;
-            if (tech_layout0)
+            if (tech_layout != k_tech_layout)
             {
                 const auto tit = s.nation_tech.find(seat);
-                requeue_from_layout0(tit != s.nation_tech.end() ? tit->second.held : std::bitset<io::dg::node_count>{}, q.queue);
+                requeue_from_layout(tech_layout, tit != s.nation_tech.end() ? tit->second.held : std::bitset<io::dg::node_count>{}, q.queue);
             }
             kept.emplace(seat, std::move(q));
         }
@@ -9385,6 +9451,32 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
     }
     // ===== END v130 =====
+    // ===== BEGIN BL-1968 (v131): the deed record. Untrusted, refused whole on any breach of
+    // world_save.hpp's v131 paragraph. An older stream ends before it: every run starts at 0. =====
+    if (world_stream_has_deeds(version))
+    {
+        uint32_t n = 0;
+        if (!r_u32(in, n) || n > s.nations.size())
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id nid = null_entity;
+            uint8_t counters = 0;
+            if (!r_id(in, nid) || !r_u8(in, counters) || (k > 0 && nid <= prev)
+                || s.nations.find(nid) == s.nations.end() || counters > deed_counter_count)
+                return false;
+            nation_deed_record rec;
+            for (uint8_t c = 0; c < counters; ++c)
+                if (!r_u16(in, rec.months[c]) || rec.months[c] > k_deed_months_max)
+                    return false;
+            if (!r_u32(in, rec.marks) || (rec.marks >> deed_mark_count) != 0 || rec.empty())
+                return false;
+            s.nation_deeds.emplace(nid, rec);
+            prev = nid;
+        }
+    }
+    // ===== END BL-1968 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

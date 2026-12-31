@@ -225,7 +225,7 @@ building_recipe_read read_building_recipe(const world& w, const recipe_registry&
     const auto power_row = [&]() -> bool {
         const float need = (row != nullptr && row->power_need > 0.0f)
                          ? row->power_need
-                         : building_power_need(reg, b, 1.0f);
+                         : building_power_need(w, reg, b, 1.0f, owner_nation_of(w, id));
         if (!(need > 0.0f) || b.decommissioned || b.state_idle || b.ticks_remaining > 0)
             return false;
         building_recipe_row in;

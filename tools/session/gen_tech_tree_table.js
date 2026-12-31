@@ -13,7 +13,7 @@
 // Each node's machine `effects` (BL-1274) become a slice of the flat
 // `effects` table, in node order then store order; a list-valued scope expands to one row per member
 // (one row matches a given target at most once, so the expansion never double-applies). A quest's
-// `deed_effect` becomes `deed_waits_on` while it is declared unread.
+// `deed_effect` becomes `deed_waits_on` while it is declared unread, and rows of `deeds` once it is read.
 //
 // Deterministic: the output is a pure function of the store bytes — no timestamp, no host path.
 // --check writes nothing and exits 1 when the checked-in header is stale. Run it beside
@@ -221,6 +221,26 @@ lines.push('inline constexpr std::array<const char*, node_count> keys_next_branc
 nodes.forEach((n, i) => lines.push(`    /* ${String(i).padStart(3)} */ ${cstr(n.keys_next_branch || '')},`));
 lines.push('}};');
 lines.push('');
+// BL-1968: the deeds a reader exists for, a row a way.
+const deedRows = [];
+nodes.forEach((n, i) => { if (n.deed_effect && n.deed_effect.kind === 'any') for (const w of n.deed_effect.ways) deedRows.push({ i, w }); });
+if (deedRows.length) {
+  lines.push('/// One way quest `node`\'s deed is met; any one of its rows met is the deed met. `months` above 0:');
+  lines.push('/// `count` of `measure` held that many months in a row. 0: `measure` is a mark, a thing done once.');
+  lines.push('/// The measures are nation_deeds.cpp\'s.');
+  lines.push('struct deed');
+  lines.push('{');
+  lines.push('    std::int16_t node;');
+  lines.push('    const char*  measure;');
+  lines.push('    int          count;');
+  lines.push('    int          months;');
+  lines.push('};');
+  lines.push('');
+  lines.push(`inline constexpr std::array<deed, ${deedRows.length}> deeds = {{`);
+  for (const { i, w } of deedRows) lines.push(`    {${i}, ${cstr(w.measure)}, ${w.count || 0}, ${w.months || 0}},`);
+  lines.push('}};');
+  lines.push('');
+}
 lines.push(`/// The index of the node with store id @p id, or -1. Linear over ${nodes.length} nodes: a lookup, not a hot path.`);
 lines.push('constexpr int find_node(std::string_view id)');
 lines.push('{');

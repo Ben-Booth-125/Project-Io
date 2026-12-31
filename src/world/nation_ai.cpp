@@ -1893,7 +1893,7 @@ far_space_block quote_far_raise(const world& w, const space_unit_params& sup, en
     lot[k_far_prop] += st.tank;
     if (market == null_entity || !space_quote_lot(w, sup, market, lot, &cost))
         return far_space_block::shelf_short;
-    if (!(space_pad_boost(w, pad) >= space_climb_boost(w, sup, body, st.dry_mass + st.tank)))
+    if (!(space_pad_boost(w, pad) >= space_climb_boost(w, sup, nation, body, st.dry_mass + st.tank)))
         return far_space_block::boost_short;
     if (!rocket_pad_has_rocket(w, pad)) // BL-1922: a raise uses one up
         return far_space_block::no_rocket;
@@ -2933,9 +2933,13 @@ int run_nation_tax_ai(world& w, const recipe_registry& reg, const economy_report
         tax_ai_pick pick;
         pick.nation     = n;
         pick.tier_from  = nc.tax_tier;
-        pick.discontent = nc.discontent;
+        pick.discontent = nation_discontent(w, n); // BL-1966: the figure the player sees too
         pick.short_     = nation_budget_short(report, n);
-        pick.tier_to    = choose_tax_tier(nc.tax_tier, nc.discontent, pick.short_, reg.tax(), k);
+        // The pressure it projects is felt through the same technology (BL-1966).
+        tax_params felt = reg.tax();
+        for (float& q : felt.pressure)
+            q = nation_scalar(w, n, modifier_subject::discontent, effect_target{}, q);
+        pick.tier_to    = choose_tax_tier(nc.tax_tier, pick.discontent, pick.short_, felt, k);
         if (pick.tier_to != pick.tier_from && set_nation_tax_tier(w, n, pick.tier_to))
             ++moved;
         if (out)

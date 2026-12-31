@@ -1,5 +1,6 @@
 #include "battle_system.hpp"
 #include "war.hpp" // BL-1428: war_morale_ceiling (exhaustion moves morale)
+#include "nation_tech.hpp" // BL-1966: land_tech_permille
 
 #include "air_combat.hpp" // air_land_recon_milli: the air's recon over a battle (BL-1453)
 #include "carried_supplies.hpp" // BL-1452: the round's supply term and the recovery step
@@ -71,9 +72,11 @@ terrain_pick tile_ground(const world& w, entity_id tile)
 /// fight scale on the battle's ground - by its OWN class, either side, a road there
 /// halving the debuff - is written into `land_combatant::terrain`, where the round
 /// reads it beside morale and supply. Without them every unit fights at 1000.
+/// @p attacking (BL-1966): the side opened the battle, so its attacking technology counts.
 std::vector<land_combatant> build_combatants(const world& w, const std::vector<entity_id>& units,
                                              const military_capability_params* mil = nullptr,
-                                             entity_id ground = null_entity)
+                                             entity_id ground = null_entity,
+                                             bool attacking = false)
 {
     std::vector<land_combatant> out;
     out.reserve(units.size());
@@ -98,6 +101,7 @@ std::vector<land_combatant> build_combatants(const world& w, const std::vector<e
         c.supply    = carried_attack_permille(u);
         c.carried   = carried_combat_permille(u);
         c.stats     = unit_land_stats(u);
+        c.tech      = land_tech_permille(w, u.owner, attacking); // BL-1966: the owner's technology
         c.ready_carry = std::max(0, u.battle_ready_carry); // BL-1453: the day-to-day remainders
         c.hp_carry    = std::max(0, u.battle_hp_carry);
         // BL-1749 (MILITARY.md § Battles, "Sub-units"): the class's sub-units, in step
@@ -1334,7 +1338,7 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
         // The side's units AS THEY STAND NOW: men lost, readiness spent and supply
         // moved since the last batch all carry into this one.
         // BL-1455: each unit's fight scale on the battle ground (the defended tile).
-        std::vector<land_combatant> atk = build_combatants(w, b.attacker_units, &reg.military(), b.tile);
+        std::vector<land_combatant> atk = build_combatants(w, b.attacker_units, &reg.military(), b.tile, /*attacking=*/true);
         std::vector<land_combatant> def = build_combatants(w, b.defender_units, &reg.military(), b.tile);
         mark_cornered(w, atk, b.attacker, b.province, &reg.military(), held);
         mark_cornered(w, def, b.defender, b.province, &reg.military(), held);

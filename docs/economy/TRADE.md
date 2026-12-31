@@ -39,6 +39,10 @@ makes its points for the **market whose catchment holds it**, and those points m
 *leaving that market*. An owner trades from the markets where it holds a trade building, and from
 nowhere else.
 
+**Technology raises what a Marketplace makes (Ben, 2026-12-28).** The Markets branch's trade desks
+and packet networks scale the trade points of every Marketplace the nation owns. A Port's points are
+its own and do not move.
+
 **A blockaded Port makes no trade points (Ben, 2026-11-05).** While a hostile fleet holds the sea province
 at its mouth, it loads and unloads no sea leg and makes no points (`../military/MILITARY.md` § Sea).
 

@@ -73,7 +73,7 @@ replayable; an AI nation researches through the same verbs and the same arithmet
 ## The shape of an age's tree
 
 One tree per age, cut to one grammar (Ben, 2026-10-10). The Digitisation tree is the first
-(`tech/DIGITISATION_TREE.md`); the next age's tree shares this grammar and is keyed by the
+(`tech/DIGITISATION_TREE.md`); the next age's tree shares this grammar and is opened by the
 Digitisation tree's quests.
 
 **Three trees in a ring, no centre.** An age's tree is three trees — *Production*, *Network*,
@@ -90,7 +90,7 @@ node; every branch's first travel node is open from the start.
 | **Travel** | A small stacking buff themed to its branch — *+2% extraction rate at every extraction building* — that lengthens the paths between clusters. Masteries are travel nodes too | 1 |
 | **Minor** | A narrower buff or a small utility, beside a major — or a kit item (Ben, 2026-11-03) | 2 |
 | **Major** | A named technology: unlocks a building, a recipe, a unit, a mechanic or a cluster's surge kit item. The power surge | 6 |
-| **Quest** | A deed-gated node: a small bonus now, and the key to the same branch in the next age | 3 |
+| **Quest** | A deed-gated node: a small bonus, and one of the few that open the next age | 3 |
 
 **Few nodes, and each one felt (Ben, 2026-11-19).** A node earns its place by changing what the
 nation can do or by moving a number the player will notice; a smaller copy of its neighbour's buff
@@ -144,15 +144,37 @@ every class it fits.
 **A pick-one pair is two majors in one cluster, each excluding the other.** Taking one closes the
 other permanently. A pair cluster has one minor rather than two. Pairs are where an Era's traps live
 (`ERAS.md` § Mistakes compound): the escalator against its stabilising twin, autarky against
-interdependence, order now against unrest later.
+interdependence, order now against Discontent later.
 
 ### Quests key the next age
 
-**Every branch carries one quest, or two where it is two branches merged (Ben, 2026-12-28), at whichever cluster suits it** — not necessarily its last (Ben,
-2026-10-10). A quest needs its cluster's major, its RP cost, and a **deed**: something the nation has
+**A quest counts toward the next age (Ben, 2026-12-28).** An age's tree carries a few quests, and holding enough of them
+opens the next age's tree. The Digitisation tree carries **five, and any four open Space Colonisation**, beside reaching
+space (`ERAS.md` § Era 1 → Era 2 gate). None is compulsory.
+
+**The whole next tree opens at once.** No branch waits on a quest, so every nation that arrives has the same branches to
+work. This supersedes the 2026-10-10 rule, under which each quest unlocked one branch of the next age.
+
+**A later age has fewer branches than Digitisation**, all of them starting points (Ben, 2026-12-28). Space Colonisation has six.
+
+A branch carries one quest at most. **A quest sits at the end of its branch and needs the branch's mastery (Ben,
+2026-12-28)**, so passing an age means finishing most of the branches a nation chose. The one exception is *First Cargo to
+Orbit*, which needs Rocketry. A quest also needs its RP cost and a **deed**: something the nation has
 done or become, read from state the game already carries (`../META_LAYER.md`, `condition_set`).
-Holding it gives a small bonus now and **unlocks the same branch in the next age's tree**, which is
-otherwise locked. A deed is visible before it is met.
+Holding it gives a small bonus. A deed is visible before it is met, and so is the count toward the age.
+
+**A deed is something the player can watch happen**: a building kept staffed for so many months, a rocket that lands, a war
+won. It is never a counter invented to unlock a node.
+
+**A nation keeps a deed record.** It holds two kinds of entry: a count of months in a row, and a mark for a thing done
+once. The month passes before research flows, so a deed met this month completes its quest this month.
+
+- **A month that falls short starts the count again**, from nothing.
+- **A done deed stays done.** Losing the plant afterwards costs the quest nothing, even one not yet researched.
+- **Counts start at zero in play.** No month of the settle counts, and a save from before the record loads at zero.
+- **Every nation has a record, by the same rules.** A rival reads its own and never works toward a deed.
+
+The research panel shows each quest's deed as it stands: how many hold this month, and how many months in a row.
 
 ### No placeholders
 
@@ -227,7 +249,7 @@ two records of one link, held equal by the tree's check (Ben, 2026-11-03).
 - **Pick-one pairs are guarded**: a queue holding one side refuses the other.
 - **Every entry shows its arrival date** at the current research rate.
 - **The next age's tree shares the one queue** (BL-1612, early space researchable). Once its gate
-  is met and a branch is keyed, that branch's nodes queue **behind every entry of the current age's
+  is met, its nodes queue **behind every entry of the current age's
   tree**, and the one
   pool reaches them only when no current-age entry waits on funding. Remove last, Clear and the
   arrival dates read the whole queue, the next age's tail included. A next-age entry whose gate

@@ -358,18 +358,34 @@ bool node_requirements_met(const world& w, entity_id nation, int node)
     return groups_met(st->held, node);
 }
 
-bool deed_met(const world& /*w*/, entity_id /*nation*/, int node)
+bool deed_met(const world& w, entity_id nation, int node)
 {
     if (!valid_node(node))
         return false;
     const io::dg::node& n = node_at(node);
     if (!n.is_quest)
         return true;
-    // Every Digitisation deed is declared unread (`deed_waits_on`): each reads
-    // a quantity the campaign does not carry (tech_tree_store.js holds the
-    // store to that). A deed given a machine form is evaluated HERE, against
-    // the nation; until one is, a quest waits in the queue.
-    return false;
+    // BL-1968: the nation's deed record (nation_deeds.hpp), any one way met. A deed
+    // declared unread has no way, so its quest waits in the queue.
+    const std::vector<deed_progress> ways = deed_progress_of(w, nation, node);
+    return std::any_of(ways.begin(), ways.end(), [](const deed_progress& p) { return p.met; });
+}
+
+float launch_propellant_scale(const world& w, entity_id nation)
+{
+    const float s = nation_scalar(w, nation, modifier_subject::launch_propellant, effect_target{}, 1.0f);
+    return std::isfinite(s) ? std::max(0.0f, s) : 1.0f;
+}
+
+int nation_muster_days(const world& w, entity_id nation, int days)
+{
+    if (days <= 0)
+        return days;
+    const float s = nation_scalar(w, nation, modifier_subject::muster_time, effect_target{}, 1.0f);
+    if (!std::isfinite(s) || s == 1.0f)
+        return days;
+    // Rounded to the day; never none, never longer than the save admits.
+    return static_cast<int>(std::clamp(std::floor(static_cast<double>(days) * s + 0.5), 1.0, 3650.0));
 }
 
 enqueue_result enqueue_node(world& w, entity_id nation, int node)
@@ -429,6 +445,14 @@ constexpr modifier_subject k_read_subjects[] = {
     modifier_subject::rocket_wear, modifier_subject::flight_boost,
     modifier_subject::processing_rate, // throughput, read by processing_throughput
     modifier_subject::market_pull,     // read by centre_pull (market_clearing.cpp)
+    // BL-1966: discontent_reading (nation_step.cpp); land_tech_permille and wing_tech_permille
+    // (here); ship_strength_permille; building_trade_points; building_power_need; apply_budget.
+    modifier_subject::discontent, modifier_subject::unit_strength,
+    modifier_subject::land_unit_strength, modifier_subject::unit_attack_strength,
+    modifier_subject::ship_strength, modifier_subject::marketplace_trade_points,
+    modifier_subject::power_draw, modifier_subject::tax_yield,
+    // BL-1968: launch_propellant_scale and nation_muster_days (here).
+    modifier_subject::launch_propellant, modifier_subject::muster_time,
 };
 
 /// Mechanic keys with a reader: the Digitisation tree's space keys
@@ -445,7 +469,8 @@ constexpr const auto& k_read_mechanics = space_keys::near_space;
 /// from the space-key lists. `internet` (Packet Networks, BL-1891, Ben 2026-12-12): read by
 /// inject_population_demand - a gated household row (computers) waits on it. `conscript_training_*`
 /// (Ben, 2026-12-29): each read by `conscript_quality_permille` (recruits.cpp).
-constexpr std::string_view k_read_other_mechanics[] = { "offshore_drilling", "internet", "conscript_training_1", "conscript_training_2", "conscript_training_3" };
+/// `discontent_forecast` (Opinion Polling, BL-1966): read by the Budget ledger's Discontent line.
+constexpr std::string_view k_read_other_mechanics[] = { "offshore_drilling", "internet", "discontent_forecast", "conscript_training_1", "conscript_training_2", "conscript_training_3" };
 
 /// Named extraction sites a scope may name (`extraction_site_name`).
 constexpr std::string_view k_sites[] = { "farm", "fishing_wharf", "well" };
@@ -454,19 +479,18 @@ constexpr std::string_view k_sites[] = { "farm", "fishing_wharf", "well" };
 /// campaign does not carry (or carries without a nation to read it by).
 constexpr std::string_view k_unread_systems[] = {
     // "Ceiling" retired with the Era catastrophe (RELATIONS.md § 6); nothing waits on it.
-    "Alarm", "Container Port", "Marketplace trade capacity", "Nuclear Plant",
+    "Alarm", "Container Port", "Discontent floor", "Nuclear Plant",
     "Port throughput", "assimilation", "battle resolution",
-    "building fuel draw", "building maintenance by nation", "coastal water placement",
+    "building maintenance by nation", "coastal water placement",
     "construction cost by nation", "convoy cargo capacity", "deed history",
-    "fertiliser recipe", "holding losses by nation", "household demand by nation",
-    "launch draw by nation", "microchip recipe", "muster time",
-    "national stock and demand ledger", "plastics recipe", // "offshore placement" is read (BL-1522);
+    "fertiliser recipe", "holding losses by nation", "household demand by nation", "microchip recipe",
+    "plastics recipe", // "offshore placement" is read (BL-1522);
     // "espionage", "politics" and "port handling by nation" left with the BL-1712 trim
     "roads", // "province building ceiling by type": read since BL-1733, type-agnostic
-    "sea control", "sentiment", "ship muster time", "ship strength",
-    "tariffs", "tax yield", "trade partners by nation", "trade points",
-    "trade settlement timing", "travel time by nation", "unit movement", "unit strength",
-    "unit unlock", "unit_upkeep", "unrest", "wage_floor", "war outcomes",
+    "sentiment", "tariffs", "trade points",
+    "trade settlement timing", "travel time by nation", "unit movement",
+    "unit unlock", "unit_upkeep",
+    "wage_floor",
 };
 
 bool parse_subject(std::string_view s, modifier_subject& out)
@@ -491,6 +515,16 @@ bool parse_subject(std::string_view s, modifier_subject& out)
         { "flight_boost", modifier_subject::flight_boost },
         { "processing_rate", modifier_subject::processing_rate },
         { "market_pull", modifier_subject::market_pull },
+        { "discontent", modifier_subject::discontent }, // BL-1966
+        { "unit_strength", modifier_subject::unit_strength },
+        { "land_unit_strength", modifier_subject::land_unit_strength },
+        { "unit_attack_strength", modifier_subject::unit_attack_strength },
+        { "ship_strength", modifier_subject::ship_strength },
+        { "marketplace_trade_points", modifier_subject::marketplace_trade_points },
+        { "power_draw", modifier_subject::power_draw },
+        { "tax_yield", modifier_subject::tax_yield },
+        { "launch_propellant", modifier_subject::launch_propellant }, // BL-1968
+        { "muster_time", modifier_subject::muster_time },
     };
     for (const auto& [name, v] : table)
         if (name == s)
@@ -805,6 +839,29 @@ float nation_scalar(const world& w, entity_id nation, modifier_subject subject,
     return base;
 }
 
+// BL-1966: strength as an integer per-mille, so a battle stays integer arithmetic. A nation
+// holding nothing gets exactly 1000.
+int land_tech_permille(const world& w, entity_id nation, bool attacking)
+{
+    float s = nation_scalar(w, nation, modifier_subject::unit_strength, effect_target{}, 1.0f);
+    s = nation_scalar(w, nation, modifier_subject::land_unit_strength, effect_target{}, s);
+    if (attacking)
+        s = nation_scalar(w, nation, modifier_subject::unit_attack_strength, effect_target{}, s);
+    return static_cast<int>(std::lround(s * 1000.0f));
+}
+
+int wing_tech_permille(const world& w, entity_id nation)
+{
+    return static_cast<int>(std::lround(
+        nation_scalar(w, nation, modifier_subject::unit_strength, effect_target{}, 1.0f) * 1000.0f));
+}
+
+int ship_tech_permille(const world& w, entity_id nation)
+{
+    return static_cast<int>(std::lround(
+        nation_scalar(w, nation, modifier_subject::ship_strength, effect_target{}, 1.0f) * 1000.0f));
+}
+
 float early_space_node_scalar_at(int es_node, modifier_subject subject, const effect_target& target,
                                  float base)
 {
@@ -936,8 +993,8 @@ bool es_groups_met(const std::bitset<io::es::node_count>& held, int n)
 }
 
 /// Whether an Early Space quest's deed is met. Every Early Space deed is declared
-/// unread (`deed_waits_on`), so an Early Space quest waits in the queue, exactly as
-/// a Digitisation quest does (`deed_met`).
+/// unread (`deed_waits_on`), so an Early Space quest waits in the queue for
+/// good. A Digitisation quest's deed is read (`deed_met`).
 bool es_deed_met(int n)
 {
     return es_valid(n) && !es_node_at(n).is_quest;
@@ -947,13 +1004,12 @@ bool es_deed_met(int n)
 ///
 /// THE STAND-IN (BL-1612). RESEARCH.md § Quests key the next age: a branch is
 /// keyed by HOLDING the Digitisation quest that names it, and a quest completes
-/// only when its deed is met. Every Digitisation deed is declared unread today
-/// (`deed_met` reads false for each), so no quest can be held in play and no branch
-/// could ever be keyed. Until a quest's deed is read, holding the quest's own
-/// requirement - its cluster's major - stands in for holding the quest (the gate
-/// half, `nation_meets_space_gate`, is required beside it by every caller that
-/// opens a node). Remove this clause, quest by quest, as each deed gains a machine
-/// form: a quest with a read deed keys its branch only by being held.
+/// only when its deed is met. Holding the quest's own requirement - its cluster's
+/// major - stands in for holding the quest (the gate half, `nation_meets_space_gate`,
+/// is required beside it by every caller that opens a node). The deeds are read since
+/// BL-1968 and the stand-in stays: Ben ruled (2026-12-28) that four quests open EVERY
+/// branch, so BL-1969 replaces this whole function, and until then dropping the clause
+/// would only shut branches a running campaign has open.
 bool branch_keyed_in(const std::bitset<io::dg::node_count>& held, int es_branch)
 {
     const int quest = early_space_branch_key_node(es_branch);
@@ -961,8 +1017,7 @@ bool branch_keyed_in(const std::bitset<io::dg::node_count>& held, int es_branch)
         return false;
     if (held.test(static_cast<std::size_t>(quest)))
         return true;
-    const io::dg::node& q = node_at(quest);
-    return q.deed_waits_on[0] != '\0' && groups_met(held, quest); // the stand-in
+    return groups_met(held, quest); // the stand-in
 }
 
 /// The gate's research half: a held Digitisation node carries `space_dispatch`.
@@ -1593,6 +1648,7 @@ int flow_research_queue(world& w, entity_id nation, const research_params& p)
 void clear_research_at_handover(world& w)
 {
     w.nation_tech.clear();
+    w.nation_deeds.clear(); // BL-1968: play starts every run at 0
 }
 
 void advance_research(world& w, const research_params& p, std::vector<research_accrual>* out)

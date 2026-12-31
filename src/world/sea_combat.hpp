@@ -81,6 +81,9 @@ bool ship_class_works(const recipe_registry& reg, ship_class c, sea_mission m);
 
 /// HP x morale x supply, per-mille.
 int ship_strength_permille(const sea_ship& s);
+/// BL-1966: that, scaled by what the ship's owner holds (`ship_tech_permille`): the strength its
+/// day at sea is worth. May pass 1000.
+int ship_strength_permille(const world& w, const sea_ship& s);
 
 // ---- Water ------------------------------------------------------------------
 

@@ -282,6 +282,23 @@ float building_power_need(const recipe_registry& reg, const building_component& 
          * building_output_share(b);
 }
 
+float building_power_need(const world& w, const recipe_registry& reg, const building_component& b,
+                          float contention, entity_id nation)
+{
+    const float need = building_power_need(reg, b, contention);
+    if (!(need > 0.0f))
+        return need;
+    effect_target at;
+    at.building = b.type;
+    if (b.type == building_type::processing_facility)
+        if (const recipe* rc = reg.get_recipe(b.recipe))
+        {
+            at.group  = rc->group;
+            at.recipe = rc->name;
+        }
+    return nation_scalar(w, nation, modifier_subject::power_draw, at, need);
+}
+
 // BL-1209 (MARKETS.md § Price resolution, "A short shelf is shared pro-rata",
 // Ben 2026-10-07). Contract in economy_system.hpp. The rule this replaces is
 // first-come by id: a dip under the ceiling let the lowest-numbered plants
@@ -3736,7 +3753,7 @@ economy_report run_economy_step(world& w, const recipe_registry& reg, bool spect
                 const entity_id body = building_body(w, b);
                 if (body == null_entity)
                     continue;
-                const float need = building_power_need(reg, b, labour_for(building_id, corp, body));
+                const float need = building_power_need(w, reg, b, labour_for(building_id, corp, body), owner_home_nation(w, corp));
                 if (!(need > 0.0f))
                     continue;
                 power_draw d;

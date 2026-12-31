@@ -202,6 +202,8 @@ void run_nation_step(world& w, const recipe_registry& reg, economy_report& repor
     // already covers the next pick takes it (at most the quarter's bound, spread
     // over its months). BL-1642: the idle-queue pick is ONE a quarter, as ruled -
     // taken on the quarter's last month - so a quarter's picks stay 1 + 8.
+    // BL-1968: the deed record first, so a deed met this month completes its quest this month.
+    advance_deeds(w, reg, report);
     run_nation_research_ai(w, reg, spectating, &report.research_picks); // Ben, 2026-11-14: monthly
     advance_research(w, reg.research(), &report.research);
     run_nation_research_repick(w, reg, spectating, &report.research_picks);
@@ -354,7 +356,29 @@ float discontent_output_scalar(const world& w, entity_id tile, const tax_params&
     const auto nit = w.nations.find(tn->second);
     if (nit == w.nations.end())
         return 1.0f;
-    return 1.0f - discontent_penalty(nit->second.discontent, p);
+    return 1.0f - discontent_penalty(discontent_reading(w, nit->first, nit->second.discontent), p);
+}
+
+float discontent_reading(const world& w, entity_id nation, float held)
+{
+    return std::clamp(nation_scalar(w, nation, modifier_subject::discontent, effect_target{}, held), 0.0f, 1.0f);
+}
+
+float nation_discontent(const world& w, entity_id nation)
+{
+    const auto it = w.nations.find(nation);
+    return it == w.nations.end() ? 0.0f : discontent_reading(w, nation, it->second.discontent);
+}
+
+float nation_discontent_forecast(const world& w, entity_id nation, const tax_params& p, int months)
+{
+    const auto it = w.nations.find(nation);
+    if (it == w.nations.end())
+        return 0.0f;
+    float d = it->second.discontent;
+    for (int m = 0; m < months; ++m)
+        d = discontent_after_quarter(d, it->second.tax_tier, p); // one econ tick: a month
+    return discontent_reading(w, nation, d);
 }
 
 

@@ -10,6 +10,81 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-31 — Merged into main, and the digests re-blessed
+
+**Runtime:** about four hours, mostly harnesses; the tech ages session; Full mode.
+
+- claude/tech-tree-planning-6d0b74 is on main (9f65d2563), with the 2026-12-22 playtest work it was built on.
+- Ben: "Yes, re-bless". All four digests moved on all sixteen library worlds and are re-pinned.
+- What moved, by the shape probe: the playtest work takes processing plants from 216 to 163 a world, steel from 17 to 5, and mines and farms from 543 to 493. The rival changes add 3% to processing plants. Cities, roads and people move under 3%.
+- Likely cause of the steel fall, read from the diff and not isolated: arms works run a quarter batch, so far less steel is wanted.
+- Left: some harness fixtures are out of date since the fuel ruling (its own session).
+
+---
+
+## 2026-12-31 — Rivals price a new plant at the prices it will leave
+
+**Runtime:** about two hours, mostly gates; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.
+
+- BL-1981 (price ahead), Ben's call on NR-1468: a rival prices a new works at the prices it and every plant building or queued will leave. No profit margin on top.
+- Ben lowers the month-50 target from 80.1% to 78%. It reads 78.7% on the library worlds, and 80.9% on sixteen unseen ones (79.2% without the forecast).
+- Cost: by 1995, on two worlds, 8 and 7 rivals meet Domestic Chips (10 and 11 before), and 3 and 2 hold four quests (3 and 3).
+- Ben: the player's build queue stays private. A nation counts only its own waiting orders.
+
+---
+
+## 2026-12-29 — Rivals build Computer Works, and save for a Launchpad
+
+**Runtime:** about five hours, mostly measuring; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.
+
+- BL-1979 (demand test scale): a rival weighs a plant's output against a quarter of its market's demand again, not one month's.
+- BL-1980 (rival saves for its Launchpad), Ben's grant: a rival short of the money for its pad builds no plants while its surplus would reach it within 36 months.
+- By 1995, on two worlds, three rivals in each hold four quests; before, none did.
+- Cold review: the saving stops plants outright, and army spending can stretch it past the limit. Both are now said in the rule, and works and generators have their own tests.
+- BL-1981 (price ahead), tried and held on claude/price-ahead: pricing new plants at the prices they will leave reads 78.7% at month 50, and a margin that lifts it further stops rivals building Computer Works.
+- Left: plants running at month 50 read 77.7% against 80.1% (NR-1468). Traced to food: rivals rush a market short of it, and the weakest plants close after a year of losses. `market_viability --dump-books` prints each plant's monthly books.
+
+---
+
+## 2026-12-29 — The five quests can be completed
+
+**Runtime:** about two hours; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.
+
+- BL-1968 (nation deed record): each nation keeps months in a row and once-only marks, saved at v128. The five Digitisation quests complete from it, and the research panel shows where each stands.
+- First Cargo to Orbit now cuts launch propellant 5%, and Proven Readiness cuts muster and refit days 20%.
+- Calls taken: a done deed stays done; an agreed white peace is won by nobody; a separate peace is won by whoever gains ground in it; a side whose last enemy is ended won; units aboard a transport count.
+- Cold review: units at sea were not counted, a joiner that ended the enemy leader won nothing, silica and peat mines were left out, and a loaded save read poor-air crews as short. All fixed.
+- Measured with the new deed_census: over ten years and two seeds, 49 of 73 nations met Strategic Reserve, 8 won a war, and no rocket delivered. No rival built a Computer Works or a Propellant Plant at all.
+- Ben, on NR-1465: a building is fully staffed when every worker it asks for came, at any workforce level the game sets.
+- Left: BL-1969 (four-quest gate) and BL-1970 (quest gate pacing).
+
+---
+
+## 2026-12-29 — Public military strength, and five Digitisation quests
+
+**Runtime:** about an hour; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.
+
+- Ben, changing the same day's first answer on NR-1463: military strength is public, technology included. The Diplomacy ledger's Nations view shows land units and an estimate of their strength for any nation, with air wings and ships by number.
+- A rival weighs a war on the same strength (AI_OPPONENT.md § 11). Its front pushes inside a war still read strength without technology.
+- Six Digitisation quests are cut: Open Markets, Ten Lanes, Broad Consensus, Quiet Borders, Blue Water, Command of the Air. The tree is 126 nodes. They keyed only branches the next age never authored, so no branch of it closes.
+- Held technology is saved by index, so an older save's records are converted on load (tech layout 2); save_roundtrip P5b loads a 132-node record.
+- Left in BL-1967 (Space Colonisation reshape): the next age's own branches, its trim and the late goods chain.
+
+---
+
+## 2026-12-28 — Dead techs, first half
+
+**Runtime:** about two hours; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.
+
+- Ben: fix dead techs before adding new ones. BL-1966 (dead techs, first half): 23 of the 41 wholly unread Digitisation nodes now do something, and two Early Space ones.
+- Five levers: the Discontent reading (with Opinion Polling's six-month forecast), land, wing and ship strength, a Marketplace's trade points, power draw, tax yield.
+- Calls taken: fuel draw became power draw (NR-1462); the strength figure rivals weigh leaves technology out (NR-1463); Mass Surveillance stays unread until its floor can be saved (NR-1464).
+- Cold review: air defence fire missed the lever; the quote context walked every nation's buildings per building; several harness rows could not fail. All fixed.
+- A wing's day of bombs is about ten whole hits, so +3% rounded away. It now lands as an extra hit on that share of days.
+- Gate against the same tree before the work: no digest moves. air_combat_harness and sea_theatre_harness crash on the base too; their technology rows run first (BL-1897, harness base fails).
+
+---
+
 ## 2026-12-17 — A method is a building
 
 **Runtime:** long; the same side session on claude/extraction-methods-b67cf9, after BL-1867 merged; Full mode.

@@ -8,6 +8,7 @@
 #include "world/campaign_settle.hpp"
 #include "world/components.hpp"
 #include "world/economy_system.hpp"
+#include "world/nation_step.hpp"
 #include "world/nation_tech.hpp"
 #include "world/recipe_registry.hpp"
 #include "world/resource_names.hpp"
@@ -388,7 +389,7 @@ void playtest_recorder::sample(const world& w, const recipe_registry& reg, const
             row[nf_rp_pool]   = static_cast<double>(tit->second.pool_milli) / 1000.0;
         }
         row[nf_tax_tier]   = nc.tax_tier;
-        row[nf_discontent] = nc.discontent;
+        row[nf_discontent] = nation_discontent(w, n);
         for (int f = 0; f < nf_count; ++f) m_series[i][f].push_back(row[f]);
     }
     // --- Goods: the markets' public aggregates, and the sites working each. ----

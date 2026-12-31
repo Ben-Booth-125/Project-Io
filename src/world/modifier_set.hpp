@@ -143,6 +143,28 @@ enum class modifier_subject : uint8_t
                          ///  WIRED: `processing_throughput` (economy_system.cpp), folded into
                          ///  the full-run batch count. Scope: the recipe, its group, or its
                          ///  first output good. Appended, never inserted.
+    // BL-1966 (dead techs, first half; Ben, 2026-12-28). Appended, never inserted.
+    discontent,          ///< A multiplier on the Discontent the holder's ground READS
+                         ///  (NATIONS.md section "Taxes and Discontent"); the stored figure is
+                         ///  untouched. WIRED: `discontent_reading` (nation_step.cpp). Scope "all".
+    unit_strength,       ///< Every land unit and air wing: what it deals, and for a land unit what
+                         ///  it absorbs. WIRED: `land_tech_permille`, `wing_tech_permille`. Scope "all".
+    land_unit_strength,  ///< The same for land units alone. WIRED: `land_tech_permille`. Scope "all".
+    unit_attack_strength, ///< Land units on a battle's ATTACKING side. WIRED: `land_tech_permille`
+                         ///  with `attacking`. Scope "all".
+    ship_strength,       ///< Every ship. WIRED: `ship_strength_permille` (sea_combat.cpp). Scope "all".
+    marketplace_trade_points, ///< The trade points a Marketplace makes; a Port's are not touched.
+                         ///  WIRED: `building_trade_points` (trade.cpp). Scope "all".
+    power_draw,          ///< The power a building draws as an input (PRODUCTION.md section "Power
+                         ///  is an input"). WIRED: `building_power_need` (economy_system.cpp).
+                         ///  Scope: all, the building type, the recipe or its group.
+    tax_yield,           ///< The wage tax a nation takes back. WIRED: `apply_budget`. Scope "all".
+    // BL-1968 (the quest bonuses). Appended, never inserted.
+    launch_propellant,   ///< The propellant a climb off a pad burns: a satellite's or a station part's
+                         ///  launch, a hull's climb, a rocket flight. The components in a launch's
+                         ///  boost are not touched. WIRED: `launch_propellant_scale`. Scope "all".
+    muster_time,         ///< The days a land unit, wing or ship takes to raise or refit. WIRED:
+                         ///  `nation_muster_days` (nation_tech.cpp). Scope "all".
     count,
 };
 

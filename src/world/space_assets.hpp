@@ -433,7 +433,8 @@ entity_id space_launch_pad_of(const world& w, entity_id nation, entity_id body);
 /// `components_lot[cls] + propellant_per_dv[cls] x dv`, the goods the launch
 /// burned when it bought a lot. Non-finite or negative inputs give +infinity (a
 /// launch no pad can pay). Pure.
-float space_launch_boost(const space_asset_params& p, space_asset_class cls, double dv);
+/// @p propellant_scale: the launching nation's `launch_propellant_scale` (BL-1968).
+float space_launch_boost(const space_asset_params& p, space_asset_class cls, double dv, float propellant_scale);
 
 /// BL-1637: the boost @p pad holds (0 for a missing building). Pure.
 float space_pad_boost(const world& w, entity_id pad);

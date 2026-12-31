@@ -1208,11 +1208,10 @@ int main()
               "C4 unrest_visible is a named factor with no emitter (unrest has no store)");
 
         // C5 THE TREE: "-2% Alarm toward you" (DG-NE-AC-T1, doubled by the BL-1712 trim) scales the Alarm others
-        // gain toward the holder; "decays 10% faster" (DG-NE-AC-Q) scales its decay.
+        // gain toward the holder. No node scales its DECAY since Quiet Borders was cut (Ben,
+        // 2026-12-28: five quests), so a holder of the whole tree decays at the plain rate.
         const int corps1 = node_of("DG-NE-AC-T1");
-        const int quiet  = node_of("DG-NE-AC-Q");
         w.nation_tech[S].held.set(static_cast<std::size_t>(corps1));
-        w.nation_tech[S].held.set(static_cast<std::size_t>(quiet));
         w.units.clear();
         note_battle_losses(w, O, S, 100, 0); // O lost 100 men to S: Alarm toward S
         note_battle_losses(w, O, T, 100, 0); // ...and 100 to T, who holds nothing
@@ -1222,11 +1221,11 @@ int main()
         check(corps1 >= 0 && toward_t == 100.0f && toward_s == 100.0f * 0.98f,
               "C5a a held \"-2% Alarm toward you\" node shrinks the Alarm the holder "
               "raises by 2% (98 vs 100) - the tree writes to the Alarm dimension");
-        const std::map<entity_id, float> scales = alarm_decay_scales(w);
-        check(quiet >= 0 && scales.size() == 1 && scales.count(S) == 1
-                  && scales.at(S) > 1.0999f && scales.at(S) < 1.1001f,
-              "C5b a held \"Alarm toward you decays 10% faster\" node resolves to a 1.10 "
-              "decay scale for its holder alone");
+        const auto tech_before = w.nation_tech[S].held;
+        w.nation_tech[S].held.set();
+        check(alarm_decay_scales(w).empty(),
+              "C5b no Digitisation node scales Alarm decay: holding all of them leaves the plain rate");
+        w.nation_tech[S].held = tech_before;
         bool every_alarm_effect_read = true;
         int wired = 0;
         for (const io::dg::effect& e : io::dg::effects)
@@ -1241,8 +1240,9 @@ int main()
             }
         }
         std::printf("     %d Digitisation effect rows write the Alarm dimension\n", wired);
-        // BL-1712: the trim merged the Diplomatic Corps travel nodes, 13 rows -> 9.
-        check(wired >= 9 && every_alarm_effect_read,
+        // BL-1712: the trim merged the Diplomatic Corps travel nodes, 13 rows -> 9; the quest
+        // trim (Ben, 2026-12-28) took Quiet Borders', 9 -> 8.
+        check(wired >= 8 && every_alarm_effect_read,
               "C5c every Alarm modifier row in the store classifies as READ (nation_tech's "
               "declaration)");
     }

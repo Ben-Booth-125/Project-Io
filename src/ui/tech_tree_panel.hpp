@@ -46,6 +46,6 @@ void draw_tech_tree_menu(const world& w, const research_params& p, ui_state& s);
 
 /// The research canvas (a full-canvas takeover, ui::canvas_rect()). Guards its
 /// own visibility off `ui_state::show_tech_tree`.
-void draw_tech_tree_panel(const world& w, const recipe_registry& reg, ui_state& s);
+void draw_tech_tree_panel(const world& w, const recipe_registry& reg, const economy_report& report, ui_state& s);
 
 } // namespace ui

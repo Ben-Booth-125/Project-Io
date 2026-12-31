@@ -1,8 +1,7 @@
-# Project Io — The Early Space Tree
+# Project Io — The Space Colonisation Tree
 
-> **Settles:** the nodes of the Early Space age's tech tree — its trees, branches, clusters,
-> masteries and quests · which Digitisation quest keys each branch · which branches the
-> Digitisation quests key that this tree does not author · every node's advantage, ring and
+> **Settles:** the nodes of the Space Colonisation age's tech tree — its trees, branches, clusters,
+> masteries and quests · every node's advantage, ring and
 > requirements · the far-space mechanic keys each node unlocks.
 > **Not here:** the grammar every age's tree obeys, research points and the queue (../RESEARCH) ·
 > what Era 2 is and the gate that opens it (../ERAS) · the near-space unlocks, which are the
@@ -10,7 +9,8 @@
 > (../SPACE_ASSETS, ../../military/SPACE_FLEETS, ../PRODUCTION).
 > **Confused with:** DIGITISATION_TREE.md, ../RESEARCH.md, ../ERAS.md.
 
-The Early Space tree is the tech tree of the age after Digitisation: far space (`../ERAS.md`
+The Space Colonisation tree is the tech tree of the age after Digitisation (Ben, 2026-12-28, renaming *Early Space*; the store
+keeps `early_space` as its key): far space (`../ERAS.md`
 § Far-space technology). It is cut to the grammar in `../RESEARCH.md` § The shape of an age's tree.
 Its hulls, drives, the propellant loop's buildings, the orbital defence battery and the station's
 last grid upgrade are researched here; the near-space classes, station core,
@@ -28,36 +28,34 @@ Digitisation tree carries (Ben, 2026-10-10). The shape is the design; the number
 
 ## Who may research it
 
-**A branch is locked until its Digitisation quest is held**
-(`../RESEARCH.md` § Quests key the next age). Each branch names the quest that keys it
-(`keyed_by`), and its name is that quest's `keys_next_branch`, so the two trees agree by
-construction; the check holds them equal.
+**Every branch is open once the age is** (Ben, 2026-12-28; `../RESEARCH.md` § Quests key the next age). No branch waits on
+a quest, so every nation that arrives may work toward a moon base.
 
 **The age opens for a nation when it meets the gate into space**
 (`../ERAS.md` § Era 1 → Era 2 gate — space access): Rocketry held, a staffed Launchpad on the home
-body, propellant on the home shelf. A nation that has not met the gate researches none of this tree, whatever quests it holds.
+body, propellant on the home shelf, **and any four of the five Digitisation quests** (Ben, 2026-12-28). A nation that has not
+met the gate researches none of this tree.
 
-## The shape: three trees, five branches
+## The shape: three trees, six branches
 
-The tree keeps the age's three trees — *Production*, *Network*, *Military* — and authors one branch in
-each that carries far space's load-bearing technology, plus two more in Production that carry the
-age's goods (Ben, 2026-12-12; `../RESOURCES.md` § Era goods). Each is the next-age branch of a
-Digitisation branch, keyed by that branch's quest:
+**Six branches, all open on arrival (Ben, 2026-12-28).** The age has two halves: a colony on the moon, and artificial
+intelligence at home. The tree keeps the age's three trees — *Production*, *Network*, *Military*:
 
-| Tree | Branch | Keyed by | Carries |
-|---|---|---|---|
-| **Production** | In-Situ Propellant | *Propellant at Scale* (Energy) | prospecting, the Lander that founds a base, the Ice Extractor, the Electrolysis Plant |
-| **Production** | Orbital Assembly | *Domestic Chips* (Processing) | intelligence: Data Centres, Applied AI; Quantum Computing |
-| **Production** | Asteroid Prospecting | *Strategic Reserve* (Extraction) | Superconductors; Helium-3 and fusion; Carbon Nanotubes and solid-state cells |
-| **Network** | Interplanetary Convoys | *First Cargo to Orbit* (Markets & Orbit) | what the nation's rockets can do: payload, range, wear, boost; the Tug hull; drives, tanks, the debris arm |
-| **Military** | Space Force | *Proven Readiness* (Force) | the Frigate and Cruiser hulls; armament, armour, bombardment, the orbital defence battery, the Shipyard module, the 9 × 7 grid |
+| Tree | Branch | Carries |
+|---|---|---|
+| **Production** | Artificial Intelligence (was *Orbital Assembly*) | the home world's industry: Data Centres, Applied AI across domestic production, and intelligence for large cities |
+| **Production** | In-Situ Propellant | prospecting, the Lander that founds a base on the moon, the Ice Extractor, the Electrolysis Plant |
+| **Production** | Moon Industry (was *Asteroid Prospecting*) | making things on the moon, regolith steel first |
+| **Network** | Interplanetary Convoys | what the nation's rockets can do: payload, range, wear, boost; the Tug hull; drives, tanks, the debris arm; depots and trade from orbit |
+| **Network** | Settlement | governing people off-world: more colonists, faster growth, calmer colonies, less Alarm |
+| **Military** | Space Force | the Frigate and Cruiser hulls; armament, armour, bombardment, the orbital defence battery, the Shipyard module, the last grid upgrade |
 
-**The other six keyed branches are reserved**: *Off-World Exchange*, *Orbital Port & Depots*, *Settlement Charters*, *Planetary Accords*,
-*Orbital Fleet* (keyed by the naval quest *Blue Water*) and *Orbital Reconnaissance* (keyed by *Command of the
-Air*). Each
-names a branch of this age that a Digitisation quest keys; it holds no node, so holding its quest
-opens nothing. The store lists them (`reserved_branches`), and the check holds the authored and
-reserved branches together to exactly the Digitisation tree's `keys_next_branch` names.
+**Settlement takes in what Broad Consensus and Quiet Borders would have keyed.** The branches the other cut quests keyed are not
+reserved: no tree holds room for one (`../RESEARCH.md` § No placeholders).
+
+**The late goods chain is the next age's (Ben, 2026-12-28).** *Superconductors*, *Helium-3 Fusion*, *Carbon Nanotubes*,
+*Quantum Computing* and the nodes that lead to them belong to Space Industrialisation. They need asteroid ore, directly or
+through each other, and this age opens the moon alone (`../ERAS.md` § Era 3 and beyond).
 
 **Every branch is the seventeen-node spine**: Travel I → Travel II → the first cluster's two minors
 → its major → two arms, Travel III and Travel V → Travel IV and Travel VI → each arm's two minors →
@@ -76,7 +74,7 @@ then the two arms splaying either side, each laid by depth so a longer arm (Spac
 cluster) packs its steps closer, and the mastery on the rim. A quest sits beside the node it
 requires. The radii are the Digitisation ring's, so each cost ring's nodes stand on the same
 terraced plates. A wedge here is a third of the ring where a Digitisation branch has a tenth, so
-the arms and clusters splay wider; the shape is the same. Each branch's name and what keys it head
+the arms and clusters splay wider; the shape is the same. Each branch's name heads
 the wedge at the rim.
 
 ## Travel themes
@@ -86,7 +84,7 @@ the wedge at the rim.
 | In-Situ Propellant | +1% propellant throughput |
 | Interplanetary Convoys | −1% flight boost |
 | Space Force | +1% strength for every space unit |
-| Orbital Assembly | +1% intelligence throughput |
+| Artificial Intelligence | +1% intelligence throughput |
 | Asteroid Prospecting | +1% platinum-group metal extraction throughput |
 
 ## The trap
@@ -98,16 +96,17 @@ weapon first.
 
 ## Quests and the age after
 
-Each branch carries one quest, which keys the same branch of the age after this one (Era 3,
-`../ERAS.md` § Era 3 and beyond). That age is not designed; its branch names are placeholders:
+**Its quests count toward the third age, Space Industrialisation** (`../RESEARCH.md` § Quests key the next age). No quest keys a branch.
+How many are needed is open, and so are the deeds of the two reshaped branches.
 
-| Branch | Quest | Keys |
-|---|---|---|
-| In-Situ Propellant | Refuelled Off-World | Outer-System Propellant |
-| Interplanetary Convoys | Interplanetary Trade | Deep-Space Convoys |
-| Space Force | Orbit Held | Deep-Space Fleets |
-| Orbital Assembly | Thinking Machines | Artificial Minds |
-| Asteroid Prospecting | Fusion Economy | Outer-System Industry |
+| Branch | Quest |
+|---|---|
+| In-Situ Propellant | Refuelled Off-World |
+| Interplanetary Convoys | Interplanetary Trade |
+| Space Force | Orbit Held |
+| Artificial Intelligence | Thinking Machines |
+
+**Interplanetary Trade needs a new deed.** It asks for cargo between two bodies, neither the home world, and only one is open.
 
 ## Effects
 
@@ -171,12 +170,13 @@ pad, not a hull.
 
 ## The goods branches (Ben, 2026-12-12)
 
-**Orbital Assembly carries intelligence.** Its first major, *Data Centres*, opens the Data Centre.
+**Artificial Intelligence carries the second age's home industry (Ben, 2026-12-28).** Its third step opens intelligence to large
+cities (`../POPULATION.md` § The stratum ladder). Its first major, *Data Centres*, opens the Data Centre.
 Its left arm ends in *Applied AI*, which opens an intelligence-drawing method on most production
 buildings at once. Its right arm ends in *Quantum Computing*: the Quantum Foundry and the Quantum
 Data Centre. Orbital crystals need no node: a station's Microgravity factory grows them.
 
-**Asteroid Prospecting carries the late chain off the homeworld.** Its first major,
+**The late chain off the homeworld** was authored on Asteroid Prospecting and belongs to Space Industrialisation (above). Its first major,
 *Superconductors*, opens the Superconductor Works. Its left arm runs *Regolith Volatiles* (the
 Helium-3 Plant) to *Helium-3 Fusion*: the Fusion Cell Works, the Fusion Reactor and the fusion
 drive. Its right arm runs *Solid-State Electrolytes* (solid-state cells and the Storage Solar

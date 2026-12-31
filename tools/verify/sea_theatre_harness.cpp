@@ -10,6 +10,7 @@
 // Run: node tools/verify/build_harness.js sea_theatre_harness --run
 
 #include "core/battle_dispatch_text.cpp" // BL-1529: interception_line; the builder compiles only src/world, and this TU reads only the world
+#include "shq_fixture.hpp" // a hire draws its military goods at the capital's SHQ
 #include "world/campaign_settle.hpp"
 #include "world/market_clearing.hpp"
 #include "world/trade.hpp"
@@ -19,6 +20,7 @@
 #include "world/battle_system.hpp"
 #include "world/components.hpp"
 #include "world/corp_ai.hpp"      // BL-1533: score_nation_sea
+#include "world/digitisation_tree_data.hpp" // BL-1968
 #include "world/corp_command.hpp"
 #include "world/economy_system.hpp"
 #include "world/logistic_points.hpp"
@@ -35,6 +37,7 @@
 #include "world/world_save.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <sstream>
@@ -128,17 +131,21 @@ entity_id add_building(fixture& f, entity_id owner, int c, int r, building_type 
     return id;
 }
 
+constexpr resource_type k_goods[] = {
+    resource_type::steel, resource_type::machinery, resource_type::alloys,
+    resource_type::computers, resource_type::refined_fuel,
+    resource_type::iron_ore, resource_type::petroleum,
+    resource_type::ship_hulls, resource_type::guided_weapons,
+    resource_type::artillery_pieces,
+};
+
 entity_id add_market(fixture& f, int c, int r, float shelf)
 {
     const entity_id m = f.w.create_entity();
     market_component mc{};
     mc.body = f.body;
     mc.centre_tile = tile(f, c, r);
-    for (const resource_type g : {resource_type::steel, resource_type::machinery, resource_type::alloys,
-                                  resource_type::computers, resource_type::refined_fuel,
-                                  resource_type::iron_ore, resource_type::petroleum,
-                                  resource_type::ship_hulls, resource_type::guided_weapons,
-                                  resource_type::artillery_pieces})
+    for (const resource_type g : k_goods)
     {
         const std::size_t i = static_cast<std::size_t>(g);
         mc.base_price[i] = 10.0f; mc.price[i] = 10.0f; mc.inventory[i] = shelf;
@@ -197,6 +204,8 @@ void build(fixture& f, float shelf = 5000.0f)
             else if (c >= 72) w.set_tile_nation(tile(f, c, r), f.b);
     f.a_market = add_market(f, 5, 3, shelf);
     f.b_market = add_market(f, 74, 3, shelf);
+    stock_shq(stand_shq(w, f.a, tile(f, 5, 3)), k_goods, shelf);
+    stock_shq(stand_shq(w, f.b, tile(f, 74, 3)), k_goods, shelf);
     f.a_port = add_building(f, f.a, 7, 3, building_type::port);
     f.b_port = add_building(f, f.b, 72, 3, building_type::port);
 }
@@ -364,10 +373,83 @@ void war_days(fixture& f, const recipe_registry& reg, int n, int from)
     }
 }
 
+/// BL-1966: @p nation holds the Digitisation node @p id.
+void hold(world& w, entity_id nation, const char* id)
+{
+    for (std::size_t i = 0; i < io::dg::nodes.size(); ++i)
+        if (std::string(io::dg::nodes[i].id) == id)
+            w.nation_tech[nation].held.set(i);
+}
+
+/// BL-1966: technology where a ship's strength is read: the fight, and the raid.
+void rows_technology(const recipe_registry& reg)
+{
+    std::printf("\nT - technology scales what a ship does (BL-1966)\n");
+    // BL-1968: Proven Readiness shortens a ship's muster and its refit alike.
+    const auto muster = [&](bool ready) {
+        fixture f;
+        build(f);
+        f.w.nations.at(f.a).treasury = 1.0e6f;
+        stand_shq(f.w, f.a, tile(f, 5, 3)).stock.fill(10000.0f);
+        for (auto& [mid, m] : f.w.markets) m.inventory.fill(10000.0f);
+        f.w.nation_tech[f.a].held.set(); // every class unlocked
+        if (!ready) f.w.nation_tech[f.a].held.reset(static_cast<std::size_t>(io::dg::find_node("DG-ST-FO-Q")));
+        f.w.nations.at(f.a).sea_recruits = 100000;
+        entity_id id = null_entity;
+        const auto r = hire(f, reg, f.a, tile(f, 7, 3), DES, &id);
+        if (r != corp_command_result::applied) return std::pair<int, int>{ -static_cast<int>(r), 0 };
+        sea_ship& s = f.w.ships.at(id);
+        const int raised = s.muster_days;
+        s.muster_days = 0;
+        s.kit = unit_design{}; // an older ship: a refit has something to change
+        s.kit.fit[0] = 1;
+        corp_command c;
+        c.tick = 1; c.corp = f.a; c.verb = corp_verb::refit_ship; c.subject = id;
+        const auto rr = apply_corp_command(f.w, reg, c);
+        return std::pair<int, int>{ raised, rr == corp_command_result::applied ? f.w.ships.at(id).muster_days
+                                                                               : -static_cast<int>(rr) };
+    };
+    const std::pair<int, int> plain = muster(false), quick = muster(true);
+    const int full = reg.military().sea.cls[static_cast<std::size_t>(ship_class::destroyer)].muster_days;
+    const int fifth_off = static_cast<int>(std::lround(full * 0.8));
+    check(plain == std::pair<int, int>{ full, full } && quick == std::pair<int, int>{ fifth_off, fifth_off },
+          "Tc with Proven Readiness held a ship musters and refits in a fifth fewer days ("
+              + std::to_string(plain.first) + "/" + std::to_string(plain.second) + " -> "
+              + std::to_string(quick.first) + "/" + std::to_string(quick.second) + ")");
+    const auto sail = [&](fixture& f, bool held) {
+        build(f);
+        declare_hostile(f.w, f.a, f.b);
+        declare_hostile(f.w, f.b, f.a);
+        if (held)
+            for (const char* id : { "DG-ST-NV-T1", "DG-ST-NV-T3", "DG-ST-NV-T5", "DG-ST-NV-M" }) hold(f.w, f.a, id);
+    };
+    const auto fought = [&](bool held) {
+        fixture f;
+        sail(f, held);
+        add_on_station(f, f.a, f.a_port, DES, sea_mission::patrol, {10});
+        const entity_id foe = add_on_station(f, f.b, f.b_port, CAP, sea_mission::patrol, {10});
+        days(f, reg, 10);
+        return f.w.ships.count(foe) ? f.w.ships.at(foe).hp_ppm : 0;
+    };
+    const auto raided = [&](bool held) {
+        fixture f;
+        sail(f, held);
+        add_on_station(f, f.a, f.a_port, DES, sea_mission::raid, {10});
+        add_on_station(f, f.b, f.b_port, CAP, sea_mission::escort, {10}); // strength tells against an escort
+        return takes(f, reg, 600);
+    };
+    const int f0 = fought(false), f1 = fought(true), r0 = raided(false), r1 = raided(true);
+    std::printf("      foe HP after 10 days %d -> %d, cargoes taken of 600 %d -> %d\n", f0, f1, r0, r1);
+    check(f0 < k_ship_hp_full && f1 < f0, "Ta the holder's ship does more damage in a fight");
+    check(r0 > 0 && r1 > r0, "Tb the holder's raider takes more cargoes");
+}
+
 int main()
 {
+    std::setvbuf(stdout, nullptr, _IONBF, 0); // a crash keeps every row before it
     std::printf("=== sea theatre (BL-1430) ===\n");
     const recipe_registry reg = make_registry();
+    rows_technology(reg);
     check(ship_roster_table().size() == 4, "S0 four sea rows, one per class");
 
     // -----------------------------------------------------------------------
@@ -1023,12 +1105,12 @@ int main()
 
         // The hire records the design and buys its kit.
         const std::size_t SH = static_cast<std::size_t>(resource_type::ship_hulls);
-        const float sh0 = f.w.markets.at(f.a_market).inventory[SH];
+        const float sh0 = shq_nation_stock(f.w, f.a, SH);
         entity_id d = null_entity;
         check(hire(f, reg, f.a, tile(f, 7, 3), DES, &d) == corp_command_result::applied
                   && f.w.ships.at(d).kit.fit[0] == ship_kit_variant_of(gas),
               "K4 a hire records the live design");
-        check(f.w.markets.at(f.a_market).inventory[SH] < sh0, "K4b the hire draws ship hulls");
+        check(shq_nation_stock(f.w, f.a, SH) < sh0, "K4b the hire draws ship hulls");
         const ship_live_stats base = ship_stats(reg, add_ship_ref(f, f.b, f.b_port, DES, 40, 3));
         const ship_live_stats kitted = ship_stats(reg, f.w.ships.at(d));
         const ship_class_stats& cs = reg.military().sea.cls[static_cast<std::size_t>(ship_class::destroyer)];
@@ -1060,17 +1142,18 @@ int main()
         f.w.ships.at(d).tile = tile(f, 40, 3);
         refused(f, [&] { return refit(f.a, d); }, corp_command_result::rejected_placement, "K7e a ship away from its port cannot refit");
         f.w.ships.at(d).tile = mouth;
-        const float keep = f.w.markets.at(f.a_market).inventory[SH];
-        f.w.markets.at(f.a_market).inventory[SH] = 0.0f;
-        refused(f, [&] { return refit(f.a, d); }, corp_command_result::rejected_funds, "K7f no hulls on the shelf");
-        f.w.markets.at(f.a_market).inventory[SH] = keep;
+        float& hulls = f.w.shqs.at(f.w.nations.at(f.a).capital_tile).stock[SH];
+        const float keep = hulls;
+        hulls = 0.0f;
+        refused(f, [&] { return refit(f.a, d); }, corp_command_result::rejected_funds, "K7f no hulls at the SHQ");
+        hulls = keep;
         f.w.buildings.at(f.w.ships.at(d).home_port).decommissioned = true;
         refused(f, [&] { return refit(f.a, d); }, corp_command_result::rejected_placement, "K7g a port no longer standing refits nothing");
         f.w.buildings.at(f.w.ships.at(d).home_port).decommissioned = false;
         f.w.ships.at(d).hp_ppm = k_ship_hp_full / 2;
         check(refit(f.a, d) == corp_command_result::applied && f.w.ships.at(d).kit.fit[0] == ship_kit_variant_of(quiet),
               "K8 a refit takes the live design");
-        check(f.w.markets.at(f.a_market).inventory[SH] < keep && f.w.ships.at(d).muster_days == cs.muster_days
+        check(shq_nation_stock(f.w, f.a, SH) < keep && f.w.ships.at(d).muster_days == cs.muster_days
                   && f.w.ships.at(d).hp_ppm == k_ship_hp_full / 2,
               "K8b it buys the goods, stands out of action, and stays damaged");
         check(f.w.ships.at(d).refitting, "K8d it is marked as a refit, not a hire");
@@ -1080,13 +1163,14 @@ int main()
             fixture g = f;
             const entity_id old_port = g.w.ships.at(d).home_port;
             const entity_id second = add_building(g, g.a, 7, 6, building_type::port);
-            const float fuel0 = g.w.markets.at(g.a_market).inventory[static_cast<std::size_t>(resource_type::refined_fuel)];
+            const std::size_t FUEL = static_cast<std::size_t>(resource_type::refined_fuel);
+            const float fuel0 = shq_nation_stock(g.w, g.a, FUEL);
             const int32_t hp0 = g.w.ships.at(d).hp_ppm;
             const int pool0 = g.w.nations.at(g.a).sea_recruits;
             economy_report rep;
             run_ship_upkeep(g.w, reg, rep);
             check(g.w.ships.at(d).hp_ppm == hp0
-                      && g.w.markets.at(g.a_market).inventory[static_cast<std::size_t>(resource_type::refined_fuel)] < fuel0,
+                      && shq_nation_stock(g.w, g.a, FUEL) < fuel0,
                   "K8f in dock it draws its supply and does not mend");
             g.w.buildings.erase(old_port);
             run_ship_upkeep(g.w, reg, rep);

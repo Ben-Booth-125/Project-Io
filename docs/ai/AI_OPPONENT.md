@@ -896,7 +896,9 @@ the floor; stage B layers priority buckets and predictive spending over it (§ 2
   floor.
 - **Predictive spending.** `forecast_glut_multiplier` forecasts a candidate build's added supply
   (`base_rate × richness × workforce × (1 − hazard)`) over a horizon of
-  `build_duration_ticks + forecast_clearing_ticks` (1 — "one clearing pass") against the **local
+  `build_duration_ticks + forecast_clearing_ticks` (a quarter — "one clearing pass"), **read in
+  quarters against the market's demand** (Ben, 2026-12-29), so a six-month plant is weighed as three
+  quarters of output against one quarter's want, whatever a tick is. It reads the **local
   market's PUBLIC `supply`/`demand` aggregates only** — the same facts `export_corp_blackboard`
   would show a rival (BL-068, competitor visibility; DISCOVERY.md), never a private read. **A
   market with no bid is read by what it lists (Ben, 2026-10-07; BL-1227, idle mines).** No bid
@@ -934,6 +936,23 @@ the floor; stage B layers priority buckets and predictive spending over it (§ 2
   its siblings mid-build, every nation due while they built read the same thin supply and built
   into one glut: on one curated seed 14 oil-fired plants were started on one market in 42 ticks,
   power priced at 0.55 of base by play tick 50, and the loss reflex then idled most of them.
+- **Price ahead (Ben, 2026-12-29).** A new works is priced at the prices it will leave, not at
+  today's: its output at the lower of the two, each input at the dearer. The price it will leave is
+  the clearing's own target (`../economy/MARKETS.md` § Price resolution) once this works and every
+  plant to come stand. **Plants to come are those under construction and those waiting in the
+  nation's own build queue** (Ben: *"Pricing should include the buildings in the queue as well, not just its own
+  price"*). Another nation's waiting orders are private and never read, the player's included
+  (Ben, 2026-12-31). An upgrade counts by what it changes over the plant it replaces. The shelf is read where
+  it is heading: a market that will list more than it wants fills its shelf, so a month's want on it
+  counts as supply; one that will list less drains it, so it counts for nothing.
+  - **Buyers answer the price.** Households and background buyers want more as a price falls, so the
+    want is re-read at the price it leads to, on their own elasticity curve
+    (`../economy/POPULATION.md` § Population demand).
+  - **It must pay at those prices**, by `new_works_min_margin` of its revenue (0: any profit).
+  - **Asked again after each pick**, so a nation's second works is priced behind its first.
+  - **Where it does not apply.** A generator for a short grid is judged on its grid. A good nobody
+    wants in public reads today's price, since its buyer may post no demand. An imported input keeps
+    its import cost. Mines, upgrades and startups read today's prices.
 
 Verified by `tools/verify/corp_ai_predictive_harness.cpp` (R1: the reason→bucket mapping; R2: the
 Should-Have buffer is well-defined and never loosens the floor; R3: the forecast is
@@ -2442,6 +2461,16 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   trip only". Both settings change only when the new reading beats the standing one by a margin. A pad
   that feeds a base and can only be reached one way takes one-way trips whatever rockets fetch there.
 
+  **A rival saves for its Launchpad — granted (Ben, 2026-12-29, NR-1467: "Yes, let them save").** A rival nation
+  that holds Rocketry and has no Launchpad on its home body may hold its extraction sites and processing plants
+  back until it has the money for one. **Not admitted:** saving for anything else, a Rocket Works included; choosing a build
+  for a later month; any saving for the player's nation. Pure, deterministic, replayable, legal verbs only, never a planner.
+  *The rule:* read afresh each month and never stored. While its Launchpad waits on the treasury alone (it asks to
+  see twice its cost uncommitted), the nation builds no extraction site and no processing plant, new or upgraded, at home or
+  away. It saves only when its mean monthly net over the last year would close the gap within `launchpad_saving_months`, so a
+  poor nation goes on building. A generator its grid is short of never waits, and neither does any other spending: a
+  nation at war may spend its surplus as it comes in, and its Launchpad then waits longer than the limit.
+
   **A rival may order food and water to its own bases — granted (Ben, 2026-12-15, NR-1432).** A rival
   nation may set and clear standing orders (`../economy/TRADE.md` § What flies) for **water and food
   rations only**, from its own home Launchpad to its own pad beside its own off-world base. A trade
@@ -2833,3 +2862,11 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   men only while its SHQ could feed them at the posted price and its treasury (`shq_feeds`), so an
   army trimmed to what it can feed is not hired straight back. Pure, seeded, deterministic,
   replayable, legal verbs only, never a planner.
+  **A rival weighs a war on strength with technology in it — granted (Ben, 2026-12-29; NR-1463).** A
+  widening of what the war scorer reads: both sides' strength on a shared front now carries what each
+  nation's technology adds. Asked whether rivals should count it, he ruled strength public:
+  *"Military strength should be publicly visible alongside number of units in the nation ledger - this
+  should be an estimate of the strength of forces, so it includes technology."* The scorer reads the
+  strength the ledger shows (`public_unit_strength`). **Not admitted:** reading which technologies a
+  nation holds or is researching; a front's push inside a war, which still reads strength without
+  technology. Pure, seeded, deterministic, replayable, legal verbs only, never a planner.

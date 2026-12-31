@@ -182,6 +182,7 @@ int main()
         w.markets[market] = mc;
 
         const corp_ai_params p{}; // glut_taper_ratio=1.0, glut_veto_ratio=2.0
+        constexpr int k_three_quarters = 3 * k_econ_ticks_per_quarter; // the forecast's own scale
 
         // No public demand signal at all (demand == 0) in a market that has
         // NEVER CLEARED (econ tick 0): no penalty — the AI cannot forecast
@@ -189,13 +190,13 @@ int main()
         // row to the never-cleared market (AI_OPPONENT.md, "A market with no
         // bid is read by what it lists").
         w.current_econ_tick = 0;
-        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, 3, p) == 1.0f,
+        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, k_three_quarters, p) == 1.0f,
               "BL-203 R3 / BL-1227 (c): a never-cleared market (no bid, nothing listed) -> no forecast penalty");
 
         // BL-1227 (a): zero bid against LISTED supply is a glut, not a
         // missing signal — both facts are public, the ratio is unbounded.
         w.markets.at(market).supply[ri(resource_type::iron_ore)] = 50.0f;
-        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, 3, p) == 0.0f,
+        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, k_three_quarters, p) == 0.0f,
               "BL-1227 (a): zero public demand against listed supply vetoes the build (an unbounded glut)");
         w.markets.at(market).supply[ri(resource_type::iron_ore)] = 0.0f;
 
@@ -204,7 +205,7 @@ int main()
         // bid and nothing listed for this good is a DEAD market: vetoed.
         w.current_econ_tick = 5;
         w.markets.at(market).demand[ri(resource_type::water)] = 30.0f;
-        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, 3, p) == 0.0f,
+        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, k_three_quarters, p) == 0.0f,
               "BL-1227 (b): a cleared market with no bid and nothing listed is dead -> the build is vetoed");
 
         // BL-1227 (d): what counts as a bid includes the SILENCED want (Ben,
@@ -212,10 +213,10 @@ int main()
         // record hauler_want — a mine there is NOT vetoed, whether or not
         // the market lists the ore.
         w.markets.at(market).hauler_want[ri(resource_type::iron_ore)] = 20.0f;
-        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, 3, p) == 1.0f,
+        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, k_three_quarters, p) == 1.0f,
               "BL-1227 (d): a cleared market whose only bid is the silenced want (demand 0) does not veto a mine");
         w.markets.at(market).supply[ri(resource_type::iron_ore)] = 50.0f;
-        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, 3, p) == 1.0f,
+        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, k_three_quarters, p) == 1.0f,
               "BL-1227 (d): ... nor when ore is listed - the silenced buyers are still buyers");
         w.markets.at(market).supply[ri(resource_type::iron_ore)]      = 0.0f;
         w.markets.at(market).hauler_want[ri(resource_type::iron_ore)] = 0.0f;
@@ -230,10 +231,10 @@ int main()
         {
             market_component& sm = w.markets.at(market);
             sm.demand[ri(resource_type::water)] = 30.0f;
-            check(forecast_glut_multiplier(w, tile, space_good, 5.0f, 3, p) == 0.0f,
+            check(forecast_glut_multiplier(w, tile, space_good, 5.0f, k_three_quarters, p) == 0.0f,
                   "BL-1227 (e) not vacuous: with no unposted bid, a cleared market with no bid for the space good vetoes");
             note_unposted_bid(sm, ri(space_good), 4.0f, w.current_econ_tick);
-            check(forecast_glut_multiplier(w, tile, space_good, 5.0f, 3, p) == 1.0f,
+            check(forecast_glut_multiplier(w, tile, space_good, 5.0f, k_three_quarters, p) == 1.0f,
                   space_good == resource_type::propellant
                       ? "BL-1227 (e): a cleared market whose only buyer is the space programme does not veto a propellant plant"
                       : "BL-1227 (e): a cleared market whose only buyer is the space programme does not veto a spacecraft_components plant");
@@ -245,35 +246,145 @@ int main()
         // nothing for ANY good yet (a market carved mid-tick, before its first
         // clear) is still never-cleared: no signal, no penalty.
         w.markets.at(market).demand[ri(resource_type::water)] = 0.0f;
-        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, 3, p) == 1.0f,
+        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, k_three_quarters, p) == 1.0f,
               "BL-1227 (c): a market with nothing written for any good has not cleared -> no forecast penalty");
         w.current_econ_tick = 0;
 
         // Demand comfortably absorbs the forecast supply: no penalty.
         w.markets.at(market).demand[ri(resource_type::iron_ore)] = 1000.0f;
         w.markets.at(market).supply[ri(resource_type::iron_ore)] = 0.0f;
-        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 1.0f, 3, p) == 1.0f,
+        check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 1.0f, k_three_quarters, p) == 1.0f,
               "BL-203 R3: forecast supply << public demand -> no penalty");
 
         // Forecast pushes supply well past demand: hard veto (0.0).
         w.markets.at(market).demand[ri(resource_type::iron_ore)] = 10.0f;
         w.markets.at(market).supply[ri(resource_type::iron_ore)] = 0.0f;
-        const float vetoed = forecast_glut_multiplier(w, tile, resource_type::iron_ore, 100.0f, 3, p);
+        const float vetoed = forecast_glut_multiplier(w, tile, resource_type::iron_ore, 100.0f, k_three_quarters, p);
         check(vetoed == 0.0f,
               "BL-203 R3: a severe forecast glut (ratio >= glut_veto_ratio) is vetoed outright");
 
         // Mid-range: a taper strictly between 0 and 1.
         w.markets.at(market).demand[ri(resource_type::iron_ore)] = 10.0f;
         w.markets.at(market).supply[ri(resource_type::iron_ore)] = 0.0f;
-        const float tapered = forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, 3, p);
+        const float tapered = forecast_glut_multiplier(w, tile, resource_type::iron_ore, 5.0f, k_three_quarters, p);
         check(tapered > 0.0f && tapered < 1.0f,
               "BL-203 R3: a moderate forecast glut tapers the score between 0 and 1");
 
+        // BL-1979 (demand test scale): the run is read in QUARTERS against the market's demand.
+        // A 180-day works making 2.667 a month runs three quarters over its horizon (six months
+        // to build, a quarter to clear): 8 against a month's want of 7.5 is a light taper, and
+        // against 3.9 it is past the veto. Read in months the first was vetoed too.
+        {
+            const int works = 6 + p.forecast_clearing_ticks;
+            w.markets.at(market).demand[ri(resource_type::iron_ore)] = 7.5f;
+            const float near_fit = forecast_glut_multiplier(w, tile, resource_type::iron_ore, 2.667f, works, p);
+            check(near_fit > 0.9f && near_fit < 1.0f,
+                  "BL-1979: a works whose market wants nearly three times its output is not vetoed");
+            w.markets.at(market).demand[ri(resource_type::iron_ore)] = 3.9f;
+            check(forecast_glut_multiplier(w, tile, resource_type::iron_ore, 2.667f, works, p) == 0.0f,
+                  "BL-1979: a market wanting under half the works' run still vetoes it");
+            w.markets.at(market).demand[ri(resource_type::iron_ore)] = 10.0f;
+        }
+
         // Monotone: a bigger forecast glut never scores a HIGHER multiplier.
-        const float small_glut = forecast_glut_multiplier(w, tile, resource_type::iron_ore, 2.0f, 3, p);
-        const float big_glut   = forecast_glut_multiplier(w, tile, resource_type::iron_ore, 8.0f, 3, p);
+        const float small_glut = forecast_glut_multiplier(w, tile, resource_type::iron_ore, 2.0f, k_three_quarters, p);
+        const float big_glut   = forecast_glut_multiplier(w, tile, resource_type::iron_ore, 8.0f, k_three_quarters, p);
         check(big_glut <= small_glut,
               "BL-203 R3: a larger forecast oversupply never scores higher than a smaller one");
+    }
+
+    // =====================================================================
+    // R5 — price_ahead (BL-1981): the clearing's own law at the supply and
+    // want to come.
+    // =====================================================================
+    {
+        recipe_registry reg = make_registry();
+        constexpr std::size_t fe = static_cast<std::size_t>(resource_type::iron_ore);
+        const auto near = [](float a, float b) { return a > b - 0.001f && a < b + 0.001f; };
+        market_component m{};
+        m.base_price[fe] = 4.0f;
+        m.price[fe]      = 6.0f;
+        m.supply[fe]     = 10.0f;
+        m.demand[fe]     = 40.0f;
+        check(near(price_ahead(reg, m, fe, 0.0f, 0.0f), 8.0f), "BL-1981 R5: base x sqrt(want / supply)");
+        check(near(price_ahead(reg, m, fe, 30.0f, 0.0f), 4.0f), "BL-1981 R5: the supply to come lowers it");
+        check(near(price_ahead(reg, m, fe, 0.0f, 50.0f), 12.0f), "BL-1981 R5: the want to come raises it");
+        check(near(price_ahead(reg, m, fe, 1.0e6f, 0.0f), 1.0f), "BL-1981 R5: never under the band's floor");
+        price_band_params pb = reg.price_band();
+        pb.shelf_supply_ticks = 1.0f;
+        reg.set_price_band(pb);
+        m.inventory[fe] = 500.0f;
+        check(near(price_ahead(reg, m, fe, 0.0f, 0.0f), 8.0f), "BL-1981 R5: a shelf the want will drain adds nothing");
+        check(near(price_ahead(reg, m, fe, 110.0f, 0.0f), 2.0f), "BL-1981 R5: a shelf the listings will fill counts a month's want");
+        // The people's bids answer the price: 10 bid at the ceiling (4 x base, factor 0.33) is
+        // about 30 at base, so 30 made leaves it near base, not at the half that 10 would.
+        {
+            market_component dear{};
+            dear.base_price[fe] = 4.0f;
+            dear.price[fe]      = 16.0f;
+            dear.demand[fe]     = 10.0f;
+            const float fixed = price_ahead(reg, dear, fe, 30.0f, 0.0f);
+            dear.household_bid[fe] = 10.0f;
+            const float answered = price_ahead(reg, dear, fe, 30.0f, 0.0f);
+            check(near(fixed, 4.0f * 0.5f) && answered > 3.5f && answered < 4.5f,
+                  "BL-1981 R5: the people's want is re-read at the price it leads to");
+        }
+        m.demand[fe] = 0.0f;
+        check(near(price_ahead(reg, m, fe, 30.0f, 0.0f), 6.0f), "BL-1981 R5: nothing wanted in public reads today's price");
+
+        // coming_plants: what is building and what is queued, and an upgrade by its change.
+        world w;
+        const entity_id body = w.create_entity();
+        body_component  bd{};
+        bd.type = body_type::planet;
+        bd.grid_width = bd.grid_height = 2;
+        w.bodies[body] = bd;
+        const entity_id tile = make_tile(w, body, 0, 0, terrain_substrate::rocky, 0.0f);
+        const entity_id mid  = w.create_entity();
+        m.body = body;
+        w.markets[mid] = m;
+        constexpr std::size_t st = static_cast<std::size_t>(resource_type::steel);
+        recipe lo, hi;
+        lo.name = "lo";      hi.name = "hi";
+        lo.group = "Mill";   hi.group = "Mill";
+        lo.inputs[fe] = 1.0f; hi.inputs[fe] = 3.0f;
+        lo.outputs[st] = 2.0f; hi.outputs[st] = 5.0f;
+        hi.upgrade_of = "lo";
+        reg.add_recipe(lo);
+        reg.add_recipe(hi);
+        const auto plant = [&](const char* rec, float left) {
+            const entity_id id = w.create_entity();
+            building_component b{};
+            b.tile = tile;
+            b.type = building_type::processing_facility;
+            b.target_resource = resource_type::steel;
+            b.recipe = reg.recipe_id(rec);
+            b.workforce_assigned = 1.0f;
+            b.workforce_target = 100;
+            b.ticks_remaining = static_cast<int>(left);
+            w.buildings[id] = b;
+            return id;
+        };
+        const entity_id me = w.create_entity(), other = w.create_entity();
+        const auto made  = [&] { auto c = coming_plants(w, reg, me); return c.makes[std::make_pair(mid, st)]; };
+        const auto drawn = [&] { auto c = coming_plants(w, reg, me); return c.draws[std::make_pair(mid, fe)]; };
+        const entity_id old = plant("lo", 0.0f);
+        check(made() == 0.0f && drawn() == 0.0f, "BL-1981 R5: a standing plant is not to come");
+        const entity_id up = plant("hi", 4.0f);
+        check(near(made(), 25.0f) && near(drawn(), 15.0f), "BL-1981 R5: a plant under construction is, whole");
+        w.buildings.at(up).replaces = old;
+        check(near(made(), 15.0f) && near(drawn(), 10.0f), "BL-1981 R5: an upgrade counts by what it changes");
+        const float m0 = made(), d0 = drawn();
+        world::queued_build q;
+        q.nation = other;
+        q.tile = tile;
+        q.type = building_type::processing_facility;
+        q.target = resource_type::steel;
+        q.recipe = reg.recipe_id("lo");
+        w.build_queue.push_back(q);
+        check(made() == m0 && drawn() == d0, "BL-1981 R5: another nation's waiting order is private");
+        w.build_queue.back().nation = me;
+        check(made() > m0 && drawn() > d0, "BL-1981 R5: an order waiting in its own build queue is to come");
     }
 
     // =====================================================================

@@ -185,6 +185,7 @@
 #include "world/corporation_generation.hpp" // PG: body_power_grid_gap
 #include "world/logistics.hpp"
 #include "world/campaign_settle.hpp"
+#include "world/building_profit.hpp"
 #include "world/components.hpp"
 #include "world/economy_system.hpp"
 #include "world/input_reach.hpp"
@@ -227,7 +228,7 @@ namespace {
 // stand dark on Logistic Points rather than short of labour; see the 2026-12-06 report.)
 constexpr double k_target_g1_running_at_handoff = 0.806; ///< processors running at handoff (re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down; 0.837 from 2026-12-06, 0.85 before)
 constexpr double k_target_g1b_starved_max       = 0.05; ///< input-starved (now, or decommissioned after starving) / built, at handoff
-constexpr double k_target_g1_running_at_t50     = 0.801; ///< re-pinned by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down; 0.819 (Ben, 2026-12-06, NR-1351), 0.84 (Ben, 2026-11-04, BL-1442), 0.85 (2026-10-08) before - the reading moves about ±1 point with trajectory noise
+constexpr double k_target_g1_running_at_t50     = 0.78; ///< re-pinned by Ben, 2026-12-31, NR-1468: BL-1981 (price ahead) read 78.7 (3207/4073); 0.801 by Ben, 2026-12-07, NR-1354 form: BL-1841 (markets found and close) with BL-1846 read 80.68 / 80.19 (1136/1408, 1696/2115), pinned one decimal down; 0.819 (Ben, 2026-12-06, NR-1351), 0.84 (Ben, 2026-11-04, BL-1442), 0.85 (2026-10-08) before - the reading moves about ±1 point with trajectory noise
 constexpr double k_target_g2_income_ratio       = 0.50; ///< field income tick 50 / settle close
 constexpr double k_target_g3_firms_alive        = 0.70; ///< firms alive at tick 400 / at handoff
 constexpr int    k_g5_idle_window = 100; ///< G5: processors idled up to this play tick are followed
@@ -253,6 +254,13 @@ const char* g_dump_processors = nullptr;
 /// player loss_streak` (born/done/decom_at: -1 at the build, settle step 0..11,
 /// play tick 12+k-1; -2 never). A pure reader.
 const char* g_dump_t50 = nullptr;
+/// When set, every processor's books each play tick to 50 are appended as `seed k bid market
+/// recipe state streak run revenue inputs power maintenance wages haul net out_price in_price
+/// supply demand shelf` (prices over base, out = the primary output, in = its dearest input;
+/// supply, demand and shelf are the output's at its market, then the dearest input's supply
+/// and demand). Why a plant turned loss-making.
+/// A pure reader.
+const char* g_dump_books = nullptr;
 /// BL-1844: when set, every processor at the handoff is appended as `seed bid state owner
 /// province supply demand granted building_grant effective_workforce` (-1 absent). A pure reader.
 const char* g_dump_labour = nullptr;
@@ -1649,6 +1657,37 @@ void run_seed(std::uint32_t seed, int ticks, seed_reading& r)
         }
         if (k <= k_g1_g2_play_tick) remember_rows(w, res.report, reg, last_row);
         if (k <= k_g1_g2_play_tick) track_life(k_campaign_settle_ticks + k - 1);
+        if (g_dump_books != nullptr && k <= k_g1_g2_play_tick)
+        {
+            std::ofstream books(g_dump_books, std::ios::app);
+            for (const auto& [bid, b] : w.buildings)
+            {
+                const recipe* rc = b.type == building_type::processing_facility ? reg.get_recipe(b.recipe) : nullptr;
+                const entity_id mid = market_for_tile(w, b.tile);
+                if (rc == nullptr || b.ticks_remaining > 0 || mid == null_entity) continue;
+                const market_component& mc = w.markets.at(mid);
+                std::size_t po = 0;
+                for (std::size_t g = 1; g < resource_count; ++g)
+                    if (rc->outputs[g] > rc->outputs[po]) po = g;
+                const auto over_base = [&](std::size_t g) {
+                    return mc.base_price[g] > 0.0f ? posted_price(mc, g) / mc.base_price[g] : -1.0f;
+                };
+                float in_pb = -1.0f;
+                std::size_t in_g = 0;
+                for (std::size_t g = 0; g < resource_count; ++g)
+                    if (rc->inputs[g] > 0.0f && over_base(g) > in_pb) { in_pb = over_base(g); in_g = g; }
+                const building_profit bp = estimate_building_profit(w, reg, res.report, bid);
+                const building_report* row = row_of(res.report, bid);
+                char buf[400];
+                std::snprintf(buf, sizeof buf, "%u %d %llu %llu %s %s %d %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.1f %.1f %.1f %.1f %.1f\n",
+                              seed, k, static_cast<unsigned long long>(bid), static_cast<unsigned long long>(mid),
+                              rc->name.c_str(), k_state_name[classify(b, row, reg)], b.loss_streak,
+                              row != nullptr ? row->run : 0.0f, bp.revenue, bp.input_cost, bp.power_cost, bp.maintenance,
+                              bp.wages, bp.haul, bp.net(), over_base(po), in_pb, mc.supply[po], mc.demand[po], mc.inventory[po],
+                              mc.supply[in_g], mc.demand[in_g]);
+                books << buf;
+            }
+        }
         if (g_dump_t50 != nullptr && k <= k_g1_g2_play_tick)
             for (const building_report& br : res.report.buildings)
                 if (br.type == building_type::processing_facility && br.active) p_ran.try_emplace(br.building, k_campaign_settle_ticks + k - 1);
@@ -2071,6 +2110,7 @@ int main(int argc, char** argv)
         else if (!std::strcmp(argv[i], "--no-logistics")) g_logistics = false;
         else if (!std::strcmp(argv[i], "--dump-processors") && i + 1 < argc) g_dump_processors = argv[++i]; // BL-1287
         else if (!std::strcmp(argv[i], "--dump-t50") && i + 1 < argc) g_dump_t50 = argv[++i]; // BL-1442
+        else if (!std::strcmp(argv[i], "--dump-books") && i + 1 < argc) g_dump_books = argv[++i];
         else if (!std::strcmp(argv[i], "--dump-labour") && i + 1 < argc) g_dump_labour = argv[++i]; // BL-1844
         else if (!std::strcmp(argv[i], "--trace-proc") && i + 1 < argc) g_trace_proc = static_cast<entity_id>(std::strtoull(argv[++i], nullptr, 10));
         else if (!std::strcmp(argv[i], "--no-snap")) g_road_probe_no_snap = true; // BL-1252 measurement

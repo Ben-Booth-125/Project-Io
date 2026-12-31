@@ -15,12 +15,12 @@
 #include "world/import_rule.hpp"      // import_makers_scope: what each body makes (BL-1921)
 #include "world/building_profit.hpp" // estimate_building_profit — the GDP read (once the retired seat screen's)
 #include "world/fronts.hpp"          // current_fronts — front strength
+#include "world/military_estimate.hpp" // units and strength, public (Ben, 2026-12-29)
 #include "world/nation_ai.hpp"       // nation_land_borders - who may join on motive
 #include "world/province.hpp"        // province_holder_for
 #include "world/sentiment.hpp"
 #include "world/stance.hpp"
 #include "world/supply_system.hpp"   // dispatch_market_price — a convoy's value
-#include "world/unit_roster.hpp"     // unit_strength
 #include "world/war.hpp"
 
 #include <imgui.h>
@@ -655,6 +655,7 @@ struct front_read
     std::size_t units = 0;
     bool border_me = false, border_them = false;
     int64_t f_me = 0, f_them = 0;
+    military_estimate mil_me, mil_them; ///< both nations' forces, on the same daily key
 };
 front_read g_fronts;
 
@@ -924,7 +925,7 @@ struct nation_row
     sentiment_value toward_me;
 };
 
-/// Summed unit strength of @p nation's units standing on its fronts toward @p other;
+/// Summed public strength (technology included) of @p nation's units standing on its fronts toward @p other;
 /// false when the pair shares no front.
 bool front_strength(const world& w, entity_id nation, entity_id other, int64_t& out)
 {
@@ -937,7 +938,7 @@ bool front_strength(const world& w, entity_id nation, entity_id other, int64_t& 
         return false;
     for (const auto& [uid, u] : w.units)
         if (u.owner == nation && span.count(u.position) != 0)
-            out += unit_strength(w, u);
+            out += public_unit_strength(w, u);
     return true;
 }
 
@@ -1008,6 +1009,44 @@ void draw_expanded(const world& w, const recipe_registry& reg, const std::vector
         fr.territory = w.territory_generation; fr.units = w.units.size();
         fr.border_me   = front_strength(w, me, them, fr.f_me);
         fr.border_them = front_strength(w, them, me, fr.f_them);
+        fr.mil_me   = nation_military_estimate(w, reg, me);
+        fr.mil_them = nation_military_estimate(w, reg, them);
+    }
+    // Forces: public, technology included (Ben, 2026-12-29). An estimate, so two figures.
+    {
+        const military_estimate &t = fr.mil_them, &m = fr.mil_me;
+        const auto about = [](int64_t v) {
+            if (v <= 0)
+                return std::string("0");
+            std::string t = "~" + fmt::abbreviate(static_cast<double>(estimate_round(v)));
+            if (const std::size_t dot = t.find(".0"); dot != std::string::npos)
+                t.erase(dot, 2); // "~96k", not "~96.0k": two figures, no more
+            return t;
+        };
+        const auto worth = [](int64_t permille) {
+            char buf[32];
+            std::snprintf(buf, sizeof buf, "%.1f", static_cast<double>(permille) / 1000.0);
+            return std::string(buf);
+        };
+        ImGui::Text("  Land units %d / %d", t.land_units, m.land_units);
+        ImGui::Text("  Military strength %s / %s", about(t.land_strength).c_str(), about(m.land_strength).c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("An estimate of what each side's land units are worth:\n"
+                              "their men, kit, supplies and technology.");
+        if (t.wings > 0 || m.wings > 0)
+        {
+            ImGui::Text("  Air wings %d / %d", t.wings, m.wings);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Worth about %s / %s wings at full strength, technology included.",
+                                  worth(t.wing_strength_permille).c_str(), worth(m.wing_strength_permille).c_str());
+        }
+        if (t.ships > 0 || m.ships > 0)
+        {
+            ImGui::Text("  Ships %d / %d", t.ships, m.ships);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("The fighting ships are worth about %s / %s at full strength, technology included.",
+                                  worth(t.ship_strength_permille).c_str(), worth(m.ship_strength_permille).c_str());
+        }
     }
     const int64_t f_me = fr.f_me, f_them = fr.f_them;
     const bool border_me = fr.border_me, border_them = fr.border_them;
@@ -1016,7 +1055,7 @@ void draw_expanded(const world& w, const recipe_registry& reg, const std::vector
     else
         ImGui::Text("  Front strength: no border");
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("The summed strength of the units each side stands on the fronts you share.");
+        ImGui::SetTooltip("The summed strength, technology included, of the units each side\nstands on the fronts you share.");
 
     // Trade exposure — what a war would cut (hostile cargo is intercepted).
     double imp_all = 0.0, imp_them = 0.0, exp_all = 0.0, exp_them = 0.0;

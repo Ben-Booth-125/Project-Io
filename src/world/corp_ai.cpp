@@ -15,6 +15,7 @@
 #include "nation_generation.hpp" // BL-1540: unit_tile_cover_permille, the claim's own read
 #include "air_combat.hpp"      // BL-1451: a rival flies air wings
 #include "sea_combat.hpp"      // BL-1533: a rival sails its fleet
+#include "military_estimate.hpp" // public_strength_memo: what a war is weighed on
 #include "missiles.hpp"        // BL-1431: a rival fires missiles
 #include "unit_designs.hpp"    // BL-1533: the ship kit a rival designs with
 #include "campaign_settle.hpp" // BL-1452: k_campaign_settle_ticks - the settle assigns no fronts
@@ -989,6 +990,115 @@ pending_output_map pending_plant_output(const world& w, const recipe_registry& r
     return out;
 }
 
+plants_to_come coming_plants(const world& w, const recipe_registry& reg, entity_id viewer)
+{
+    plants_to_come out;
+    // What @p b makes and draws a month as it stands complete, added or (an upgrade's old
+    // plant, whose figures the market already carries) taken off.
+    const auto add = [&](building_component b, float sign) {
+        const entity_id mid = market_for_tile(w, b.tile);
+        if (mid == null_entity)
+            return;
+        b.ticks_remaining = 0;
+        b.days_remaining  = 0;
+        const recipe* const method = b.type == building_type::extraction_site ? reg.extraction_method(b.recipe) : nullptr;
+        const float root = method != nullptr ? extraction_nominal(w, reg, b, 1.0f) : 0.0f;
+        for (std::size_t r = 0; r < resource_count; ++r)
+        {
+            const float made  = building_output(w, reg, null_entity, b, r, nullptr);
+            const float drawn = method != nullptr ? std::max(0.0f, extraction_method_need(*method, r, root))
+                                                  : building_draw(reg, b, r);
+            if (made > 0.0f)
+                out.makes[std::make_pair(mid, r)] += sign * made;
+            if (drawn > 0.0f)
+                out.draws[std::make_pair(mid, r)] += sign * drawn;
+        }
+    };
+    const auto take_off = [&](entity_id old) {
+        if (const auto it = w.buildings.find(old); it != w.buildings.end())
+            add(it->second, -1.0f);
+    };
+    const auto is_plant = [](building_type t) {
+        return t == building_type::extraction_site || t == building_type::processing_facility;
+    };
+
+    std::vector<entity_id> ids;
+    for (const auto& [bid, b] : w.buildings)
+        if (b.ticks_remaining > 0 && !b.decommissioned && is_plant(b.type))
+            ids.push_back(bid);
+    std::sort(ids.begin(), ids.end());
+    for (const entity_id bid : ids)
+    {
+        const building_component& b = w.buildings.at(bid);
+        add(b, 1.0f);
+        if (b.replaces != null_entity)
+            take_off(b.replaces);
+    }
+
+    // The viewer's own orders waiting (another nation's are private), as the building each will be, at construction's staffing.
+    std::map<std::tuple<entity_id, building_type, resource_type, std::uint16_t>, int> ahead; // like orders before this one
+    for (const world::queued_build& q : w.build_queue) // issue order: a fixed sum
+    {
+        if (q.nation != viewer || !is_plant(q.type))
+            continue;
+        building_component b{};
+        b.tile               = q.tile;
+        b.type               = q.type;
+        b.target_resource    = q.target;
+        b.recipe             = q.type == building_type::processing_facility && q.recipe == no_recipe
+                                   ? reg.default_recipe_id_at(w, q.tile) : q.recipe;
+        b.workforce_assigned = construction_initial_workforce(q.type);
+        b.workforce_target   = default_workforce_target(q.type);
+        add(b, 1.0f);
+        int& skip = ahead[std::make_tuple(q.tile, q.type, q.target, b.recipe)];
+        if (const entity_id old = trade_in_building(w, reg, q.tile, q.type, q.target, b.recipe, skip); old != null_entity)
+            take_off(old);
+        ++skip;
+    }
+    return out;
+}
+
+float price_ahead(const recipe_registry& reg, const market_component& m, std::size_t r,
+                  float add_supply, float add_demand)
+{
+    const float wanted = std::max(0.0f, m.demand[r]) + std::max(0.0f, add_demand);
+    // Nothing wanted in public is no quantity to forecast against, not a want of none: the
+    // good's buyer may post no demand (the space programme). `zero_bid_veto` judges it.
+    if (!(m.base_price[r] > 0.0f) || reg.grid_goods().is_grid[r] || !(wanted > 0.0f))
+        return posted_price(m, r);
+    const price_band_params& pb   = reg.price_band();
+    const float              base = m.base_price[r];
+    const float listed = std::max(0.0f, m.supply[r]) + std::max(0.0f, add_supply);
+    const auto target = [&](float want) {
+        const float shelf = listed > want ? std::max(0.0f, pb.shelf_supply_ticks) * want : 0.0f;
+        return price_target(base, listed + shelf, want, pb.floor_mult, pb.ceil_mult);
+    };
+    // The people's bids answer the price (POPULATION.md § Population demand), so the want is
+    // re-read at the price it leads to: a good with no maker stands at the ceiling and few bid
+    // for it, and more will once a plant brings it down. The plants' wants do not move.
+    const float elastic = std::min(wanted, std::max(0.0f, m.household_bid[r]) + std::max(0.0f, m.background_bid[r]));
+    if (!(elastic > 0.0f))
+        return target(wanted);
+    const population_demand_params& pd = reg.population_demand();
+    const auto answer = [&](float price) {
+        return std::clamp(std::pow(base / price, pd.demand_elasticity), pd.elasticity_min, pd.elasticity_max);
+    };
+    const float now = answer(posted_price(m, r));
+    if (!(now > 0.0f))
+        return target(wanted);
+    // The target only falls as the price asked rises, so one price answers itself: halve to it.
+    float lo = base * pb.floor_mult, hi = base * pb.ceil_mult;
+    for (int i = 0; i < 20; ++i)
+    {
+        const float mid = 0.5f * (lo + hi);
+        if (target(wanted - elastic + elastic * answer(mid) / now) > mid)
+            lo = mid;
+        else
+            hi = mid;
+    }
+    return 0.5f * (lo + hi);
+}
+
 /// The quarters an authored build spans, by the arithmetic the construction gate uses
 /// (`construction_build_ticks` at a site multiplier of 1). A duration is authored in days
 /// and need not be a whole number of quarters, and a 120-day site gates for two ticks,
@@ -1017,7 +1127,12 @@ float forecast_glut_multiplier(const world& w, entity_id tile, resource_type tar
     const float demand = m.demand[r]; // PUBLIC aggregate only (BL-068) — same fact a rival sees.
     if (demand <= 0.0f)
         return zero_bid_veto(w, m, r, std::max(1, p.cadence_k)) ? 0.0f : 1.0f; // BL-1227: read by what it lists
-    const float horizon = static_cast<float>(std::max(1, horizon_ticks));
+    // BL-1979 (demand test scale): the run is weighed against a QUARTER of the market's demand,
+    // so the horizon is read in quarters. `demand` and `supply` are one tick's, and a tick is a
+    // month (BL-1642): read in ticks, the run was months of output against one month's demand,
+    // and a plant was refused wherever the market wanted under three or four times its output.
+    const float horizon = static_cast<float>(std::max(1, horizon_ticks))
+                        / static_cast<float>(k_econ_ticks_per_quarter);
     // BL-1442 (AI_OPPONENT.md, "The glut forecast counts the plants already
     // building"): the sites under construction at this market list their output
     // here once they stand, so their nominal rate joins the listed supply - a
@@ -4008,6 +4123,25 @@ space_ground_pick score_nation_space_ground(world& w, const recipe_registry& reg
     return pick;
 }
 
+float launchpad_saving(const world& w, entity_id nation, const space_ground_pick& pick, const corp_ai_params& p)
+{
+    if (pick.type != building_type::launchpad || pick.block != space_ground_block::treasury
+        || !(pick.cost > 0.0f) || p.launchpad_saving_months <= 0)
+        return 0.0f;
+    const auto nit = w.nations.find(nation);
+    if (nit == w.nations.end() || nit->second.returns.empty())
+        return 0.0f;
+    const std::vector<quarterly_return>& r = nit->second.returns;
+    const std::size_t n = std::min<std::size_t>(r.size(), static_cast<std::size_t>(k_econ_ticks_per_year));
+    double net = 0.0;
+    for (std::size_t i = r.size() - n; i < r.size(); ++i)
+        net += r[i].net;
+    net /= static_cast<double>(n);
+    const float target = 2.0f * pick.cost; // what the build asks to see in hand
+    const float short_ = target - state_uncommitted_treasury(w, nation);
+    return net > 0.0 && static_cast<double>(short_) <= net * static_cast<double>(p.launchpad_saving_months) ? target : 0.0f;
+}
+
 // ---------------------------------------------------------------------------
 // BL-1773 — a nation at war lays truck stations behind its armies (AI_OPPONENT.md
 // § 11, "AI lays stations to feed its armies at war", Ben 2026-11-28). The grant and
@@ -4398,7 +4532,9 @@ constexpr int   k_war_ai_demand_score       = 25;   ///< an offer asks for held 
 /// One shared border, read from the nation's side.
 struct war_pair_front
 {
-    int64_t mine = 0, theirs = 0;      ///< standing strength on the front's provinces
+    /// Standing strength on the front's provinces, each side's technology included (Ben,
+    /// 2026-12-29: strength is public; AI_OPPONENT.md § 11).
+    int64_t mine = 0, theirs = 0;
     /// Ben, 2026-11-14 (MILITARY.md § Force sizing, "A war is declared only on a supplied
     /// front"): the declarer's strength in the front zone that stands on its OWN network's
     /// cover at or past break-even - a unit that would not starve where it stands.
@@ -4462,12 +4598,13 @@ std::map<entity_id, war_pair_front> war_pair_fronts(world& w, const recipe_regis
     std::map<uint32_t, int64_t> fed_force; // the declarer's own fed strength, per province
     std::map<entity_id, int> fed_at;       // the declarer's own fed units, per tile
     unit_draw_memo memo; // its OWN network's cover; the network does not move inside the pass
+    public_strength_memo strength; // each owner's technology, folded once
     const carried_supply_params& sup = reg.military().supplies;
     for (const auto& [uid, u] : w.units)
         if (u.count > 0 && u.position != null_entity)
             if (const uint32_t p = w.provinces.province_of(u.position); p != 0)
             {
-                const int64_t st = unit_strength(w, u);
+                const int64_t st = strength.of(w, u);
                 force[{ p, u.owner }] += st;
                 if (u.owner == nation
                     && carried_hunger_price_permille(sup, 1000, std::min(unit_tile_cover_permille(w, memo, nation, u.position),
@@ -5451,6 +5588,50 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             pending_ctx = pending_plant_output(w, reg);
         return *pending_ctx;
     };
+    // BL-1981 (price ahead): every building to come, the actor's own build queue included (Ben,
+    // 2026-12-29, "Pricing should include the buildings in the queue as well"; another nation's
+    // queue is private, Ben, 2026-12-31): what they will make, and what they will draw.
+    entity_id coming_for = null_entity;
+    std::optional<plants_to_come> coming_ctx;
+    const auto coming = [&]() -> const plants_to_come& {
+        if (!coming_ctx)
+            coming_ctx = coming_plants(w, reg, coming_for);
+        return *coming_ctx;
+    };
+    // BL-1981 (price ahead; AI_OPPONENT.md § 2B): a new works is priced at the prices it and the
+    // sites already building will leave - its output at the lower of today's and those, its inputs
+    // at the dearer. @p today: what its inputs would cost it now.
+    const auto works_ahead = [&](entity_id tile, entity_id mid, uint16_t rid, const recipe& rc, float batches,
+                                 const std::array<float, resource_count>& today) -> building_profit {
+        const auto mit = w.markets.find(mid);
+        const auto tt  = w.tiles.find(tile);
+        if (mit == w.markets.end() || tt == w.tiles.end())
+            return building_profit{};
+        const market_component& m = mit->second;
+        const auto pend = [&](const pending_output_map& of, std::size_t r) {
+            const auto it = of.find(std::make_pair(mid, r));
+            return it == of.end() ? 0.0f : it->second;
+        };
+        const float bonus = terrain_bonus::processing_scalar(tt->second, rc.group, rc.name);
+        std::array<float, resource_count> in{}, out{};
+        for (std::size_t r = 0; r < resource_count; ++r)
+        {
+            if (rc.inputs[r] > 0.0f)
+            {
+                in[r] = today[r];
+                if (!input_imports(w, reg, mid, r))
+                    in[r] = std::max(in[r], price_ahead(reg, m, r, pend(coming().makes, r),
+                                                        pend(coming().draws, r) + rc.inputs[r] * batches));
+            }
+            if (rc.outputs[r] > 0.0f)
+                out[r] = std::min(posted_price(m, r),
+                                  price_ahead(reg, m, r, pend(coming().makes, r) + rc.outputs[r] * batches * bonus,
+                                              pend(coming().draws, r)));
+        }
+        return estimate_prospective_profit(w, reg, tile, building_type::processing_facility, primary_output(rc), rid,
+                                           nullptr, &in, 1.0f, &out);
+    };
+    const auto clears_margin = [&](const building_profit& bp) { return bp.net() > p.new_works_min_margin * bp.revenue; };
 
     std::optional<std::map<entity_id, std::set<entity_id>>> force_borders; // BL-1552: built once a step, if any nation is due
     // `roads_together`: the roads chosen this pass, laid after its last actor (below).
@@ -5601,8 +5782,9 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         // Ben 2026-11-10): its own Launchpad, then its own Astronaut Training Centre,
         // once the keys are held - at most one build an evaluation. Refuses the
         // player's nation (spectated or not) and the settle itself as well.
+        space_ground_pick space_ground;
         if (actor.is_nation)
-            (void)score_nation_space_ground(w, reg, corp, tick);
+            space_ground = score_nation_space_ground(w, reg, corp, tick);
         // BL-1773 grant (§ 11, Ben 2026-11-28): at war, the hub chain to its worst-fed
         // army on ground it holds - at most one chain an evaluation.
         if (actor.is_nation)
@@ -5751,6 +5933,8 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             input_reach_invalidate(*reach_ctx);
         standing_ctx.reset(); // BL-1183: likewise the standing construction draw
         pending_ctx.reset();  // BL-1442: likewise the pending output
+        coming_ctx.reset();   // BL-1981: and the buildings to come
+        coming_for = corp;    // ... as this actor may see them
 
         // BL-1401: the champion's state-industry branch (BL-1296) RETIRED. A
         // champion no longer dials its nation's buildings: the nation is its own
@@ -5772,6 +5956,9 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         // one" enforcement for the only bucket that carries capex.
         const float should_have_buffer = corp_should_have_buffer(w, reg, report, corp);
         const float nice_to_have_floor = floor_ + should_have_buffer;
+        // BL-1980 (AI_OPPONENT.md § 11, "A rival saves for its Launchpad"): what its plants
+        // must leave in hand this evaluation, 0 when it is not saving.
+        const float pad_saving = actor.is_nation ? launchpad_saving(w, corp, space_ground, p) : 0.0f;
 
         std::vector<candidate> cands;
 
@@ -6484,11 +6671,17 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                     const resource_type    rt = primary_output(*abs);
                     // Priced on what the inputs would COST it here (BL-1187),
                     // not on the posted price of a shelf it may not draw.
-                    const building_profit  bp = estimate_prospective_profit(
-                        w, reg, tile, building_type::processing_facility, rt, rid,
-                        nullptr, &input_cost);
+                    // BL-1981 (price ahead): and at the prices it and the plants to come will leave,
+                    // save a generator on a short grid, which is judged on its grid, as below.
+                    const bool priced_ahead = mid != null_entity && !feeds_short_grid(body, tile, rt);
+                    const building_profit bp = priced_ahead
+                        ? works_ahead(tile, mid, rid, *abs, batches, input_cost)
+                        : estimate_prospective_profit(w, reg, tile, building_type::processing_facility, rt, rid,
+                                                      nullptr, &input_cost);
                     if (!bp.has_data)
                     { if (sct != nullptr) ++sct->nodata; continue; }
+                    if (priced_ahead && !clears_margin(bp))
+                    { if (sct != nullptr) ++sct->net; continue; }
                     // BL-1227 (review round 1): the forecast HARD VETO runs here,
                     // inside the argmax, so a vetoed recipe never claims its
                     // group's slot. Run after the pick, a vetoed winner left the
@@ -8213,6 +8406,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                 {
                     input_reach_refresh(w, reg, reach());
                     pending_ctx.reset();
+                    coming_ctx.reset();
                     eval_dirty = false;
                 }
                 bool still = c.grid_fed || !(c.glut_rate > 0.0f) || forecast_glut_multiplier(w, c.cmd.tile, c.cmd.target, c.glut_rate,
@@ -8230,14 +8424,24 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
                         const auto draw = [&](std::size_t r) {
                             return (rc->inputs[r] - (was != nullptr ? was->inputs[r] : 0.0f)) * c.batches;
                         };
+                        std::array<float, resource_count> input_cost{}; // as the pick priced it
                         for (std::size_t r = 0; r < resource_count && still; ++r)
-                            if (draw(r) > 0.0f && !input_imports(w, reg, mid, r))
+                            if (draw(r) > 0.0f && input_imports(w, reg, mid, r))
+                                input_cost[r] = import_unit_cost(w, reg, mid, r);
+                            else if (draw(r) > 0.0f)
                                 still = input_supply_covers(w, reg, reach(), mid, r,
-                                                            draw(r), null_entity)
+                                                            draw(r), null_entity, &input_cost[r])
                                      // and the supply that arrives, as the pick asked it
                                      && (own_mkt == nullptr
                                          || own_mkt->supply[r] >= market_plant_draw(reach(), mid, r)
                                                                   + draw(r));
+                        // BL-1981: and it still pays at the prices the earlier picks now leave.
+                        if (still && was == nullptr && !c.grid_fed && mid != null_entity)
+                        {
+                            const building_profit ahead =
+                                works_ahead(c.cmd.tile, mid, c.cmd.recipe, *rc, c.batches, input_cost);
+                            still = !ahead.has_data || clears_margin(ahead);
+                        }
                     }
                 if (!still)
                 { if (bt != nullptr) ++bt->rechecked; forgo(c); continue; }
@@ -8310,8 +8514,15 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             // spent their last credits on the build.
             const float run_bound = (actor.is_nation && is_build)
                 ? build_run_bound(w, reg, c.cmd) : 0.0f;
+            // BL-1980: while it saves for its Launchpad, a plant waits (the saving is more than
+            // it holds). A generator its grid is short of does not: a dark grid idles the
+            // plants the saving is made from.
+            const bool a_plant = is_build && !c.grid_fed
+                && (c.cmd.type == building_type::extraction_site
+                    || c.cmd.type == building_type::processing_facility);
             const bool over_room = actor.is_nation
-                && actor_money(w, actor) - spent_now - c.spend - run_reserved - run_bound < 0.0f;
+                && actor_money(w, actor) - spent_now - c.spend - run_reserved - run_bound
+                       < (a_plant ? pad_saving : 0.0f);
             if (c.spend > 0.0f &&
                 (floor_money - spent_now - c.spend <= required_floor || over_room))
             {

@@ -49,12 +49,12 @@ for (const n of nodes) {
   if (n.tier === 'major' && !n.placeholder && n.requires.length < 1) err(`${n.id}: a major needs its minors`);
   if (n.tier === 'quest' && (!n.deed || !n.keys_next_branch)) err(`${n.id}: a quest needs a deed and the branch it keys`);
 }
-// Every branch: a quest (two where two branches were merged: Ben, 2026-12-28), one mastery; every major either needs >=2 minors or is a pair side.
+// Every branch: one quest at most (Ben, 2026-12-28; RESEARCH.md § Quests key the next age), one mastery; every major either needs >=2 minors or is a pair side.
 const branches = store.trees.flatMap(t => t.branches.map(b => b.key));
 for (const b of branches) {
   const inB = nodes.filter(n => n.branch === b);
   const quests = inB.filter(n => n.tier === 'quest').length;
-  if (quests < 1 || quests > 2) err(`${b}: needs one quest, or two`);
+  if (quests > 1) err(`${b}: carries ${quests} quests; one at most`);
   if (inB.filter(n => n.mastery).length !== 1) err(`${b}: needs exactly one mastery`);
   for (const m of inB.filter(n => n.tier === 'major')) {
     if (!m.excludes && (m.requires.length < 1 || m.requires.length > 2)) err(`${m.id}: a major outside a pair needs one or two paths in (RESEARCH.md: a cluster has one minor or two)`);
@@ -72,7 +72,14 @@ const SUBJECTS = new Set(['extraction_rate', 'processing_yield', 'unit_upkeep', 
                           'province_ceiling', 'province_ceiling_infrastructure', // BL-1733
                           'offworld_base_limit', // BL-1817
                           'rocket_payload', 'rocket_range', 'rocket_wear', 'flight_boost',
-                          'processing_rate', 'market_pull']); // BL-1920
+                          'processing_rate', 'market_pull', // BL-1920
+                          'discontent', 'unit_strength', 'land_unit_strength', 'unit_attack_strength', // BL-1966
+                          'ship_strength', 'marketplace_trade_points', 'power_draw', 'tax_yield',
+                          'launch_propellant', 'muster_time']); // BL-1968
+// nation_deeds.cpp `parse_deed_counter` / `parse_deed_mark` (BL-1968).
+const DEED_COUNTERS = new Set(['mines_staffed', 'computer_works_staffed', 'propellant_plants_staffed', 'land_units_supplied']);
+const DEED_MARKS = new Set(['rocket_delivered', 'war_won']);
+const deedMeasures = new Map();
 // Added in points, not percent: the subject and the word its prose names the figure after.
 const POINT_SUBJECTS = new Map([['alarm_tell', 'Alarm'],                   // BL-1432
                                 ['offworld_base_limit', 'base limit']]);   // BL-1817, a count of bases
@@ -160,7 +167,22 @@ for (const n of nodes) {
     err(`${n.id}: a placeholder carries one unread effect waiting on ${n.placeholder}`);
   if (n.tier === 'quest') {
     const d = n.deed_effect;
-    if (!d || d.kind !== 'unread' || !str(d.waits_on)) err(`${n.id}: a quest's deed_effect is {kind: "unread", waits_on} until a deed reader exists`);
+    // BL-1968: a deed is read ({kind: "any", ways}: any one way met) or declared unread. A way is
+    // months in a row of one measure, or a mark; the measures are nation_deeds.cpp's.
+    if (d && d.kind === 'any') {
+      if (!Array.isArray(d.ways) || !d.ways.length) err(`${n.id}: a read deed names at least one way`);
+      for (const w of d.ways || []) {
+        if (w.kind === 'months') {
+          if (!DEED_COUNTERS.has(w.measure)) err(`${n.id}: unknown deed measure "${w.measure}"`);
+          if (deedMeasures.has(w.measure)) err(`${n.id}: "${w.measure}" is already counted for ${deedMeasures.get(w.measure)}: a counter keeps one length`);
+          deedMeasures.set(w.measure, n.id);
+          if (!(Number.isInteger(w.count) && w.count > 0 && Number.isInteger(w.months) && w.months > 0)) err(`${n.id}: a months way needs a whole count and months above 0`);
+          else if (!new RegExp(`\\b${w.months} months`).test(n.deed)) err(`${n.id}: the deed's prose does not say ${w.months} months`);
+        } else if (w.kind === 'mark') {
+          if (!DEED_MARKS.has(w.measure)) err(`${n.id}: unknown deed mark "${w.measure}"`);
+        } else err(`${n.id}: a deed's way is "months" or "mark"`);
+      }
+    } else if (!d || d.kind !== 'unread' || !str(d.waits_on)) err(`${n.id}: a quest's deed_effect is {kind: "any", ways} or {kind: "unread", waits_on}`);
   } else if (n.deed_effect !== undefined) err(`${n.id}: only a quest carries a deed_effect`);
 }
 for (const u of unparsed) err(`direction audit cannot parse — ${u}`);
@@ -194,8 +216,8 @@ if (age === 'digitisation') {
 
 // ---- the keying (RESEARCH.md § Quests key the next age; BL-1607) ---------------------------
 // A tree keyed by an earlier age's tree: every branch names the quest that keys it (keyed_by), and
-// its name is that quest's keys_next_branch. The authored branches plus reserved_branches are
-// exactly the earlier tree's keys_next_branch names, each once.
+// its name is that quest's keys_next_branch. The authored branches are exactly
+// the earlier tree's keys_next_branch names, each once: no tree reserves a branch.
 const loadStore = a => JSON.parse(fs.readFileSync(path.join(dir, `${a}_tree.json`), 'utf8'));
 let prior = null;
 if (store.keyed_by_tree) {
@@ -210,11 +232,7 @@ if (store.keyed_by_tree) {
     if (seen.has(b.name)) err(`${b.key}: branch name "${b.name}" used twice`);
     seen.set(b.name, b.key);
   }
-  for (const r of store.reserved_branches || []) {
-    if (seen.has(r)) err(`reserved branch "${r}" is also authored`);
-    seen.set(r, 'reserved');
-  }
-  for (const k of keyed) if (!seen.has(k)) err(`${store.keyed_by_tree} keys "${k}", which is neither authored nor reserved`);
+  for (const k of keyed) if (!seen.has(k)) err(`${store.keyed_by_tree} keys "${k}", which is no authored branch`);
   for (const k of seen.keys()) if (!keyed.has(k)) err(`branch "${k}" is keyed by no ${store.keyed_by_tree} quest`);
 } else if (store.trees.some(t => t.branches.some(b => b.keyed_by))) err('a branch names keyed_by but the store has no keyed_by_tree');
 

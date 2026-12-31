@@ -609,7 +609,7 @@ const space_design* space_unit_design_of(const world& w, entity_id nation, space
     return dit == nit->second.end() ? nullptr : &dit->second;
 }
 
-float space_climb_boost(const world& w, const space_unit_params& p, entity_id body, float mass)
+float space_climb_boost(const world& w, const space_unit_params& p, entity_id nation, entity_id body, float mass)
 {
     if (!std::isfinite(mass))
         return std::numeric_limits<float>::infinity();
@@ -617,7 +617,7 @@ float space_climb_boost(const world& w, const space_unit_params& p, entity_id bo
         return 0.0f;
     const double climb = orbital_climb_dv(w, orbital_graph_params{}, body);
     const float  rate  = std::isfinite(p.launch_propellant_per_dv) ? std::max(0.0f, p.launch_propellant_per_dv) : 0.0f;
-    const float  b     = static_cast<float>(climb * rate * mass);
+    const float  b     = static_cast<float>(climb * rate * mass * launch_propellant_scale(w, nation));
     return (std::isfinite(b) && b >= 0.0f) ? b : std::numeric_limits<float>::infinity();
 }
 
@@ -662,7 +662,7 @@ space_unit_op raise_pad_impl(world& w, const space_unit_params& p, entity_id nat
         return op;
     }
     const space_design_stats st = evaluate_space_design(h, *space_unit_design_of(w, nation, h));
-    const float climb_boost = space_climb_boost(w, p, body, st.dry_mass + st.tank);
+    const float climb_boost = space_climb_boost(w, p, nation, body, st.dry_mass + st.tank);
     if (!std::isfinite(climb_boost))
     {
         op.result = space_unit_result::rejected_invalid;

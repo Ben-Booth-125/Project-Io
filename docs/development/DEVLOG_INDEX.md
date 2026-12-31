@@ -3,13 +3,19 @@
 > **Generated file.** Produced by `node tools/session/devlog_index.js`.
 > Edit the log entries themselves, then re-run; hand edits here are overwritten.
 
-One line per session, newest first — 257 entries across 2 volume(s).
+One line per session, newest first — 263 entries across 2 volume(s).
 Read this to find the session you want, then open only that entry. The full prose of
 the live sessions is in [`DEVLOG.md`](DEVLOG.md); older volumes are under
 [`archive/`](archive/).
 
 | Date | Session | Items | Volume |
 |---|---|---|---|
+| 2026-12-31 | [Merged into main, and the digests re-blessed](DEVLOG.md) | — | DEVLOG.md |
+| 2026-12-31 | [Rivals price a new plant at the prices it will leave](DEVLOG.md) | BL-1981 | DEVLOG.md |
+| 2026-12-29 | [Rivals build Computer Works, and save for a Launchpad](DEVLOG.md) | BL-1979 BL-1980 BL-1981 | DEVLOG.md |
+| 2026-12-29 | [The five quests can be completed](DEVLOG.md) | BL-1968 BL-1969 BL-1970 | DEVLOG.md |
+| 2026-12-29 | [Public military strength, and five Digitisation quests](DEVLOG.md) | BL-1967 | DEVLOG.md |
+| 2026-12-28 | [Dead techs, first half](DEVLOG.md) | BL-1897 BL-1966 | DEVLOG.md |
 | 2026-12-17 | [A method is a building](DEVLOG.md) | BL-1867 BL-1931 | DEVLOG.md |
 | 2026-12-16 | [Methods change from the ledger, free at a mine](DEVLOG.md) | BL-1867 | DEVLOG.md |
 | 2026-12-15 | [Mines run methods that burn engines and fuel](DEVLOG.md) | BL-1867 | DEVLOG.md |

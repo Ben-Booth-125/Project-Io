@@ -8,6 +8,7 @@
 #include "world/economy_system.hpp"
 #include "world/nation_ai.hpp"    // research_ai_pick
 #include "world/nation_budget.hpp"
+#include "world/nation_step.hpp"
 #include "world/nation_tech.hpp"
 #include "world/resource_names.hpp"
 #include "world/world.hpp"
@@ -172,7 +173,7 @@ void nation_policy_fields(std::string& o, const world& w, entity_id nation)
     if (n == w.nations.end())
         return;
     kv_int(o, "tax_tier", n->second.tax_tier);
-    kv_num(o, "discontent", n->second.discontent);
+    kv_num(o, "discontent", nation_discontent(w, n->first));
 }
 
 } // namespace

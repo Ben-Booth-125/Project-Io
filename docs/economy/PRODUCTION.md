@@ -266,7 +266,7 @@ major capitals read about 40 to 1,100.
 
 * **Research.** The province's owner (the plurality of its claimed tiles, ties to the lower nation
   id) lends its held `province_ceiling` nodes to the land room: Deep-Shaft Mining ×1.5 in the
-  Digitisation tree, Off-World Bases ×1.5 in the Early Space tree. An unowned province reads none.
+  Digitisation tree, Off-World Bases ×1.5 in the Space Colonisation tree. An unowned province reads none.
 * **Infrastructure buildings.** Each complete port, Truck Depot or railway station standing in the
   province adds ten buildings of room. The owner's `province_ceiling_infrastructure` nodes scale
   that grant: Motorway Grid ×1.5, Transfer Network ×2. An infrastructure building brings its own
@@ -354,7 +354,7 @@ dry one must buy. The Ice Extractor stays the route on icy ground and off-world;
 either rule, both, or neither. Where it satisfies both, the deposit wins: a tile carrying any ice
 deposit takes the Ice Extractor route — even once that deposit is spent — and never offers a Well.
 **Off the builder's home body the Ice Extractor is far space's (ERAS.md § The propellant loop):** there
-it needs the Early Space tree's Ice Extraction, and the build door refuses it as locked technology
+it needs the Space Colonisation tree's Ice Extraction, and the build door refuses it as locked technology
 without. On the home body it needs no key.
 
 **The deposit-agnostic yield (BL-1198, BL-1199).** A Well and a Fishing Wharf have no deposit, so
@@ -445,7 +445,7 @@ bodies planetology routes to the airless tables (`atmosphere_class`, `src/world/
 Ben's ruling 2026-10-09 applied with the existing definition). Closing the in-situ propellant loop there (water → liquid oxygen, refined fuel shipped or synthesised) is the defining Era 2 logistical problem.
 
 **The airless route is the Electrolysis Plant (ERAS.md § The propellant loop).** A Propellant Plant on
-`propellant_electrolysis` is what the Early Space tree calls the Electrolysis Plant, and it runs only on
+`propellant_electrolysis` is what the Space Colonisation tree calls the Electrolysis Plant, and it runs only on
 the ground of a nation holding Electrolysis Plants. A recipe names that key as data (`mechanic` in
 `scripts/recipes.lua`), and every door that asks whether a recipe may run at a tile asks it with the
 body's air: the build door and the retool door refuse it as locked technology without.
@@ -957,6 +957,10 @@ it like any other input good."*
   of `building_upkeep.goods`) is what it draws running at its default staffing. It draws in
   proportion to how hard it runs: staffing, labour contention, its workforce target and its share of
   the month built. A processor's power per batch is that rate over its default batches.
+- **Technology cuts it (Ben, 2026-12-28).** The Energy branch takes a little off the power every building
+  of the nation draws; a technology may name one building alone, as Hyperscale Cooling names the Data
+  Centre and Solar Electrolysis the Electrolysis Plant. The bid, the bill and every quote read the
+  reduced draw. The fuel a power plant burns is its recipe's input and is not cut.
 - **Where it shows.** The building card lists Power among the recipe's input rows, with the month's
   need. The market counts the draw as **input demand**, beside the processors' other inputs, not as
   upkeep.
@@ -996,7 +1000,7 @@ the campaign build walks.
 **Two more power methods burn no fuel chain.** The Solar Array, opened beside the Wind Turbine by
 Wind Power, draws solar panels as they wear and batteries as its night storage; Solid-State
 Electrolytes opens a Storage Solar Array that draws more batteries for twice the output. The
-Fusion Reactor, late in the Early Space tree, draws fusion cells. Each is a Power Plant method
+Fusion Reactor, which Space Industrialisation opens (Ben, 2026-12-28), draws fusion cells. Each is a Power Plant method
 (§ Era goods' buildings and methods).
 
 ### Why this closes the fuel chain at BOTH ends
@@ -1742,7 +1746,7 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 | Nanotube Works | `nanomaterials` | refined fuel + iron-nickel ore ×0.5 (catalyst) → nanomaterials | Carbon Nanotubes |
 | Quantum Foundry | `quantum_processors` | orbital crystals + superconductors ×0.5 + computers ×0.5 → quantum processors | Quantum Computing |
 | Fusion Cell Works | `fusion_cells` | helium-3 ×0.5 + superconductors ×0.5 → fusion cells | Helium-3 Fusion |
-| Antimatter Works | `antimatter` (placeholder) | fusion cells ×4 → antimatter ×0.05 | `antimatter_containment`, an Era 3 key no tree carries |
+| Antimatter Works | `antimatter` (placeholder) | fusion cells ×4 → antimatter ×0.05 | `antimatter_containment`, an Era 4 key no tree carries |
 
 **Methods opened on existing buildings.** Each is an upgrade where it adds a good to its base's own inputs or draws a deeper one, and a variant where it swaps them at the same depth (`chain_depth` R8).
 

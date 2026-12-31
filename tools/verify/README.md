@@ -191,7 +191,7 @@ cl /nologo /std:c++20 /EHsc /I src tools\verify\money_conservation.cpp ^
    src\world\condition_set.cpp src\world\survey_system.cpp src\world\logistics.cpp ^
    src\world\unit_roster.cpp src\world\law.cpp src\world\building_profit.cpp ^
    src\world\corp_ai.cpp src\world\stance.cpp src\world\supply_system.cpp ^
-   src\world\nation_tech.cpp src\world\river_generation.cpp ^
+   src\world\nation_tech.cpp src\world\nation_deeds.cpp src\world\river_generation.cpp ^
    /Fo:build_gen\verify\money_conservation\ /Fe:build_gen\verify\money_conservation.exe
 .\build_gen\verify\money_conservation.exe
 
@@ -209,7 +209,7 @@ cl /nologo /std:c++20 /EHsc /I src tools\verify\stance_determinism.cpp ^
    src\world\placement_rules.cpp src\world\condition_set.cpp src\world\survey_system.cpp ^
    src\world\logistics.cpp src\world\unit_roster.cpp src\world\economy_system.cpp ^
    src\world\market_clearing.cpp src\world\budget_system.cpp src\world\supply_system.cpp ^
-   src\world\stance.cpp src\world\nation_tech.cpp src\world\river_generation.cpp ^
+   src\world\stance.cpp src\world\nation_tech.cpp src\world\nation_deeds.cpp src\world\river_generation.cpp ^
    src\world\building_profit.cpp src\world\corp_ai.cpp src\world\law.cpp ^
    src\world\orbital_system.cpp ^
    /Fo:build_gen\verify\stance_determinism\ /Fe:build_gen\verify\stance_determinism.exe

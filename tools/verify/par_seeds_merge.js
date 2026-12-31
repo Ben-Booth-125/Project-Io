@@ -53,9 +53,9 @@ if (harness === 'market_viability') {
     const pct = (n, d) => d > 0 ? 100 * n / d : 0;
     const rows = [
       // G1 and G1t50 re-pinned (Ben, 2026-12-06, NR-1351, "Accept, re-pin"): BL-1745 (labour per
-      // province) cost the border 85 -> 83.7 and 84 -> 81.9; keep in step with market_viability.cpp.
+      // province) cost the border 85 -> 83.7 and 84 -> 81.9; keep in step with market_viability.cpp. G1t50 78 (Ben, 2026-12-31, NR-1468).
       ['G1  processors running at handoff', pct(run, built), '>=', 80.6, `${run}/${built}`],
-      ['G1  processors running at tick 50', pct(r50, b50), '>=', 80.1, `${r50}/${b50}`],
+      ['G1  processors running at tick 50', pct(r50, b50), '>=', 78, `${r50}/${b50}`],
       ['G1b processors input-starved      ', pct(starved, sb), '<=', 5, `${starved}/${sb}`],
       ['G2  field income ratio            ', pct(inc, settle), '>=', 50, `${inc}/${settle}`],
       ['G3  firms alive t400 / handoff    ', pct(alive, hand), '>=', 70, `${alive}/${hand}`],

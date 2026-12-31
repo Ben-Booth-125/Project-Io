@@ -334,13 +334,17 @@ int main()
             // (a haul can never beat an equal price); generation takes A at
             // reservation_mult x base, so the lane is in reach. F's long haul is
             // priced out even so if it eats more than that headroom.
+            // The equal base is set off the haul (twice it): a trade's haul is the shipped
+            // rate's (`lp_trade_haul_mult`), so a base of 1 stopped making this haul cheap.
             scene t = make_scene();
-            for (auto& [mid, m] : t.w.markets) { (void)mid; m.base_price[r_coal] = 1.0f; m.price[r_coal] = 1.0f; }
             add_mine(t, 6, 2);
             input_reach ir = make_input_reach(t.w, reg);
-            const float hn = input_reach_haul(t.w, reg, ir, t.n, t.a);
-            const bool cheap = 2.0f * 1.0f - hn > (1.0f + ir.dispatch_margin) * 1.0f;
-            check(cheap && coal_ok(t, reg, need),
+            const float hn   = input_reach_haul(t.w, reg, ir, t.n, t.a);
+            const float base = 2.0f * hn;
+            for (auto& [mid, m] : t.w.markets) { (void)mid; m.base_price[r_coal] = base; m.price[r_coal] = base; }
+            const bool cheap = hn > 0.0f && 2.0f * base - hn > (1.0f + ir.dispatch_margin) * base;
+            // The lane itself, as well as the answer: an empty shelf's import could give the answer alone.
+            check(cheap && market_within_reach(t.w, reg, ir, t.n, t.a, r_coal) && coal_ok(t, reg, need),
                   "R1 generation: equal bases and a cheap haul (N->A) are IN reach");
             economy_report rep;
             building_report br; br.building = null_entity; rep.buildings.push_back(br);

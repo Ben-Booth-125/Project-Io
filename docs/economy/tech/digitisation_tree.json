@@ -28,7 +28,7 @@
     {
      "key": "PR-EN",
      "name": "Energy",
-     "travel_theme": "-1% fuel draw at every building"
+     "travel_theme": "-2% power draw at every building"
     }
    ]
   },
@@ -40,7 +40,7 @@
     {
      "key": "NE-MK",
      "name": "Markets & Orbit",
-     "travel_theme": "+1% trade capacity at every Marketplace"
+     "travel_theme": "+2% trade capacity at every Marketplace"
     },
     {
      "key": "NE-FR",
@@ -55,7 +55,7 @@
     {
      "key": "NE-OR",
      "name": "Order",
-     "travel_theme": "-1% unrest in every province"
+     "travel_theme": "-2% Discontent in every province"
     }
    ]
   },
@@ -67,7 +67,7 @@
     {
      "key": "ST-FO",
      "name": "Force",
-     "travel_theme": "+1% strength for every unit"
+     "travel_theme": "+2% strength for every land unit and air wing"
     },
     {
      "key": "ST-AS",
@@ -77,7 +77,7 @@
     {
      "key": "ST-NV",
      "name": "Naval",
-     "travel_theme": "+1% strength for every ship"
+     "travel_theme": "+2% strength for every ship"
     }
    ]
   }
@@ -376,10 +376,17 @@
      "DG-PR-EX-A"
     ]
    ],
-   "deed": "your own stock of crude oil and iron ore covers 12 months of your demand",
+   "deed": "five Mines or Oil Platforms fully staffed for 12 months in a row",
    "deed_effect": {
-    "kind": "unread",
-    "waits_on": "national stock and demand ledger"
+    "kind": "any",
+    "ways": [
+     {
+      "kind": "months",
+      "measure": "mines_staffed",
+      "count": 5,
+      "months": 12
+     }
+    ]
    },
    "advantage": "Mines and Oil Platforms +3% throughput",
    "effects": [
@@ -733,10 +740,17 @@
      "DG-PR-PC-B"
     ]
    ],
-   "deed": "your microchip output covers your own computers demand for 12 months",
+   "deed": "a Computer Works fully staffed for 24 months in a row",
    "deed_effect": {
-    "kind": "unread",
-    "waits_on": "microchip recipe"
+    "kind": "any",
+    "ways": [
+     {
+      "kind": "months",
+      "measure": "computer_works_staffed",
+      "count": 1,
+      "months": 24
+     }
+    ]
    },
    "advantage": "Silicon Works +5%, Rare Earth Refineries +5% and Computer Works +5% throughput",
    "effects": [
@@ -773,12 +787,14 @@
    "tree": "PR",
    "branch": "PR-EN",
    "requires": [],
-   "advantage": "-2% fuel draw at every building",
+   "advantage": "-2% power draw at every building",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-2% fuel draw at every building",
-     "waits_on": "building fuel draw"
+     "kind": "modifier",
+     "subject": "power_draw",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.98
     }
    ],
    "cost_units": 1
@@ -847,12 +863,14 @@
      "DG-PR-EN-A"
     ]
    ],
-   "advantage": "-2% fuel draw at every building",
+   "advantage": "-2% power draw at every building",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-2% fuel draw at every building",
-     "waits_on": "building fuel draw"
+     "kind": "modifier",
+     "subject": "power_draw",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.98
     }
    ],
    "cost_units": 1
@@ -869,12 +887,14 @@
      "DG-PR-EN-A"
     ]
    ],
-   "advantage": "-2% fuel draw at every building",
+   "advantage": "-2% power draw at every building",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-2% fuel draw at every building",
-     "waits_on": "building fuel draw"
+     "kind": "modifier",
+     "subject": "power_draw",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.98
     }
    ],
    "cost_units": 1
@@ -1022,12 +1042,14 @@
      "DG-PR-EN-C"
     ]
    ],
-   "advantage": "-3% fuel draw at every building; Battery Works may make lithium-ion cells; Drone Works may make battery-electric drones",
+   "advantage": "-3% power draw at every building; Battery Works may make lithium-ion cells; Drone Works may make battery-electric drones",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-3% fuel draw at every building",
-     "waits_on": "building fuel draw"
+     "kind": "modifier",
+     "subject": "power_draw",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.97
     },
     {
      "kind": "unlock_recipe",
@@ -1052,10 +1074,17 @@
      "DG-PR-EN-C"
     ]
    ],
-   "deed": "a propellant plant fully staffed for 24 months",
+   "deed": "a Propellant Plant fully staffed for 24 months in a row",
    "deed_effect": {
-    "kind": "unread",
-    "waits_on": "deed history"
+    "kind": "any",
+    "ways": [
+     {
+      "kind": "months",
+      "measure": "propellant_plants_staffed",
+      "count": 1,
+      "months": 24
+     }
+    ]
    },
    "advantage": "propellant throughput +5%",
    "effects": [
@@ -1136,17 +1165,24 @@
      "DG-NE-MK-D"
     ]
    ],
-   "deed": "one convoy completed to another body",
+   "deed": "one rocket of yours delivers cargo to another body",
    "deed_effect": {
-    "kind": "unread",
-    "waits_on": "deed history"
+    "kind": "any",
+    "ways": [
+     {
+      "kind": "mark",
+      "measure": "rocket_delivered"
+     }
+    ]
    },
    "advantage": "launch propellant -5%",
    "effects": [
     {
-     "kind": "unread",
-     "what": "launch propellant -5%",
-     "waits_on": "launch draw by nation"
+     "kind": "modifier",
+     "subject": "launch_propellant",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.95
     }
    ],
    "keys_next_branch": "Interplanetary Convoys",
@@ -1163,9 +1199,11 @@
    "advantage": "+2% trade capacity at every Marketplace",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+2% trade capacity at every Marketplace",
-     "waits_on": "Marketplace trade capacity"
+     "kind": "modifier",
+     "subject": "marketplace_trade_points",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -1241,9 +1279,11 @@
    "advantage": "+2% trade capacity at every Marketplace",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+2% trade capacity at every Marketplace",
-     "waits_on": "Marketplace trade capacity"
+     "kind": "modifier",
+     "subject": "marketplace_trade_points",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -1263,9 +1303,11 @@
    "advantage": "+2% trade capacity at every Marketplace",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+2% trade capacity at every Marketplace",
-     "waits_on": "Marketplace trade capacity"
+     "kind": "modifier",
+     "subject": "marketplace_trade_points",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -1309,9 +1351,11 @@
    "advantage": "trade capacity +30% at every Marketplace; national research +10%; stock holding cost and spoilage -20%; the Internet: households of stratum 2 and up buy computers, and six buildings may run a computer-using method",
    "effects": [
     {
-     "kind": "unread",
-     "what": "trade capacity +30% at every Marketplace",
-     "waits_on": "Marketplace trade capacity"
+     "kind": "modifier",
+     "subject": "marketplace_trade_points",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.3
     },
     {
      "kind": "modifier",
@@ -1373,40 +1417,14 @@
    "advantage": "+3% trade capacity at every Marketplace",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+3% trade capacity at every Marketplace",
-     "waits_on": "Marketplace trade capacity"
+     "kind": "modifier",
+     "subject": "marketplace_trade_points",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.03
     }
    ],
    "cost_units": 1
-  },
-  {
-   "id": "DG-NE-MK-Q",
-   "name": "Open Markets",
-   "tier": "quest",
-   "ring": 2,
-   "tree": "NE",
-   "branch": "NE-MK",
-   "requires": [
-    [
-     "DG-NE-MK-A"
-    ]
-   ],
-   "deed": "trade with the markets of 3 other nations in three months",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "trade partners by nation"
-   },
-   "advantage": "trade points +5%",
-   "effects": [
-    {
-     "kind": "unread",
-     "what": "trade points +5%",
-     "waits_on": "trade points"
-    }
-   ],
-   "keys_next_branch": "Off-World Exchange",
-   "cost_units": 3
   },
   {
    "id": "DG-NE-FR-T1",
@@ -1667,36 +1685,6 @@
    "cost_units": 1
   },
   {
-   "id": "DG-NE-FR-Q",
-   "name": "Ten Lanes",
-   "tier": "quest",
-   "ring": 4,
-   "tree": "NE",
-   "branch": "NE-FR",
-   "requires": [
-    [
-     "DG-NE-FR-B"
-    ]
-   ],
-   "deed": "10 convoy routes served every month for 12 months",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "deed history"
-   },
-   "advantage": "logistics cost -5%",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "logistics_cost",
-     "scope": "all",
-     "op": "multiply",
-     "value": 0.95
-    }
-   ],
-   "keys_next_branch": "Orbital Port & Depots",
-   "cost_units": 3
-  },
-  {
    "id": "DG-ST-FO-T1",
    "name": "Drill & Training I",
    "tier": "travel",
@@ -1704,12 +1692,14 @@
    "tree": "ST",
    "branch": "ST-FO",
    "requires": [],
-   "advantage": "+2% strength for every unit",
+   "advantage": "+2% strength for every land unit and air wing",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+2% strength for every unit",
-     "waits_on": "unit strength"
+     "kind": "modifier",
+     "subject": "unit_strength",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -1795,9 +1785,11 @@
      "waits_on": "unit unlock"
     },
     {
-     "kind": "unread",
-     "what": "every land unit +20% strength",
-     "waits_on": "unit strength"
+     "kind": "modifier",
+     "subject": "land_unit_strength",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.2
     },
     {
      "kind": "unlock_kit",
@@ -1821,12 +1813,14 @@
      "DG-ST-FO-A"
     ]
    ],
-   "advantage": "+2% strength for every unit",
+   "advantage": "+2% strength for every land unit and air wing",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+2% strength for every unit",
-     "waits_on": "unit strength"
+     "kind": "modifier",
+     "subject": "unit_strength",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -1843,12 +1837,14 @@
      "DG-ST-FO-A"
     ]
    ],
-   "advantage": "+2% strength for every unit",
+   "advantage": "+2% strength for every land unit and air wing",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+2% strength for every unit",
-     "waits_on": "unit strength"
+     "kind": "modifier",
+     "subject": "unit_strength",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -1865,12 +1861,14 @@
      "DG-ST-FO-E"
     ]
    ],
-   "advantage": "units +10% strength when attacking; opens guided shells, laser-guided and guided bombs, and drone guided missiles; opens the radar-laid howitzer (artillery gun): counter-battery radar finds hostile artillery in range and answers it first",
+   "advantage": "land units +10% strength when attacking; opens guided shells, laser-guided and guided bombs, and drone guided missiles; opens the radar-laid howitzer (artillery gun): counter-battery radar finds hostile artillery in range and answers it first",
    "effects": [
     {
-     "kind": "unread",
-     "what": "units +10% strength when attacking",
-     "waits_on": "unit strength"
+     "kind": "modifier",
+     "subject": "unit_attack_strength",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.1
     },
     {
      "kind": "unlock_kit",
@@ -1931,12 +1929,14 @@
      "DG-ST-FO-B"
     ]
    ],
-   "advantage": "+3% strength for every unit",
+   "advantage": "+3% strength for every land unit and air wing",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+3% strength for every unit",
-     "waits_on": "unit strength"
+     "kind": "modifier",
+     "subject": "unit_strength",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.03
     }
    ],
    "pending_requires": [
@@ -1958,17 +1958,30 @@
      "DG-ST-FO-A"
     ]
    ],
-   "deed": "every home province held through a war, or a war won",
+   "deed": "a war won, or ten land units in full supply for 24 months in a row",
    "deed_effect": {
-    "kind": "unread",
-    "waits_on": "war outcomes"
+    "kind": "any",
+    "ways": [
+     {
+      "kind": "mark",
+      "measure": "war_won"
+     },
+     {
+      "kind": "months",
+      "measure": "land_units_supplied",
+      "count": 10,
+      "months": 24
+     }
+    ]
    },
    "advantage": "muster time -20%",
    "effects": [
     {
-     "kind": "unread",
-     "what": "muster time -20%",
-     "waits_on": "muster time"
+     "kind": "modifier",
+     "subject": "muster_time",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.8
     }
    ],
    "keys_next_branch": "Space Force",
@@ -1982,12 +1995,14 @@
    "tree": "NE",
    "branch": "NE-OR",
    "requires": [],
-   "advantage": "-2% unrest in every province",
+   "advantage": "-2% Discontent in every province",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-2% unrest in every province",
-     "waits_on": "unrest"
+     "kind": "modifier",
+     "subject": "discontent",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.98
     }
    ],
    "cost_units": 1
@@ -2007,9 +2022,11 @@
    "advantage": "tax yield +3%",
    "effects": [
     {
-     "kind": "unread",
-     "what": "tax yield +3%",
-     "waits_on": "tax yield"
+     "kind": "modifier",
+     "subject": "tax_yield",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.03
     }
    ],
    "cost_units": 2
@@ -2026,12 +2043,14 @@
      "DG-NE-OR-A2"
     ]
    ],
-   "advantage": "unrest -10% in every province; wage floor +5% (a cost)",
+   "advantage": "Discontent -10% in every province; wage floor +5% (a cost)",
    "effects": [
     {
-     "kind": "unread",
-     "what": "unrest -10% in every province",
-     "waits_on": "unrest"
+     "kind": "modifier",
+     "subject": "discontent",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.9
     },
     {
      "kind": "unread",
@@ -2053,12 +2072,14 @@
      "DG-NE-OR-A"
     ]
    ],
-   "advantage": "-2% unrest in every province",
+   "advantage": "-2% Discontent in every province",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-2% unrest in every province",
-     "waits_on": "unrest"
+     "kind": "modifier",
+     "subject": "discontent",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.98
     }
    ],
    "cost_units": 1
@@ -2075,12 +2096,14 @@
      "DG-NE-OR-A"
     ]
    ],
-   "advantage": "-2% unrest in every province",
+   "advantage": "-2% Discontent in every province",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-2% unrest in every province",
-     "waits_on": "unrest"
+     "kind": "modifier",
+     "subject": "discontent",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.98
     }
    ],
    "cost_units": 1
@@ -2097,12 +2120,12 @@
      "DG-NE-OR-T3"
     ]
    ],
-   "advantage": "unrest forecast 6 months ahead",
+   "advantage": "Discontent forecast 6 months ahead",
    "effects": [
     {
-     "kind": "unread",
-     "what": "unrest forecast 6 months ahead",
-     "waits_on": "unrest"
+     "kind": "mechanic",
+     "key": "discontent_forecast",
+     "what": "Discontent forecast 6 months ahead"
     }
    ],
    "cost_units": 2
@@ -2119,17 +2142,21 @@
      "DG-NE-OR-B1"
     ]
    ],
-   "advantage": "tax yield +10%; unrest -15%; assimilation +20%",
+   "advantage": "tax yield +10%; Discontent -15%; assimilation +20%",
    "effects": [
     {
-     "kind": "unread",
-     "what": "tax yield +10%",
-     "waits_on": "tax yield"
+     "kind": "modifier",
+     "subject": "tax_yield",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.1
     },
     {
-     "kind": "unread",
-     "what": "unrest -15%",
-     "waits_on": "unrest"
+     "kind": "modifier",
+     "subject": "discontent",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.85
     },
     {
      "kind": "unread",
@@ -2152,12 +2179,12 @@
      "DG-NE-OR-B1"
     ]
    ],
-   "advantage": "unrest -30% now, but the unrest floor rises 5 points a year. Destabiliser",
+   "advantage": "Discontent -30% now, but its floor rises 5 points a year. Destabiliser",
    "effects": [
     {
      "kind": "unread",
-     "what": "unrest -30% now, but the unrest floor rises 5 points a year",
-     "waits_on": "unrest"
+     "what": "Discontent -30% now, but its floor rises 5 points a year",
+     "waits_on": "Discontent floor"
     }
    ],
    "cost_units": 6,
@@ -2177,12 +2204,14 @@
      "DG-NE-OR-Bb"
     ]
    ],
-   "advantage": "-3% unrest in every province",
+   "advantage": "-3% Discontent in every province",
    "effects": [
     {
-     "kind": "unread",
-     "what": "-3% unrest in every province",
-     "waits_on": "unrest"
+     "kind": "modifier",
+     "subject": "discontent",
+     "scope": "all",
+     "op": "multiply",
+     "value": 0.97
     }
    ],
    "pending_requires": [
@@ -2191,35 +2220,6 @@
     ]
    ],
    "cost_units": 1
-  },
-  {
-   "id": "DG-NE-OR-Q",
-   "name": "Broad Consensus",
-   "tier": "quest",
-   "ring": 4,
-   "tree": "NE",
-   "branch": "NE-OR",
-   "requires": [
-    [
-     "DG-NE-OR-Ba",
-     "DG-NE-OR-Bb"
-    ]
-   ],
-   "deed": "unrest below the floor in every province for 24 months",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "unrest"
-   },
-   "advantage": "tax yield +5%",
-   "effects": [
-    {
-     "kind": "unread",
-     "what": "tax yield +5%",
-     "waits_on": "tax yield"
-    }
-   ],
-   "keys_next_branch": "Settlement Charters",
-   "cost_units": 3
   },
   {
    "id": "DG-NE-AC-T1",
@@ -2544,37 +2544,6 @@
     }
    ],
    "cost_units": 1
-  },
-  {
-   "id": "DG-NE-AC-Q",
-   "name": "Quiet Borders",
-   "tier": "quest",
-   "ring": 2,
-   "tree": "NE",
-   "branch": "NE-AC",
-   "requires": [
-    [
-     "DG-NE-AC-Aa",
-     "DG-NE-AC-Ab"
-    ]
-   ],
-   "deed": "no nation’s Alarm toward you rises for 24 months",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "Alarm"
-   },
-   "advantage": "Alarm toward you decays 10% faster",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "alarm_decay",
-     "scope": "all",
-     "op": "multiply",
-     "value": 1.1
-    }
-   ],
-   "keys_next_branch": "Planetary Accords",
-   "cost_units": 3
   },
   {
    "id": "DG-ST-FO-D1",
@@ -3275,9 +3244,11 @@
    "advantage": "+2% strength for every ship",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+2% strength for every ship",
-     "waits_on": "ship strength"
+     "kind": "modifier",
+     "subject": "ship_strength",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -3354,9 +3325,11 @@
    "advantage": "+2% strength for every ship",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+2% strength for every ship",
-     "waits_on": "ship strength"
+     "kind": "modifier",
+     "subject": "ship_strength",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -3376,9 +3349,11 @@
    "advantage": "+2% strength for every ship",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+2% strength for every ship",
-     "waits_on": "ship strength"
+     "kind": "modifier",
+     "subject": "ship_strength",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.02
     }
    ],
    "cost_units": 1
@@ -3514,40 +3489,14 @@
    "advantage": "+3% strength for every ship",
    "effects": [
     {
-     "kind": "unread",
-     "what": "+3% strength for every ship",
-     "waits_on": "ship strength"
+     "kind": "modifier",
+     "subject": "ship_strength",
+     "scope": "all",
+     "op": "multiply",
+     "value": 1.03
     }
    ],
    "cost_units": 1
-  },
-  {
-   "id": "DG-ST-NV-Q",
-   "name": "Blue Water",
-   "tier": "quest",
-   "ring": 2,
-   "tree": "ST",
-   "branch": "ST-NV",
-   "requires": [
-    [
-     "DG-ST-NV-A"
-    ]
-   ],
-   "deed": "a fleet keeps a sea zone through a war",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "sea control"
-   },
-   "advantage": "ship muster time -20%",
-   "effects": [
-    {
-     "kind": "unread",
-     "what": "ship muster time -20%",
-     "waits_on": "ship muster time"
-    }
-   ],
-   "keys_next_branch": "Orbital Fleet",
-   "cost_units": 3
   },
   {
    "id": "DG-NE-MK-E",
@@ -3716,36 +3665,6 @@
     }
    ],
    "cost_units": 1
-  },
-  {
-   "id": "DG-ST-AS-Q",
-   "name": "Command of the Air",
-   "tier": "quest",
-   "ring": 2,
-   "tree": "ST",
-   "branch": "ST-AS",
-   "requires": [
-    [
-     "DG-ST-AS-A"
-    ]
-   ],
-   "deed": "an enemy air wing destroyed in a war",
-   "deed_effect": {
-    "kind": "unread",
-    "waits_on": "war outcomes"
-   },
-   "keys_next_branch": "Orbital Reconnaissance",
-   "advantage": "Airframe Works +3% throughput",
-   "effects": [
-    {
-     "kind": "modifier",
-     "subject": "processing_rate",
-     "scope": "group:Airframe Works",
-     "op": "multiply",
-     "value": 1.03
-    }
-   ],
-   "cost_units": 3
   },
   {
    "id": "DG-ST-FO-K1",

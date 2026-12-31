@@ -11,7 +11,9 @@
 #include "world/import_rule.hpp"      // import_makers_scope: what each body makes (BL-1921)
 #include "world/building_profit.hpp"  // estimate_building_profit (rank table, BL-171)
 #include "world/corp_command.hpp"     // BL-1335: set_tax_tier (the Taxes control's press)
+#include "world/nation_step.hpp"      // BL-1966: nation_discontent, its forecast
 #include "world/nation_tax.hpp"       // BL-1335: discontent_penalty (the Discontent readout)
+#include "world/nation_tech.hpp"      // BL-1966: tax yield, the forecast's mechanic
 #include "world/recipe_registry.hpp"  // recipe_registry (profit estimate)
 
 #include <imgui.h>
@@ -288,15 +290,17 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
             // runs one value per tier (Ben, 2026-11-20).
             const tax_params& tp = reg.tax();
             const char* const k_roman[] = {"I", "II", "III", "IV", "V"};
+            const float yield = nation_scalar(w, pn, modifier_subject::tax_yield, effect_target{}, 1.0f);
+            const float calm  = nation_scalar(w, pn, modifier_subject::discontent, effect_target{}, 1.0f);
             std::string tax_tip = "Takes back a share of the wages you pay:\n";
             std::string mood_tip = "{t} 3 mo:";
             for (int t = 0; t < static_cast<int>(tp.rate.size()) && t < 5; ++t)
             {
                 char cell[48];
                 std::snprintf(cell, sizeof cell, "%s%s %.0f%%", t ? "  " : "", k_roman[t],
-                              static_cast<double>(tp.rate[t]) * 100.0);
+                              static_cast<double>(tp.rate[t] * yield) * 100.0);
                 tax_tip += cell;
-                const double q = static_cast<double>(tp.pressure[t]) * 3.0 * 100.0; // per 3 months
+                const double q = static_cast<double>(tp.pressure[t] * calm) * 3.0 * 100.0; // per 3 months
                 if (q > 0.005)       std::snprintf(cell, sizeof cell, "  %s \xe2\x96\xb2%.4g%%", k_roman[t], q);
                 else if (q < -0.005) std::snprintf(cell, sizeof cell, "  %s \xe2\x96\xbc%.4g%%", k_roman[t], -q);
                 else                 std::snprintf(cell, sizeof cell, "  %s holds", k_roman[t]);
@@ -319,23 +323,35 @@ void draw_balance_ledger(const world& w, const recipe_registry& reg,
                 ui.pending_order_commands.push_back(cmd);
             }
             // Discontent beside it: the reading, and the cut it is making now.
-            const float pen = discontent_penalty(nc.discontent, reg.tax());
+            const float felt = nation_discontent(w, pn);
+            const float pen  = discontent_penalty(felt, reg.tax());
             const ImVec4 col = ImGui::ColorConvertU32ToFloat4(pen > 0.0f ? palette::negative
                                                                           : palette::neutral);
             char dbuf[96];
             if (pen > 0.0f)
                 std::snprintf(dbuf, sizeof dbuf, "Discontent %.0f%%  -  output -%.1f%%",
-                              static_cast<double>(nc.discontent) * 100.0,
+                              static_cast<double>(felt) * 100.0,
                               static_cast<double>(pen) * 100.0);
             else
                 std::snprintf(dbuf, sizeof dbuf, "Discontent %.0f%%",
-                              static_cast<double>(nc.discontent) * 100.0);
-            const ImVec2 dts = ImGui::CalcTextSize(dbuf);
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX()
-                                 + std::max(0.0f, (ImGui::GetContentRegionAvail().x - dts.x) * 0.5f));
+                              static_cast<double>(felt) * 100.0);
+            const auto centred = [&](const char* s) {
+                const ImVec2 dts = ImGui::CalcTextSize(s);
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX()
+                                     + std::max(0.0f, (ImGui::GetContentRegionAvail().x - dts.x) * 0.5f));
+            };
+            centred(dbuf);
             ImGui::TextColored(col, "%s", dbuf);
             if (ImGui::IsItemHovered())
                 glyph_tooltip("%s", mood_tip.c_str());
+            // BL-1966 (Opinion Polling): where it stands six months on at this tier.
+            if (nation_has_mechanic(w, pn, "discontent_forecast"))
+            {
+                std::snprintf(dbuf, sizeof dbuf, "In 6 months %.0f%%",
+                              static_cast<double>(nation_discontent_forecast(w, pn, reg.tax(), 6)) * 100.0);
+                centred(dbuf);
+                ImGui::TextDisabled("%s", dbuf);
+            }
         }
     }
     ImGui::Spacing();

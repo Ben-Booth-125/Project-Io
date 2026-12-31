@@ -1020,24 +1020,51 @@ struct world_digest_pin
 // (v114 the seat views, v115 the rival-held seats, v116 the held seats' research queues, each an
 // empty section outside a drop). Before NR-1412 the BL-1880 lane wrote the snapshot in the v113
 // shape and got 16/16 PASS against the 2026-12-12 pins. The 2026-12-12 values are one commit back.
+// RE-PINNED 2026-12-22 (Ben, 2026-12-22: "Re-bless the goldens"), main at 2a412b282:
+// player_seed_sweep --digest-check over the sixteen library seeds, same toolchain; every row seats
+// one player. The 2026-12-14 pins were stale before this re-pin: all 16 rows failed on every digest
+// already at d9a7e0003. The shape probe over five trees names three movers:
+//  1. Main since d9a7e0003 (the SHQ military stockpile, feed-before-hire, one SHQ per world, BL-1932
+//     raw charters dig their raw): buildings about x2 (extraction +98%, processing +94%), rival units
+//     x3, treasury p50 320 -> 1000, cities 124 -> 234, no rival ends negative.
+//  2. Biome regions (3ad122e69, neighbours choose their biome together): the history reshapes -
+//     empire conquests -39%, exploration conquests -63%, battles -30% to -45%, first contact by sea
+//     x2.4, highways -24%, cities -30%, centre population -20%.
+//  3. The terrain throughput bonus (BL-1958, TILES.md § Terrain as a throughput quantity): small -
+//     player balance -3%, the building mix within a few percent; D_settle and D_seat move on all 16,
+//     D_search on one.
+// The 2026-12-14 values are one commit back.
+// RE-PINNED 2026-12-31 (Ben, 2026-12-31: "Yes, re-bless"), main at 9f65d2563: player_seed_sweep
+// --digest-check over the sixteen library seeds, same toolchain; every row seats one player. All
+// four digests moved on all 16. The shape probe over three trees (dc9abd141, 0213b71fd, 9f65d2563),
+// means per world, splits it:
+//  1. The 2026-12-22 playtest work (d90b660da), nearly all of it: processing plants 216.5 -> 163.4
+//     (steel 16.8 -> 4.7, silicon 12.3 -> 7.2, copper 40.9 -> 29.1, food 97.9 -> 72.3), mines and
+//     farms 543 -> 493, sites building at the handoff 29.8 -> 7.8, oil-fired plants 12.9 -> 18.1,
+//     the player's opening balance 1323 -> 1090. The likely causes, read from its diff and not
+//     isolated: arms works run a quarter batch, so far less steel is wanted; every base price and
+//     building margin is lower; sites build by the day. Cities, roads and people move under 3%.
+//  2. The rival demand test, the pad saving and price ahead (BL-1979, BL-1980, BL-1981): processing
+//     plants +3.4% (food +6%), nothing else over 1% bar small counts. Save v128 moves the snapshot.
+// The 2026-12-22 values are one commit back.
 const std::vector<world_digest_pin> k_shipped_digest_pins = {
     //  seed  D_search               D_land                 D_settle               D_seat
-    {  0u, 0x2D180548195ACA3Cull, 0x842867FED499FFA7ull, 0x5C66975C560ABC3Cull, 0x79BF08105F9F7C4Full },
-    { 46u, 0x547B7E5AADE5DE75ull, 0x41BCC8FDCA20969Dull, 0x1B93F7AE815D4BC1ull, 0xE5A85D0BEDEB2C53ull },
-    {  7u, 0x6671FE5A8D34E632ull, 0x820570E1856C7941ull, 0x13F466D5DE74CB14ull, 0x19600045A5742EE9ull },
-    {  3u, 0x342972418A0A064Aull, 0x6CC3B088765AFDCCull, 0x948DBC52BAA7D4D8ull, 0xDAC823C3D06C85B1ull },
-    { 29u, 0x6062379C0144C1EAull, 0x5E826B3DDE67D689ull, 0x2C2748C4A162A881ull, 0x8A265B01A66E5B92ull },
-    { 92u, 0xD1922F2A340D9061ull, 0x7C7F51F2D32F400Full, 0x0E0797E85390EBA1ull, 0xF214AB717617B5F5ull },
-    {  2u, 0x3677852943BD5507ull, 0x9CB8C2E998534567ull, 0x81C599F08610FEDAull, 0xC07BE4AD8E162807ull },
-    { 54u, 0x684A0EF157A704E8ull, 0x007104B69747DEDCull, 0xD702D1994F2054D0ull, 0x0777041C35ABAA26ull },
-    { 17u, 0x8C55DB0B810ED673ull, 0x6E4B5BAB3AFBC587ull, 0x5C9751799BE9FCAFull, 0xFC5516D1D4779EAAull },
-    { 27u, 0xD5EE4F137EBE4C61ull, 0x15E00D899AE335B3ull, 0xE440631FE766D340ull, 0x321EC2F1FA350063ull },
-    { 31u, 0x4CF83B07C8B00F16ull, 0x2606A03F6B9E346Aull, 0xEE83611B200DD4EAull, 0xB589E58B08DC6A06ull },
-    { 22u, 0x7E5F15CEED30E2E0ull, 0x91F180FF75CC7D3Dull, 0x155482D2F8549E13ull, 0x0E5454ADFED563ACull },
-    { 13u, 0xB21488DEC8B2161Bull, 0x751C3B8ADE971BDEull, 0xFCCF6E69CF30C7DFull, 0xE7685EAFF586FB5Eull },
-    { 64u, 0xAF80F68B69A147FAull, 0xB838854E28CD7B81ull, 0xC4E94F2C9E2CDAB7ull, 0xA24276CD99A98CDBull },
-    { 63u, 0x247DA49F8BA7A2C2ull, 0xEA05EA7D091C34AEull, 0xE808EDEB533D039Cull, 0x11C01D3369DD26C3ull },
-    { 60u, 0x802EC7BBAEF447A8ull, 0xB029C82B1A37C308ull, 0xE7233F18868EF6A7ull, 0xCAD0F1E56FF502D9ull },
+    {  0u, 0x9D8D23BE0A9781E1ull, 0xB8A2DD0B7004413Full, 0x4E817133C3B904B6ull, 0xEFF710C9134F8052ull },
+    { 46u, 0x8CDD15B0BB78E38Dull, 0xC90EA4758FA34913ull, 0x61A94F44A90AEC38ull, 0x36BC791C8770F69Dull },
+    {  7u, 0xF6620BC1A9817CDAull, 0xAF2F59F7095BB81Bull, 0x668BEB26FA65C2A6ull, 0x6EE8E5AE9436830Cull },
+    {  3u, 0x427AEF3ABCCE856Aull, 0x4395B36EE3E2E2F0ull, 0xE6FC68A1ECA48410ull, 0x4B65BA2ED86CB15Aull },
+    { 29u, 0xBEAC59C2579F1528ull, 0x05A2CFE917BBB9C2ull, 0x4C46E7D93F51DBE5ull, 0x7C8C9EC360EBFCECull },
+    { 92u, 0xAD7B3570AA487989ull, 0x2DF49426FD14EF61ull, 0xE6D33A97342AC2D1ull, 0xE308756D543EF947ull },
+    {  2u, 0x788888D58F98C0CFull, 0xFA29C5CC0E85BA7Aull, 0x463A7035E47EB9BFull, 0x5ECC541A89AA473Dull },
+    { 54u, 0xF82F2FD0ACB596CFull, 0x0EE5CFDF1C5605ABull, 0x224E5E8FCC00E4F2ull, 0x7B38A08612CD327Aull },
+    { 17u, 0xF7098C59D06A1B91ull, 0x6B49D663AB09D861ull, 0xA25195CCDE95AC31ull, 0xA496E87267AA924Full },
+    { 27u, 0xDB987E199B168499ull, 0x65BEA37C0C99CE78ull, 0x4C08A599DDDA7C0Dull, 0x2C8F1C365BB9FE4Aull },
+    { 31u, 0x37EDE8FCA9AE7EFDull, 0x729200095A10948Eull, 0xAF83424A73042505ull, 0x33604DA1D5742915ull },
+    { 22u, 0x29B690B5A951A134ull, 0x7CB6C21CE2B87E1Bull, 0xB583C8F26951EB0Aull, 0x15B23455CACD1B67ull },
+    { 13u, 0x87A3F5A5C9C2B30Eull, 0xC93132CE9CD681FEull, 0x1C37F3CC0C781502ull, 0x6975E56E9BDD31F0ull },
+    { 64u, 0x9A2118291DAF546Eull, 0xC8BFFD2266CA0231ull, 0xA138B35B88F48117ull, 0x5693D12511313757ull },
+    { 63u, 0x02E3FD2E97FA8647ull, 0xF316247669D47C83ull, 0x6EAAA765476FE3E8ull, 0xEAB80E076E2BB711ull },
+    { 60u, 0x3DF68E98CF7D6860ull, 0xC62BA4115AAEE292ull, 0x0C438C418D115712ull, 0xC0AB8A29578AE31Dull },
 };
 
 const std::vector<world_digest_pin>& digest_pins()

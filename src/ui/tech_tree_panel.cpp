@@ -10,6 +10,7 @@
 #include "style.hpp"
 
 #include "../world/digitisation_tree_data.hpp"
+#include "../world/economy_system.hpp"         // BL-1968: the last month's report, for a deed's count
 #include "../world/recipe_registry.hpp" // a method's building name on the tech card
 #include "../world/space_tech_keys.hpp" // BL-1613: the gate's Rocketry key
 #include "../world/unit_designs.hpp"    // a kit item's name on the tech card
@@ -1164,9 +1165,58 @@ void draw_card_head(const card_head& h)
     ImGui::Separator();
 }
 
+/// A deed counter's quantity in words, as the count reads it: "3 of 5 fully staffed now".
+const char* deed_now_noun(deed_counter c)
+{
+    return c == deed_counter::land_units_supplied ? "in full supply" : "fully staffed";
+}
+
+/// BL-1968: where @p nation stands on quest @p i's deed, a line for each way to meet it:
+/// how many hold this month, and how long the run is. A done deed is one line.
+void deed_progress_lines(const world& w, const recipe_registry& reg, const economy_report& report,
+                         entity_id nation, int i)
+{
+    const std::vector<deed_progress> ways = deed_progress_of(w, nation, i);
+    if (std::any_of(ways.begin(), ways.end(), [](const deed_progress& d) { return d.met; }))
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, palette::positive);
+        ImGui::TextUnformatted("Deed done.");
+        ImGui::PopStyleColor();
+        return;
+    }
+    for (const deed_progress& d : ways)
+    {
+        if (d.mark)
+        {
+            ImGui::TextUnformatted(d.id == static_cast<std::uint8_t>(deed_mark::war_won) ? "No war won yet."
+                                                                                          : "No delivery yet.");
+            continue;
+        }
+        const deed_counter c = static_cast<deed_counter>(d.id);
+        const int now = std::min(deed_counter_now(w, reg, report, nation, c), d.count);
+        ImGui::Text("Month %d of %d: %d of %d %s", d.months, d.length, now, d.count, deed_now_noun(c));
+        ImGui::ProgressBar(static_cast<float>(d.months) / static_cast<float>(std::max(1, d.length)),
+                           {ImGui::GetContentRegionAvail().x, ui::px(5.0f)}, "");
+    }
+}
+
+/// The same in a queue row: "month 7 of 12", or "on its deed" where nothing is counted yet.
+std::string deed_queue_text(const world& w, entity_id nation, int i)
+{
+    int months = 0, length = 0;
+    for (const deed_progress& d : deed_progress_of(w, nation, i))
+        if (!d.mark && d.months > months)
+        {
+            months = d.months;
+            length = d.length;
+        }
+    return months > 0 ? "month " + std::to_string(months) + " of " + std::to_string(length) : "on its deed";
+}
+
 /// The hover card's body for node @p i: the tech card's head (STYLE.md § 7), then the
 /// node's notes and the nation's state below the rule.
-void hover_body(const world& w, const recipe_registry& reg, const research_params& p, const nation_view& v, int i)
+void hover_body(const world& w, const recipe_registry& reg, const economy_report& report, const research_params& p,
+                const nation_view& v, int i)
 {
     const dg::node& n = node_at(i);
     card_head h;
@@ -1207,6 +1257,8 @@ void hover_body(const world& w, const recipe_registry& reg, const research_param
         ImGui::PushStyleColor(ImGuiCol_Text, palette::research_warning);
         ImGui::TextWrapped("Deed: %s", n.deed);
         ImGui::PopStyleColor();
+        if (v.nation != null_entity && v.state(i) != node_state::held)
+            deed_progress_lines(w, reg, report, v.nation, i);
         const char* keys = dg::keys_next_branch[static_cast<std::size_t>(i)];
         if (keys != nullptr && keys[0] != '\0')
             ImGui::TextWrapped("Keys next age: %s", keys);
@@ -1582,9 +1634,14 @@ void draw_tech_tree_menu(const world& w, const research_params& p, ui_state& s)
                 else
                 {
                     ImGui::PushStyleColor(ImGuiCol_Text, palette::research_warning);
-                    ImGui::TextUnformatted(quest ? "on its deed" : (after_deed ? "after a deed" : "not in 120 y"));
+                    // A quest whose deed is done waits on RP alone, like any other row.
+                    const bool waits_deed = quest && (es_row || !deed_met(w, nation, i));
+                    if (waits_deed && !es_row)
+                        ImGui::TextUnformatted(deed_queue_text(w, nation, i).c_str());
+                    else
+                        ImGui::TextUnformatted(waits_deed ? "on its deed" : (after_deed ? "after a deed" : "not in 120 y"));
                     ImGui::PopStyleColor();
-                    if (quest)
+                    if (waits_deed)
                         after_deed = true;
                 }
             }
@@ -2037,7 +2094,7 @@ std::string gate_missing(const space_gate_status& g)
 
 /// What keys Early Space branch @p b, as the player reads it: the Digitisation
 /// node whose holding opens it. Under the stand-in (nation_tech.cpp
-/// `branch_keyed_in`) a quest whose deed is unread keys its branch through its
+/// `branch_keyed_in`) a quest keys its branch through its
 /// own requirement, the cluster's major, so that major is the one to name.
 const char* es_branch_key_name(int b)
 {
@@ -2045,7 +2102,7 @@ const char* es_branch_key_name(int b)
     if (q < 0)
         return "?";
     const dg::node& qn = node_at(q);
-    if (qn.deed_waits_on[0] != '\0' && qn.group_count > 0 && qn.groups[0][0] >= 0)
+    if (qn.group_count > 0 && qn.groups[0][0] >= 0)
         return node_at(qn.groups[0][0]).name;
     return qn.name;
 }
@@ -2522,7 +2579,7 @@ void draw_age_tabs(const world& w, const research_params& p, ui_state& s, const 
 
 } // namespace
 
-void draw_tech_tree_panel(const world& w, const recipe_registry& reg, ui_state& s)
+void draw_tech_tree_panel(const world& w, const recipe_registry& reg, const economy_report& report, ui_state& s)
 {
     const research_params& p = reg.research();
     if (!s.show_tech_tree)
@@ -2631,7 +2688,7 @@ void draw_tech_tree_panel(const world& w, const recipe_registry& reg, ui_state& 
             if (early_space)
                 es_hover_body(w, reg, p, ev, node);
             else
-                hover_body(w, reg, p, v, node);
+                hover_body(w, reg, report, p, v, node);
             draw_freeze_wheel(s.tech_tree_hover_stuck ? 1.0f
                                                       : (s.tech_tree_hover_secs - kHoverAppearDelaySec)
                                                             / (kTechCardStickSec - kHoverAppearDelaySec));

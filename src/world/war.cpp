@@ -1230,6 +1230,17 @@ void conclude_peace(world& w, const sentiment_params& p, war_key_t key, const pe
     else
         h.end = imposed ? war_end::imposed_white : war_end::white_peace;
 
+    // BL-1968: A WAR WON (DIGITISATION_TREE.md § Quests and the next age), for every member
+    // still on the winning side. The gainer of a cession or a capitulation won, and so did
+    // whoever imposed the peace, white or not: imposing needs the score at 100. An agreed white
+    // peace has no winner. A war closed by its enemy's end is won in `eliminate_nation`.
+    if (h.end != war_end::white_peace)
+    {
+        const int won = h.gainer != null_entity ? war_side(war, h.gainer) : h.final_score > 0 ? 0 : 1;
+        for (const entity_id m : won == 0 ? side0 : side1)
+            mark_deed(w, m, deed_mark::war_won);
+    }
+
     // AT ANY PEACE (BL-1460 fix round; Ben, 2026-12-23: every province) every province a member holds
     // against a member across and that was not ceded goes back to its owner — so at
     // peace no province stays held against its owner by a former enemy in the war. A
@@ -1532,6 +1543,7 @@ void conclude_separate_peace(world& w, const sentiment_params& p, const war_key_
         cede_provinces(w, from, terms.gainer, terms.provinces);
         queue_conduct(w, from, terms.gainer, sentiment_factor_kind::province_ceded,
                       static_cast<float>(terms.provinces.size()));
+        mark_deed(w, terms.gainer, deed_mark::war_won); // BL-1968: its own war, ended with ground gained
     }
     std::string consequence;
     if (terms.kind == peace_kind::cession)
@@ -1698,7 +1710,17 @@ void eliminate_nation(world& w, const sentiment_params& p, entity_id ended, enti
                 if (passes)
                     promote_leader(w, key, s);
                 else
+                {
+                    // BL-1968: the side left standing won it, whoever struck the last blow.
+                    const war_record& rec = wit->second;
+                    std::vector<entity_id> standing{ s == 0 ? rec.defender : rec.declarer };
+                    for (const war_member& m : rec.joiners)
+                        if (m.side != s)
+                            standing.push_back(m.nation);
+                    for (const entity_id m : standing)
+                        mark_deed(w, m, deed_mark::war_won);
                     conclude_peace(w, p, key, peace_terms{}, false, /*truce=*/false);
+                }
             }
             else
                 remove_member(w, key, ended, /*ended=*/true, std::string(), std::string());

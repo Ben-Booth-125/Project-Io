@@ -1261,6 +1261,18 @@ uint64_t world::state_hash(int tick) const
                     fnv1a_u32(h, n);
             }
         }
+        // BL-1968: the deed records, a nation at a time and only where one holds
+        // anything, so a world where no run is under way hashes as it did before.
+        for (const auto& [nid, d] : nation_deeds)
+        {
+            if (d.empty())
+                continue;
+            fnv1a_u32(h, 0xDEEDu);
+            fnv1a_u32(h, nid);
+            for (const uint16_t m : d.months)
+                fnv1a_u32(h, m);
+            fnv1a_u32(h, d.marks);
+        }
         // BL-1327: the space assets, on the nation_tech precedent — folded only
         // when the store is non-empty, so a world that never launched hashes as
         // it did before. A std::map: ascending id, no sort.

@@ -5,7 +5,9 @@
 #include "prospect_view.hpp" // BL-1610: deposits hidden until prospected
 
 #include "format.hpp"
+#include "player_side.hpp" // BL-1966
 #include "world/economy_system.hpp" // k_workers_per_labour_unit: workers, not units
+#include "world/nation_tech.hpp" // BL-1966: land_tech_permille
 #include "world/unit_roster.hpp" // BL-459: unit_strength (strength is derived, not stored)
 
 #include <imgui.h>
@@ -275,7 +277,10 @@ void draw_unit_summary(const world& w, entity_id id)
     // to `count`, so this line and the Count line above printed the same
     // number twice. The hover card stays a two-line summary; the derivation and
     // the BL-454 upkeep breakdown live on the Selection card's Strength page.
-    ImGui::Text("Strength: %lld", static_cast<long long>(unit_strength(w, u)));
+    // BL-1966: the player's own unit counts its technology, as its Selection card does; a
+    // rival's is left at the figure anyone may weigh.
+    const int tech = is_player_side(w, u.owner) ? land_tech_permille(w, u.owner, /*attacking=*/false) : 1000;
+    ImGui::Text("Strength: %lld", static_cast<long long>(unit_strength(w, u) * tech / 1000));
     if (u.supply_factor_permille < 1000)
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative),
                            "Supply: %.0f%%", u.supply_factor_permille / 10.0f);

@@ -1,5 +1,5 @@
 {
- "_schema": "early_space_tree.json — the Early Space tech tree store (EARLY_SPACE_TREE.md is the authority; this file holds every node). Same schema as digitisation_tree.json: requires = AND over groups, each group satisfied by ANY member; cost_units = the tier base (the ring prices nothing); advantage is the player-facing prose, effects its machine form. Each branch carries keyed_by, the Digitisation quest that opens it (RESEARCH.md § Quests key the next age); reserved_branches names the branches the Digitisation quests key that this cut does not yet author.",
+ "_schema": "early_space_tree.json — the Early Space tech tree store (EARLY_SPACE_TREE.md is the authority; this file holds every node). Same schema as digitisation_tree.json: requires = AND over groups, each group satisfied by ANY member; cost_units = the tier base (the ring prices nothing); advantage is the player-facing prose, effects its machine form. Each branch carries keyed_by, the Digitisation quest that opens it (RESEARCH.md § Quests key the next age).",
  "_note": "First cut (BL-1607): one branch in each of the three trees. Every advantage, cost and deed is a placeholder to be re-priced in play. Validate with node tools/session/tech_tree_store.js early_space --check.",
  "tree": "early_space",
  "age": "Early Space",
@@ -62,14 +62,6 @@
     }
    ]
   }
- ],
- "reserved_branches": [
-  "Off-World Exchange",
-  "Orbital Port & Depots",
-  "Settlement Charters",
-  "Planetary Accords",
-  "Orbital Fleet",
-  "Orbital Reconnaissance"
  ],
  "placeholders": {},
  "nodes": [
@@ -397,9 +389,11 @@
    "advantage": "Electrolysis Plant power draw -10%",
    "effects": [
     {
-     "kind": "unread",
-     "what": "Electrolysis Plant power draw -10%",
-     "waits_on": "building fuel draw"
+     "kind": "modifier",
+     "subject": "power_draw",
+     "scope": "recipe:propellant_electrolysis",
+     "op": "multiply",
+     "value": 0.9
     }
    ],
    "cost_units": 2
@@ -1571,9 +1565,11 @@
    "advantage": "Data Centre power draw -10%",
    "effects": [
     {
-     "kind": "unread",
-     "what": "Data Centre power draw -10%",
-     "waits_on": "building fuel draw"
+     "kind": "modifier",
+     "subject": "power_draw",
+     "scope": "group:Data Centre",
+     "op": "multiply",
+     "value": 0.9
     }
    ],
    "cost_units": 2

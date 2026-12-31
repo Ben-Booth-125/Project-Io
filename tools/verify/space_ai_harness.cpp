@@ -40,6 +40,10 @@
 //   G6  WALLS: no Rocketry, the settle, a treasury short of twice the capex -
 //       each builds nothing and leaves the hash alone.
 //   G7  DETERMINISM: two groundwork runs end byte-identical.
+//   G8  SAVING (BL-1980): a rival holds its plants back for a Launchpad it can reach
+//       in time, and only then; never the player's nation; through the step as well.
+//   G9  PRICE AHEAD (BL-1981): a works is priced at what it and the plants to come will
+//       leave, the build queue's orders included, and must clear the margin at that.
 //
 // BL-1637 (launch boost), on the first fixture (run_pad_intake):
 //   B1  INTAKE: every keyed nation's staffed pad, the player's included, posts and
@@ -1919,6 +1923,186 @@ int main()
             check(kb.block == space_ai_block::no_launchpad, "G5",
                   "rival B's pad still building: no_launchpad, as the launch gate reads it");
         }
+    }
+
+    // ---- G8 BL-1980 a rival saves for its Launchpad ---------------------------------------
+    {
+        ground g;
+        build_ground(g);
+        world& w = g.w;
+        hold_dispatch_only(w, g.a);
+        hold_dispatch_only(w, g.player);
+        const int tick = k_campaign_settle_ticks;
+        corp_ai_params sp;
+        const auto earn = [&](entity_id n, double net, int months) {
+            std::vector<quarterly_return>& r = w.nations.at(n).returns;
+            r.clear();
+            for (int i = 0; i < months; ++i)
+            {
+                quarterly_return q{};
+                q.net = net;
+                r.push_back(q);
+            }
+        };
+        w.nations.at(g.a).treasury = 100.0f;
+        const space_ground_pick k = score_nation_space_ground(w, greg, g.a, tick);
+        const float target = 2.0f * k.cost;
+        const float gap    = target - 100.0f;
+        const double inside = 1.01 * gap / sp.launchpad_saving_months, outside = 0.99 * gap / sp.launchpad_saving_months;
+        const auto saves = [&](const corp_ai_params& q) { return launchpad_saving(w, g.a, k, q); };
+        check(k.block == space_ground_block::treasury && k.type == building_type::launchpad && k.cost > 0.0f, "G8",
+              fmt("the pad waits on the treasury alone (capex %.0f)", k.cost));
+        check(saves(sp) == 0.0f, "G8", "no return filed yet: no saving");
+        earn(g.a, inside, 12);
+        check(saves(sp) == target, "G8", fmt("its surplus reaches the sum in time: plants must leave %.0f", target));
+        earn(g.a, outside, 12);
+        check(saves(sp) == 0.0f, "G8", "a surplus just too small to reach it in time: it goes on building");
+        earn(g.a, -5.0, 12);
+        check(saves(sp) == 0.0f, "G8", "a nation losing money does not save");
+        earn(g.a, -1.0e6, 12);
+        for (int i = 0; i < 12; ++i) { quarterly_return q{}; q.net = inside; w.nations.at(g.a).returns.push_back(q); }
+        check(saves(sp) == target, "G8", "only the last year's returns are read");
+        corp_ai_params off = sp;
+        off.launchpad_saving_months = 0;
+        check(saves(off) == 0.0f, "G8", "the dial at 0 turns it off");
+        earn(g.player, inside, 12);
+        w.nations.at(g.player).treasury = 100.0f;
+        check(launchpad_saving(w, g.player, score_nation_space_ground(w, greg, g.player, tick), sp) == 0.0f, "G8",
+              "the player's nation never saves");
+        space_ground_pick other = k;
+        other.type = building_type::processing_facility;
+        space_ground_pick unsited = k;
+        unsited.block = space_ground_block::no_site;
+        check(launchpad_saving(w, g.a, other, sp) == 0.0f && launchpad_saving(w, g.a, unsited, sp) == 0.0f, "G8",
+              "nothing but a Launchpad is saved for, and never one with nowhere to stand");
+    }
+    // Through the step: the same world, with one thing worth building. The dial off, it is built;
+    // saving, a mine or a works waits; a generator its grid is short of does not. With the sum in hand the pad goes up first, so nothing is saved for.
+    {
+        enum class work { mine, works, generator };
+        const int limit = corp_ai_params{}.launchpad_saving_months;
+        // @p queued >= 0 stages G9: a works with upkeep in a small market, that many of the same
+        // works waiting in its own build queue (the player's, @p own false), and @p margin to clear.
+        const auto run = [&](float treasury, int months, work what = work::mine, int queued = -1, float margin = 0.0f, bool own = true) {
+            ground g;
+            build_ground(g);
+            world& w = g.w;
+            hold_dispatch_only(w, g.a);
+            constexpr std::size_t fe = static_cast<std::size_t>(resource_type::iron_ore);
+            recipe_registry mreg = greg;
+            building_economics e = mreg.economics(building_type::extraction_site);
+            e.base_rate = 10.0f;
+            e.maintenance = 0.0f;
+            e.base_wage = 0.0f;
+            e.build_cost = 100.0f;
+            e.build_duration_ticks = 2.0f;
+            mreg.set_economics(building_type::extraction_site, e);
+            market_component& shelf = w.markets.at(space_fixture::add_shelf(w, g.home));
+            shelf.base_price[fe] = shelf.price[fe] = 40.0f;
+            shelf.demand[fe] = 1000.0f;
+            if (what == work::mine)
+                for (const entity_id t : g.tiles_a)
+                {
+                    w.tiles.at(t).resource_deposit[fe]   = 1.0f;
+                    w.tiles.at(t).resource_remaining[fe] = 100000.0f;
+                }
+            nation_component& nc = w.nations.at(g.a);
+            if (what != work::mine)
+            {
+                const std::size_t out = static_cast<std::size_t>(what == work::works ? resource_type::steel
+                                                                                     : resource_type::power);
+                building_economics pe = e;
+                pe.base_rate = 2.0f;
+                if (queued >= 0)
+                    pe.maintenance = 25.0f;
+                mreg.set_economics(building_type::processing_facility, pe);
+                recipe r;
+                r.name  = "test_works";
+                r.group = "Test Works";
+                r.outputs[out] = 3.0f;
+                mreg.add_recipe(r);
+                shelf.base_price[out] = shelf.price[out] = 40.0f;
+                shelf.demand[out] = queued >= 0 ? 20.0f : 1000.0f;
+                for (int i = 0; i < queued; ++i)
+                {
+                    world::queued_build o;
+                    o.nation = own ? g.a : g.player;
+                    o.tile   = g.tiles_a[1];
+                    o.type   = building_type::processing_facility;
+                    o.target = resource_type::steel;
+                    o.recipe = mreg.recipe_id("test_works");
+                    w.build_queue.push_back(o);
+                }
+                shelf.centre_tile = g.tiles_a[1]; // the plant stands at the market, so nothing is hauled
+                if (what == work::generator)
+                {
+                    // A staffed site that draws power, on a grid with no generator: the grid is short.
+                    grid_goods_params gg;
+                    gg.is_grid[out] = true;
+                    mreg.set_grid_goods(gg);
+                    building_upkeep_params up;
+                    up.goods[static_cast<std::size_t>(building_type::extraction_site)]
+                            [static_cast<std::size_t>(era_band::any)][out] = 1.0f;
+                    mreg.set_building_upkeep(up);
+                    province pv;
+                    pv.body  = g.home;
+                    pv.tiles = g.tiles_a;
+                    pv.id    = static_cast<std::uint32_t>(g.tiles_a.front());
+                    w.provinces.provinces = {pv};
+                    for (const entity_id t : g.tiles_a)
+                    {
+                        w.provinces.tile_province[t] = pv.id;
+                        w.tiles.at(t).road_edges = road_edges_on_every_side(1);
+                    }
+                }
+                // A plant is offered beside a nation's own site; on a grid, the site is what draws.
+                const entity_id bid = w.create_entity();
+                building_component b{};
+                b.tile = g.tiles_a[1];
+                b.type = building_type::extraction_site;
+                b.target_resource = resource_type::iron_ore;
+                b.workforce_assigned = 0.5f;
+                b.workforce_target = 100;
+                w.buildings[bid] = b;
+                nc.state_assets.push_back(bid);
+            }
+            nc.treasury = treasury;
+            for (int i = 0; i < 12; ++i)
+            {
+                quarterly_return q{};
+                q.net = 200.0;
+                nc.returns.push_back(q);
+            }
+            corp_ai_params q;
+            q.launchpad_saving_months = months;
+            if (queued >= 0)
+                q.new_works_min_margin = margin;
+            economy_report rep;
+            run_corp_strategic_step(w, mreg, rep, k_campaign_settle_ticks, q);
+            struct { int first, second, works; } n{
+                count_of_type(w, g.a, building_type::extraction_site), count_of_type(w, g.a, building_type::launchpad),
+                count_of_type(w, g.a, building_type::processing_facility)};
+            return n;
+        };
+        const auto off = run(900.0f, 0), on = run(900.0f, limit), rich = run(50000.0f, limit);
+        const auto w_off = run(900.0f, 0, work::works), w_on = run(900.0f, limit, work::works);
+        const auto g_off = run(900.0f, 0, work::generator), g_on = run(900.0f, limit, work::generator);
+        check(off.first > 0 && off.second == 0, "G8", fmt("the dial off: the mine is built, no pad (%d mines)", off.first));
+        check(on.first == 0 && on.second == 0, "G8", fmt("saving: the mine waits (%d mines)", on.first));
+        check(rich.first > 0 && rich.second == 1, "G8", fmt("the sum in hand: the pad goes up and the mine with it (%d mines, %d pad)", rich.first, rich.second));
+        check(w_off.works > 0 && w_on.works == 0 && w_on.second == 0, "G8",
+              fmt("a works waits as a mine does (%d with the dial off, %d saving)", w_off.works, w_on.works));
+        check(g_off.works > 0 && g_on.works > 0 && g_on.second == 0, "G8",
+              fmt("a generator its grid is short of does not wait (%d with the dial off, %d saving)", g_off.works, g_on.works));
+
+        const float ask = 0.35f;
+        const auto alone = run(900.0f, 0, work::works, 0, ask), behind = run(900.0f, 0, work::works, 100, ask),
+                   lax   = run(900.0f, 0, work::works, 100, 0.0f),
+                   unseen = run(900.0f, 0, work::works, 100, ask, false);
+        check(alone.works > 0, "G9", fmt("nothing else to come: the works is built (%d)", alone.works));
+        check(behind.works == 0, "G9", fmt("its own build queue will floor its price: it is not (%d)", behind.works));
+        check(unseen.works == alone.works, "G9", fmt("the player's waiting orders are private: it is built as with none (%d)", unseen.works));
+        check(lax.works > 0, "G9", fmt("it is the margin that stops it: with none asked it is built (%d)", lax.works));
     }
 
     // ---- G7 determinism of the groundwork ---------------------------------------------------
