@@ -31,6 +31,7 @@
 // Hand-builds a minimal world (no Lua / SDL / ImGui); kept outside src/ so the
 // CMake glob ignores it. Follows the corp_agency_harness.cpp pattern.
 
+#include "shq_fixture.hpp" // a hire draws its military goods at the capital's SHQ
 #include "world/budget_system.hpp"
 #include "world/campaign_settle.hpp" // BL-1773: k_campaign_settle_ticks
 #include "world/components.hpp"
@@ -199,6 +200,22 @@ scene make_scene(float ai_cash)
     s.pl_corp = make_corp(true,  "Player Co",           500.0f,  t_pl, s.pl_bld);
     s.w.player_entity = s.pl_corp;
     return s;
+}
+
+/// Stock @p qty of @p r where the AI's nation holds it for a hire: a military good
+/// (`shq_good`) at its SHQ, on its own ground at `t_rich`; any other on the home shelf.
+void endow(scene& s, resource_type r, float qty)
+{
+    if (shq_good(r))
+        stand_shq(s.w, s.ai_corp, s.t_rich).stock[ri(r)] = qty;
+    else
+        shelve(s.w, s.market, r, qty);
+}
+
+/// What is left of @p r where `endow` put it.
+float endowed(const scene& s, resource_type r)
+{
+    return shq_good(r) ? shq_nation_stock(s.w, s.ai_corp, ri(r)) : s.w.markets.at(s.market).inventory[ri(r)];
 }
 
 recipe_registry make_registry()
@@ -1002,7 +1019,7 @@ int main()
             }
             shelve(s.w, k_home, resource_type::steel, 3.0f);
             shelve(s.w, k_hidden, resource_type::steel, 4.0f);
-            shelve(s.w, k_home, resource_type::refined_fuel, 100.0f); // the energy axis, met
+            endow(s, resource_type::refined_fuel, 100.0f); // the energy axis, met
             const auto r = hire(s, iron_foot);
             check(r == corp_command_result::applied && s.w.musters.size() == 1 && s.w.units.empty(),
                   "BL-352 R4: goods on the corp's shelves make the gated row hireable through the seam");
@@ -1032,7 +1049,7 @@ int main()
             scene s = make_scene(1000.0f);
             add_muster_base(s);
             shelve(s.w, s.market, resource_type::steel, 3.0f);
-            shelve(s.w, s.market, resource_type::refined_fuel, 100.0f); // the energy axis, met
+            endow(s, resource_type::refined_fuel, 100.0f); // the energy axis, met
             const auto r = hire(s, iron_foot);
             check(r == corp_command_result::rejected_funds && s.w.units.empty() &&
                   s.w.markets.at(s.market).inventory[ri(resource_type::steel)] == 3.0f,
@@ -1133,7 +1150,7 @@ int main()
                 scene s = make_scene(1000.0f);
                 for (std::size_t a = 0; a < hire_axis_count; ++a)
                     for (const resource_type r : hire_axis_resources(static_cast<hire_axis>(a)))
-                        shelve(s.w, s.market, r, 1000.0f);
+                        endow(s, r, 1000.0f);
                 add_bldg(s, building_type::port);
                 const auto  rows  = available_rows(s.w, s.ai_corp, band);
                 const auto& table = unit_roster_table();
@@ -1165,16 +1182,16 @@ int main()
                     if (a == ax) continue;
                     const resource_type other =
                         hire_axis_resources(static_cast<hire_axis>(a)).candidates[0];
-                    shelve(s.w, s.market, other, 1000.0f);
+                    endow(s, other, 1000.0f);
                 }
-                shelve(s.w, s.market, cand, hire_axis_cost);
+                endow(s, cand, hire_axis_cost);
 
                 corp_command cmd{};
                 cmd.tick = 1; cmd.corp = s.ai_corp; cmd.verb = corp_verb::hire_unit;
                 cmd.tile = s.t_rich; cmd.unit_type = static_cast<uint16_t>(probe_row);
                 const auto r = apply_corp_command(s.w, reg, cmd);
 
-                const float left = s.w.markets.at(s.market).inventory[ri(cand)];
+                const float left = endowed(s, cand);
                 const std::string label =
                     "BL-498 R5: axis " + std::to_string(ax) + " candidate " +
                     std::to_string(static_cast<int>(cand)) +

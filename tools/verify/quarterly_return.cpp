@@ -41,9 +41,9 @@
 //       differences telescopes: every partial sum b_k - b_0 is itself
 //       representable, so IEEE addition returns it unrounded.
 //
-//   R3  Retention is exactly 40 quarters (`k_quarterly_return_retention`),
+//   R3  Retention is exactly `k_quarterly_return_retention` months (ten years),
 //       oldest dropped first. Checked by recording every tick's closing balance
-//       and asserting the retained window is the LAST 40 of that sequence, in
+//       and asserting the retained window is the LAST of that sequence, in
 //       order — which a wrong-end trim or a ring-buffer rotation would fail.
 //
 //   R4  book_value is the recipe registry's flat `build_cost` summed over the
@@ -74,7 +74,7 @@
 //       corp's last return's balance is bit-identical to its live
 //       corporation_component.balance, and two identical settles produce
 //       byte-identical records. The same world then runs on past the
-//       40-quarter retention — the harness's own choice, not the game's; see
+//       return retention — the harness's own choice, not the game's; see
 //       the note at k_past_retention_ticks — so the cap and the trimmed-window
 //       telescoping are exercised on a real world and not only the fixture.
 //
@@ -147,8 +147,9 @@ void author_economics(recipe_registry& reg)
 // ---------------------------------------------------------------------------
 // Fixture A — the isolated world
 // ---------------------------------------------------------------------------
-// Two corporations on one body, both flagged is_player so corp_ai never
-// commands them (the supported "not AI-driven" exclusion econ_harness uses).
+// Two nations on one body, BOTH SEATED (`world::player_entity` and `extra_seats`)
+// so the rival layer never commands either. Unseated, a nation is a rival, and past
+// the settle (tick 36 on) the rival passes hire, build and read its ports.
 // Nothing here builds, hires, dispatches or surveys, so apply_budget is the ONLY
 // thing in the tick that moves a balance — which is what lets P2a assert the
 // strong whole-run form of the retain property.
@@ -167,6 +168,8 @@ fixture build_fixture(const recipe_registry& reg)
     const entity_id body = w.create_entity();
     w.bodies[body] = body_component{};
     w.bodies[body].name = "Fixture";
+    w.bodies[body].grid_width  = 4; // a tile per building, below
+    w.bodies[body].grid_height = 1;
 
     const entity_id market = w.create_entity();
     {
@@ -179,10 +182,13 @@ fixture build_fixture(const recipe_registry& reg)
         w.markets[market] = mc;
     }
 
+    int column = 0;
     const auto make_tile = [&](float deposit) {
         const entity_id t = w.create_entity();
         tile_component tc{};
         tc.body      = body;
+        tc.grid_x    = column++;
+        tc.grid_y    = 0;
         tc.substrate = terrain_substrate::rocky;
         tc.resource_deposit[ri(resource_type::iron_ore)]   = deposit;
         tc.resource_remaining[ri(resource_type::iron_ore)] = 1.0e6f;
@@ -211,8 +217,8 @@ fixture build_fixture(const recipe_registry& reg)
     const auto make_corp = [&](const char* name, float capital,
                                std::vector<entity_id> assets) {
         // BL-1407: the owner is a NATION — the corporation retired, and the
-        // nation files the return (FINANCE.md § The monthly return). Nothing in
-        // this harness's tick runs an AI, so neither nation is commanded.
+        // nation files the return (FINANCE.md § The monthly return). The economy
+        // step runs the rival layer; the seats below are what leave both alone.
         const entity_id c = w.create_entity();
         nation_component cc;
         cc.name         = name;
@@ -224,6 +230,10 @@ fixture build_fixture(const recipe_registry& reg)
 
     f.corp_a = make_corp("Ashfall Extraction", 5000.0f, {a1, a2});
     f.corp_b = make_corp("Berevin Works",      3000.0f, {b1, b2});
+    w.player_entity = f.corp_a;
+    w.extra_seats   = {f.corp_b};
+    w.nations.at(f.corp_a).is_major = true; // a seat is a major nation's, or a save refuses it
+    w.nations.at(f.corp_b).is_major = true;
     return f;
 }
 
@@ -380,10 +390,10 @@ void run_fixture_rows(const recipe_registry& reg)
         check(non_trivial, "R2", "the run actually moved a balance (not vacuously zero)");
     }
 
-    // --- R3: rolling 40, oldest dropped first ------------------------------
+    // --- R3: a rolling window of the retention, oldest dropped first -------
     {
         fixture f = build_fixture(reg);
-        constexpr int k_ticks = 55; // 15 more than the retention
+        constexpr int k_ticks = static_cast<int>(k_quarterly_return_retention) + 15;
         std::map<entity_id, std::vector<float>> closing; // per tick, in order
         for (int t = 0; t < k_ticks; ++t)
         {
@@ -404,8 +414,8 @@ void run_fixture_rows(const recipe_registry& reg)
             for (std::size_t i = 0; i < k_quarterly_return_retention; ++i)
                 window_ok = window_ok && cc.returns[i].balance == seq[first + i];
         }
-        check(capped,    "R3", "a nation run past the retention holds exactly 40 returns");
-        check(window_ok, "R3", "the retained 40 are the LAST 40, in order (oldest dropped first)");
+        check(capped,    "R3", "a nation run past the retention holds exactly the retention's returns");
+        check(window_ok, "R3", "the retained returns are the LAST ones, in order (oldest dropped first)");
     }
 
     // --- R4: book_value is flat build_cost (historical), and is not a constant --
@@ -524,7 +534,7 @@ void run_save_rows(const recipe_registry& reg)
                 static_cast<unsigned>(world_save_version));
 
     fixture f = build_fixture(reg);
-    for (int t = 0; t < 45; ++t) // past the retention, so a trimmed history round-trips
+    for (int t = 0; t < static_cast<int>(k_quarterly_return_retention) + 5; ++t) // past it, so a trimmed history round-trips
         tick(f.w, reg, t);
 
     const std::string bytes = to_bytes(f.w);
@@ -636,7 +646,7 @@ void run_save_rows(const recipe_registry& reg)
 // construction. If app::validation_ticks moves, this moves with it.
 //
 // k_past_retention_ticks is THIS HARNESS'S OWN CHOICE, not the game's. At the
-// settle every history is twelve returns long, under the 40-quarter retention,
+// settle every history is twelve returns long, under the retention,
 // so on a generated world the retention row would pass on nothing and the
 // retained-window telescoping below would never trim — its offset into the
 // measured deltas would be zero. Running the same world on to retention plus

@@ -558,22 +558,8 @@ int main()
             return 4 + x.space_assets.size() * rec + world_save_tax_section_bytes(x)
                  + world_save_net_section_bytes(x) + world_save_major_section_bytes(x);
         };
-        const std::size_t tail = 4 + w.space_assets.size() * rec + (world_save_tax_section_bytes(w) - 4)
-                               + world_save_major_section_bytes(w) + world_save_books_section_bytes(w)
-                               + 12  // BL-1434 (v64): the designs section, three empty counts
-                               + 24  // BL-1449 (v65): the air section, six empty counts
-                               + 4   // BL-1452 (v66): the carried-supplies section, one empty count
-                               + world_save_battle_carry_section_bytes(w) // BL-1453 (v67)
-                               + world_save_alarm_section_bytes(w)       // BL-1432 (v68)
-                               + world_save_war_section_bytes(w)          // BL-1459 (v69)
-                               + world_save_embargo_section_bytes(w) + world_save_gen_capital_section_bytes(w)     // BL-1418 (v70)
-                               + world_save_recruits_section_bytes(w) + world_save_sea_recruits_section_bytes(w) + world_save_refusals_section_bytes(w) /* BL-1480 (v75) */
-                               + world_save_contributors_section_bytes(w) + world_save_occupation_section_bytes(w) // v77, v78
-                               + world_save_defend_section_bytes(w) + world_save_research_books_section_bytes(w)   // v79, v80
-                               + world_save_ships_section_bytes(w) + world_save_growth_carry_section_bytes(w) // the space merge: main's v81..v83
-                               + world_save_ended_section_bytes(w) + world_save_missile_section_bytes(w)     // and v89, before the space sections
-                               + world_save_station_section_bytes(w) + world_save_early_space_section_bytes(w) // BL-1583 (v81), BL-1612 (v82)
-                               + (world_save_space_node_section_bytes(w) + (world_save_space_unit_section_bytes(w) + (world_save_space_battle_section_bytes(w) + (world_save_prospecting_section_bytes(w) + (world_save_space_convoy_section_bytes(w) + (world_save_debris_section_bytes(w) + (world_save_space_bombard_section_bytes(w) + (world_save_offworld_base_section_bytes(w) + (world_save_space_firsts_section_bytes(w) + world_save_transit_origin_section_bytes(w) + world_save_launch_boost_section_bytes(w) + world_save_province_names_section_bytes(w) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w) + (world_save_class_sized_section_bytes(w) + world_save_sub_unit_section_bytes(w) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w) + world_save_space_books_section_bytes(w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w) + (world_save_migration_carry_section_bytes(w) + (world_save_carve_pricing_section_bytes(w) + (world_save_seats_section_bytes(w) + (world_save_rival_held_section_bytes(w) + world_save_qualification_score_section_bytes(w) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w) /* BL-1920 (v122) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))))); // BL-1581 (v83); BL-1637 (v96) last
+        const std::size_t tail = 4 + w.space_assets.size() * rec
+                               + world_save_tail_bytes_after(k_world_save_version_pre_tax, w); // every later section
         // BL-1582: the launch-gate staging (a gridless tile, its pad, the shelf) predates
         // v53 tiles; the v50 rows read the world without it.
         const auto unstaged = [](world x) {
@@ -620,6 +606,14 @@ int main()
         check(first.cls == space_asset_class::satellite && first.state == space_asset_state::decaying
                   && first.unpaid_quarters == 1,
               "A7", "fixture: the first record is a decaying satellite at 1 unpaid");
+        {
+            // The offsets below aim at the section only if it starts where the tail says.
+            std::uint32_t count = 0, id = 0;
+            std::memcpy(&count, &b[b.size() - tail], 4);
+            std::memcpy(&id, &b[r0], 4);
+            check(count == w.space_assets.size() && id == first.id, "A7",
+                  "fixture: the space section starts at the tail offset (its count, then the first asset's id)");
+        }
         const std::uint8_t surface = 1, active = 1, lost = 3, transit = 0;
         const std::int32_t over = k_space_quarters_to_loss_ceiling + 1, zero = 0;
         check(refused(13, &surface, 1), "A7", "a satellite stored on a SURFACE slot refuses the stream whole");
@@ -838,9 +832,11 @@ int main()
             const bool ok = from_bytes(b, back);
             check(ok && back.state_hash(0) == kw.state_hash(0) && to_bytes(back) == b,
                   "A14", "the space nodes round-trip (equal state_hash, byte-identical re-serialise)");
-            const std::size_t sec = b.size() - (world_save_space_node_section_bytes(kw) + (world_save_space_unit_section_bytes(kw) + (world_save_space_battle_section_bytes(kw) + (world_save_prospecting_section_bytes(kw) + (world_save_space_convoy_section_bytes(kw) + (world_save_debris_section_bytes(kw) + (world_save_space_bombard_section_bytes(kw) + (world_save_offworld_base_section_bytes(kw) + (world_save_space_firsts_section_bytes(kw) + world_save_transit_origin_section_bytes(kw) + world_save_launch_boost_section_bytes(kw) + world_save_province_names_section_bytes(kw) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(kw) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(kw) + (world_save_class_sized_section_bytes(kw) + world_save_sub_unit_section_bytes(kw) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(kw) + world_save_space_books_section_bytes(kw) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(kw) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(kw) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(kw) + (world_save_migration_carry_section_bytes(kw) + (world_save_carve_pricing_section_bytes(kw) + (world_save_seats_section_bytes(kw) + (world_save_rival_held_section_bytes(kw) + world_save_qualification_score_section_bytes(kw) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(kw) /* BL-1920 (v122) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */)))))))));
+            const std::size_t sec = b.size() - world_save_space_tail_bytes_after(k_world_save_version_early_space, kw);
             const std::size_t words = sec + 4 + kw.space_assets.size() * 10; // the retired queue's two words
-            std::uint32_t w0 = 1, w1 = 1;
+            std::uint32_t w0 = 1, w1 = 1, count = 0;
+            std::memcpy(&count, &b[sec], 4);
+            check(count == kw.space_assets.size(), "A14", "fixture: the node section starts at the tail offset (its count)");
             std::memcpy(&w0, &b[words], 4);
             std::memcpy(&w1, &b[words + 4], 4);
             check(w0 == 0 && w1 == 0 && words + 8 == sec + world_save_space_node_section_bytes(kw), "A14",
@@ -889,10 +885,19 @@ int main()
                 std::ostringstream o112(std::ios::binary);
                 write_world_snapshot_pre_era_goods(kw, o112);
                 const std::string b112 = o112.str();
-                // The multiplayer merge: today's stream ends with the v117..v120 seat
-                // sections, which a v112 stream has not; they are taken out first.
-                const std::size_t seat_tail = world_save_seats_section_bytes(kw) + (world_save_rival_held_section_bytes(kw) + world_save_rockets_section_bytes(kw) /* BL-1920 (v122) */)
-                                            + world_save_held_research_section_bytes(kw) + world_save_qualification_score_section_bytes(kw) /* BL-1885 (v121) */;
+                // Today's stream ends with sections a v112 stream has not (the v117 seat set and
+                // on); they are taken out first. The sections from the v96 pad boost to the v112
+                // carve pricing are a closed list, so what is left of the tail is every later one.
+                const std::size_t v96_to_v112 =
+                    world_save_launch_boost_section_bytes(kw) + world_save_province_names_section_bytes(kw)
+                    + world_save_unit_stocks_section_bytes(kw) + world_save_army_group_section_bytes(kw)
+                    + world_save_class_sized_section_bytes(kw) + world_save_sub_unit_section_bytes(kw)
+                    + world_save_build_queue_section_bytes(kw) + world_save_space_books_section_bytes(kw)
+                    + world_save_province_prospects_section_bytes(kw) + world_save_design_labels_section_bytes(kw)
+                    + world_save_space_raises_section_bytes(kw) + world_save_migration_carry_section_bytes(kw)
+                    + world_save_carve_pricing_section_bytes(kw);
+                const std::size_t seat_tail =
+                    world_save_space_tail_bytes_after(k_world_save_version_transit_origin, kw) - v96_to_v112;
                 const std::size_t carve_diff = b.size() - b112.size() - world_save_era_goods_bytes(kw) - seat_tail;
                 const std::size_t words112 = b112.size() - (b.size() - seat_tail - words - carve_diff);
                 world w112;
@@ -1087,8 +1092,7 @@ int main()
         const std::size_t sec = world_save_transit_origin_section_bytes(x.w);
         const std::size_t lb  = world_save_launch_boost_section_bytes(x.w); // BL-1637 (v96), after it
         const std::size_t pn  = world_save_province_names_section_bytes(x.w); // BL-1708 (v98), after that
-        const std::size_t us  = world_save_unit_stocks_section_bytes(x.w) + (world_save_army_group_section_bytes(x.w) + (world_save_class_sized_section_bytes(x.w) + world_save_sub_unit_section_bytes(x.w) /* BL-1749 (v103) */) /* BL-1748 (v102) */)
-                              + (world_save_build_queue_section_bytes(x.w) + world_save_space_books_section_bytes(x.w) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(x.w) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(x.w) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(x.w) + (world_save_migration_carry_section_bytes(x.w) + (world_save_carve_pricing_section_bytes(x.w) + (world_save_seats_section_bytes(x.w) + (world_save_rival_held_section_bytes(x.w) + world_save_qualification_score_section_bytes(x.w) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(x.w) /* BL-1920 (v122) */) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */); // BL-1678 (v100), BL-1737 (v101), BL-1748/1749 (v102, v103), then the build queue (v105) last
+        const std::size_t us  = world_save_space_tail_bytes_after(k_world_save_version_transit_origin, x.w) - lb - pn; // every later section
         std::ostringstream o89(std::ios::binary);
         write_world_snapshot_pre_transit_origin(x.w, o89);
         world old;
@@ -1123,6 +1127,9 @@ int main()
         bool all = true;
         std::string why;
         const auto expect = [&](bool c, const char* what) { all = all && c; if (!c) { why += " "; why += what; } };
+        std::uint32_t at_s0 = 0;
+        std::memcpy(&at_s0, &b[s0], 4);
+        expect(at_s0 == 1, "section-start"); // one travelling asset: the pokes below hit its record
         expect(refused(poke(s0 + 0, &many, 4)), "count");
         expect(refused(poke(s0 + 4, &ghost, 4)), "ghost-asset");
         expect(refused(poke(s0 + 8, &x.star, 4)), "star-origin");
@@ -1178,6 +1185,9 @@ int main()
             bool sall = true;
             std::string swhy;
             const auto sexpect = [&](bool c, const char* what) { sall = sall && c; if (!c) { swhy += " "; swhy += what; } };
+            std::uint32_t at_count = 0;
+            std::memcpy(&at_count, &b[at], 4);
+            sexpect(at_count == padded.size(), "section-start"); // the pokes below hit its records
             sexpect(refused(poke(at, &too_many, 4)), "count>buildings");
             sexpect(refused(poke(at + 4, &ghost, 4)), "ghost-pad");
             if (not_pad != null_entity)
