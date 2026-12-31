@@ -292,6 +292,10 @@ enum class corp_verb : uint8_t
     // --- Ben, 2026-12-19: two spending levers over the same stock. Appended, same append-only rule.
     set_shq_limit,        ///< `corp` limits what its own SHQ at `subject`, its capital tile, buys of military good `target` in a month: `order` 1 sets `quantity` (finite, in [0, 1e7]; 0 buys none), `order` 0 clears the limit. rejected_invalid as set_shq_intake, or for another `order`; nothing changes on a refusal.
     set_army_supply,      ///< `corp`, a seated nation, sets the units its SHQ's monthly purse is capped at: `order` in [0, 10000], or `k_shq_supply_no_cap` (UINT32_MAX) for no cap. rejected_invalid for another figure or an unseated nation; nothing changes on a refusal.
+    // --- Ben, 2026-12-29 (MILITARY.md § Conscripts). Appended, same append-only rule.
+    raise_conscripts,     ///< `corp`, a nation at war, calls up, to stand `conscript_muster_days` later, every conscript unit it may still raise (`conscript_plan`), or at most `order` of them when it is above 0, from its provinces by population, never more than its capital's SHQ holds full food, ammunition and kit for. No credits. rejected_invalid (`order` over k_conscript_units_limit) / rejected_not_owner (no nation) / rejected_state (at war with nobody) / rejected_funds (the SHQ holds no whole unit's goods) / rejected_no_recruits (none left to raise). A refusal mutates nothing.
+    // --- Ben, 2026-12-31 (MILITARY.md § Conscripts). Appended, same append-only rule.
+    disband_conscripts,   ///< `corp`, a nation at war with nobody, sends every conscript unit it has ashore home; their living men return to its towns. rejected_not_owner (no nation) / rejected_state (at war, or none ashore). A refusal mutates nothing.
 };
 
 /// One past the highest verb — the wire parser's range gate (BL-396: run_serve
@@ -301,7 +305,7 @@ enum class corp_verb : uint8_t
 /// appending a verb means moving this with it — and only this, since existing
 /// values never renumber.
 inline constexpr uint8_t corp_verb_count =
-    static_cast<uint8_t>(corp_verb::set_army_supply) + 1; // BL-1940
+    static_cast<uint8_t>(corp_verb::disband_conscripts) + 1;
 
 /// `unqueue_research`'s "the last entry" sentinel for `corp_command::order`
 /// (the MCP boundary's -1). UINT32_MAX, never a node index.

@@ -82,7 +82,7 @@ it's placed on."*
 - **Upgradeable stands under Idle** (Ben, 2026-12-28). One section, **Upgradeable (N)**, counts the
   finished buildings a better building could replace today: its method is researched, the tile's
   placement rules take it, and no site or queued order already claims the building. It folds by
-  the better building (*To Bessemer Converter (4)*); each row carries the building's name and the
+  the better building (*To Computerised Mill (4)*); each row carries the building's name and the
   upgrade's cost after the trade-in, and its hover what it makes now against what the upgrade
   would. Pressing a row selects the building, whose tile offers the upgrade. Drawn only when N > 0.
 - **Location is the province, and a building is named by it, never placed by coordinates** (Ben,
@@ -347,7 +347,7 @@ takes. A row press is a door, not a toggle: it selects and frames.
 
 *"Let's make variants different buildings"*: each method is a building of its own
 (`../../economy/PRODUCTION.md` § A method is a building), so the Buildings view lists a Steel Mill and
-a Bessemer Converter as two types, and no row carries a method control. The Construction view's
+a Computerised Mill as two types, and no row carries a method control. The Construction view's
 build list gives every method a row: the variant beside its root, the upgrade at its tier's price,
 the deeper mine ("Mechanised Iron Mine") beside the hand-dug one. Where the row's upgrade would trade
 in a building of the tier below on the tile, its price is the trade-in price, the row passes a full

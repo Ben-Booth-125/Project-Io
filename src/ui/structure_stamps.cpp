@@ -2020,7 +2020,7 @@ void extract_installations(const world& w, entity_id body, const recipe_registry
             const building_component& bc = *recs[k].b;
             // stack_members' grouping: (type, target), target only for extraction -
             // and, A METHOD IS A BUILDING (Ben, 2026-12-17), a processing stack is one
-            // method: a Steel Mill, a Bessemer Converter and a Copper Refinery on one tile
+            // method: a Steel Mill, a Computerised Mill and a Copper Refinery on one tile
             // stand as three structures, never folded into the oldest one's.
             const bool ext = bc.type == building_type::extraction_site;
             const recipe* prc = (bc.type == building_type::processing_facility && reg)

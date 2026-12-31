@@ -370,7 +370,7 @@ int64_t unit_strength(const world& w, const unit_component& u)
 
     // BL-1748: reference men, milli - a full unit of any class reads as 50 heads.
     const int64_t heads_milli = unit_reference_men_milli(u);
-    const int64_t quality = static_cast<int64_t>(roster_type_quality_permille(u.type));
+    const int64_t quality = static_cast<int64_t>(roster_type_quality_permille(u.type)) * unit_conscript_scale(u) / 1000;
     // BL-1452: the CARRIED STOCKS, as the land round reads them (`carried_attack_permille`:
     // ammunition x equipment, the flat hunger step) - so a scorer sees a starving,
     // shell-less enemy as the weak force it is. The supply factor only refills them.
@@ -629,7 +629,7 @@ land_combat_stats unit_land_stats(const unit_component& u)
     // BL-1434 (unit designs): the class's stats plus the kit of the design the unit
     // recorded, before the row's quality scale. Base kit adds nothing.
     land_combat_stats s = kit_stats(row ? land_class_for(*row) : land_class::infantry, u.kit);
-    const int64_t q = roster_type_quality_permille(u.type);
+    const int64_t q = static_cast<int64_t>(roster_type_quality_permille(u.type)) * unit_conscript_scale(u) / 1000;
     auto scale = [q](int v) { return static_cast<int>(static_cast<int64_t>(v) * q / 1000); };
     s.soft         = scale(s.soft);
     s.hard         = scale(s.hard);
@@ -668,6 +668,8 @@ std::vector<uint16_t> refit_targets(const world& w, entity_id nation, const unit
                                     roster_band band)
 {
     std::vector<uint16_t> out;
+    if (u.conscript_permille > 0)
+        return out; // a conscript never refits: research raises it where it stands
     if (u.owner == nation && unit_design_stale(w, u))
         out.push_back(u.type); // BL-1434: a design refit, in place
     const std::vector<uint16_t> newer = refit_targets(w, nation, u.type, band);

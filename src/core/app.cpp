@@ -2997,6 +2997,8 @@ bool app::load_game_from(const std::string& path, std::string* why_out)
     // not earn.
     m_registry.set_era(campaign_band_from_world(m_world)); // BL-1101: the one band body, on load as on a new game
     unprice_retired_goods(m_world); // Ben, 2026-12-24: a save from before the ruling still prices them
+    if (const int n = convert_retired_converters(m_world, m_registry); n > 0)
+        std::printf("[load] %d Bessemer Converter(s) became Steel Mills\n", n);
     reprice_old_rockets(m_world);   // and one from before rockets were made cheaper
     adopt_authored_prices(m_world, m_worldgen_cfg.kepler_base_price); // and any price authored since
     retire_crewed_missions(m_world); // Ben, 2026-12-28: their crews come home
@@ -3062,7 +3064,7 @@ bool app::load_game_from(const std::string& path, std::string* why_out)
     m_last_corp_standings = std::move(env.last_corp_standings);
 
     // Selection state that indexes into the replaced world.
-    m_ui.clear_battle_selection();
+    m_ui.clear_convoy_selection();
     m_ui.clear_front_selection();
     ui::reset_unit_designer(m_ui); // a draft belongs to the world it was drafted in
     ui::reset_ship_ui(m_ui); ui::reset_wing_ui(m_ui);       // BL-1450: so do a wing card's held missions and queued order

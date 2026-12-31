@@ -91,6 +91,71 @@ int64_t recruits_serving(const world& w, const recipe_registry& reg, entity_id n
 /// its pools and every man serving) less the men of @p t serving. 0 when they already fill it.
 int recruit_cap(const world& w, const recipe_registry& reg, entity_id nation, recruit_theatre t);
 
+// --- Conscripts (Ben, 2026-12-29; MILITARY.md § Conscripts) -----------------------------------
+
+/// Is @p nation a party to an open war, on either side?
+bool nation_at_war(const world& w, entity_id nation);
+
+/// The most conscript units @p nation may have standing: a whole unit for each 1000 of the authored
+/// share of its people (its towns' and its conscripts' own men), at most the authored maximum.
+int conscript_limit(const world& w, const recipe_registry& reg, entity_id nation);
+
+/// The conscript units @p nation has, ashore or aboard.
+int conscripts_serving(const world& w, entity_id nation);
+
+/// The conscript units @p nation has called up that do not stand yet (Ben, 2026-12-31).
+int conscripts_mustering(const world& w, entity_id nation);
+
+/// Those serving and those mustering: what counts against the limit.
+int conscripts_called(const world& w, entity_id nation);
+
+/// What its conscripts fight at, in thousandths of a regular rifle unit: the authored base and
+/// a step for each of the three training techs it holds; at most 1000.
+int conscript_quality_permille(const world& w, const recipe_registry& reg, entity_id nation);
+
+/// The land roster row a conscript unit is, or 0xFFFF when the table has none: the rifle unit.
+uint16_t conscript_row();
+
+/// One province's part of a call-up.
+struct conscript_share
+{
+    uint32_t  province = 0;
+    entity_id tile     = null_entity; ///< The town they muster at: the province's largest.
+    int       units    = 0;
+};
+
+/// The goods one conscript unit is raised with: a full load of food, ammunition and kit.
+std::array<float, resource_count> conscript_fill_goods(const world& w, const recipe_registry& reg, entity_id nation);
+
+/// The whole units the nation's capital SHQ holds those goods for (Ben, 2026-12-31); 0 with no SHQ.
+int conscripts_supplied(const world& w, const recipe_registry& reg, entity_id nation);
+
+/// The units a call-up would raise now, province by province (ascending id), each in proportion to
+/// the people of its towns. Never more than `conscripts_supplied`. A province with another nation's unit on its town gives none.
+/// @p most caps the units (0 = no cap).
+std::vector<conscript_share> conscript_plan(const world& w, const recipe_registry& reg, entity_id nation, int most = 0);
+
+/// Call up the plan: the men leave each province's towns and their goods the capital's SHQ today, and
+/// the units stand at its largest town, fully supplied, `conscript_muster_days` later. Returns the units raised.
+/// @p most caps them (0 = no cap).
+int raise_conscripts(world& w, const recipe_registry& reg, entity_id nation, int most = 0);
+
+/// A fresh conscript unit of @p nation, less its place: what one would eat is read off it.
+unit_component conscript_unit(entity_id nation);
+
+/// Send every conscript unit @p nation has ashore home: the units disband and their living men return
+/// to its towns. Returns the units sent (Ben, 2026-12-31).
+int send_conscripts_home(world& w, const recipe_registry& reg, entity_id nation);
+
+/// The day's conscripts: a call-up comes a day nearer and stands when done, research reaches those standing, and those of an unseated nation at peace go home (a seat disbands its own),
+/// their living men back to its towns. Returns the units sent home.
+int run_conscripts_day(world& w, const recipe_registry& reg);
+
+/// What a seat's capital SHQ holds on top of its targets for the conscripts it may raise: the first
+/// food and kit of those not yet raised, and for all of them one load of ammunition and the authored
+/// months of food and kit.
+std::array<float, resource_count> conscript_reserve_goods(const world& w, const recipe_registry& reg, entity_id nation);
+
 /// The heads @p p can still give: its population in heads less its carry; 0 once razed.
 int64_t centre_heads_available(const population_centre_component& p);
 

@@ -26,7 +26,7 @@
 -- Staging: an airbase and a wing are STAGED (stage_building, stage_wing); two hires
 -- at the player's base go through the real hire verb, as unit_counter.lua does.
 -- The seen rival is a real battle: a march onto the nearest rival stack with
--- hostility declared both ways, days stepped until contact (battle_card.lua).
+-- hostility declared both ways, days stepped until contact (battle_viewer.lua).
 -- Every press aims at a point the surface published.
 
 verify.goto_surface("home")
@@ -151,7 +151,7 @@ settle()
 
 -- 2b. A SEEN rival (military.md § The stat grid; run before the stack's quarter
 --    steps, which leave no rival unit listed): march the player's unit onto the
---    nearest rival stack with hostility both ways (battle_card.lua's staging), step
+--    nearest rival stack with hostility both ways (battle_viewer.lua's staging), step
 --    days until the battle opens, and read the rival's card. While it fights the
 --    player its design stats show; its internals (Condition, Supply) never do.
 local VERB_DECLARE_HOSTILE = 17
@@ -230,7 +230,7 @@ local function section6()
                 verify.clear_selection()
             end
         end
-        if verify.select_battle(foe.col, foe.row) then fighting = true; break end
+        if verify.battle_here(foe.col, foe.row) then fighting = true; break end
     end
     if not sighted then print("stat_grid: the march made contact without a day beside the rival; 2b not taken") end
     if not fighting then fail("no battle opened within 720 days of marching into contact"); return end

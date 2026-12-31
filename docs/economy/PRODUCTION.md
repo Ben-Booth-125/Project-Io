@@ -409,10 +409,10 @@ method is chosen when it is built and never changes. One stack runs one method.
 
 | Inputs | Output | Era |
 |--------|--------|-----|
-| Iron ore ×2 + coal ×1 (reagent) | Steel | 0 |
+| Iron ore ×1.5 + coal ×0.5 + machinery ×0.05 (reagents) | Steel | 0 |
 | Iron-nickel ore ×2 | Steel | 1 |
 
-Coal is consumed as a process fuel and reagent but does not appear as a separate intermediate product. The iron-nickel recipe requires no carbon addition because metallic asteroids are already reduced. The two are variants of one another; the Bessemer Converter is the Smelter's upgrade and the In-Situ Smelter a further variant (§ In-situ and premium routes).
+Coal is consumed as a process fuel and reagent but does not appear as a separate intermediate product. The iron-nickel recipe requires no carbon addition because metallic asteroids are already reduced. The two are variants of one another; the In-Situ Smelter is a further variant (§ In-situ and premium routes). The mill has no upgrade on the first day (Ben, 2026-12-31): it runs what was the Bessemer Converter's recipe.
 
 #### Fuel Refinery, Silicon Works, Copper Refinery, Rare Earth Refinery
 
@@ -1509,8 +1509,8 @@ SAME `construction_result::tech_locked` the structure-level check already used).
 the one door: no building changes its method (§ No building changes its method), so there is no
 retool to bypass it. **`tech_locked` is the only recipe-level lock**; the era band decides which roster a
 campaign sees, and within that roster tech decides what a nation may run.
-A recipe no node unlocks is open to every nation. The Toolmaker (BL-586), the Bessemer Converter
-(BL-587) and `refined_copper` (BL-589) are open to every nation from the start — NR-1022 (old gates
+A recipe no node unlocks is open to every nation. The Toolmaker (BL-586) and
+`refined_copper` (BL-589) are open to every nation from the start — NR-1022 (old gates
 open, Ben, 2026-10-10).
 
 **The Build door filters a tech-locked recipe out, the same way it does an era-locked one**
@@ -1576,7 +1576,7 @@ per nation):** every nation is playable and starts at the same tech level, so no
 held to the ancient roster. The band is fixed — not derived from the history, not from the epoch —
 and reads the same on a new game (`app::load_economy`) and on a loaded save (`load_game_from`). The
 Launchpad, the petroleum and propellant chains and the spacecraft chain are open to every nation,
-gated only by tech and placement. `ERAS.md` § Where the ladder starts owns the rule. Epoch 0
+gated only by tech (the Launchpad, propellant and spacecraft by Rocketry: Ben, 2026-12-31) and placement. `ERAS.md` § Where the ladder starts owns the rule. Epoch 0
 is retired (NR-920).
 
 **The band masks; it never removes.** A recipe's id is its index in the authored list and that id
@@ -1618,7 +1618,7 @@ A variant is built beside its root at the root's price; an upgrade is built over
 (§ Upgrades are buildings). This overturns the 2026-11-11 rule that an upgrade is paid in place.
 
 **A tile may hold several products; a stack holds one method.** Buildings of one method on one tile
-are a stack. A Steel Mill and a Bessemer Converter on one tile are two stacks. Different buildings
+are a stack. A Steel Mill and a Computerised Mill on one tile are two stacks. Different buildings
 share a tile under the non-extraction cap.
 
 **The card names the method; it changes nothing.** The Selection element and the Construction
@@ -1631,7 +1631,7 @@ A save from before the split is refused with a clear message, not migrated.
 Every processing building is the one generic `processing_facility`; what it **is** is the product
 its recipes make. `recipe::group` (`scripts/recipes.lua`) names that product, and the research
 scope `group:Steel Mill` reads it. Each method's building is named
-(`recipe_registry::building_name`) by the method's authored name ("Bessemer Converter"), and a
+(`recipe_registry::building_name`) by the method's authored name ("Computerised Mill"), and a
 product's unnamed plain method by the product ("Steel Mill"). That name is the Build door's row,
 the card's title and the Buildings view's group; the stack key is the method. The recipe
 loader refuses a building whose methods make two different goods. A new product is a new building
@@ -1642,7 +1642,7 @@ the one fact that distinguishes one processor from another.
 
 | Building | Product | Methods (recipe, band) |
 |---|---|---|
-| Steel Mill | steel | **Industrial:** Smelter `steel` (root); `steel_from_iron_nickel` and In-Situ Smelter `steel_from_regolith` (variants); Bessemer Converter `steel_bessemer` (upgrade of the Smelter), then the Computerised Mill and the AI-Run Mill, each an upgrade of the one before: one path (Ben, 2026-12-28). **Ancient:** Bloomery Furnace `steel_bloomery` (root); Smithy `steel_from_blooms` (upgrade of the Bloomery Furnace). |
+| Steel Mill | steel | **Industrial:** Smelter `steel` (root); `steel_from_iron_nickel` and In-Situ Smelter `steel_from_regolith` (variants); the Computerised Mill (upgrade of the Smelter), then the AI-Run Mill, each an upgrade of the one before: one path (Ben, 2026-12-28). **Ancient:** Bloomery Furnace `steel_bloomery` (root); Smithy `steel_from_blooms` (upgrade of the Bloomery Furnace). |
 | Copper Refinery | refined copper | `refined_copper` |
 | Bloomery | iron blooms | `iron_blooms` (ancient) |
 | Toolmaker | tools | `toolmaker` (ancient) |
@@ -1692,7 +1692,7 @@ our buildings are at max capacity."*
 - **Built over the tier below, it trades that building in.** Where the builder's own building of
   the tier below — the method the upgrade names, or a variant of it — stands on the tile, the
   upgrade's site takes the oldest one. The trade-in's full cost comes off: a third of the upgrade's
-  bill is left to pay (Steel Mill to Bessemer Converter: about 728 cr on bare ground, about 243 cr
+  bill is left to pay (Steel Mill to Computerised Mill: about 728 cr on bare ground, about 243 cr
   over a Smelter). Built where none stands, it pays in full and takes a slot of its own.
 - **The old building works until the new one is built.** It runs, earns and draws through the
   site's whole span, and in the quarter the new one opens it makes its days before that one. Once
@@ -1755,7 +1755,7 @@ below are first cuts, set so each later method clears the margin anchor; the anc
 | Drone Works | Battery-Electric Drones `drones_battery_electric` (`drones`) | batteries ×1, alloys ×0.5 | drones ×3 | Energy Security |
 | Spacecraft Assembly Plant | Nanocomposite Assembly `spacecraft_components_nano` (variant of `spacecraft_components`) | nanomaterials ×0.5, alloys ×1, computers ×2 | components ×3 | Carbon Nanotubes |
 | **The Internet** (Packet Networks) | | **computers** | | |
-| Steel Mill | Computerised Mill `steel_computerised` (`steel_bessemer`) | computers ×0.02 | ×1.25 | Packet Networks |
+| Steel Mill | Computerised Mill `steel_computerised` (`steel`) | computers ×0.02 | ×1.25 | Packet Networks |
 | Fuel Refinery | Process-Controlled Refinery `refined_fuel_process_control` (`refined_fuel`) | computers ×0.03 | ×1.25 | Packet Networks |
 | Machine Works | CNC Machine Shop `machinery_cnc` (`machinery`) | computers ×0.1 | ×1.3 | Packet Networks |
 | Alloy Works | Computer-Aided Alloying `alloys_computer_aided` (`alloys`) | computers ×0.1 | ×1.3 | Packet Networks |
@@ -1782,7 +1782,7 @@ A processing stack is every building of one method on one tile (`product_stack_m
 id, every stage counted as the placement caps count it):
 
 - **Building a method joins its stack.** The build door seats a new building on the method its row
-  names; a tile may stand a Steel Mill stack and a Bessemer Converter stack side by side.
+  names; a tile may stand a Steel Mill stack and a Computerised Mill stack side by side.
 - **Generation never leaves a mixed product.** Its chain walks refuse a method that would stand a
   second building of one product beside another method's (`chain_recipe_tier`), and after the fold
   `unify_product_stack_methods` sets any member a pass wrote outside both to its stack's oldest
@@ -1817,16 +1817,14 @@ method**, and compares only the third, on input-basket cost under two reference-
 (`fuel_cheap`, `fuel_dear`) against the chain depth of its deepest input. A pair dominated on both
 axes under both snapshots is dead content.
 
-BL-587 authored the roster's first two interchangeable methods, both trading the depth axis — a
-deeper route that needs a good not yet reached, for a cheaper basket once it is. Both are
-**upgrades** under the 2026-11-11 tags:
+BL-587 authored a method that trades the depth axis — a deeper route that needs a good not yet
+reached, for a cheaper basket once it is. It is an **upgrade** under the 2026-11-11 tags:
 
 | Building | Base method | Upgrade (needs) |
 |---|---|---|
 | Charcoal Works (ancient) | Charcoal Burner — `timber` only, required depth 0 | Coking Kiln — `timber` + a reagent quantity of `iron_blooms`, required depth 2 |
-| Steel Mill (industrial) | Smelter — `iron_ore` + `coal`, required depth 0 | Bessemer Converter — `iron_ore` + `coal` + a reagent quantity of `machinery`, required depth 2 |
 
-Neither is a free win: its reference cost is lower only because the guard's snapshot does not price
+It is not a free win: its reference cost is lower only because the guard's snapshot does not price
 the reagent's own chain, and a market where the reagent is scarce can still make the base the
 better-run method (Ben, 2026-08-23: *"it's not always clear that a more advanced method is better,
 depending on which market it builds to"*).

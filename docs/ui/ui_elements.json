@@ -1672,23 +1672,6 @@
    ]
   },
   {
-   "id": "UI-110",
-   "name": "Battle card",
-   "kind": "sub-element",
-   "parent": "UI-043",
-   "source": [
-    "docs/military/MILITARY.md",
-    "src/ui/selection.hpp",
-    "src/ui/selection_card.cpp"
-   ],
-   "summary": "The Selection band's content for a battle in progress, its phase word read through the same battle_phase_word the dispatch text uses.",
-   "interesting_question": "Every other thing the Selection band shows is an entity with an id. A battle is not. How does selection hold something that cannot be selected?",
-   "resolution": "By not pretending: selection.hpp states a battle \"has no entity id to select\" and lives in its own ui_state fields rather than going through selection_kind_of. The header calls this the point rather than an omission (BL-469).",
-   "checks": [
-    "battle_card"
-   ]
-  },
-  {
    "id": "UI-111",
    "name": "Spectator god view",
    "kind": "element",

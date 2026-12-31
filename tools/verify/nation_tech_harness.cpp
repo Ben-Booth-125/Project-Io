@@ -1488,9 +1488,22 @@ void rows_t2(const recipe_registry& reg)
             // BL-1599: the Orbital Defence Battery is gated by its mechanic key alike.
             if (static_cast<building_type>(ty) == building_type::orbital_defence_battery)
                 continue;
+            if (static_cast<building_type>(ty) == building_type::launchpad) // Rocketry's, checked below
+                continue;
             all_types = all_types && structure_unlocked(f.w, f.corp2, static_cast<building_type>(ty));
         }
         check(open && all_types, "T2l no node names propellant or a structure: propellant and every other building type open to every nation");
+        // Ben, 2026-12-31: what flies waits for Rocketry, by the key each recipe carries.
+        bool keyed = true;
+        for (const char* name : { "propellant_atmospheric", "spacecraft_components", "spacecraft_components_heavy", "rockets" })
+        {
+            const recipe* rc = reg.get_recipe(reg.recipe_id(name));
+            keyed = keyed && rc != nullptr && rc->mechanic == space_keys::dispatch;
+        }
+        check(keyed, "T2l0 the Propellant Plant, both spacecraft plants and the Rocket Works carry Rocketry's key");
+        check(structure_unlocked(f.w, f.corp2, building_type::launchpad)
+                  == nation_has_mechanic(f.w, owner_home_nation(f.w, f.corp2), space_keys::dispatch),
+              "T2l1 the Launchpad opens exactly with Rocketry");
         check(structure_unlocked(f.w, f.corp2, building_type::astronaut_training_centre)
                   == nation_has_mechanic(f.w, owner_home_nation(f.w, f.corp2), space_keys::astronaut_training),
               "T2l2 the Astronaut Training Centre opens exactly with its mechanic key");

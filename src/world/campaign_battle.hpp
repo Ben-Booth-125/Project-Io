@@ -138,6 +138,10 @@ struct campaign_battle_params
     /// (terrain_defence 1000) halves them.
     int terrain_attack_scale = 1000;
 
+    /// A BRIDGE FAVOURS THE DEFENDER (Ben, 2026-12-31): a unit attacking off a bridge, or onto
+    /// one, fights at this many thousandths of its strength, on top of the ground's own.
+    int bridge_attack_permille = 400;
+
     /// Side readiness (the strength reading) at or below which the phase reads
     /// WAVERING. A reading only — no unit breaks on it.
     int wavering_readiness = 300;
@@ -341,6 +345,11 @@ struct land_combatant
     /// exactly what it was - the sub-units only say where the day's totals land.
     int                         subunit_count = 0;
     std::vector<sub_unit_state> subs;
+    /// THE LAST STAND (Ben, 2026-12-31; MILITARY.md § Battles, "Retreat"): the unit has no
+    /// ground to fall back to. Set by the caller each day. It is in the fight while it has
+    /// men: with its line empty, every sub-unit left stands again at no readiness, fires as
+    /// the line does, and takes in men every hit it has no readiness to spend on.
+    bool                        cornered = false;
 };
 
 /// BL-1749: where a sub-unit stands - in the line (readiness above zero), fallen back
@@ -431,10 +440,24 @@ struct battle_day_record
 /// always fully seen: the defender's hits are always full.
 int visible_share_permille(int64_t recon_milli, int target_stealth);
 
-/// Still in the fight: men standing and readiness left.
+/// Still in the fight: men standing and readiness left, or men standing and nowhere to
+/// fall back to (`land_combatant::cornered`).
 inline bool land_combatant_fighting(const land_combatant& c)
 {
-    return c.men > 0 && c.readiness > 0;
+    return c.men > 0 && (c.readiness > 0 || c.cornered);
+}
+
+/// A cornered unit whose line is empty: it fights on at no readiness, to the last man.
+inline bool land_combatant_last_stand(const land_combatant& c)
+{
+    if (!c.cornered || c.men <= 0)
+        return false;
+    if (c.subs.empty())
+        return c.readiness <= 0;
+    for (const sub_unit_state& s : c.subs)
+        if (s.elements > 0 && s.pool > 0)
+            return false;
+    return true;
 }
 
 /// A side's STRENGTH READING since BL-1421: its men-weighted mean readiness,

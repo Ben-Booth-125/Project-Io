@@ -80,6 +80,10 @@ void unprice_retired_goods(world& w);
 /// a world already on it, so a second load changes nothing.
 void reprice_old_rockets(world& w);
 
+/// A save's Bessemer Converters, standing, building or queued, become Steel Mills, which run the
+/// converter's recipe (Ben, 2026-12-31). Returns how many.
+int convert_retired_converters(world& w, const recipe_registry& reg);
+
 /// A save keeps the base prices of the day it was made. Move every good whose authored price
 /// has changed since onto @p authored, each market keeping its own ratio to it (premium, endemic
 /// distance, off-world markup) and its price's ratio to base. A no-op on a current save.

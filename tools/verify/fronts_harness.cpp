@@ -1402,6 +1402,44 @@ int main()
         step(f.w, reg, 16);
         check(f.w.units.at(u).position == slot, "F10e a bridged water slot is taken: a bridge is a road");
     }
+    // F10h (Ben, 2026-12-31: "military units can't cross bridges"): A PUSH CROSSES A BRIDGE. B's
+    // whole first row is its own shore water, one tile of it bridged to A's row.
+    for (const bool bridged : { true, false })
+    {
+        fixture f; build(f);
+        for (int x = 0; x < W; ++x)
+            f.w.tiles.at(f.at(x, 3)).substrate = terrain_substrate::coast;
+        const entity_id deck = f.at(4, 3);
+        for (int side = 0; side < 6; ++side)
+            if (const entity_id n = road_edge_neighbour(f.w, deck, side);
+                n != null_entity && !is_water(f.w.tiles.at(n).substrate) && (bridged || f.w.tile_to_nation.at(n) == f.B))
+                (void)lay_road_edge(f.w, deck, side, 1);
+        feed(f); // a push needs fed ground
+        for (int x = 0; x < W; ++x) // the hubs' own roads reach over the water too: not under test
+            if (f.at(x, 3) != deck || !bridged)
+                f.w.tiles.at(f.at(x, 3)).road_edges = {};
+        ++f.w.territory_generation;
+        reanchor_fronts(f.w);
+        war_record war;
+        war.declarer = f.A; war.defender = f.B; war.declarer_goals = { f.block(1) };
+        f.w.wars[{ f.A, f.B }] = war;
+        (void)declare_hostile(f.w, f.A, f.B);
+        (void)declare_hostile(f.w, f.B, f.A);
+        const entity_id u = add_unit(f, f.A, f.at(4, 1));
+        const front* fr = front_toward(nation_fronts(f.w, f.A), f.B);
+        if (fr != nullptr)
+        {
+            (void)cmd_assign(f.w, reg, f.A, u, fr->key);
+            (void)cmd_order(f.w, reg, f.A, fr->key, 1);
+        }
+        bool over = false; // onto B's land on the far shore
+        for (int d = 0; d < 60; ++d)
+        {
+            step(f.w, reg, 1);
+            over = over || f.w.tiles.at(f.w.units.at(u).position).grid_y >= 4;
+        }
+        check(over == bridged, bridged ? "F10h a push crosses the enemy's bridge" : "F10h2 and never the open water beside no bridge");
+    }
 
     // -----------------------------------------------------------------------
     // F11 - BL-1502 (MILITARY.md § Occupation; Ben, 2026-11-05). At war, marching past a

@@ -512,6 +512,9 @@ uint16_t campaign_opening_unit_row();
 /// An unknown row fights as infantry, as `unit_to_stack_entry` reads it.
 land_combat_stats unit_land_stats(const unit_component& u);
 
+/// What a unit fights at against a regular of its row, in thousandths (MILITARY.md § Conscripts).
+inline int64_t unit_conscript_scale(const unit_component& u) { return u.conscript_permille > 0 ? u.conscript_permille : 1000; }
+
 /// BL-1435 (muster queue; MILITARY.md § The muster interface): the days a hire of
 /// roster row @p roster_type takes to muster, by the land class it fights as —
 /// foot and trucks a quarter, guns and air defence a quarter and a half, tracked

@@ -554,6 +554,19 @@ struct world
     };
     std::vector<queued_build> build_queue;
 
+    /// THE CONSCRIPTS CALLED UP AND NOT YET STANDING (Ben, 2026-12-31; MILITARY.md § Conscripts): one
+    /// row per province of each call-up, in issue order. Their men have left the towns and their
+    /// goods the SHQ; they stand at `tile` when `days` reaches 0. Saved (v130).
+    struct conscript_muster
+    {
+        entity_id     nation   = null_entity;
+        std::uint32_t province = 0;
+        entity_id     tile     = null_entity;
+        std::int32_t  units    = 0;
+        std::int32_t  days     = 0;
+    };
+    std::vector<conscript_muster> conscript_musters;
+
     /// BL-1430 (MILITARY.md § Sea): every ship, keyed by its entity id. ORDERED, so every
     /// walk is ascending id. Deliberately NOT in `units`: no land pass may see a ship.
     /// Saved (v80).

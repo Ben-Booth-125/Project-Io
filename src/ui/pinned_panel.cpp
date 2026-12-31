@@ -2,6 +2,7 @@
 #include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 
 #include "entity_summary.hpp" // the shared stat block a watch card carries
+#include "diplomacy_ledger.hpp" // open_war: a front pin opens its war
 #include "army_group_ui.hpp"    // BL-1737: a pinned army group's card and selection
 #include "front_view.hpp"     // fronts_of: the player's land fronts, cached
 #include "icons.hpp"
@@ -411,7 +412,7 @@ void toggle_pin(ui_state& ui, entity_id id)
 
 entity_id pin_subject(const world& w, const ui_state& ui)
 {
-    if (ui.has_front_selection() || ui.has_battle_selection() || ui.has_deposit_selection()
+    if (ui.has_front_selection() || ui.has_deposit_selection()
         || ui.has_plate_selection() || ui.selected_convoy != 0)
         return null_entity;
     // BL-1737: the army group card pins its group, not the unit that leads it.
@@ -691,14 +692,16 @@ void draw_pinned_panel(const world& w, ui_state& ui, ImVec2 disp)
             ps.drawn.cards.push_back(c);
             if (ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(
                     { c.x - c.w * 0.5f, c.y - c.h * 0.5f }, { c.x + c.w * 0.5f, c.y + c.h * 0.5f }))
-                ImGui::SetTooltip("A front of your war with %s. Placed by the war.\nClick: select the front. Double-click: go to it.",
+                ImGui::SetTooltip("A front of your war with %s. Placed by the war.\nClick: open the war and select the front. Double-click: go to it too.",
                                   nation_name(w, f.enemy).c_str());
             if (press != 0)
             {
                 // A single click selects what the front pin names: the player's
                 // front toward the enemy on this body (the front card), else the
-                // enemy nation. A double click selects it too, then navigates.
-                ui.clear_battle_selection();
+                // enemy nation, and opens the war in the Diplomacy ledger's Wars tab
+                // (Ben, 2026-12-31). A double click does both, then navigates.
+                open_war(w, ui, f.enemy);
+                ui.clear_convoy_selection();
                 ui.clear_lens_region_selection();
                 ui.selected_convoy   = 0;
                 ui.selected_province = 0;
@@ -795,7 +798,7 @@ void draw_pinned_panel(const world& w, ui_state& ui, ImVec2 disp)
             select_army_group(w, ui, pick); // BL-1737: the group's card
         else if (pick != null_entity)
         {
-            ui.clear_battle_selection();
+            ui.clear_convoy_selection();
             ui.clear_front_selection();
             ui.clear_lens_region_selection();
             ui.selected_convoy   = 0;

@@ -46,7 +46,7 @@ void select_army_group(const world& w, ui_state& ui, entity_id group)
     const std::vector<entity_id> members = army_group_members(w, group);
     if (members.empty())
         return;
-    ui.clear_battle_selection();
+    ui.clear_convoy_selection();
     ui.clear_front_selection();
     ui.clear_lens_region_selection();
     ui.selected_convoy       = 0;

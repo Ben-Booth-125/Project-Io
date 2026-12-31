@@ -1902,6 +1902,49 @@ void score_nation_fronts(world& w, const recipe_registry& reg, entity_id nation,
         return sum;
     };
 
+    // CONSCRIPTS GO WHERE THE WAR IS (Ben, 2026-12-31; MILITARY.md § Fronts, "A rival's fronts"):
+    // a conscript joins only fronts toward a nation this one is at war with, while it can reach
+    // one, those raised in the capital province included, and one posted elsewhere comes off.
+    std::vector<char> war_front(fronts.size(), 0);
+    for (std::size_t i = 0; i < fronts.size(); ++i)
+        war_front[i] = at_war(w, nation, fronts[i].neighbour);
+    const auto to_the_war = [&](entity_id uid) {
+        if (w.units.at(uid).conscript_permille <= 0)
+            return false;
+        for (std::size_t i = 0; i < fronts.size(); ++i)
+            if (war_front[i] && front_reachable(w, reg, uid, fronts[i]))
+                return true;
+        return false;
+    };
+    for (std::size_t i = 0; i < fronts.size(); ++i)
+    {
+        if (war_front[i])
+            continue;
+        const std::vector<entity_id> members = assigned[i];
+        for (const entity_id uid : members)
+        {
+            const unit_component& u = w.units.at(uid);
+            if (u.count <= 0 || unit_refitting(u) || unit_in_battle(w, uid) || !to_the_war(uid))
+                continue;
+            const int64_t s = unit_strength(w, u);
+            corp_command off;
+            off.tick = tick; off.corp = nation; off.as_nation = nation;
+            off.verb = corp_verb::assign_front; off.subject = uid; off.tile = null_entity;
+            if (apply_corp_command(w, reg, off) != corp_command_result::applied)
+                continue;
+            if (w.units.at(uid).order.dest != null_entity)
+            {
+                corp_command halt;
+                halt.tick = tick; halt.corp = nation; halt.as_nation = nation;
+                halt.verb = corp_verb::halt_unit; halt.subject = uid;
+                (void)apply_corp_command(w, reg, halt);
+            }
+            --count[i];
+            strength[i] -= s;
+            assigned[i].erase(std::find(assigned[i].begin(), assigned[i].end(), uid));
+        }
+    }
+
     // RE-WEIGH (header above): off a front with no reason, where its slot is priced, while the
     // nation has fed ground to stand on. The verb is the player's: a null tile unassigns.
     for (std::size_t i = 0; i < fronts.size(); ++i)
@@ -2005,11 +2048,12 @@ void score_nation_fronts(world& w, const recipe_registry& reg, entity_id nation,
             continue;
         // BL-1504: it has its order - save a capital defender a staging front may take (STAGE).
         const bool defender = u.defend_province != no_province;
-        if (defender && !(u.defend_province == capital_prov && stage_total > 0 && home_room > 0))
+        const bool levy = to_the_war(uid); // it leaves home for the war, whatever the staging
+        if (defender && !(u.defend_province == capital_prov && (levy || (stage_total > 0 && home_room > 0))))
             continue;
         // The capital's force stays home - save for a staging front still short (STAGE above).
         const bool at_home = capital_prov != 0 && w.provinces.province_of(u.position) == capital_prov;
-        if (at_home && stage_total <= 0)
+        if (at_home && stage_total <= 0 && !levy)
             continue;
         // BL-1608 / NR-1206 (RAISED, NOT GRANTED; dial OFF): a base province is a home kept too.
         if (reg.nation_ai().far_space_keep_base_home != 0 && base_province_of(w, nation, u.position))
@@ -2024,7 +2068,7 @@ void score_nation_fronts(world& w, const recipe_registry& reg, entity_id nation,
         std::vector<char> tried(fronts.size(), 0);
         for (std::size_t i = 0; i < fronts.size(); ++i)
         {
-            if (at_home && stage_need[i] <= 0)
+            if (levy ? !war_front[i] : (at_home && stage_need[i] <= 0))
             {
                 tried[i] = 1; // a home unit goes only to a staging front still short
                 continue;
@@ -2112,8 +2156,8 @@ void score_nation_fronts(world& w, const recipe_registry& reg, entity_id nation,
         {
             if (assigned_ok)
             {
-                --home_room;
-                if (tally != nullptr)
+                home_room -= levy ? 0 : 1;
+                if (tally != nullptr && !levy)
                     ++tally->stage_released;
             }
             else
@@ -4828,6 +4872,44 @@ void score_nation_war(world& w, const recipe_registry& reg, entity_id nation, in
         const bool ok = apply_corp_command(w, reg, cmd) == corp_command_result::applied;
         war_trace(tick, nation, other, war_ai_choice::offer, d, 0, 0, 0, 0, 0,
                   static_cast<int>(provs.size()), ok);
+    }
+
+    // ---- 1a2. CONSCRIPTS (Ben, 2026-12-29; AI_OPPONENT.md § 11; MILITARY.md § Conscripts) ----
+    // At war, a nation whose force is worth no more than its enemies' together calls up as many
+    // conscripts as its SHQ could feed on top of its army (`rival_feeds_with`, NR-1450). A nation
+    // clearly ahead leaves its people at work. One reading of now: nothing is laid in ahead of a war.
+    if (own_wars && nation_at_war(w, nation))
+    {
+        std::vector<entity_id> against; // sorted: a float sum must not follow the map's order
+        for (const auto& [other, nc] : w.nations)
+            if (other != nation && at_war(w, nation, other))
+                against.push_back(other);
+        std::sort(against.begin(), against.end());
+        float theirs = 0.0f;
+        for (const entity_id other : against)
+            theirs += nation_force_value(w, reg, other);
+        const float ours = nation_force_value(w, reg, nation);
+        int units = 0;
+        if (ours <= theirs)
+            for (const conscript_share& s : conscript_plan(w, reg, nation))
+                units += s.units;
+        const std::array<float, resource_count> one = shq_unit_monthly_draw(w, reg, conscript_unit(nation));
+        for (; units > 0; --units) // down from the most: the feeding test is not monotone
+        {
+            std::array<float, resource_count> all{};
+            for (std::size_t r = 0; r < resource_count; ++r)
+                all[r] = one[r] * static_cast<float>(units);
+            if (rival_feeds_with(w, reg, nation, all))
+                break;
+        }
+        if (units > 0)
+        {
+            const corp_command cmd = war_cmd(nation, tick, corp_verb::raise_conscripts, null_entity, {},
+                                             static_cast<uint32_t>(units));
+            const bool ok = apply_corp_command(w, reg, cmd) == corp_command_result::applied;
+            war_trace(tick, nation, null_entity, war_ai_choice::conscript, 0.0f, 0, 0,
+                      theirs > 0.0f ? ours / theirs : 0.0f, 0, 0, units, ok);
+        }
     }
 
     // ---- 1b. SEPARATE PEACE OFFERED TO IT AS A LEADER (BL-1706) -----------------

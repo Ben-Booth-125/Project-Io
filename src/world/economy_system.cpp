@@ -6525,6 +6525,8 @@ bool military_active(const world& w, const recipe_registry& reg, int day_tick)
 military_day_result run_military_day(world& w, const recipe_registry& reg, int day_tick)
 {
     military_day_result out;
+    // Conscripts of a nation at peace go home; the rest take what research has given (Ben, 2026-12-29).
+    (void)run_conscripts_day(w, reg);
     if (!military_active(w, reg, day_tick))
         return out;
 
@@ -6606,6 +6608,7 @@ void run_space_day(world& w, const recipe_registry& reg, std::vector<rocket_loss
 {
     space_unit_day_report   ud;
     space_battle_day_report bd;
+    run_station_fitting_day(w); // first: a Dock finished today berths today
     run_space_unit_day(w, reg.space_units(), reg.stations(), &ud);
     rocket_day_report rd;
     run_rocket_day(w, reg, &rd); // BL-1920: the rockets in flight

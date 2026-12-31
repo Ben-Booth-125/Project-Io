@@ -191,7 +191,10 @@ std::vector<circum_transit_mark> layout_circum_transits(const world& w,
         s.owner = m.owner;
         s.from  = from;
         s.to    = m.pos;
-        s.share = space_transit_share(a->depart_tick, a->arrival_tick, w.current_econ_tick, qf);
+        s.share = a->fit_days > 0 // a station's core counts its own days
+            ? std::clamp(1.0f - static_cast<float>(a->fit_days)
+                                    / static_cast<float>(station_fit_days(a->arrival_tick - a->launch_tick)), 0.0f, 1.0f)
+            : space_transit_share(a->depart_tick, a->arrival_tick, w.current_econ_tick, qf);
         s.marker = {from.x + (m.pos.x - from.x) * s.share, from.y + (m.pos.y - from.y) * s.share};
         out.push_back(s);
     }
@@ -316,7 +319,9 @@ void draw_space_asset_summary(const world& w, entity_id id)
             if (space_asset_has_transit_origin(*a)) // BL-1614
                 ImGui::Text("Left from: %s", node_name_or(w, a->transit_from).c_str());
             ImGui::Text("Bound for: %s", node.c_str());
-            if (q == 0)
+            if (a->fit_days > 0)
+                ImGui::Text("State: in transit, arrives in %d day%s", a->fit_days, a->fit_days == 1 ? "" : "s");
+            else if (q == 0)
                 ImGui::TextUnformatted("State: in transit, arrives this month");
             else
                 ImGui::Text("State: in transit, arrives in %d month%s", q, q == 1 ? "" : "s");

@@ -557,6 +557,8 @@ entity_id build_station(world& w, entity_id nation, orbital_node node)
     fit_station_module(w, sp, stp, nation, s.station, slot_of(0, 2), station_module_kind::life_support);
     for (int t = w.current_econ_tick; t < w.current_econ_tick + 8; ++t)
     {
+        for (int day = 0; day < k_econ_tick_days; ++day)
+            run_station_fitting_day(w);
         run_space_asset_step(w, sp, t);
         run_station_step(w, stp, t);
     }

@@ -77,7 +77,7 @@ The right-click declare-and-attack opens this same declaration, with the attacke
 
 ### Wars — the rows
 
-Each war shows its two sides and the war score as a centred bar. Every war is public (Ben,
+A front pin's press opens this tab on its war (`../LAYOUT.md` § Pinned items). Each war shows its two sides and the war score as a centred bar. Every war is public (Ben,
 2026-10-30).
 
 **Goals are rows, one each (Ben, 2026-11-19).** A goal's row is its province, a state word and a

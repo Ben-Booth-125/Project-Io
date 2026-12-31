@@ -125,7 +125,7 @@ void close_all_panels(ui_state& state)
 bool any_selection(const ui_state& state)
 {
     return state.selected_entity != null_entity || state.selected_province != 0u
-        || state.has_battle_selection() || state.has_front_selection()
+        || state.has_front_selection()
         || state.has_deposit_selection() || state.has_plate_selection()
         || state.selection_unit_group || state.selected_convoy != 0;
 }
@@ -139,7 +139,7 @@ void clear_selection_to_resting(ui_state& state)
     state.selection_unit_group = false;
     state.selected_units.clear();
     state.selection_army_group = null_entity; // BL-1737
-    state.clear_battle_selection();
+    state.clear_convoy_selection();
     state.clear_front_selection();
     state.clear_lens_region_selection();
 }

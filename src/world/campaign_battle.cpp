@@ -100,7 +100,9 @@ int64_t side_cover(const std::vector<land_combatant>& side)
 
 /// BL-1752 (MILITARY.md § Battles, "Sub-units"): a sub-unit stands in the LINE while it
 /// has elements and readiness. Only the line fires, and only the line is fired at.
-bool sub_in_line(const sub_unit_state& s) { return s.elements > 0 && s.pool > 0; }
+/// In a last stand (`land_combatant_last_stand`, read once per unit as @p last) every
+/// sub-unit with elements is in it, whatever its readiness.
+bool sub_in_line(const sub_unit_state& s, bool last) { return s.elements > 0 && (s.pool > 0 || last); }
 
 /// The elements of @p c in its line: the ones that fire. All its men when it models no
 /// sub-units, and none when it is spent.
@@ -111,8 +113,9 @@ int64_t line_elements(const land_combatant& c)
     if (c.subs.empty())
         return c.men;
     int64_t e = 0;
+    const bool last = land_combatant_last_stand(c);
     for (const sub_unit_state& s : c.subs)
-        if (sub_in_line(s)) e += s.elements;
+        if (sub_in_line(s, last)) e += s.elements;
     return std::min<int64_t>(e, c.men);
 }
 
@@ -403,8 +406,9 @@ std::vector<land_shot> side_shots(const std::vector<land_combatant>& side, int64
             out.push_back({ c.unit, 0, h, 0, 0 });
             continue;
         }
+        const bool last = land_combatant_last_stand(c);
         for (std::size_t i = 0; i < c.subs.size(); ++i)
-            if (sub_in_line(c.subs[i]))
+            if (sub_in_line(c.subs[i], last))
                 out.push_back({ c.unit, i, h * c.subs[i].elements / c.men, 0, 0 });
     }
     return out;
@@ -448,9 +452,12 @@ void land_shots(std::vector<land_combatant>& target, const std::vector<land_shot
         std::vector<slot> l;
         for (std::size_t k = 0; k < target.size(); ++k)
             if (land_combatant_fighting(target[k]) && clamp_permille(target[k].visible) > 0)
+            {
+                const bool last = land_combatant_last_stand(target[k]);
                 for (std::size_t i = 0; i < target[k].subs.size(); ++i)
-                    if (sub_in_line(target[k].subs[i]))
+                    if (sub_in_line(target[k].subs[i], last))
                         l.emplace_back(k, i);
+            }
         return l;
     };
     // (cold review) THE OVERRUN of a breaking day: once the line is empty, what deaths are
@@ -501,10 +508,16 @@ void land_shots(std::vector<land_combatant>& target, const std::vector<land_shot
         // whatever its unit's element; spent per element at `readiness_cost` per reference man.
         int64_t num = shot.ready * 1000 * 1000 + std::max<int64_t>(0, target[at.first].ready_carry);
         target[at.first].ready_carry = 0;
+        int64_t stand = 0; // milli-hits a last stand takes in men, having no readiness to spend
         for (int guard = 0; num > 0 && guard <= k_max_sub_units * 64; ++guard)
         {
             land_combatant& c = target[at.first];
             sub_unit_state& s = c.subs[at.second];
+            if (s.pool <= 0) // only a last stand is in the line at no readiness
+            {
+                stand = num / (1000 * 1000);
+                break;
+            }
             const int64_t den  = element_ref_milli(c) * r_cost;
             const int64_t loss = num / den;
             if (loss < s.pool)
@@ -522,7 +535,7 @@ void land_shots(std::vector<land_combatant>& target, const std::vector<land_shot
         }
 
         // DEATHS: on the sub-unit the readiness last reached; what it cannot hold redraws.
-        int64_t own = shot.hp + std::max<int64_t>(0, target[at.first].hp_carry);
+        int64_t own = shot.hp + stand + std::max<int64_t>(0, target[at.first].hp_carry);
         target[at.first].hp_carry = 0;
         for (int guard = 0; own > 0 && guard <= k_max_sub_units * 64; ++guard)
         {
@@ -568,9 +581,8 @@ void land_shots(std::vector<land_combatant>& target, const std::vector<land_shot
 bool side_has_line(const std::vector<land_combatant>& side)
 {
     for (const land_combatant& c : side)
-        if (land_combatant_fighting(c))
-            for (const sub_unit_state& s : c.subs)
-                if (sub_in_line(s)) return true;
+        if (line_elements(c) > 0)
+            return true;
     return false;
 }
 

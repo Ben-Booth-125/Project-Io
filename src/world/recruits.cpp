@@ -4,6 +4,11 @@
 #include "economy_system.hpp" // BL-1423: unit_supply_need - the supply bill a refill plans after
 
 #include "air_combat.hpp"      // air_roster_table
+#include "army_groups.hpp"     // prune_army_groups
+#include "carried_supplies.hpp" // carried_stock_goods - a conscript's first fill
+#include "nation_tech.hpp"      // nation_has_mechanic - the conscript training techs
+#include "shq.hpp"              // shq_take - what the SHQ gives a call-up
+#include "war.hpp"              // war_side
 #include "components.hpp"
 #include "logistic_points.hpp" // lp_tick::supply_share
 #include "lp_bill.hpp"         // BL-1843: lp_quote_unit, the haul weights - a refill plans its haul
@@ -125,7 +130,7 @@ std::map<entity_id, manpower> read_manpower(const world& w, const recipe_registr
     for (auto& [nid, m] : out)
         std::sort(m.centres.begin(), m.centres.end());
     for (const auto& [uid, u] : w.units)
-        if (manpower* m = of(u.owner))
+        if (manpower* m = u.conscript_permille > 0 ? nullptr : of(u.owner)) // conscripts fill no recruits' place
             m->serving[0] += unit_personnel(u);
     for (const muster_order& o : w.musters)
         if (manpower* m = of(o.owner))
@@ -319,6 +324,357 @@ recruitment_tick run_recruitment(world& w, const recipe_registry& reg)
         if (any_base)
             out.nations.push_back(row);
     }
+    return out;
+}
+
+// --- Conscripts (Ben, 2026-12-29; MILITARY.md § Conscripts) -----------------------------------
+
+namespace {
+
+/// Put @p n heads back into @p m's towns, each in proportion to the heads it has: the odd ones to
+/// the first towns by id.
+void return_to_towns(world& w, const manpower& m, int64_t n)
+{
+    if (n <= 0 || m.people <= 0)
+        return;
+    int64_t left = n;
+    std::vector<int64_t> give(m.centres.size(), 0);
+    for (std::size_t i = 0; i < m.centres.size(); ++i)
+    {
+        give[i] = n * centre_heads_available(w.population_centres.at(m.centres[i])) / m.people;
+        left -= give[i];
+    }
+    for (std::size_t i = 0; left > 0; i = (i + 1) % give.size(), --left)
+        ++give[i];
+    for (std::size_t i = 0; i < give.size(); ++i)
+    {
+        population_centre_component& p = w.population_centres.at(m.centres[i]);
+        int64_t carry = static_cast<int64_t>(p.recruit_heads_taken) - give[i];
+        if (carry < 0)
+        {
+            const int64_t thousands = (-carry + 999) / 1000;
+            p.population = static_cast<int>(static_cast<int64_t>(p.population) + thousands);
+            carry += thousands * 1000;
+        }
+        p.recruit_heads_taken = static_cast<int32_t>(carry);
+    }
+}
+
+} // namespace
+
+unit_component conscript_unit(entity_id nation)
+{
+    unit_component u{};
+    u.owner         = nation;
+    u.type          = conscript_row();
+    u.count         = row_establishment(u.type);
+    u.establishment = u.count;
+    u.class_sized   = true;
+    return u;
+}
+
+bool nation_at_war(const world& w, entity_id nation)
+{
+    for (const auto& [key, war] : w.wars)
+        if (war_side(war, nation) >= 0)
+            return true;
+    return false;
+}
+
+uint16_t conscript_row()
+{
+    static const uint16_t row = [] {
+        const std::vector<roster_row>& t = unit_roster_table();
+        for (std::size_t i = 0; i < t.size(); ++i)
+            if (t[i].band == roster_band::modern && land_class_for(t[i]) == land_class::infantry)
+                return static_cast<uint16_t>(i);
+        return static_cast<uint16_t>(0xFFFFu);
+    }();
+    return row;
+}
+
+int conscripts_serving(const world& w, entity_id nation)
+{
+    int n = 0;
+    for (const auto& [uid, u] : w.units)
+        n += u.owner == nation && u.conscript_permille > 0 && u.count > 0 ? 1 : 0;
+    for (const auto& [sid, s] : w.ships)
+        for (const auto& [uid, u] : s.aboard)
+            n += u.owner == nation && u.conscript_permille > 0 && u.count > 0 ? 1 : 0;
+    return n;
+}
+
+int conscripts_mustering(const world& w, entity_id nation)
+{
+    int n = 0;
+    for (const world::conscript_muster& m : w.conscript_musters)
+        n += m.nation == nation ? m.units : 0;
+    return n;
+}
+
+int conscripts_called(const world& w, entity_id nation)
+{
+    return conscripts_serving(w, nation) + conscripts_mustering(w, nation);
+}
+
+int conscript_limit(const world& w, const recipe_registry& reg, entity_id nation)
+{
+    const recruit_params& rp = reg.military().recruits;
+    if (conscript_row() == 0xFFFFu)
+        return 0;
+    const int64_t men    = row_hire_recruits(conscript_row());
+    const int64_t people = nation_people_heads(w, nation) + conscripts_called(w, nation) * men;
+    return static_cast<int>(std::clamp<int64_t>(people / 1000 * rp.conscript_share_permille / std::max<int64_t>(1, men), 0,
+                                                std::max(0, rp.conscript_units_max)));
+}
+
+int conscript_quality_permille(const world& w, const recipe_registry& reg, entity_id nation)
+{
+    const recruit_params& rp = reg.military().recruits;
+    int q = rp.conscript_quality_permille;
+    for (const char* key : {"conscript_training_1", "conscript_training_2", "conscript_training_3"})
+        q += nation_has_mechanic(w, nation, key) ? rp.conscript_tech_permille : 0;
+    return std::clamp(q, 1, 1000); // never 0: that is a regular
+}
+
+std::array<float, resource_count> conscript_fill_goods(const world& w, const recipe_registry& reg, entity_id nation)
+{
+    return carried_stock_goods(w, reg.military().supplies, conscript_unit(nation), 1000, 1000, 1000, 0);
+}
+
+int conscripts_supplied(const world& w, const recipe_registry& reg, entity_id nation)
+{
+    if (conscript_row() == 0xFFFFu)
+        return 0;
+    const std::array<float, resource_count> per = conscript_fill_goods(w, reg, nation);
+    float units = static_cast<float>(k_conscript_units_limit);
+    for (std::size_t r = 0; r < resource_count; ++r)
+        if (per[r] > 0.0f)
+            units = std::min(units, shq_nation_stock(w, nation, r) / per[r]);
+    return static_cast<int>(std::floor(units + 1e-3f)); // a stock short by rounding alone still counts
+}
+
+std::vector<conscript_share> conscript_plan(const world& w, const recipe_registry& reg, entity_id nation, int most)
+{
+    std::vector<conscript_share> out;
+    int want = std::min(conscript_limit(w, reg, nation) - conscripts_called(w, nation), conscripts_supplied(w, reg, nation));
+    if (most > 0)
+        want = std::min(want, most);
+    if (want <= 0)
+        return out;
+    const auto all = read_manpower(w, reg, nation);
+    const auto it  = all.find(nation);
+    if (it == all.end())
+        return out;
+    struct ground { entity_id tile = null_entity; int64_t best = 0, heads = 0; };
+    std::map<uint32_t, ground> provinces;
+    for (const entity_id cid : it->second.centres) // ascending: a tie keeps the lowest id
+    {
+        const entity_id tile = w.population_centre_tile.at(cid);
+        const uint32_t  pid  = w.provinces.province_of(tile);
+        if (pid == 0)
+            continue;
+        const int64_t heads = centre_heads_available(w.population_centres.at(cid));
+        ground& g = provinces[pid];
+        g.heads += heads;
+        if (heads > g.best)
+        {
+            g.best = heads;
+            g.tile = tile;
+        }
+    }
+    for (const auto& [uid, u] : w.units) // a test: the walk order cannot matter
+        if (u.count > 0 && u.owner != nation)
+            for (auto& [pid, g] : provinces)
+                if (g.tile == u.position)
+                    g.heads = 0;
+    const int64_t men = row_hire_recruits(conscript_row());
+    int64_t people = 0;
+    for (const auto& [pid, g] : provinces)
+        people += g.heads;
+    if (people <= 0 || men <= 0)
+        return out;
+    // Largest remainder, ties to the lowest province; never more than half a province's people.
+    std::vector<int64_t> rest;
+    int64_t given = 0;
+    for (const auto& [pid, g] : provinces)
+    {
+        const int64_t q = std::min(int64_t{want} * g.heads / people, g.heads / 2 / men);
+        out.push_back({pid, g.tile, static_cast<int>(q)});
+        rest.push_back((q + 1) * men <= g.heads / 2 ? int64_t{want} * g.heads % people : -1);
+        given += q;
+    }
+    std::vector<std::size_t> order(out.size());
+    for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return rest[a] > rest[b]; });
+    for (std::size_t i = 0; i < order.size() && given < want && rest[order[i]] >= 0; ++i, ++given)
+        ++out[order[i]].units;
+    out.erase(std::remove_if(out.begin(), out.end(), [](const conscript_share& s) { return s.units <= 0; }), out.end());
+    return out;
+}
+
+int raise_conscripts(world& w, const recipe_registry& reg, entity_id nation, int most)
+{
+    const std::vector<conscript_share> plan = conscript_plan(w, reg, nation, most);
+    int units = 0;
+    for (const conscript_share& s : plan)
+        units += s.units;
+    if (units == 0)
+        return 0;
+
+    // Their goods leave the SHQ today. The plan never passes what it holds.
+    const std::array<float, resource_count> per = conscript_fill_goods(w, reg, nation);
+    const entity_id capital = w.nations.at(nation).capital_tile;
+    for (std::size_t r = 0; r < resource_count; ++r)
+        if (per[r] > 0.0f)
+            (void)shq_take(w, nullptr, nation, capital, r, per[r] * static_cast<float>(units), /*any_body=*/true);
+
+    const int64_t men = row_hire_recruits(conscript_row());
+    const auto all = read_manpower(w, reg, nation);
+    for (const conscript_share& s : plan)
+    {
+        manpower m;
+        for (const entity_id cid : all.at(nation).centres)
+            if (w.provinces.province_of(w.population_centre_tile.at(cid)) == s.province)
+            {
+                m.centres.push_back(cid);
+                m.people += centre_heads_available(w.population_centres.at(cid));
+            }
+        (void)draw_from_towns(w, m, s.units * men);
+        w.conscript_musters.push_back({nation, s.province, s.tile, s.units,
+                                       std::max(1, reg.military().recruits.conscript_muster_days)});
+    }
+    return units;
+}
+
+namespace {
+
+/// The day's call-ups: a finished one stands at its town. At peace, or once the town is another
+/// nation's, its men go back to the towns and its goods to the SHQ. While another nation's unit is
+/// on the town it waits. Returns the units sent back.
+int run_conscript_musters_day(world& w, const recipe_registry& reg)
+{
+    if (w.conscript_musters.empty())
+        return 0;
+    std::vector<world::conscript_muster> keep;
+    std::vector<world::conscript_muster> rows = std::move(w.conscript_musters);
+    w.conscript_musters.clear();
+    int back = 0;
+    for (world::conscript_muster& m : rows)
+    {
+        const auto held = w.tile_to_nation.find(m.tile);
+        if (w.nations.count(m.nation) == 0 || !nation_at_war(w, m.nation) || held == w.tile_to_nation.end()
+            || held->second != m.nation)
+        {
+            back += m.units;
+            const auto all = read_manpower(w, reg, m.nation);
+            if (const auto it = all.find(m.nation); it != all.end())
+                return_to_towns(w, it->second, int64_t{m.units} * row_hire_recruits(conscript_row()));
+            if (const entity_id site = shq_capital_site(w, m.nation); site != null_entity)
+            {
+                const std::array<float, resource_count> per = conscript_fill_goods(w, reg, m.nation);
+                for (std::size_t r = 0; r < resource_count; ++r)
+                    if (shq_good(r))
+                        w.shqs.at(site).stock[r] += per[r] * static_cast<float>(m.units);
+            }
+            continue;
+        }
+        m.days = std::max(0, m.days - 1);
+        bool blocked = false;
+        if (m.days == 0)
+            for (const auto& [uid, u] : w.units) // a test: the walk order cannot matter
+                blocked = blocked || (u.count > 0 && u.owner != m.nation && u.position == m.tile);
+        if (m.days > 0 || blocked)
+        {
+            m.days = std::max(1, m.days);
+            keep.push_back(m);
+            continue;
+        }
+        const int quality = conscript_quality_permille(w, reg, m.nation);
+        for (int k = 0; k < m.units; ++k)
+        {
+            unit_component u     = conscript_unit(m.nation);
+            u.position           = m.tile;
+            u.conscript_permille = quality;
+            u.readiness_permille = std::clamp(reg.military().recruits.conscript_readiness_permille, 0, 1000);
+            u.food_permille = u.ammo_permille = u.equipment_permille = 1000;
+            w.units.emplace(w.create_entity(), std::move(u));
+        }
+    }
+    w.conscript_musters = std::move(keep);
+    return back;
+}
+
+} // namespace
+
+int send_conscripts_home(world& w, const recipe_registry& reg, entity_id nation)
+{
+    int64_t men = 0;
+    int     home = 0;
+    for (auto& [uid, u] : w.units) // a sum: the walk order cannot matter
+        if (u.owner == nation && u.conscript_permille > 0 && u.count > 0)
+        {
+            men += unit_personnel(u);
+            u.count = 0; // removed below, by the one disband path
+            ++home;
+        }
+    if (home == 0)
+        return 0;
+    const auto all = read_manpower(w, reg, nation);
+    if (const auto it = all.find(nation); it != all.end())
+        return_to_towns(w, it->second, men);
+    (void)disband_orphaned_units(w);
+    prune_army_groups(w);
+    return home;
+}
+
+int run_conscripts_day(world& w, const recipe_registry& reg)
+{
+    const int back = run_conscript_musters_day(w, reg);
+    std::map<entity_id, std::vector<entity_id>> held; // nation -> its conscripts ashore
+    for (const auto& [uid, u] : w.units)
+        if (u.conscript_permille > 0)
+            held[u.owner].push_back(uid);
+    for (auto& [sid, s] : w.ships)
+        for (auto& [uid, u] : s.aboard)
+            if (u.conscript_permille > 0)
+                u.conscript_permille = conscript_quality_permille(w, reg, u.owner);
+    int home = 0;
+    for (auto& [nation, ids] : held)
+    {
+        std::sort(ids.begin(), ids.end());
+        // A seat's stand until its player disbands them (Ben, 2026-12-31).
+        if (nation_at_war(w, nation) || is_seated(w, nation))
+        {
+            const int q = conscript_quality_permille(w, reg, nation);
+            for (const entity_id uid : ids)
+                w.units.at(uid).conscript_permille = q;
+            continue;
+        }
+        home += send_conscripts_home(w, reg, nation);
+    }
+    return home + back;
+}
+
+std::array<float, resource_count> conscript_reserve_goods(const world& w, const recipe_registry& reg, entity_id nation)
+{
+    std::array<float, resource_count> out{};
+    const int limit = conscript_limit(w, reg, nation);
+    if (limit <= 0)
+        return out;
+    const int   serving = conscripts_called(w, nation);
+    const float fresh   = static_cast<float>(std::max(0, limit - serving));
+    const float months  = static_cast<float>(reg.military().recruits.conscript_stock_months);
+    const unit_component u = conscript_unit(nation);
+    const carried_supply_params& sp = reg.military().supplies;
+    const std::array<int, 4> drain = carried_month_drain(sp, u);
+    const float all = static_cast<float>(std::max(limit, serving));
+    const std::array<float, resource_count> fill  = carried_stock_goods(w, sp, u, 1000, 0, 1000, 0);
+    const std::array<float, resource_count> shell = carried_stock_goods(w, sp, u, 0, 1000, 0, 0); // one refill each
+    const std::array<float, resource_count> month = carried_stock_goods(w, sp, u, drain[0], 0, drain[2], 0);
+    for (std::size_t r = 0; r < resource_count; ++r)
+        if (shq_good(r))
+            out[r] = fresh * fill[r] + all * (shell[r] + months * month[r]);
     return out;
 }
 
@@ -575,7 +931,7 @@ std::vector<recruit_refill> plan_recruit_refills(world& w, const recipe_registry
         if (hauled)
             rm = std::max(0.0f, rm - unit_supplies_haul_bill(w, rc, u.owner, u.position, unit_supply_goods(u, up),
                                                              uq.quote.per_weight)); // BL-1868: the bill's own
-        const int lacks = unit_establishment(u) - u.count;
+        const int lacks = u.conscript_permille > 0 ? 0 : unit_establishment(u) - u.count; // the next call-up's to replace
         if (lacks <= 0)
             continue;
         auto lit = left.find(u.owner);

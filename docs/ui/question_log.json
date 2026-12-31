@@ -80,20 +80,6 @@
    ],
    "status": "drafted"
   },
-  "battle_card": {
-   "surface": "Battle card (Selection element, battle kind)",
-   "answers": "Am I winning this fight, and is it worth staying in?",
-   "because": "A battle is the only thing in the game that spends an asset the player cannot re-buy this tick - men - while they watch. Every other Selection kind answers a standing question about a thing that will still be there next tick; this one answers a decision that expires. It earns its space by carrying the phase, the world's own reading of whether the fight has turned (read_battle_phase, derived once in the world layer precisely so the card and the dispatch stream cannot disagree), and the per-unit strength bars of a fight that is YOURS, because 'I am at 60%' does not tell you whether that is one broken formation or five even ones. It carries no press: the priced Withdraw is retired (Ben, 2026-11-27), and a player leaves by marching units away, free, which the card says in one line. On a rival-vs-rival battle each side reads 'Composition unknown' (BL-068).",
-   "backlog_item": [
-    "BL-469",
-    "BL-467"
-   ],
-   "files": [
-    "src/ui/selection_panel.cpp",
-    "src/world/battle_system.hpp"
-   ],
-   "status": "drafted"
-  },
   "battle_marker": {
    "surface": "Battle marker (Planetary canvas, the edge between the attacking and defended tiles)",
    "answers": "Where on this body is someone actually fighting?",

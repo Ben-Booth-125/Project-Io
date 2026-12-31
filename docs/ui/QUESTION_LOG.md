@@ -9,7 +9,7 @@ space**, with the backlog item that demanded it. The pair is required. Enforceme
 authorship, not machinery — there is deliberately no audit check against this file
 (BL-260, Ben 2026-08-01: *"the docs are the audit"*).
 
-**117 surfaces** — 6 settled, 111 awaiting Ben's wording.
+**116 surfaces** — 6 settled, 110 awaiting Ben's wording.
 
 ---
 
@@ -51,14 +51,6 @@ alphabetical order.
 **Because:** A completed contract's remainder pays out as a direct transfer to the corp balance (accept_offer's own split-payment precedent, corp_command.cpp) — real money that, before this item, moved the number at the top of the Balance ledger with no line anywhere explaining where it came from, exactly the kind of unexplained jump budget_result::subsidies exists to prevent for every OTHER nation-paid credit. It earns its place by closing that one remaining gap rather than opening a new concept: subsidies already means 'a nation paid you' everywhere else it is read (the national-budget transfer case, nation_step.cpp's own step 4), so a mercenary contract's payout landing on the same field is one line, not a second mechanism. The header runway tooltip reads the same field for the reverse reason — a lump-sum contract payment would otherwise read as a steady improvement in the burn rate the 'assumes the burn holds steady' runway estimate explicitly is not built to represent.
 
 *Demanded by BL-577 · `src/ui/balance_ledger.cpp`, `src/ui/header_panel.cpp`, `src/world/nation_step.cpp` · id `balance_ledger_contract_income`*
-
-### Battle card (Selection element, battle kind)
-
-**Answers:** Am I winning this fight, and is it worth staying in?
-
-**Because:** A battle is the only thing in the game that spends an asset the player cannot re-buy this tick - men - while they watch. Every other Selection kind answers a standing question about a thing that will still be there next tick; this one answers a decision that expires. It earns its space by carrying the phase, the world's own reading of whether the fight has turned (read_battle_phase, derived once in the world layer precisely so the card and the dispatch stream cannot disagree), and the per-unit strength bars of a fight that is YOURS, because 'I am at 60%' does not tell you whether that is one broken formation or five even ones. It carries no press: the priced Withdraw is retired (Ben, 2026-11-27), and a player leaves by marching units away, free, which the card says in one line. On a rival-vs-rival battle each side reads 'Composition unknown' (BL-068).
-
-*Demanded by BL-469, BL-467 · `src/ui/selection_panel.cpp`, `src/world/battle_system.hpp` · id `battle_card`*
 
 ### Battle marker (Planetary canvas, the edge between the attacking and defended tiles)
 

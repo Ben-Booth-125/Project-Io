@@ -1853,9 +1853,6 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         // BL-469: the battle selection is a third channel into the same element,
         // so the assertion half needs it too — without these every expect() about
         // a battle card would be a proxy for something else.
-        out["selected_battle_province"] = static_cast<unsigned int>(m_ui.selected_battle_province);
-        out["selected_battle_attacker"] = static_cast<unsigned int>(m_ui.selected_battle_attacker);
-        out["selected_battle_defender"] = static_cast<unsigned int>(m_ui.selected_battle_defender);
         // The hover half of the same seam: dwell is reached by frame COUNT
         // (hover(x, y, frames)), and these say whether the glance card came up
         // and whether it has stuck. Booleans, not contents.
@@ -4468,7 +4465,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         const entity_id sid = static_cast<entity_id>(id);
         if (m_world.ships.find(sid) == m_world.ships.end())
             return false;
-        m_ui.clear_battle_selection();
+        m_ui.clear_convoy_selection();
         m_ui.clear_front_selection();
         m_ui.selected_entity      = sid;
         m_ui.selection_unit_group = false;
@@ -4549,7 +4546,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         const entity_id wid = static_cast<entity_id>(id);
         if (m_world.wings.find(wid) == m_world.wings.end())
             return false;
-        m_ui.clear_battle_selection();
+        m_ui.clear_convoy_selection();
         m_ui.clear_front_selection();
         m_ui.selected_entity      = wid;
         m_ui.selection_unit_group = false;
@@ -9364,28 +9361,16 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         out["marks"] = marks;
         return out;
     });
-    v.set_function("select_battle", [this](int col, int row) -> bool {
-        // BL-469's rider (NR-345). BL-521's click injection CAN reach a battle
-        // now that rung 0 exists — a click on any envelope tile lands on it — so
-        // this is a shortcut rather than the only road. It earns its place the
-        // way select_province does: it writes the whole selection tuple itself,
-        // including province_sync_entity, so the next planetary frame's
-        // reconciliation does not immediately undo it.
+    v.set_function("battle_here", [this](int col, int row) -> bool {
+        // Whether a live battle stands in this tile's province - how a script that marches
+        // into contact knows the fight has opened. Selects nothing: a battle has no card
+        // (Ben, 2026-12-31), only its viewer, opened by a press on its mark.
         for (const auto& [tid, tc] : m_world.tiles)
         {
             if (tc.body != m_ui.active_body || tc.grid_x != col || tc.grid_y != row)
                 continue;
             const uint32_t pid = m_world.provinces.province_of(tid);
-            const active_battle* b = (pid != 0) ? first_battle_in(m_world, pid, viewing_seat(m_world)) : nullptr;
-            if (b == nullptr)
-                return false;
-            m_ui.selected_entity      = null_entity;
-            m_ui.selected_province    = 0;
-            m_ui.province_sync_entity = null_entity;
-            m_ui.selected_battle_province = b->province;
-            m_ui.selected_battle_attacker = b->attacker;
-            m_ui.selected_battle_defender = b->defender;
-            return true;
+            return pid != 0 && first_battle_in(m_world, pid, viewing_seat(m_world)) != nullptr;
         }
         return false;
     });
@@ -9405,7 +9390,7 @@ int app::run_verify_scripts(const std::vector<std::string>& scripts, bool bless)
         // BL-469, same reason BL-511 had to add the province: a shortcut that
         // leaves one of the three selection channels set diverges from the
         // gesture it stands in for, and a capture after it shows a stale card.
-        m_ui.clear_battle_selection();
+        m_ui.clear_convoy_selection();
         m_ui.clear_front_selection(); // BL-1427: the fourth channel
     });
     v.set_function("select_building", [this](int col, int row) {

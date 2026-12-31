@@ -86,6 +86,9 @@ void draw_selection_locator(world& w, ui_state& ui, ImVec2 origin, ImVec2 size);
 /// re-deriving the same name a second time and letting the two drift.
 std::string unit_roster_display_name(std::uint16_t type);
 
+/// What one unit is called: its row's name, or "Conscripts".
+std::string unit_display_name(const unit_component& u);
+
 /// Draw the **tile construction ledger** — the tile-contextual build bar that actually
 /// lets the player build, INLINE into whatever window is current. It is a section of
 /// the Construction ledger's Construction view (`construction_panel.cpp`), which is the

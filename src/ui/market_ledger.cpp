@@ -2389,16 +2389,22 @@ void draw_market_good_row_card(const world& w, entity_id market, resource_type g
                                const market_plot_history* history)
 {
     const auto mit = w.markets.find(market);
+    const auto oit = w.orbital_markets.find(market); // an orbital market goes by its body's id
     const std::size_t r = static_cast<std::size_t>(good);
-    if (mit == w.markets.end() || mit->second.base_price[r] <= 0.0f)
+    const market_component* at = mit != w.markets.end()          ? &mit->second
+                               : oit != w.orbital_markets.end() ? &oit->second
+                                                                : nullptr;
+    if (at == nullptr || at->base_price[r] <= 0.0f)
     {
         ImGui::TextDisabled("Not traded at this market.");
         return;
     }
-    const market_component& mc = mit->second;
+    const market_component& mc = *at;
     const float em      = ImGui::GetFontSize();
     const float vs_base = mc.price[r] / mc.base_price[r];
-    ImGui::TextUnformatted(market_city_name(w, market).c_str());
+    const auto body = w.bodies.find(market);
+    ImGui::TextUnformatted(mit == w.markets.end() && body != w.bodies.end() ? (body->second.name + " orbital market").c_str()
+                                                                            : market_city_name(w, market).c_str());
     // The Goods table's columns, in its order (ledgers/market.md § 2): the Shelf bar,
     // glyph, Good, Price, Body, v.Base, Supply, Demand, 2 yr.
     constexpr int k_card_cols = 9;
@@ -2569,6 +2575,11 @@ void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
             selected_body        = fit->second.body;
             pending_focus_market = s.market_ledger_focus;
         }
+        else if (w.orbital_markets.count(s.market_ledger_focus) != 0) // named by its body
+        {
+            selected_body        = s.market_ledger_focus;
+            pending_focus_market = s.market_ledger_focus;
+        }
         last_seen_selection   = s.selected_entity;
         s.market_ledger_focus = null_entity; // consume the request
     }
@@ -2593,6 +2604,12 @@ void draw_market_ledger(world& w, const recipe_registry& reg, ui_state& s,
         {
             selected_body        = fit->second.body;
             pending_focus_market = s.market_ledger_aim_market;
+            s.market_ledger_aimed_market = s.market_ledger_aim_market;
+        }
+        else if (w.orbital_markets.count(s.market_ledger_aim_market) != 0) // named by its body
+        {
+            selected_body                = s.market_ledger_aim_market;
+            pending_focus_market         = s.market_ledger_aim_market;
             s.market_ledger_aimed_market = s.market_ledger_aim_market;
         }
         s.market_ledger_aim_market = null_entity;

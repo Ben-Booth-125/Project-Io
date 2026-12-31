@@ -257,6 +257,8 @@ const char* play_log::verb_name(corp_verb v)
         case corp_verb::set_shq_intake:       return "set_shq_intake";     // BL-1868
         case corp_verb::set_shq_limit:        return "set_shq_limit";      // BL-1940
         case corp_verb::set_army_supply:      return "set_army_supply";    // BL-1940
+        case corp_verb::raise_conscripts:     return "raise_conscripts";
+        case corp_verb::disband_conscripts:   return "disband_conscripts";
     }
     return "verb?";
 }

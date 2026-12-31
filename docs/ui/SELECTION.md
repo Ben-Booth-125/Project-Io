@@ -819,6 +819,11 @@ it. The Space ledger's Stations view is an inventory whose rows select a station
    and life support, and its boost and credit quote. With no slot picked the Dock's weight this month
    against its limit heads it. The orbital market is the Market ledger's (Ben, 2026-12-29).
 
+- **A picked Microgravity factory opens a building card** (Ben, 2026-12-29: *"should match building cards
+  for other buildings"*). It takes the centre and right columns, in the building element's layout
+  (§ The building element's layout): its name with Move and Remove; what it makes, its recipe, its
+  shelf and its workforce; and the money table of net, goods and maintenance. A good's row opens the
+  orbital market in the Market ledger. The back press returns to the budgets.
 - **Each module's slot shows its kind's glyph** (Ben, 2026-12-28), and the module list's figure columns
   are headed by glyphs, named on hover.
 - **The grid is drawn as it is**: 5 × 3 at first, the core in the centre slot, every other slot
@@ -931,7 +936,7 @@ A refused order answers on the card's message line with the seam's reason.
 
 A **front** (`../military/MILITARY.md` § Fronts) is one contiguous span of a nation's border with
 one neighbour, **derived** from the territory map and never stored. It has no entity id, so — like
-the battle and the deposit — it is a **non-entity selection**: `ui_state::selected_front_nation`
+the deposit — it is a **non-entity selection**: `ui_state::selected_front_nation`
 and `selected_front_key` hold *(nation, key)*, where the key is the span's lowest tile id, the name
 `fronts.hpp` gives a front. The channel is mutually exclusive with every other: the press that sets
 it clears the rest, and every other press or selection clears it. A key that no longer names a
@@ -1042,70 +1047,34 @@ Figures are in workers (`12.4k`), never labour units. Hovering a segment names i
 figure (TOOLTIP.md). A rival's province shows its supplied bar only, with *Allocation private*:
 what a rival's buildings draw is commercial activity, behind the activity fog (DISCOVERY.md).
 No tile-card version: the province bars beside the tile card answer it.
-### The battle element
+### The battle mark
 
-**A live battle selects ahead of everything else** (BL-469, battle card). `draw_battle_selection`
-is dispatched **first** — before the province resolution, before `selection_kind_of` — because a
-battle is the only selection in the game whose subject is *spending an asset the player cannot
-re-buy this tick* while they watch. Everything else answers a standing question about a thing that
-will still be there next tick; this answers a decision that expires.
+**A battle is not a selection (Ben, 2026-12-31).** Ben: *"We don't need to open a battle in the
+selection element."* A press on its mark opens the battle viewer and leaves the selection as it was.
 
-Like a province, a battle is not an entity, so it travels in its own fields:
-
-| Field | Meaning |
-|---|---|
-| `ui_state::selected_battle_province` | The province the selected fight stands in, or `0` for none. |
-| `ui_state::selected_battle_attacker` / `_defender` | The two sides, which *name* the fight — a province can hold several. |
-
-`has_battle_selection()` / `clear_battle_selection()` are the accessors; the canvas reconciles a
-stale battle selection on the same arm it reconciles a stale province one, and the battle sits at
-**rung 0** of the repeat-click cycle (see below).
-
-**A battle is keyed by the tile it defends** (MILITARY.md § Battles: identity is *(tile, attacker,
-defender)*). **Its glyph draws on the edge between the attacking stack's tile and the defended tile
-(Ben, 2026-11-25)**, at the edge's midpoint: an attack never sets out (MILITARY.md § Marching), so
-both stacks stand at their own tile centres and the edge between them is free for the fight's press.
-Stacks that joined from other adjacent tiles add no glyph of their own. **More than one battle can
-stand on one tile**: a third nation attacking it opens its **own** battle rather than joining. Its
-attacker stands on a different tile, so its glyph is on a different edge, and a press on a glyph
-names one fight. A press on the defended tile itself still has to choose. It is made deliberately: **the player's own fight first**, then
-sorted `(tile, attacker, defender)` order when none of them is the player's — the fight you are in
-is the one you need the card for (NR-468).
-
-#### What the card carries, and why each part earns its place
-
-- **The phase word** — `battle_phase_word(read_battle_phase(…))`. Rounds are mechanically uniform;
-  the phase is a *reading* of one. It is derived **once, in the world layer**, so every surface
-  that names a fight's phase reads the same word.
-- **Per-unit strength bars, both sides.** "I am at 60%" does not say whether that is one broken
-  formation or five even ones, which is the difference between staying and leaving.
-- **No press (Ben, 2026-11-27).** The priced Withdraw is retired: a player leaves a battle by
-  marching units away, free (MILITARY.md § Battles, "Breaking off"). On the player's own fight the
-  card says so in one disabled line, so the way out reads as a rule rather than a missing button.
-
-**Rival-vs-rival redaction.** A fight that is not the player's shows the phase, the round and each
-side's *aggregate* strength, but each side's composition reads *"Composition unknown — a rival's
-forces are not yours to count"*. Spectator god view lifts the
-redaction in the UI only, on the spectator pair-test. Whether the *aggregate* should be redacted too
-is open (NR-469) — and it is the opposite call to the one the dispatch stream makes, which skips
-rival fights entirely (NR-470). One question, two surfaces.
+**The mark draws on the edge between the attacking stack's tile and the defended tile (Ben,
+2026-11-25)**, at the edge's midpoint: an attack never sets out (MILITARY.md § Marching), so both
+stacks stand at their own tile centres and the edge between them is free for the press. Stacks that
+joined from other adjacent tiles add no mark of their own. **More than one battle can stand on one
+tile**: a third nation attacking it opens its **own** battle, from a different tile, so its mark is
+on a different edge and a press on a mark names one fight. **It is never hidden
+behind rising ground**: it is the one way into its battle, so it shows over the relief.
 
 ### The battle viewer (Ben, 2026-11-25)
 
-**What it answers: how is this fight going, sub-unit by sub-unit, and how did it get here?** The
-card answers whether to stay. The viewer shows the fight that decision rests on: which formations
+**What it answers: how is this fight going, sub-unit by sub-unit, and how did it get here?** It
+shows the fight the choice to stay or march away rests on: which formations
 still hold the line, which have fallen back, which are gone, and how both sides wore down day by day.
 
-**It opens from the battle glyph.** A press on the glyph on the edge selects the battle (the card)
-and opens the viewer as a popup over the canvas. A second press on the same glyph closes it (the
-toggle rule), as does its close box. The game does not pause for it. It opens only for a fight the
-player is in. A rival-vs-rival glyph opens the card alone, under the card's redaction; the spectator
-god view lifts that, as it does on the card.
+**It opens from the battle mark.** A press on the mark opens the viewer as a popup over the canvas.
+A second press on the same mark closes it (the toggle rule), as does its close box. The game does not
+pause for it. It opens only for a fight the player is in, or any fight under the spectator god view.
+A press on another rival-vs-rival mark falls through to the ground beneath it.
 
 **The layout.**
 
 - **The header**: the defended tile's province and ground, whether the player attacks or defends,
-  the phase word (`battle_phase_word`, the card's), and the day of the fight.
+  the phase word (`battle_phase_word`, read once in the world layer), and the day of the fight.
 - **The two sides**: the player's units on the left and the opponent's on the right, each unit a
   labelled block of its **sub-units** (ten for a rifle unit, five for a tank unit; MILITARY.md
   § The unit model) in rows of five, front sub-units nearest the centre.
@@ -1134,20 +1103,17 @@ until the player closes it. The record goes with the battle.
 
 ### The contract element
 
-**A mercenary contract is the battle card's sibling** (BL-577, contract card): like a battle, a
+**A mercenary contract is a non-entity selection** (BL-577, contract card): a
 `mercenary_contract` is not an entity — it lives in `world::mercenary_contracts`, keyed by its
 own stable `id` rather than an entity id — so it cannot travel in `selected_entity` and is
 resolved **before** `selection_kind_of`, owning its whole layout rather than the shared
-action|facts split. Unlike a battle it is **not time-critical**: nothing on the card expires
-between frames the way a fight's strength does, so it resolves after the battle check but still
-ahead of the kind resolution.
+action|facts split.
 
 | Field | Meaning |
 |---|---|
-| `ui_state::selected_contract_id` | The selected contract's own `id`, or `0` for none. A single scalar suffices — unlike the battle triple, a contract id is already globally unique. |
+| `ui_state::selected_contract_id` | The selected contract's own `id`, or `0` for none. A single scalar suffices: a contract id is already globally unique. |
 
-`has_contract_selection()` / `clear_contract_selection()` are the accessors, mirroring the battle
-pair. There is no canvas marker for a contract to select from yet (CONTRACTS.md's "a ledger and
+`has_contract_selection()` / `clear_contract_selection()` are the accessors. There is no canvas marker for a contract to select from yet (CONTRACTS.md's "a ledger and
 the map" puts a contract's *province* on the map, not the contract record itself) — the setter is
 the Contracts ledger's row press (BL-576), which must clear the other selection fields the same
 way every other selecting surface already does.
@@ -1213,24 +1179,16 @@ its `[>]` to its capital). Two columns:
 lens removes that stack (§ A lens collapses selection to ONE TIER, rule 1). Everything in this
 section applies to the plain canvas only.
 
-`body_surface_canvas.cpp`'s click handler cycles **Battle → Soldier → Building → Tile → Battle**
+`body_surface_canvas.cpp`'s click handler cycles **Soldier → Building → Tile → Soldier**
 on a **repeat** click at the same tile the selection already sits on, skipping any stage with
 nothing there (no unit on the tile skips straight to Building; no building skips to Tile).
 `ui_state::selection_cycle_tile` / `selection_cycle_stage` track the anchor tile and current stage.
 
-**Four rungs, not five.** The province rung sat between Soldier and Building and is **dissolved**
+**Three rungs.** The province rung sat between Soldier and Building and is **dissolved**
 (Ben, 2026-08-24): the province is a set of sections in the tile element, so the Tile rung reaches
 it and a rung of its own selected the same ground twice.
 
-The battle rung leads because a live battle is the time-limited reading of that ground; the other
-rungs are standing facts about it. It is live only when `first_battle_in()` finds a fight in the
-tile's province, so on peaceful ground the cycle runs Soldier → Building → Tile.
-
-Rungs 1–3 are entities, so a null check *is* their liveness test. Rung 0 is not — a battle has no
-entity id — so the handler keeps an explicit `stage_live[]` alongside the entity table for that
-one rung.
-
-**On bare ground with no unit, no building and no battle exactly one rung is live**, so a repeat
+**On bare ground with no unit and no building exactly one rung is live**, so a repeat
 click re-selects the same tile. That is the honest reading: there is nothing else on that ground
 to cycle to.
 
@@ -1489,7 +1447,7 @@ deposit is selected only under the Resource lens and a plate only under the Cont
 that lens turns off, by any route, the region selection clears, and a no-lens ground press always
 reaches the tile card.
 
-**The repeat-click cycle is a no-lens gesture.** Battle → Soldier → Building → Tile requires a
+**The repeat-click cycle is a no-lens gesture.** Soldier → Building → Tile requires a
 stack to walk, and rule 1 removes it. Under a lens a repeat click on the same ground re-resolves to
 the same structure, which is the honest reading: there is one tier, and it does not move.
 
@@ -1550,7 +1508,7 @@ territory is the structure that answers ownership now.
 ### A deposit and a plate are cards, not just channels
 
 The two non-entity structures get Selection-band content of their own, dispatched ahead of the
-kind resolution exactly as the battle and the contract are — none of the four is an entity, so
+kind resolution exactly as the contract is — none of the three is an entity, so
 `selection_kind_of` cannot see any of them. Owned by BL-671 (the two region cards).
 
 - **Deposit** — the good's showing across the **active body**: how many tiles carry it, the richest,

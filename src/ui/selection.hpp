@@ -19,19 +19,9 @@ enum class selection_kind
     unit,     ///< A unit / unit stack.
     nation,   ///< A generated nation (political territory).
     corporation, ///< A generated corporation (faction entity).
-    /// A battle in progress (BL-469). NOT resolved by `selection_kind_of`, and
-    /// that is the point rather than an omission: a battle has no entity id to
-    /// probe for. It is keyed by (province, attacker, defender) exactly as
-    /// `active_battle` is, and it lives in its own `ui_state` fields the way
-    /// `selected_province` does — the precedent BL-511 set for a selection whose
-    /// subject is not an entity.
-    battle,
-    /// An accepted mercenary contract (BL-577), the battle card's sibling.
-    /// Like `battle`, NOT resolved by `selection_kind_of` — a `mercenary_contract`
-    /// lives in `world::mercenary_contracts` (a vector, keyed by its own stable
-    /// `id`), not in a per-type entity map, so there is no entity id to probe
-    /// for. It lives in its own `ui_state` field (`selected_contract_id`), the
-    /// same precedent `selected_province` and the battle triple established.
+    /// An accepted mercenary contract (BL-577). NOT resolved by `selection_kind_of`: it
+    /// lives in `world::mercenary_contracts`, keyed by its own stable `id`, so there is
+    /// no entity id to probe for. Its `ui_state` field is `selected_contract_id`.
     contract,
     /// BL-1450: an air WING (`world::wings`, air_combat.hpp). Its id comes from
     /// `create_entity`, so it travels in `selected_entity` and `selection_kind_of`

@@ -8,19 +8,19 @@
 
 ## Headline
 
-**131 elements. 2 committed goldens in the whole repo** (icon_silhouettes_overview.png, icon_silhouettes_supply_lens.png).
+**135 elements. 2 committed goldens in the whole repo** (icon_silhouettes_overview.png, icon_silhouettes_supply_lens.png).
 
-**53 of 131 elements can be changed without any check going red.**
+**51 of 135 elements can be changed without any check going red.**
 That is the number that matters to a UI pass: the re-verification cost is near zero,
 and so is the safety net.
 
 | Class | Count | What green means |
 |---|---|---|
 | **GOLDEN** | 3 | A committed `scripts/verify/golden/*.png` diffs this element on every run. It fails by itself. |
-| **ASSERTED** | 75 | No golden, but a covering check calls `verify.expect` on real content. It fails by itself. |
+| **ASSERTED** | 81 | No golden, but a covering check calls `verify.expect` on real content. It fails by itself. |
 | **CLIP-ONLY** | 12 | The only assertion reaching it is `expect_no_clipping`. Green means "no string overran its box", not "this element is right". |
-| **CAPTURE-ONLY** | 34 | A check frames it and saves a PNG. Nothing fails. A human eye is the entire check. |
-| **NONE** | 7 | No verify script drives this element at all. |
+| **CAPTURE-ONLY** | 31 | A check frames it and saves a PNG. Nothing fails. A human eye is the entire check. |
+| **NONE** | 8 | No verify script drives this element at all. |
 
 ## GOLDEN (3)
 
@@ -30,7 +30,7 @@ and so is the safety net.
 | `UI-040` Lens system (overlay_mode family) > Supply lens | sub-element | `supply_lens`, `lens_modes`, `icon_silhouettes`, `lens_strip_and_fields` | 6 | 0 | 2 |
 | `UI-063` Icon vocabulary | element | `icon_silhouettes` | 0 | 0 | 0 |
 
-## ASSERTED (75)
+## ASSERTED (81)
 
 | Element | Kind | Covering checks | expect | clip | clicks |
 |---|---|---|---|---|---|
@@ -40,7 +40,7 @@ and so is the safety net.
 | `UI-145` Circumplanetary Canvas > Satellites and stations (Circumplanetary) | sub-element | `near_space_assets` | 28 | 0 | 4 |
 | `UI-017` Planetary Canvas > Road network render | sub-element | `roads` | 41 | 0 | 5 |
 | `UI-019` Planetary Canvas > Home-cluster ring | sub-element | `player_presence` | 2 | 0 | 1 |
-| `UI-021` Planetary Canvas > Survey region mask | sub-element | `survey`, `visibility`, `base_prospect_ui` | 48 | 0 | 20 |
+| `UI-021` Planetary Canvas > Survey region mask | sub-element | `survey`, `visibility`, `base_prospect_ui` | 26 | 0 | 9 |
 | `UI-022` Planetary Canvas > Activity/vision fog layers (permanent pockets, corridors, convoy beam) | sub-element | `commercial_fog`, `intrabody_fog`, `visibility`, `proximity_glimpse`, `sea_lane` | 25 | 0 | 0 |
 | `UI-027` Minimap > Lens mode bar | control | `lens_strip`, `lens_modes`, `lens_strip_and_fields` | 6 | 0 | 2 |
 | `UI-028` Minimap > Lens legend fold-out | sub-element | `lens_legend`, `lens_strip_and_fields` | 5 | 0 | 3 |
@@ -52,18 +52,18 @@ and so is the safety net.
 | `UI-038` Lens system (overlay_mode family) > Scarcity lens | sub-element | `scarcity_lens`, `lens_modes`, `lens_strip_and_fields` | 6 | 0 | 2 |
 | `UI-043` Selection band | element | `selection_band`, `selection_redesign`, `selection_bar`, `shell_pass`, `lens_one_tier`, `lens_region_destinations` | 27 | 1 | 3 |
 | `UI-044` Selection band > Active/Focus/Selection pointer-state model | sub-element | `click_injection`, `lens_structure_pivot`, `hover_freeze`, `lens_selection_paths`, `lens_one_tier`, `lens_strip_and_fields`, `lens_region_destinations` | 58 | 0 | 7 |
-| `UI-045` Selection band > Tile selection layout | sub-element | `selection_tile_layout`, `tile_card`, `ui_shell_fixture` | 56 | 1 | 4 |
+| `UI-045` Selection band > Tile selection layout | sub-element | `selection_tile_layout`, `tile_card`, `ui_shell_fixture` | 58 | 1 | 5 |
 | `UI-117` Selection band > Water tile selection | sub-element | `water_tile_selection` | 1 | 0 | 1 |
-| `UI-046` Selection band > Body selection action/facts | sub-element | `descend_into_selection`, `selection_go_to`, `base_prospect_ui` | 48 | 0 | 20 |
-| `UI-047` Selection band > Building selection (expanded tile card) | sub-element | `building_element`, `tile_card`, `workforce_step`, `construction_ledger_tabs`, `building_management_shell`, `building_recipe_rows` | 145 | 2 | 11 |
-| `UI-048` Selection band > Tile selection layout > Tile construction ledger (build-here fold-out) | sub-element | `tile_build_ledger`, `tile_build_ledger_survives`, `drill_through_fold`, `construction_ledger_tabs`, `air_gate` | 57 | 1 | 7 |
+| `UI-046` Selection band > Body selection action/facts | sub-element | `descend_into_selection`, `selection_go_to`, `base_prospect_ui` | 26 | 0 | 9 |
+| `UI-047` Selection band > Building selection (expanded tile card) | sub-element | `building_element`, `tile_card`, `workforce_step`, `construction_ledger_tabs`, `building_management_shell`, `building_recipe_rows`, `extraction_method_card` | 157 | 2 | 12 |
+| `UI-048` Selection band > Tile selection layout > Tile construction ledger (build-here fold-out) | sub-element | `tile_build_ledger`, `tile_build_ledger_survives`, `drill_through_fold`, `construction_ledger_tabs`, `air_gate` | 50 | 1 | 7 |
 | `UI-049` Hover Card | element | `hover_freeze`, `sticky_card`, `border_band`, `lens_one_tier`, `lens_strip_and_fields` | 28 | 0 | 4 |
 | `UI-050` Hover Card > Hover content dispatch (lens-keyed) | sub-element | `lens_structure_pivot`, `lens_selection_paths`, `lens_one_tier`, `lens_strip_and_fields` | 36 | 0 | 3 |
 | `UI-051` Header Panel | panel | `header`, `shell_pass`, `nation_seat_ui` | 9 | 1 | 1 |
 | `UI-052` Header Panel > Treasury figure | sub-element | `header`, `debt_interest`, `nation_seat_ui` | 9 | 0 | 0 |
 | `UI-074` Construction Ledger | ledger | `construction_ledger`, `construction_panel`, `build_door_wide_roster`, `construction_ledger_tabs` | 33 | 1 | 7 |
-| `UI-075` Construction Ledger > Build view | view | `tile_build_ledger`, `roads`, `build_door_wide_roster`, `fresh_start_build`, `air_gate`, `construction_progress`, `construction_folds`, `shelf_runway_warning`, `schooling_door` | 197 | 0 | 10 |
-| `UI-076` Construction Ledger > Manage view | view | `building_management`, `building_management_shell`, `recipe_workforce`, `building_profit`, `processing_management_ux`, `v009_batch`, `air_gate` | 36 | 0 | 0 |
+| `UI-075` Construction Ledger > Build view | view | `tile_build_ledger`, `roads`, `build_door_wide_roster`, `fresh_start_build`, `air_gate`, `construction_progress`, `construction_folds`, `shelf_runway_warning`, `schooling_door` | 190 | 0 | 10 |
+| `UI-076` Construction Ledger > Manage view | view | `building_management`, `building_management_shell`, `recipe_workforce`, `building_profit`, `processing_management_ux`, `v009_batch`, `air_gate` | 29 | 0 | 0 |
 | `UI-080` Market Ledger | ledger | `market_ledger`, `lens_structure_pivot`, `goods_table`, `lens_ledger_pairs`, `market_names` | 47 | 1 | 8 |
 | `UI-081` Market Ledger > Goods table | view | `market_ledger`, `goods_table`, `item_glyphs`, `market_density` | 39 | 1 | 1 |
 | `UI-082` Market Ledger > Trades view | view | `trade_offers_sourced`, `market_ledger`, `trades_tab` | 61 | 1 | 2 |
@@ -81,7 +81,7 @@ and so is the safety net.
 | `UI-155` Research panel > Research panel: tech card | sub-element | `tech_tree_panel` | 17 | 0 | 3 |
 | `UI-111` Spectator god view | element | `spectator_god_view` | 1 | 0 | 0 |
 | `UI-112` Market Ledger > Market top section | sub-element | `goods_table` | 36 | 1 | 1 |
-| `UI-113` Convoys Ledger | ledger | `convoys_ledger`, `ledger_pass` | 7 | 2 | 4 |
+| `UI-113` Convoys Ledger | ledger | `convoys_ledger`, `ledger_pass`, `rocket_trade_ui` | 40 | 3 | 7 |
 | `UI-114` Nav rail slot fit | chrome | `nav_rail_fit`, `shell_pass` | 4 | 1 | 1 |
 | `UI-118` New World wizard > Wizard lapse-round time-lapse map (rounds 4 and 5) | sub-element | `history_lapse`, `history_lapse_press`, `sea_lanes`, `roads_carried` | 48 | 1 | 4 |
 | `UI-119` New World wizard > Wizard lapse-round top-sixteen board (rounds 4 and 5) | sub-element | `history_lapse`, `history_lapse_press` | 38 | 1 | 4 |
@@ -98,7 +98,9 @@ and so is the safety net.
 | `UI-136` Planetary Canvas > Convoy marker and card | sub-element | `convoy_map` | 5 | 1 | 4 |
 | `UI-137` Planetary Canvas > Drag-select units | control | `drag_select` | 9 | 1 | 3 |
 | `UI-138` Nation overview Standing | sub-element | `corp_dashboard` | 17 | 1 | 0 |
+| `UI-139` Alert strip | element | `alert_strip`, `rocket_trade_ui` | 33 | 1 | 5 |
 | `UI-140` Construction Ledger > Site Finder tab (Construction ledger) | sub-element | `site_grid`, `site_picker_glyphs`, `construction_sites` | 82 | 0 | 11 |
+| `UI-141` War notice | element | `war_notice`, `lander_ui` | 17 | 0 | 2 |
 | `UI-143` Pinned items panel | panel | `pinned_panel` | 17 | 0 | 6 |
 | `UI-146` Space ledger | ledger | `space_ledger` | 1 | 0 | 1 |
 | `UI-144` Selection band > Pin toggle | control | `pinned_panel` | 17 | 0 | 6 |
@@ -108,7 +110,11 @@ and so is the safety net.
 | `UI-151` Selection band > Space-unit card (Selection) | sub-element | `space_fleets_ui` | 61 | 0 | 29 |
 | `UI-152` Unit designer > Space hull designer (Military ledger) | sub-element | `space_fleets_ui` | 61 | 0 | 29 |
 | `UI-153` Circumplanetary Canvas > Debris and storm marks (Circumplanetary) | sub-element | `space_fleets_ui` | 61 | 0 | 29 |
-| `UI-154` Selection band > Space-unit card (Selection) > Base orders on the space-unit card (Selection) | sub-element | `base_prospect_ui` | 48 | 0 | 20 |
+| `UI-154` Selection band > Space-unit card (Selection) > Landing-site pick (Planetary) | sub-element | `base_prospect_ui`, `lander_ui` | 43 | 0 | 11 |
+| `UI-158` Selection band > Launch Lander (body element) | sub-element | `lander_ui` | 17 | 0 | 2 |
+| `UI-160` Market Ledger > Market: Rockets tab | sub-element | `rocket_trade_ui` | 33 | 1 | 3 |
+| `UI-161` Launchpad card | sub-element | `rocket_trade_ui` | 33 | 1 | 3 |
+| `UI-162` Military Ledger: Goods tab (SHQ stockpiles) | view | `military_goods` | 2 | 0 | 4 |
 
 ## CLIP-ONLY (12)
 
@@ -127,7 +133,7 @@ and so is the safety net.
 | `UI-116` History Ledger (Story/Chain/Ages/Tectonics) > Ages view | view | `ages_replay` | 0 | 1 | 0 |
 | `UI-115` History Ledger (Story/Chain/Ages/Tectonics) > Tectonics view | view | `ledger_pass` | 0 | 1 | 0 |
 
-## CAPTURE-ONLY (34)
+## CAPTURE-ONLY (31)
 
 | Element | Kind | Covering checks | expect | clip | clicks |
 |---|---|---|---|---|---|
@@ -155,18 +161,15 @@ and so is the safety net.
 | `UI-106` AI decision feed | ledger | `decision_feed` | 0 | 0 | 0 |
 | `UI-107` Strategy readout | ledger | `strategy_readout` | 0 | 0 | 0 |
 | `UI-109` Frame-budget HUD | element | `frame_budget_hud` | 0 | 0 | 0 |
-| `UI-110` Selection band > Battle card | sub-element | `battle_card` | 0 | 0 | 0 |
 | `UI-129` Planetary Canvas > Front line | sub-element | `fronts` | 0 | 0 | 1 |
 | `UI-130` Selection band > Front card | sub-element | `fronts` | 0 | 0 | 1 |
 | `UI-131` Planetary Canvas > Right-click unit orders | control | `unit_orders` | 0 | 0 | 6 |
 | `UI-133` Diplomacy Ledger | ledger | `diplomacy_ledger`, `unit_orders` | 0 | 0 | 11 |
-| `UI-139` Alert strip | element | `alert_strip` | 0 | 0 | 2 |
 | `UI-143` Selection band > Ship card | sub-element | `sea_ui` | 0 | 0 | 14 |
-| `UI-141` War notice | element | `war_notice` | 0 | 0 | 0 |
 | `UI-144` Planetary Canvas > Ship marker | sub-element | `sea_ui` | 0 | 0 | 14 |
 | `UI-142` Convoys Ledger > Convoys: Lost | sub-element | `sea_ui` | 0 | 0 | 14 |
 
-## NONE (7)
+## NONE (8)
 
 | Element | Kind | Covering checks | expect | clip | clicks |
 |---|---|---|---|---|---|
@@ -176,6 +179,7 @@ and so is the safety net.
 | `UI-062` Options window (display settings) | control | — | 0 | 0 | 0 |
 | `UI-073` Balance Ledger > Assets view | view | — | 0 | 0 | 0 |
 | `UI-083` Market Ledger > Trends view | view | — | 0 | 0 | 0 |
+| `UI-157` Lobby | panel | — | 0 | 0 | 0 |
 | `UI-099` Minimap > Star-map inset (Solar minimap) | sub-element | — | 0 | 0 | 0 |
 
 ## Orphan checks
@@ -186,7 +190,9 @@ staleness detector — a non-empty list means the UI grew and the spine did not.
 - `army_groups` (4 captures, 24 expects) — Verify army groups (BL-1737, army groups; docs/military/MILITARY.md § Army groups,
 - `battle_viewer` (2 captures, 0 expects) — Verify the battle viewer (BL-1750; docs/ui/SELECTION.md § The battle viewer).
 - `border_hard_edges` (4 captures, 1 expects) — BL-1292 (borders hard edges) — the plain canvas at the three widest rungs, framed
+- `build_door_queues` (1 captures, 6 expects) — The Construction tab's Build press on a busy tile QUEUES (Ben, 2026-12-28: "The
 - `campaign_lapse` (4 captures, 1 expects) — campaign_lapse — BL-723's visual half: the spectated campaign as a film strip.
+- `canvas_pins` (4 captures, 8 expects) — Canvas pins (Ben, 2026-12-29; docs/ui/LAYOUT.md § Canvas pins). Real presses, by
 - `canvas_vector_perf` (1 captures, 0 expects) — The Planetary canvas's vector layer at every rung (sprint 51; PLANETARY.md
 - `centre_promotion` (1 captures, 4 expects) — Centre promotion is a build (Ben, 2026-11-25; docs/economy/POPULATION.md § Promotion is a
 - `chrome_frame` (2 captures, 0 expects) — BL-1780 (chrome frame): the one procedural frame - chamfer, bezel, notches, seeded wear,
@@ -203,10 +209,12 @@ staleness detector — a non-empty list means the UI grew and the spine did not.
 - `ground_disk_cache` (0 captures, 21 expects) — BL-1259 (ground disk cache) — RENDERING.md § Chunks, cache and invalidation,
 - `ground_disk_cache_bench` (0 captures, 4 expects) — BL-1259 (ground disk cache) — the LIVE path's reading (TECH_FOUNDATIONS.md
 - `ground_fill_bench` (0 captures, 0 expects) — Ground one master — the fill-time bench (BL-1246; docs/ui/RENDERING.md
+- `ground_light` (3 captures, 0 expects) — The 3D ground's light and edges (RENDERING.md § The 3D ground, "Sky light and contact
 - `ground_look` (1 captures, 0 expects) — BL-1256 (ground look C-F) — RENDERING.md § Art direction and palette: the
 - `ground_master_complete` (0 captures, 0 expects) — BL-1246 (ground one master): the home body's master ALWAYS completes — from
 - `ground_rebake` (0 captures, 3 expects) — BL-1241 (structures baked) — requirement group `structures-baked` row R3:
 - `ground_sharpness` (3 captures, 4 expects) — BL-1246 (ground one master) — docs/ui/RENDERING.md § Level of detail.
+- `header_net_hover` (1 captures, 0 expects) — The header's money hovers each graph their own figure (HEADER.md § Contents; Ben, 2026-12-22):
 - `history_lapse_empires` (5 captures, 3 expects) — The EMPIRES round's time-lapse map, its top-16 board and the arc readout
 - `history_lapse_hard` (7 captures, 5 expects) — THE HARD BORDER on the Empires round, and its carry into Exploration
 - `history_lapse_marks` (7 captures, 2 expects) — THE MARKS THAT EARN THEIR PLACE (BL-1094; Ben, 2026-09-24, sprint 47
@@ -215,12 +223,14 @@ staleness detector — a non-empty list means the UI grew and the spine did not.
 - `lens_strip_glyphs` (7 captures, 3 expects) — BL-1225 (every lens on strip): every built lens sits in at least one rung row
 - `locator_plan` (1 captures, 0 expects) — The locator's buildings, seen from above (Ben, 2026-11-20; LAYOUT.md § The locator).
 - `logistics_network_view` (9 captures, 18 expects) — Visual verification for two lens rulings (Ben, 2026-11-22). LENSES.md owns both.
+- `maintenance_goods_rows` (1 captures, 2 expects) — The building card's money table draws each maintenance good as a goods row
 - `market_found_close` (8 captures, 4 expects) — BL-1841 (markets found and close): the two player presses.
 - `names_and_voice` (6 captures, 10 expects) — BL-1106 -- THE TICKER AND BOARD SPEAK THE HISTORY'S WORDS.
 - `pan_perf` (0 captures, 0 expects) — Pan-cost measurement (the "stutter while panning" report, 2026-08-02).
 - `province_labour` (3 captures, 9 expects) — BL-1727 (labour pool legible): the province card's two labour bars.
 - `realm_identity` (11 captures, 20 expects) — A realm keeps its identity across the wizard's seams (BL-1087 colour,
 - `refunds_flow_shown` (1 captures, 3 expects) — BL-1215 (refunds flow shown): the Corporation ledger's Balance card names
+- `research_building_points` (1 captures, 3 expects) — A Research Institute and a University say how many research points they make (Ben, 2026-12-24;
 - `river_course` (6 captures, 0 expects) — BL-1242 (landforms and rivers baked): a river from source to mouth.
 - `roads_painted` (2 captures, 2 expects) — ROADS AND SEA LANES PAINTED INTO THE GROUND (BL-1253; Ben, 2026-10-09: "roads go
 - `round4_arc_reach` (3 captures, 4 expects) — BL-891 -- CAN A PLAYER ACTUALLY REACH ROUND 4 AND READ THE ARC OFF IT?
@@ -230,8 +240,9 @@ staleness detector — a non-empty list means the UI grew and the spine did not.
 - `routes_and_splits` (10 captures, 16 expects) — BL-1092 -- ROUTES AND SPLITS ON THE MAP: the migration shows its roads
 - `rover_journey` (4 captures, 2 expects) — BL-1830 (rover journey progress; docs/ui/ledgers/convoys.md § Space journeys).
 - `settlement_bands` (2 captures, 0 expects) — BL-1711 (settlement size rendering) - RENDERING.md § Installations, the band table
+- `shq_ledger_line` (2 captures, 3 expects) — The nation ledger's Balance card names what the SHQs bought (Ben, 2026-12-23: "Military goods").
 - `space_depth` (7 captures, 30 expects) — BL-1809 (space views depth): the Circumplanetary and Solar rungs drawn through one
-- `space_lenses` (9 captures, 20 expects) — BL-1808 (space lens roster), on BL-1796 (space lenses rework): the Circumplanetary
+- `space_lenses` (10 captures, 21 expects) — BL-1808 (space lens roster), on BL-1796 (space lenses rework): the Circumplanetary
 - `space_playtest` (7 captures, 13 expects) — The space playtest save (Ben, 2026-12-02): a mock campaign around the year 2000 with
 - `stat_grid_fuel` (2 captures, 2 expects) — Verify fuel on the stat grid (BL-1679; docs/ui/ledgers/military.md § The stat grid;
 - `tech_basin` (3 captures, 5 expects) — Verify the research canvases' terraced basin (BL-1784, docs/ui/STYLE.md § 6): each cost
@@ -240,6 +251,7 @@ staleness detector — a non-empty list means the UI grew and the spine did not.
 - `towns_denser` (3 captures, 4 expects) — TOWNS DENSER (BL-1258; Ben, 2026-10-10: towns should read like the it3 C-F
 - `trade_flow_lens` (8 captures, 5 expects) — Visual verification for the Trade-flow lens (overlay_mode::trade_flow, BL-1222).
 - `trade_flow_routed` (12 captures, 8 expects) — The Trade-flow lens draws a flow ALONG THE ROUTE IT RIDES (Ben, 2026-10-26: "render the
+- `trade_ledger_lines` (3 captures, 5 expects) — The nation ledger's Balance card draws trade as ONE segment (Ben, 2026-12-28): Trade profit on the
 - `tree_form` (1 captures, 0 expects) — BL-1524 (pointed trees) - RENDERING.md § The bake: a forest tree is a pointed
 - `turbulence_lean` (5 captures, 1 expects) — Verification for BL-839 — the historical turbulence lean, in the wizard.
 - `ui_scale_down` (8 captures, 0 expects) — BL-1495 (UI scale down): the default 12 px UI, side by side with the 16 px step.

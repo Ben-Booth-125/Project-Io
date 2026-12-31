@@ -201,6 +201,8 @@ void quarter(world& w, const space_asset_params& sp, const station_params& stp, 
              station_step_report* r = nullptr)
 {
     w.current_econ_tick = tick;
+    for (int day = 0; day < k_econ_tick_days; ++day)
+        run_station_fitting_day(w);
     run_space_asset_step(w, sp, tick);
     run_station_step(w, stp, tick, r);
 }
@@ -498,6 +500,41 @@ int main()
               "S6", fmt("a newer Defence module overdraws power (%.0f > %.0f): it alone stops", 8.0 + 3.0,
                         static_cast<double>(b4.power_supply)));
         remove_station_module(w, f.a, st_id, slot_of(0, 4, 0));
+    }
+
+    // ---- S6d fitted by the day ---------------------------------------------
+    std::printf("--- S6d fitted by the day ---\n");
+    {
+        fixture g;
+        build(g);
+        g.w.current_econ_tick = 0;
+        const orbital_node low{g.home, orbital_node_kind::low_orbit};
+        const station_op s = found_station(g.w, sp, stp, g.a, low);
+        for (int d = 0; d < 10; ++d)
+            run_station_fitting_day(g.w);
+        const station_op m = fit_station_module(g.w, sp, stp, g.a, s.station, 0, station_module_kind::power);
+        const auto left = [&](entity_id id) { return g.w.space_assets.at(id).fit_days; };
+        check(m.result == station_result::ok && left(s.station) == 20 && left(m.asset) == 30, "S6d",
+              fmt("ten days on, the core has %.0f left and a module ordered today %.0f", left(s.station), left(m.asset)));
+        g.w.current_econ_tick = 1;
+        run_space_asset_step(g.w, sp, 1); // a month's close lands nothing that has days to go
+        run_station_step(g.w, stp, 1);
+        const bool held = g.w.space_assets.at(m.asset).state == space_asset_state::in_transit;
+        for (int d = 0; d < 29; ++d)
+            run_station_fitting_day(g.w);
+        const bool before = contains(evaluate_station_budget(g.w, stp, s.station, 1).working, m.asset);
+        run_station_fitting_day(g.w);
+        check(held && !before && contains(evaluate_station_budget(g.w, stp, s.station, 1).working, m.asset), "S6d",
+              "a month's close does not land it; it works on its own thirtieth day");
+        (void)refit_station_module(g.w, stp, g.a, s.station, 0, 1);
+        const std::string kept = to_bytes(g.w);
+        world back;
+        check(left(m.asset) == 90 && from_bytes(kept, back) && back.space_assets.at(m.asset).fit_days == 90
+                  && to_bytes(back) == kept && back.state_hash(1) == g.w.state_hash(1),
+              "S6d", "a move takes ninety days, and the days left are saved");
+        for (int d = 0; d < 90; ++d)
+            run_station_fitting_day(g.w);
+        check(contains(evaluate_station_budget(g.w, stp, s.station, 1).working, m.asset), "S6d", "then it works again");
     }
 
     // ---- S7 solar ---------------------------------------------------------
@@ -835,7 +872,7 @@ int main()
             {
                 const space_asset& x = r.space_assets.at(aid);
                 eq = eq && x.station == a.station && x.station_slot == a.station_slot && x.module == a.module
-                     && x.crew == a.crew && x.refit_done_tick == a.refit_done_tick && x.cls == a.cls;
+                     && x.crew == a.crew && x.refit_done_tick == a.refit_done_tick && x.fit_days == a.fit_days && x.cls == a.cls;
             }
         std::printf("    %zu stations, %zu assets, %zu template nations; refit pending on %u; stream %zu bytes, "
                     "station section %zu bytes, world_save_version %u\n",
@@ -874,7 +911,7 @@ int main()
         // Tamper the tail. Station record 0 starts the section: id 0, owner 4, core 8,
         // body 12, kind 16, level 17, count 18, slots 22.
         const std::size_t sec = b.size() - world_save_station_section_bytes(w2) - world_save_early_space_section_bytes(w2)
-                              - (world_save_space_node_section_bytes(w2) + (world_save_space_unit_section_bytes(w2) + (world_save_space_battle_section_bytes(w2) + (world_save_prospecting_section_bytes(w2) + (world_save_space_convoy_section_bytes(w2) + (world_save_debris_section_bytes(w2) + (world_save_space_bombard_section_bytes(w2) + (world_save_offworld_base_section_bytes(w2) + (world_save_space_firsts_section_bytes(w2) + world_save_transit_origin_section_bytes(w2) + world_save_launch_boost_section_bytes(w2) + world_save_province_names_section_bytes(w2) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w2) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w2) + (world_save_class_sized_section_bytes(w2) + world_save_sub_unit_section_bytes(w2) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w2) + world_save_space_books_section_bytes(w2) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w2) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w2) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w2) + (world_save_migration_carry_section_bytes(w2) + (world_save_carve_pricing_section_bytes(w2) + (world_save_seats_section_bytes(w2) + (world_save_rival_held_section_bytes(w2) + world_save_qualification_score_section_bytes(w2) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w2) /* BL-1920 (v122) */ + world_save_upgrade_sites_section_bytes(w2) + world_save_shq_section_bytes(w2) + world_save_orbital_section_bytes(w2)) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))))); // v82 + v83 follow
+                              - (world_save_space_node_section_bytes(w2) + (world_save_space_unit_section_bytes(w2) + (world_save_space_battle_section_bytes(w2) + (world_save_prospecting_section_bytes(w2) + (world_save_space_convoy_section_bytes(w2) + (world_save_debris_section_bytes(w2) + (world_save_space_bombard_section_bytes(w2) + (world_save_offworld_base_section_bytes(w2) + (world_save_space_firsts_section_bytes(w2) + world_save_transit_origin_section_bytes(w2) + world_save_launch_boost_section_bytes(w2) + world_save_province_names_section_bytes(w2) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w2) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w2) + (world_save_class_sized_section_bytes(w2) + world_save_sub_unit_section_bytes(w2) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w2) + world_save_space_books_section_bytes(w2) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w2) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w2) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w2) + (world_save_migration_carry_section_bytes(w2) + (world_save_carve_pricing_section_bytes(w2) + (world_save_seats_section_bytes(w2) + (world_save_rival_held_section_bytes(w2) + world_save_qualification_score_section_bytes(w2) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w2) /* BL-1920 (v122) */ + world_save_upgrade_sites_section_bytes(w2) + world_save_shq_section_bytes(w2) + world_save_orbital_section_bytes(w2) + (world_save_fit_days_section_bytes(w2) + world_save_conscript_musters_section_bytes(w2))) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))))); // v82 + v83 follow
         const std::size_t r0 = sec + 4;
         auto refused = [&](std::size_t off, const void* v, std::size_t n) {
             std::string tb = b;
@@ -922,7 +959,7 @@ int main()
         // The astronaut part: the last 4 + 8n bytes; the last record's count.
         const std::int32_t over = k_astronaut_pool_max + 1, zero = 0;
         const std::size_t pools_end = b.size() - world_save_early_space_section_bytes(w2)
-                                    - (world_save_space_node_section_bytes(w2) + (world_save_space_unit_section_bytes(w2) + (world_save_space_battle_section_bytes(w2) + (world_save_prospecting_section_bytes(w2) + (world_save_space_convoy_section_bytes(w2) + (world_save_debris_section_bytes(w2) + (world_save_space_bombard_section_bytes(w2) + (world_save_offworld_base_section_bytes(w2) + (world_save_space_firsts_section_bytes(w2) + world_save_transit_origin_section_bytes(w2) + world_save_launch_boost_section_bytes(w2) + world_save_province_names_section_bytes(w2) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w2) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w2) + (world_save_class_sized_section_bytes(w2) + world_save_sub_unit_section_bytes(w2) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w2) + world_save_space_books_section_bytes(w2) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w2) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w2) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w2) + (world_save_migration_carry_section_bytes(w2) + (world_save_carve_pricing_section_bytes(w2) + (world_save_seats_section_bytes(w2) + (world_save_rival_held_section_bytes(w2) + world_save_qualification_score_section_bytes(w2) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w2) /* BL-1920 (v122) */ + world_save_upgrade_sites_section_bytes(w2) + world_save_shq_section_bytes(w2) + world_save_orbital_section_bytes(w2)) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))))); // v82 + v83 follow
+                                    - (world_save_space_node_section_bytes(w2) + (world_save_space_unit_section_bytes(w2) + (world_save_space_battle_section_bytes(w2) + (world_save_prospecting_section_bytes(w2) + (world_save_space_convoy_section_bytes(w2) + (world_save_debris_section_bytes(w2) + (world_save_space_bombard_section_bytes(w2) + (world_save_offworld_base_section_bytes(w2) + (world_save_space_firsts_section_bytes(w2) + world_save_transit_origin_section_bytes(w2) + world_save_launch_boost_section_bytes(w2) + world_save_province_names_section_bytes(w2) /* BL-1708 (v98) */ + world_save_unit_stocks_section_bytes(w2) /* BL-1678 (v100) */ + (world_save_army_group_section_bytes(w2) + (world_save_class_sized_section_bytes(w2) + world_save_sub_unit_section_bytes(w2) /* BL-1749 (v103) */) /* BL-1748 (v102) */) /* BL-1737 (v101) */ + (world_save_build_queue_section_bytes(w2) + world_save_space_books_section_bytes(w2) /* BL-1802 (v107) */ + world_save_province_prospects_section_bytes(w2) /* BL-1798 (v108) */ + world_save_design_labels_section_bytes(w2) /* BL-1819 (v109) */ + (world_save_space_raises_section_bytes(w2) + (world_save_migration_carry_section_bytes(w2) + (world_save_carve_pricing_section_bytes(w2) + (world_save_seats_section_bytes(w2) + (world_save_rival_held_section_bytes(w2) + world_save_qualification_score_section_bytes(w2) /* BL-1885 (v121) */ + world_save_rockets_section_bytes(w2) /* BL-1920 (v122) */ + world_save_upgrade_sites_section_bytes(w2) + world_save_shq_section_bytes(w2) + world_save_orbital_section_bytes(w2) + (world_save_fit_days_section_bytes(w2) + world_save_conscript_musters_section_bytes(w2))) /* BL-1880 (v119) */) /* BL-1899 (v117) */) /* BL-1841 (v112) */) /* BL-1840 (v111) */) /* BL-1828 (v110) */) /* the build queue (v105) */))))))))); // v82 + v83 follow
         check(refused(pools_end - 4, &over, 4), "S12", "a pool past the ceiling refuses the stream whole");
         check(refused(pools_end - 4, &zero, 4), "S12", "a listed pool of 0 refuses the stream whole");
         {
@@ -1016,7 +1053,8 @@ int main()
         const bool open_before = structure_unlocked(h.w, h.a, building_type::astronaut_training_centre);
         space_fixture::drop_key(h.w, h.a, space_keys::astronaut_training);
         const bool open_after = structure_unlocked(h.w, h.a, building_type::astronaut_training_centre);
-        const bool pad_open = structure_unlocked(h.w, h.a, building_type::launchpad);
+        const bool pad_open = structure_unlocked(h.w, h.a, building_type::launchpad)
+                           == nation_has_mechanic(h.w, h.a, space_keys::dispatch); // Rocketry's own key (Ben, 2026-12-31)
         check(open_before && !open_after && pad_open, "S14",
               "the Astronaut Training Centre may be built only with astronaut_training held (other types unaffected)");
     }

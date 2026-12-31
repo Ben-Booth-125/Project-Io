@@ -417,9 +417,9 @@ void run_rules(recipe_registry& reg, const world_gen_config& cfg)
     }
 
     // W: A WORKS' UPGRADE IS A BUILDING (Ben, 2026-12-17; PRODUCTION.md § A method is a building).
-    // The Steel Mill: the Bessemer Converter is its upgrade, the iron-nickel mill its variant.
+    // The Steel Mill: the Computerised Mill is its upgrade, the iron-nickel mill its variant.
     {
-        const std::uint16_t mill = reg.recipe_id("steel"), bess = reg.recipe_id("steel_bessemer"),
+        const std::uint16_t mill = reg.recipe_id("steel"), bess = reg.recipe_id("steel_computerised"),
                             nick = reg.recipe_id("steel_from_iron_nickel");
         const auto works = [&](fixture& f, std::uint16_t m, entity_id& made) {
             return construct_nation(f.w, reg, f.nation, f.tile, building_type::processing_facility,
@@ -434,13 +434,16 @@ void run_rules(recipe_registry& reg, const world_gen_config& cfg)
         };
         fixture g = stage(reg, cfg, 0);
         anchor(g);
+        for (int i = 0; i < io::dg::node_count; ++i) // Packet Networks opens the upgrade
+            if (std::string(io::dg::nodes[static_cast<std::size_t>(i)].id) == "DG-NE-MK-B")
+                g.w.nation_tech[g.nation].held.set(static_cast<std::size_t>(i));
         {
             const entity_id town = g.w.create_entity(); // a works draws its hands from a centre near it
             g.w.population_centres[town] = population_centre_component{};
             g.w.population_centre_tile[town] = g.tile;
         }
         check(near(quote(g, bess), 1.5 * quote(g, mill), 1e-4) && near(quote(g, nick), quote(g, mill), 1e-4),
-              "W1 on bare ground the Bessemer Converter costs 1.5x a Steel Mill; the variant costs the same",
+              "W1 on bare ground the Computerised Mill costs 1.5x a Steel Mill; the variant costs the same",
               quote(g, bess), 1.5 * quote(g, mill));
         entity_id m1 = null_entity, b1 = null_entity, v1 = null_entity;
         const construction_result r1 = works(g, mill, m1);

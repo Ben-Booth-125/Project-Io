@@ -443,8 +443,9 @@ constexpr const auto& k_read_mechanics = space_keys::near_space;
 /// Drilling, BL-1522, Ben 2026-11-10): read by placement_rules::can_place_in_world - an
 /// Oil Platform may stand on shelf sea. tech_tree_store.js --check exempts exactly these
 /// from the space-key lists. `internet` (Packet Networks, BL-1891, Ben 2026-12-12): read by
-/// inject_population_demand - a gated household row (computers) waits on it.
-constexpr std::string_view k_read_other_mechanics[] = { "offshore_drilling", "internet" };
+/// inject_population_demand - a gated household row (computers) waits on it. `conscript_training_*`
+/// (Ben, 2026-12-29): each read by `conscript_quality_permille` (recruits.cpp).
+constexpr std::string_view k_read_other_mechanics[] = { "offshore_drilling", "internet", "conscript_training_1", "conscript_training_2", "conscript_training_3" };
 
 /// Named extraction sites a scope may name (`extraction_site_name`).
 constexpr std::string_view k_sites[] = { "farm", "fishing_wharf", "well" };
@@ -1166,6 +1167,9 @@ bool structure_unlocked(const world& w, entity_id corp, building_type type)
     // gated by its MECHANIC key, which a structure unlock does not carry.
     if (type == building_type::astronaut_training_centre)
         return nation_has_mechanic(w, owner_home_nation(w, corp), space_keys::astronaut_training);
+    // Ben, 2026-12-31: no Launchpad before Rocketry, by the key that lets one operate.
+    if (type == building_type::launchpad)
+        return nation_has_mechanic(w, owner_home_nation(w, corp), space_keys::dispatch);
     // BL-1599 (SPACE_FLEETS.md § Bombardment and fire at orbit; the Early Space tree's
     // Orbital Defence Battery): the battery is gated by its mechanic key alike.
     if (type == building_type::orbital_defence_battery)

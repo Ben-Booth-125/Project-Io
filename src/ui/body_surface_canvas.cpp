@@ -31,7 +31,7 @@
 #include "tile_sets.hpp"         // the set a tile's ground draws
 #include "route_paint.hpp"       // BL-1730: the Logistics lens strokes the bake's own route pieces
 #include "structure_stamps.hpp" // installation_stack_spots: hover the structure under the pointer
-#include "world/battle_system.hpp" // first_battle_in (BL-469 battle rung)
+#include "world/battle_system.hpp" // live battles: the marks and the battle viewer
 #include "world/economy_system.hpp" // march_hop_fraction: the glide reads the march's own bank (BL-1507)
 #include "world/hex_neighbors.hpp"   // canonical odd-r neighbour offsets (BL-363)
 #include "world/logistics.hpp"       // intra_body_path (convoy vision beam, BL-152)
@@ -2824,7 +2824,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         // element would have two things to draw — the exact failure the
         // province_sync_entity witness exists to prevent, one selection kind
         // later.
-        state.clear_battle_selection();
+        state.clear_convoy_selection();
                 state.clear_lens_region_selection();
         state.clear_front_selection(); // BL-1427: the front channel, the same rule
         // A selection made elsewhere (a group row, a ledger) is ONE unit's card.
@@ -3841,22 +3841,24 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         dl->PushClipRect({ visible_left, clip_top_g }, { visible_right, clip_bot_g }, false);
     // The upright marks (3D): each a vertex span drawn in flat space around its anchor,
     // moved whole to where the camera shows the anchor, so it stands facing the viewer.
-    struct upright_span { int v0, v1; ImVec2 at; };
+    // A battle's mark shows over the ground (`over`): it stands on a tile edge, where a step
+    // in the ground would hide it, and it is the one way into its battle.
+    struct upright_span { int v0, v1; ImVec2 at; bool over; };
     static std::vector<upright_span> uprights;
     uprights.clear();
-    const auto upright = [&](ImVec2 at, int v0) {
+    const auto upright = [&](ImVec2 at, int v0, bool over = false) {
         if (g3d && dl->VtxBuffer.Size > v0)
-            uprights.push_back({ v0, dl->VtxBuffer.Size, at });
+            uprights.push_back({ v0, dl->VtxBuffer.Size, at, over });
     };
     // An upright mark's hit zone stands where the mark does: the same move, from its
     // anchor's flat point to where the camera shows it; out of sight, it cannot be hit.
-    const auto stand_zone = [&](ImVec2 at, bool& stands, ImVec2& shift) {
+    const auto stand_zone = [&](ImVec2 at, bool& stands, ImVec2& shift, bool over = false) {
         if (!g3d)
             return;
         stands = true;
         const ImVec2 c = canon_of_flat(at);
         float sx = 0.0f, sy = 0.0f;
-        if (gfx::slice::project(c.x, c.y, sx, sy) && gfx::slice::in_sight(c.x, c.y))
+        if (gfx::slice::project(c.x, c.y, sx, sy) && (over || gfx::slice::in_sight(c.x, c.y)))
             shift = { sx - at.x, sy - at.y };
         else
             shift = { 1e7f, 1e7f };
@@ -4187,7 +4189,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
             mark(u.v0, u.v1, 2u);
             const ImVec2 c = canon_of_flat(u.at);
             float sx = 0.0f, sy = 0.0f;
-            const bool seen = gfx::slice::project(c.x, c.y, sx, sy) && gfx::slice::in_sight(c.x, c.y);
+            const bool seen = gfx::slice::project(c.x, c.y, sx, sy) && (u.over || gfx::slice::in_sight(c.x, c.y));
             for (int i = u.v0; i < u.v1 && i < n; ++i)
             {
                 if (seen)
@@ -8237,11 +8239,11 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         if (viewing)
             dl->AddCircle(m.pos, m.r * 1.25f, IM_COL32(255, 255, 255, 230), 0, 2.0f);
         icons::battle(dl, m.pos, m.r, m.col);
-        upright(m.pos, u0);
+        upright(m.pos, u0, true);
         battle_mark_drawn bm;
         bm.pos      = m.pos;
         bm.screen   = view_pt(m.pos); // the camera's: a screen point
-        stand_zone(m.pos, bm.stands, bm.shift);
+        stand_zone(m.pos, bm.stands, bm.shift, true);
         bm.r        = m.r * 1.3f;
         bm.tile     = m.b->tile;
         bm.attacker = m.b->attacker;
@@ -8977,7 +8979,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 if (state.unit_drag.shift)
                     for (const entity_id uid : order_units_of(w, state))
                         gathered.insert(uid);
-                state.clear_battle_selection();
+                state.clear_convoy_selection();
                 state.clear_lens_region_selection();
                 state.clear_front_selection();
                 state.selected_province    = 0u;
@@ -9402,26 +9404,14 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
         else if (const battle_mark_drawn* mark =
                      (!state.construction.active && state.overlay == overlay_mode::none && !declaring)
                          ? battle_mark_under(mouse_g) : nullptr;
-                 mark != nullptr)
+                 mark != nullptr && (mark->mine || (state.spectating && state.god_view)))
         {
-            // BL-1750 (SELECTION.md § The battle viewer): A PRESS ON THE BATTLE MARK selects
-            // the battle (the card) and toggles its viewer - a second press on the same mark
-            // closes it. The viewer opens only on a fight the player is in; a rival-vs-rival
-            // mark opens the card alone, unless the spectator god view lifts that.
-            state.selected_units.clear();
-            state.selected_entity       = null_entity;
-            state.selected_province     = 0;
-            state.province_sync_entity  = null_entity;
-            state.selection_cycle_stage = 0;
-            state.clear_front_selection();
-            state.clear_lens_region_selection();
-            state.clear_battle_selection();
-            state.selected_battle_province = mark->province;
-            state.selected_battle_attacker = mark->attacker;
-            state.selected_battle_defender = mark->defender;
-            if (mark->mine || (state.spectating && state.god_view))
-                toggle_battle_viewer(state, mark->tile, mark->attacker, mark->defender,
-                                     mark->screen);
+            // BL-1750 (SELECTION.md § The battle viewer): A PRESS ON THE BATTLE MARK toggles
+            // its viewer - a second press on the same mark closes it - and leaves the
+            // selection as it stands (Ben, 2026-12-31). The viewer opens only on a fight the
+            // player is in; a press on a rival-vs-rival mark is a press on the ground under
+            // it, unless the spectator god view lifts that.
+            toggle_battle_viewer(state, mark->tile, mark->attacker, mark->defender, mark->screen);
         }
         else if (!state.construction.active && ImGui::GetIO().KeyShift
                  && state.overlay == overlay_mode::none && !declaring)
@@ -9576,7 +9566,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 if (area_kind == structure_kind::deposit || area_kind == structure_kind::plate)
                 {
                     state.clear_lens_region_selection();
-                    state.clear_battle_selection();
+                    state.clear_convoy_selection();
                     state.selected_entity      = null_entity;
                     state.selected_province    = 0u;
                     state.province_sync_entity = null_entity;
@@ -9679,7 +9669,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 state.province_sync_entity  = null_entity;
                 state.selection_cycle_tile  = null_entity;
                 state.selection_unit_group  = false;
-                state.clear_battle_selection();
+                state.clear_convoy_selection();
                 state.clear_lens_region_selection();
                 state.selected_convoy       = convoy_hit;
             }
@@ -9692,7 +9682,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 state.province_sync_entity  = null_entity;
                 state.selection_cycle_tile  = null_entity;
                 state.selection_unit_group  = false;
-                state.clear_battle_selection();
+                state.clear_convoy_selection();
                 state.clear_lens_region_selection();
                 state.selected_front_nation = player_owner;
                 state.selected_front_key    = state.hovered_front_key;
@@ -9710,7 +9700,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 state.selected_province    = w.provinces.province_of(hovered_tile);
                 state.province_sync_entity = hovered_tile;
                 state.selection_cycle_tile = null_entity;
-                state.clear_battle_selection();
+                state.clear_convoy_selection();
                 state.clear_lens_region_selection();
             }
             else if (lens_answered_nothing)
@@ -9729,7 +9719,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 state.selected_province    = 0u;
                 state.province_sync_entity = null_entity;
                 state.selection_cycle_tile = null_entity;
-                state.clear_battle_selection();
+                state.clear_convoy_selection();
                 state.clear_lens_region_selection();
             }
             else if (structure_hit != null_entity)
@@ -9743,7 +9733,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 state.selected_province    = 0u;
                 state.province_sync_entity = structure_hit;
                 state.selection_cycle_tile = null_entity;
-                state.clear_battle_selection();
+                state.clear_convoy_selection();
                 state.clear_lens_region_selection();
 
                 // "Clicking opens up our market ledger for THAT market" (Ben,
@@ -9824,7 +9814,7 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 state.province_sync_entity = far_nation;
                 state.selection_cycle_tile = null_entity;
                 state.selection_unit_group = false;
-                state.clear_battle_selection();
+                state.clear_convoy_selection();
                 state.clear_lens_region_selection();
             }
             else if (hovered_tile != null_entity && state.selection_cycle_tile == hovered_tile
@@ -9838,8 +9828,9 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 if (const auto tb2 = tile_to_bld.find(hovered_tile); tb2 != tile_to_bld.end())
                     building_here = tb2->second;
 
-                // Cycle order, ruled by Ben 2026-08-24 (BL-598): BATTLE > UNIT >
-                // BUILDING > TILE. FOUR rungs. The province rung sat between unit
+                // Cycle order, ruled by Ben 2026-08-24 (BL-598): UNIT > BUILDING > TILE.
+                // THREE rungs (the battle rung went with the battle card, Ben
+                // 2026-12-31). The province rung sat between unit
                 // and building until that ruling dissolved it: the province folded
                 // into the tile Selection element as a set of sections, so the
                 // tile rung reaches it and a rung of its own selected the same
@@ -9849,30 +9840,17 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 // (BL-1312 round 2); the building rung is reached by the repeat
                 // press or by the tile card's own building buttons.
                 //
-                // Rungs 1..3 are entities, so a null check is their liveness test.
-                // Rung 0 is not — a battle has no entity id — so `stage_live`
-                // stays, carrying that one rung's test rather than a null check
-                // standing in for it.
+                // Every rung is an entity, so a null check is its liveness test.
                 //
-                // On bare ground with no unit, no building and no battle exactly
+                // On bare ground with no unit and no building exactly
                 // ONE rung is live and a repeat click re-selects the same tile.
                 // That is the honest reading: there is nothing else there.
-                const active_battle* battle_here =
-                    (hovered_prov != 0) ? first_battle_in(w, hovered_prov, viewing_seat(w)) : nullptr;
-
-                const entity_id stages[4] = { null_entity,      // battle rung
-                                              unit_here,
-                                              building_here,
-                                              hovered_tile };
-                const bool stage_live[4] = { battle_here != nullptr,
-                                             unit_here != null_entity,
-                                             building_here != null_entity,
-                                             hovered_tile != null_entity };
+                const entity_id stages[3] = { unit_here, building_here, hovered_tile };
                 int stage = state.selection_cycle_stage;
-                for (int i = 0; i < 4; ++i)
+                for (int i = 0; i < 3; ++i)
                 {
-                    stage = (stage + 1) % 4;
-                    if (stage_live[stage])
+                    stage = (stage + 1) % 3;
+                    if (stages[stage] != null_entity)
                         break;
                 }
                 state.selection_cycle_stage = stage;
@@ -9884,19 +9862,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                 // The mirror: the province of the selection, which is non-zero
                 // only on the TILE rung — the one card that has province sections
                 // to show, and so the only one whose outline says anything.
-                state.selected_province     = (stage == 3) ? hovered_prov : 0u;
+                state.selected_province     = (stage == 2) ? hovered_prov : 0u;
                 state.province_sync_entity  = state.selected_entity;
-                if (stage == 0 && battle_here != nullptr)
-                {
-                    state.selected_battle_province = battle_here->province;
-                    state.selected_battle_attacker = battle_here->attacker;
-                    state.selected_battle_defender = battle_here->defender;
-                }
-                else
-                {
-                    state.clear_battle_selection();
+                state.clear_convoy_selection();
                 state.clear_lens_region_selection();
-                }
             }
             else
             {
@@ -9936,10 +9905,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
 
                     state.selection_cycle_tile  = hovered_tile;
                     // Seed the anchor at the rung this click actually landed on,
-                    // in the FOUR-rung order above, so the NEXT repeat click
+                    // in the three-rung order above, so the NEXT repeat click
                     // advances from the right place rather than replaying a rung.
-                    // These indices must track `stages[4]` exactly: BATTLE 0,
-                    // UNIT 1, BUILDING 2, TILE 3. (Getting this wrong is not a
+                    // These indices must track `stages[3]` exactly: UNIT 0,
+                    // BUILDING 1, TILE 2. (Getting this wrong is not a
                     // compile error and not a visual one either — it reads as
                     // "the cycle does not fire", which is how NR-504 was found.)
                     // The fallback is the tile itself since BL-598, so a plain
@@ -9947,10 +9916,10 @@ void draw_body_surface_canvas(const world& w, ui_state& state, const recipe_regi
                     // A building marker never survives to here (BL-1312 round 2:
                     // the press lands on the tile), so the only marker rung is the
                     // unit; everything else seeds the TILE rung, and a repeat
-                    // click advances to the battle / unit / building rungs.
+                    // click advances to the unit / building rungs.
                     (void)building_here;
-                    state.selection_cycle_stage = (marker_hit != null_entity && unit_here == marker_hit) ? 1
-                                                                               : 3;  // the tile
+                    state.selection_cycle_stage = (marker_hit != null_entity && unit_here == marker_hit) ? 0
+                                                                               : 2;  // the tile
                 }
                 else
                 {

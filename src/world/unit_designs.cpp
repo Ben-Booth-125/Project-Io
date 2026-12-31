@@ -579,7 +579,7 @@ uint8_t artillery_kit_traits(land_class c, const unit_design& d)
 
 bool unit_design_stale(const world& w, const unit_component& u)
 {
-    return u.kit != design_of(w, u.owner, unit_land_class(u));
+    return u.conscript_permille == 0 && u.kit != design_of(w, u.owner, unit_land_class(u));
 }
 
 // ===========================================================================

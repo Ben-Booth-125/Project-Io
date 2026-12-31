@@ -204,6 +204,13 @@ struct space_asset
     // folded into state_hash there.
     orbital_node transit_from{};      ///< Origin of the current transit; body null when none.
     int32_t      depart_tick = 0;     ///< Econ tick the current transit left; in [launch_tick, arrival_tick].
+
+    // ---- FITTED BY THE DAY (Ben, 2026-12-29; SPACE_ASSETS.md § The station): the days until a
+    // station part on its way works, or a moved module works again. Set when the order is given,
+    // counted down by `run_station_fitting_day`; while above zero the ticks above decide nothing.
+    // 0 = nothing under way (or an older save's part, which its ticks still land).
+    // SERIALISED in the v129 section only where above zero; folded into state_hash there.
+    int32_t fit_days = 0;
 };
 
 /// BL-1614: does @p a carry a recorded transit origin?

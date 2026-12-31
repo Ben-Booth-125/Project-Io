@@ -52,6 +52,17 @@ pinned-items list as any pin is (`../LAYOUT.md` § Pinned items).
 With no group, the tab shows its heading alone; how to form one is the heading's tooltip ("Select
 two or more of your units and press Form group.").
 
+### Conscripts (Ben, 2026-12-29)
+
+**The Recruit tab's land view opens on the conscripts**: how many units stand against the most the
+nation may have, and **Raise N**, which calls up all N at once (`../../military/MILITARY.md`
+§ Conscripts). N is what the Strategic Headquarters holds goods for, and the press is off at peace, when
+none are left to raise and when it holds no unit's goods. At peace with conscripts still standing the
+press reads **Disband N** instead, and sends them home (Ben, 2026-12-31). While a call-up is under way a line says how many
+are coming and the days to the next (Ben, 2026-12-31). The hover gives why it is off, or
+the goods held of those needed, the units and provinces, the strength they fight at against a rifle unit, and what they cost. A
+conscript unit is named *Conscripts* wherever a unit is named.
+
 ### Goods (BL-1868 (MILITARY_STANDING_WANTS))
 
 **The Goods tab shows the player's one Strategic Headquarters, at its capital.** The table has one row
@@ -68,6 +79,7 @@ what it bought and what units, refits and hires drew off it. Seven narrow column
   issues `set_shq_limit`.
 - **Target and cap are the row's inputs.** An edit issues `set_shq_intake` for that good; a
   refusal changes nothing.
+- **Target's hover says what it buys over the target for conscripts** (Ben, 2026-12-29).
 - **A stock under last month's draws reads in the loss colour**, and a price at or over the cap
   does too, its hover saying it buys none.
 - **Only the player's own SHQ is shown.** A rival's stockpile and settings are private and no

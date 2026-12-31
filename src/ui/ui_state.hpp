@@ -256,6 +256,8 @@ struct battle_viewer_state
         uint16_t    type = 0;   ///< Roster type, for its display name.
         bool        joined = false;
         bool        type_known = false; ///< Read from the live unit once.
+        bool        in_fight = false;   ///< In the live battle's unit list this frame.
+        bool        over_bridge = false; ///< Attacking over a bridge this frame (Ben, 2026-12-31).
         std::string noun_one, noun_many;
     };
     std::vector<unit_info> units;
@@ -1027,6 +1029,11 @@ struct diplomacy_ledger_state
     /// Wars (keyed (declarer, defender)) the player is NOT in whose rows are expanded
     /// in the Wars tab (diplomacy.md § Wars — the rows: one line, a press expands it).
     std::set<std::pair<entity_id, entity_id>> wars_open;
+    /// The war a press elsewhere opened the Wars tab on (a front pin): scrolled to the top
+    /// of the column once (`scroll_to_war`), its heading lit for a moment after.
+    std::pair<entity_id, entity_id> war_focus{null_entity, null_entity};
+    bool                            scroll_to_war = false;
+    double                          war_focus_at  = 0.0; ///< ImGui time the light started.
     /// The Ask to join composer: the war it is open on (null pair = closed), the side
     /// chosen (-1 none, 0 the declarer's, 1 the defender's), the goals ticked (ascending).
     std::pair<entity_id, entity_id> join_key{null_entity, null_entity};
@@ -2163,50 +2170,14 @@ struct ui_state
     entity_id hovered_far_nation = null_entity;
 
 
-    // --- The selected battle (BL-469) ------------------------------------
-    // Keyed by (province, attacker, defender), exactly as `active_battle` is,
-    // because a battle HAS NO ENTITY ID to select. `selected_province` is the
-    // precedent: BL-511 established that a selection whose subject is not an
-    // entity lives in its own fields rather than being forced through
-    // `selected_entity`.
-    //
-    // All three are needed, not just the province: a corp can be in more than one
-    // battle in one province, since a third corp arriving opens its OWN battles
-    // against each participant rather than joining theirs. Keying on the province
-    // alone would silently select whichever sorted lowest.
-    //
-    // MUTUALLY EXCLUSIVE with `selected_entity` — and the Selection element
-    // dispatches on the battle FIRST, because a fight on ground you are
-    // looking at is the most urgent thing that ground has to say. (It is NOT
-    // exclusive with `selected_province`, which since BL-598 is a derived
-    // mirror of the selection's ground rather than a selection of its own.)
-    uint32_t  selected_battle_province = 0;
-    entity_id selected_battle_attacker = null_entity;
-    entity_id selected_battle_defender = null_entity;
-
-    /// True iff a battle is currently selected — all three key fields set.
-    bool has_battle_selection() const
-    {
-        return selected_battle_province != 0
-            && selected_battle_attacker != null_entity
-            && selected_battle_defender != null_entity;
-    }
-
     /// BL-1506 (SELECTION.md § The convoy element): the selected convoy's id, 0 for none.
     /// A convoy is not an entity; it is transient, and its id is the stable handle
     /// (`convoy_component::id`), never reused. An id that has arrived clears itself.
     std::uint32_t selected_convoy = 0;
 
-    /// Clear the battle selection, and the convoy with it: both are non-entity channels
-    /// the same paths retire. Called by every other selection path, so the Selection
+    /// Clear the selected convoy. Called by every other selection path, so the Selection
     /// element never has two things to draw.
-    void clear_battle_selection()
-    {
-        selected_battle_province = 0;
-        selected_battle_attacker = null_entity;
-        selected_battle_defender = null_entity;
-        selected_convoy          = 0;
-    }
+    void clear_convoy_selection() { selected_convoy = 0; }
 
     /// BL-1750: the battle marks this frame drew (the canvas rebuilds them every frame).
     std::vector<battle_mark_drawn> battle_marks;
@@ -2306,7 +2277,7 @@ struct ui_state
     plate_summary selected_plate_facts;
 
     /// Clear both non-entity lens selections. Called by every other selection
-    /// path for the same reason `clear_battle_selection` is: the Selection
+    /// path for the same reason `clear_convoy_selection` is: the Selection
     /// element must never have two things to draw.
     void clear_lens_region_selection()
     {

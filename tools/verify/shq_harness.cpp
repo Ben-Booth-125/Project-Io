@@ -16,6 +16,7 @@
 #include "world/economy_system.hpp"
 #include "world/lp_bill.hpp"
 #include "world/nation_ai.hpp"
+#include "world/recruits.hpp"
 #include "world/shq.hpp"
 #include "world/spawn_seat.hpp"
 #include "world/world.hpp"
@@ -178,7 +179,10 @@ int main(int argc, char** argv)
                 {
                     if (!(s.intake[idx(r)] > 0.0f)) continue;
                     ++i1_buys;
-                    i1_over += s.stock[idx(r)] > s.target[idx(r)] * 1.0001f + 1e-3f ? 1 : 0;
+                    // A seat's capital holds its expected conscripts' goods too (MILITARY.md § Conscripts).
+                    const float levy = is_seated(d, s.nation) && mid == shq_capital_site(d, s.nation)
+                                           ? conscript_reserve_goods(d, reg, s.nation)[idx(r)] : 0.0f;
+                    i1_over += s.stock[idx(r)] > (s.target[idx(r)] + levy) * 1.0001f + 1e-3f ? 1 : 0;
                 }
             int hungry = 0, hungry_stocked = 0, hungry_empty = 0;
             float stock = 0.0f, target = 0.0f, need = 0.0f;
@@ -208,7 +212,7 @@ int main(int argc, char** argv)
                     static_cast<double>(drawn), static_cast<double>(intake), w.shqs.size());
         check(drawn > 0.0f, "U1 the units draw their supplies off the SHQs");
         std::printf("  I1: %d purchases over twelve months, %d past the target\n", i1_buys, i1_over);
-        check(i1_buys > 0 && i1_over == 0, "I1 the intake never buys a stock past its target");
+        check(i1_buys > 0 && i1_over == 0, "I1 the intake never buys a stock past its target, and a seat's conscripts' goods");
     }
 
     // ---- I2: A CAP OF 0 BUYS NOTHING; I3: A HIGH CAP BUYS ----
@@ -546,8 +550,8 @@ int main(int argc, char** argv)
             const float lim_buy = bought(lim, spent);
             std::printf("  LIMIT: %.1f rations a month with none, %.1f with 2 at each of %zu SHQs\n", open_buy, lim_buy, sites.size());
             check(ok && open_buy > 2.5f * static_cast<float>(sites.size())
-                      && std::fabs(lim_buy - 2.0f * static_cast<float>(sites.size())) < 1e-2f,
-                  "L1 a monthly limit bounds what each SHQ buys");
+                      && std::fabs(lim_buy - 2.0f - conscript_reserve_goods(x, reg, seat)[ra] / 3.0f) < 1e-2f,
+                  "L1 a monthly limit bounds what each SHQ buys, with a third of the conscripts' goods over it");
             for (const entity_id site : sites) order(lim, corp_verb::set_shq_limit, site, 1, 0.0f, seat);
             check(bought(lim, spent) == 0.0f, "L2 a limit of 0 buys none");
             for (const entity_id site : sites) order(lim, corp_verb::set_shq_limit, site, 0, 0.0f, seat);

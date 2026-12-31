@@ -164,6 +164,27 @@ void build_fixture(fixture& f, bool declare = true)
         declare_hostile(f.w, f.att, f.def);
 }
 
+/// Give the defender one tile of its own beside the defended one, out of its province where there is
+/// one: a beaten unit with nowhere to fall back to fights on instead of breaking (Ben, 2026-12-31),
+/// and the rows that call this are about a break.
+void give_way_out(fixture& f)
+{
+    entity_id pick = null_entity;
+    for (int side = 0; side < 6; ++side)
+    {
+        const entity_id n = road_edge_neighbour(f.w, f.tile, side);
+        if (n == null_entity || n == f.w.units.at(f.ua).position)
+            continue;
+        if (pick == null_entity || (f.w.provinces.province_of(pick) == f.province && f.w.provinces.province_of(n) != f.province))
+            pick = n;
+    }
+    if (pick != null_entity)
+    {
+        f.w.set_tile_nation(pick, f.def);
+        (void)lay_road_edge(f.w, f.tile, road_side_between(f.w, f.tile, pick), 1); // a diagonal step needs a road
+    }
+}
+
 /// Open the fixture's battle the way a march's attack does — `ua` attacking `tile`.
 bool engage(fixture& f, int tick = 0)
 {
@@ -578,7 +599,11 @@ int main()
         // is broken by it, so defender_broken is guaranteed on round 1 whatever
         // the swing draws, and the fresh attacker cannot break. By construction,
         // not by luck.
+        // It has one soldier and nowhere to fall back to, so it stands to the last: the
+        // holder moves only when the beaten side has no unit left in the province, and one that
+        // could retreat would still be walking out of it (Ben, 2026-12-31).
         f.w.units.at(f.ub).readiness_permille = 0;
+        f.w.units.at(f.ub).count = 1;
         active_battle b;
         b.tile            = f.tile;
         b.province        = f.province;
@@ -595,7 +620,10 @@ int main()
         b.state.rng_state     = b.state.stream_seed;
         f.w.battles.assign(1, b); // bypass discovery entirely
 
-        const battle_tick t = run_battles(f.w, reg, 0);
+        battle_tick t = run_battles(f.w, reg, 0);
+        for (int i = 1; i < 400 && !t.dispatches.empty()
+                        && t.dispatches.front().end == campaign_battle_end::in_progress; ++i)
+            t = run_battles(f.w, reg, i);
         check(!t.dispatches.empty(), "B15a the hand-seeded battle stepped and reported");
         if (!t.dispatches.empty())
         {
@@ -627,6 +655,7 @@ int main()
         {
             add_unit(f.w, f.def, other);
             f.w.units.at(f.ub).readiness_permille = 0;
+            give_way_out(f);
             active_battle b;
             b.tile = f.tile; b.province = f.province; b.ground_tile = f.tile;
             b.attacker = f.att; b.defender = f.def;
@@ -855,7 +884,7 @@ int main()
     }
 
     // -----------------------------------------------------------------------
-    std::printf("\nB18e — ENCIRCLED (Ben, 2026-11-27): a beaten unit with nowhere to fall back loses every soldier\n");
+    std::printf("\nB18e — THE LAST STAND (Ben, 2026-12-31): a spent unit with nowhere to fall back fights to the last soldier\n");
     {
         // B18's fight, with every neighbour of the attacker's tile but the defended
         // one turned to water: a spent attacker has no tile to step to.
@@ -878,13 +907,34 @@ int main()
         const int men_before = f.w.units.at(f.ua).count;
         int32_t lost_before = 0, lost_after = 0;
         bool gone = false;
-        for (int i = 0; i < 200 && !gone; ++i)
+        int  stand_days = 0, men_at_stand = 0, def_hurt = 0;
+        bool stayed = true, wore = true;
+        for (int i = 0; i < 2000 && !gone; ++i)
         {
             if (!f.w.battles.empty() && !f.w.battles.front().days.empty())
                 lost_before = f.w.battles.front().days.back().attacker_lost;
             const int64_t pers = unit_personnel(f.w.units.at(f.ua));
+            const bool standing = f.w.units.at(f.ua).readiness_permille == 0;
+            const int  men_was  = f.w.units.at(f.ua).count;
+            const auto def_state = [&] {
+                int s = 0;
+                if (!f.w.battles.empty())
+                    for (const entity_id uid : f.w.battles.front().defender_units)
+                        s += f.w.units.at(uid).count + f.w.units.at(uid).readiness_permille
+                           + f.w.units.at(uid).battle_ready_carry % 1000;
+                return s;
+            };
+            const int def_was = def_state();
             run_battles(f.w, reg, i);
             const unit_component& u = f.w.units.at(f.ua);
+            if (standing)
+            {
+                if (stand_days++ == 0)
+                    men_at_stand = men_was;
+                stayed   = stayed && (u.count == 0 || unit_in_battle(f.w, f.ua));
+                wore     = wore && u.count <= men_was;
+                def_hurt += def_state() != def_was ? 1 : 0;
+            }
             if (u.count == 0 || !unit_in_battle(f.w, f.ua))
             {
                 gone = true;
@@ -895,11 +945,42 @@ int main()
             }
         }
         const unit_component& u = f.w.units.at(f.ua);
-        check(walled > 0 && gone, "B18e the spent attacker left the fight");
+        std::printf("        stood %d days at no readiness, from %d men; the enemy was hurt on %d of them\n",
+                    stand_days, men_at_stand, def_hurt);
+        check(walled > 0 && gone, "B18e the cornered attacker's fight ended");
+        check(men_at_stand > 0 && stand_days > 1 && stayed && wore,
+              "B18e2 ...after it fought on with no readiness left, losing men, day after day");
+        check(def_hurt > 0, "B18e3 ...and still hurt the enemy while it did");
         check(u.position == start, "B18f ...without moving: it had nowhere to go");
-        check(u.count == 0, "B18g ...and lost every soldier (encircled)");
+        check(u.count == 0, "B18g ...and it fought until every soldier was lost");
         check(f.w.battles.empty() || lost_after >= lost_before + 1,
               "B18h ...and the day's record counts the men it lost");
+    }
+
+    // -----------------------------------------------------------------------
+    std::printf("\nB18x — Ben, 2026-12-31: a bridge favours the defender\n");
+    {
+        // The same fight three ways: over land, off a bridge, and onto one.
+        int spent[3] = {}, lost[3] = {};
+        for (int way = 0; way < 3; ++way)
+        {
+            fixture f;
+            build_fixture(f);
+            const entity_id from = f.w.units.at(f.ua).position;
+            check(lay_road_edge(f.w, from, road_side_between(f.w, from, f.tile), 1), "B18x0 setup: a road joins the two");
+            if (way > 0)
+                f.w.tiles.at(way == 1 ? from : f.tile).substrate = terrain_substrate::coast;
+            engage(f);
+            for (int i = 0; i < 5; ++i)
+                run_battles(f.w, reg, i);
+            spent[way] = 1000 - f.w.units.at(f.ub).readiness_permille;
+            lost[way]  = 1000 - f.w.units.at(f.ua).readiness_permille;
+        }
+        std::printf("  defender's readiness spent in 5 days: land %d, off a bridge %d, onto one %d; attacker's %d, %d, %d\n",
+                    spent[0], spent[1], spent[2], lost[0], lost[1], lost[2]);
+        check(spent[0] > 0 && spent[1] * 2 <= spent[0], "B18x a defender attacked off a bridge spends under half as much");
+        check(spent[2] * 2 <= spent[0], "B18x2 and so does one standing on the bridge");
+        check(lost[1] >= lost[0], "B18x3 and the attacker fares no better");
     }
 
     // -----------------------------------------------------------------------
@@ -911,6 +992,7 @@ int main()
         f.w.units.at(f.ua).morale_permille = 800;
         f.w.units.at(f.ub).morale_permille = 800;
         f.w.units.at(f.ub).readiness_permille = 0;
+        give_way_out(f);
         active_battle b;
         b.tile = f.tile; b.province = f.province; b.attacker = f.att; b.defender = f.def;
         b.attacker_units = { f.ua }; b.defender_units = { f.ub };

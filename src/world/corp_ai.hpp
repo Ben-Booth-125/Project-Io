@@ -827,6 +827,7 @@ enum class war_ai_choice : uint8_t
     accept_join,    ///< A leader accepted a request on its side.
     refuse_join,    ///< A leader refused one.
     capitulate,     ///< capitulate (RELATIONS.md § 7, Capitulation).
+    conscript,      ///< raise_conscripts (Ben, 2026-12-29): `goals` carries the units, `edge` its force over its enemies'.
 };
 
 /// One row of the war pass's diagnostic trace. Written only while a harness holds

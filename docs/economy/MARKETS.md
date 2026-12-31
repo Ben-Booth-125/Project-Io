@@ -91,6 +91,11 @@ owner holds; every other good stays on a shelf.
   A good may also carry a **monthly limit** (Ben, 2026-12-19): the most of it the SHQ buys in a
   month, whatever the gap. None is set until the player sets one, and a limit of 0 buys none.
   It binds while the player holds the seat: a nation run as a rival buys without it.
+- **It holds more for the expected conscripts (Ben, 2026-12-29).** For each good its player gives a
+  target, the seat's SHQ also holds what a call-up would need (`../military/MILITARY.md` § Conscripts):
+  the first food and kit of the units not yet raised, one load of ammunition for each, and three
+  months of food and kit for all of them. A monthly limit grows by a third of it; a limit of 0 still buys
+  none. The price cap and the purse bind as before.
 - **The player may cap the purse in units supplied (Ben, 2026-12-19).** One figure over every good:
   the SHQ spends no more in a month than a month of supply for N units costs, the mean monthly draw
   of the nation's own forces at the posted prices. Until the player types a figure there is no cap
@@ -158,7 +163,9 @@ The defaults are a rival's, and every nation's through the settle; a player's SH
   the five times a price can reach. An SHQ slows as the price climbs and never stops outright. Under a
   lower cap, small nations could not buy their opening army's food.
 - **The opening:** each nation's SHQ opens with three months of its army's rations, ordnance and fuel,
-  and the kit reserve. Nothing military opens on a shelf.
+  and the kit reserve. Nothing military opens on a shelf. Every nation's also opens with the goods of a
+  full conscript call-up over those (Ben, 2026-12-31): their first load, one more of ammunition, and
+  three months of food and kit (`../military/MILITARY.md` § Conscripts).
 - **The purse:** an SHQ's buying in a month spends no more than the nation's `strategic_reserve`
   share that month (a player's: its cap in units supplied, when set) and what its treasury holds
   after the clear's other bills, and never what its funded buildings have reserved. A building's inputs

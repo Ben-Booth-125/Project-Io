@@ -35,7 +35,8 @@ struct station_params;
 //      station purchase reads its body's orbital market first, then the owner's
 //      home shelf (orbital_market.hpp).
 //   2. Microgravity factory. Each working, not starved factory buys an input
-//      lot of silicon and sells an output lot of orbital crystals onto its
+//      lot of silicon at the posted price, however dear (no fair-price ceiling: Ben,
+//      2026-12-29), and sells an output lot of orbital crystals onto its
 //      body's orbital market, at the posted price.
 //   3. satellites. Each ACTIVE satellite, wherever it is, maps
 //      `survey_regions_per_quarter` regions of the body it serves, for its owner.

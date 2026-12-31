@@ -1193,7 +1193,30 @@ inline constexpr uint32_t k_world_save_version_pre_upgrade_sites = k_world_save_
 /// v128 and is read too (`k_world_save_version_pre_orbital`): the next month opens the markets.
 /// Every stream's retired station modules are converted as it is read (`retire_station_modules`,
 /// stations.hpp): a Fuel depot becomes a Dock, the others leave their slots empty.
-inline constexpr uint32_t world_save_version = 128;
+///
+/// **129 (Ben, 2026-12-29; SPACE_ASSETS.md § The station) - STATION PARTS FITTED BY THE DAY.**
+/// Appended last: a u32 count of the assets with `space_asset::fit_days` above zero, ascending,
+/// each (asset id, i32 days). Untrusted: a station part of the stream, in transit or being
+/// moved, not lost; days in [1, k_station_fit_days_max]. Then THE CONSCRIPTS (MILITARY.md
+/// § Conscripts): a u32 count, then ascending each (unit id, i32 thousandths of a regular's
+/// strength in [1, 1000]) of a class-sized unit ashore or aboard. Refused whole otherwise. v128 is a STRICT
+/// PREFIX and is read too: its parts land at their month's close, as they were launched to.
+///
+/// **130 (Ben, 2026-12-31; MILITARY.md § Conscripts) - CONSCRIPTS CALLED UP.** Appended last: a u32
+/// count of `world::conscript_musters` in issue order, each (nation id, u32 province, tile id, i32
+/// units, i32 days left). Untrusted: a nation and a tile of the stream; units and days in
+/// [1, k_conscript_units_limit]. Refused whole otherwise. v129 is a STRICT PREFIX and is read too:
+/// nothing is under way in it.
+inline constexpr uint32_t world_save_version = 130;
+
+/// The first version carrying the call-ups (see above).
+inline constexpr uint32_t k_world_save_version_conscript_musters = 130;
+
+/// The first version carrying the fitting days (see above).
+inline constexpr uint32_t k_world_save_version_fit_days = 129;
+
+/// The most days one part may have left: ten years.
+inline constexpr int32_t k_station_fit_days_max = 3600;
 
 /// The first version carrying the orbital markets (see above).
 inline constexpr uint32_t k_world_save_version_orbital = 128;
@@ -1726,6 +1749,8 @@ inline constexpr bool world_stream_has_rockets(uint32_t v) { return v >= k_world
 /// BL-1868: the SHQ stockpile section.
 inline constexpr bool world_stream_has_shq(uint32_t v) { return v >= k_world_save_version_shq && !world_stream_is_space_line(v); }
 /// Ben, 2026-12-28: the orbital markets section.
+inline constexpr bool world_stream_has_fit_days(uint32_t v) { return v >= k_world_save_version_fit_days && !world_stream_is_space_line(v); }
+inline constexpr bool world_stream_has_conscript_musters(uint32_t v) { return v >= k_world_save_version_conscript_musters && !world_stream_is_space_line(v); }
 inline constexpr bool world_stream_has_orbital(uint32_t v) { return v >= k_world_save_version_orbital && !world_stream_is_space_line(v); }
 /// NR-1412: the held seats' research queues section.
 inline constexpr bool world_stream_has_held_research(uint32_t v) { return v >= k_world_save_version_held_research && !world_stream_is_space_line(v); }
@@ -2185,6 +2210,18 @@ void write_world_snapshot_pre_orbital(const world& w, std::ostream& out);
 
 /// The bytes the v128 orbital section takes for @p w.
 std::size_t world_save_orbital_section_bytes(const world& w);
+
+/// VERIFICATION ONLY: the v128 stream shape - no fitting days.
+void write_world_snapshot_pre_fit_days(const world& w, std::ostream& out);
+
+/// VERIFICATION ONLY: the v129 stream shape - no call-ups.
+void write_world_snapshot_pre_conscript_musters(const world& w, std::ostream& out);
+
+/// The bytes the v130 call-up section takes for @p w.
+std::size_t world_save_conscript_musters_section_bytes(const world& w);
+
+/// The bytes the v129 fitting section takes for @p w.
+std::size_t world_save_fit_days_section_bytes(const world& w);
 
 /// BL-1920: what widening the arrays from v121's 66 to today's width adds, the section apart.
 std::size_t world_save_rocket_width_bytes(const world& w);

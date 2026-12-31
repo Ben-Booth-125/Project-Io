@@ -475,7 +475,7 @@ bool lp_unit_road_tile(world& w, entity_id nation, entity_id tile);
 /// when it is a road of @p nation's network (`lp_unit_road_tile`); else the CLOSEST such
 /// road tile within @p max_steps steps of it over crossable land - a breadth-first walk
 /// across the four cardinal sides (`hex_side_is_cardinal`: off the road, every cost walk
-/// keeps the cardinal four), entering only land tiles, so a water gap is no step - ties to the
+/// keeps the cardinal four), entering only land tiles and bridges, so a water gap is no step - ties to the
 /// lowest tile id. null_entity when none is in bound: the unit is past its roads and
 /// draws nothing. Pure and deterministic (layer by layer, sides in order, the winner the
 /// minimum id of the first layer that holds one). The simulation calls it with the
@@ -718,7 +718,7 @@ inline constexpr int k_unit_draw_reach_tiles = lp_offroad_draw_steps; // one con
 /// THE ONE DRAW PREDICATE (BL-1452): can a unit of @p nation standing on @p tile draw
 /// its supply? The claim's own rule (BL-1456, `unit_supply_draw_tile`): true when
 /// @p has_cover holds for the tile itself or for a tile within `lp_offroad_draw_steps`
-/// steps over crossable land (the march's four sides, never water). @p has_cover is the caller's "this tile's routed cover > 0", so a caller
+/// steps over crossable land (the march's four sides, water only by a bridge). @p has_cover is the caller's "this tile's routed cover > 0", so a caller
 /// mid-seeding reads its own live memo. Garrison placement (`unit_tile_drawable`,
 /// nation_generation.hpp) and the source seeding's garrison step both ask this.
 bool unit_tile_within_draw(world& w, entity_id nation, entity_id tile,

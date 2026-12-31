@@ -48,4 +48,21 @@ struct recruit_params
     /// paying road as its supply is (LOGISTICS.md: one point admits one unit of cargo; a
     /// recruit is priced as one unit of it).
     float lp_per_recruit = 1.0f;
+    /// CONSCRIPTS (Ben, 2026-12-29; MILITARY.md § Conscripts). A nation at war may raise one unit
+    /// for each whole 1000 of this share of its people, at most `conscript_units_max`.
+    int conscript_share_permille = 35;
+    int conscript_units_max      = 30;
+    /// A conscript's combat stats against a regular rifle unit's, and what each training tech adds.
+    int conscript_quality_permille = 600;
+    int conscript_tech_permille    = 100;
+    /// How ready the unit is on the day it is called up; it recovers out of contact as any does.
+    int conscript_readiness_permille = 250;
+    /// The days from the call-up until its units stand (Ben, 2026-12-31).
+    int conscript_muster_days = 30;
+    /// The months of supply the SHQ holds for the expected conscripts, beside their first fill.
+    int conscript_stock_months = 3;
 };
+
+/// The largest figure the loader admits for `conscript_units_max` and `conscript_stock_months`.
+inline constexpr int k_conscript_units_limit  = 1000;
+inline constexpr int k_conscript_months_limit = 60;

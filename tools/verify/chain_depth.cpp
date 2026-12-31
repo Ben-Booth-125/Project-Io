@@ -1701,19 +1701,21 @@ int main()
                 more  = more || (br->outputs[k] > 0.0f && r->outputs[k] > br->outputs[k]);
             }
             const bool superset = keeps && adds && more;
-            const bool ok = up ? (d_self > d_base || superset) : (d_self == d_base && !superset);
+            // A variant may be SHALLOWER (Ben, 2026-12-31): the steel mill took the converter's
+            // recipe, machinery included, and the off-world routes to steel did not.
+            const bool ok = up ? (d_self > d_base || superset) : (d_self <= d_base && !superset);
             (up ? upgrades : variants)++;
             if (!ok)
             {
                 ++bad;
                 std::printf("      %s '%s' (required depth %d) %s '%s' (%d)\n", up ? "UPGRADE" : "VARIANT",
-                            r->name.c_str(), d_self, up ? "is not deeper than, nor adds to," : "is not level with, or only adds to,",
+                            r->name.c_str(), d_self, up ? "is not deeper than, nor adds to," : "is deeper than, or only adds to,",
                             base.c_str(), d_base);
             }
         }
         std::printf("      %d upgrade(s), %d variant(s) tagged\n", upgrades, variants);
         check(upgrades > 0 && variants > 0, "R8a the roster tags both kinds (non-vacuous)");
-        check(bad == 0, "R8b every upgrade is deeper than its base or adds a good to its inputs for more out; every variant is level and does neither");
+        check(bad == 0, "R8b every upgrade is deeper than its base or adds a good to its inputs for more out; no variant is deeper or does either");
     }
 
     std::printf("\n=== %s (%d failure%s) ===\n",

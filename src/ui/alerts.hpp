@@ -5,6 +5,8 @@
 /// attention, at the top centre of the canvas area, each alert a click through to the
 /// surface that answers it. It informs and never acts.
 
+#include "world/components.hpp" // entity_id
+
 #include <string>
 #include <vector>
 
@@ -36,6 +38,13 @@ enum class alert_kind
     /// Buildings of the player's with a next tier open, while the treasury can pay for one
     /// (Ben, 2026-12-28).
     upgradeable_buildings,
+    /// Conscript units the player's nation, at war, could still call up (Ben, 2026-12-29).
+    conscripts_not_raised,
+    /// The player's nation is at peace with conscript units still standing (Ben, 2026-12-31).
+    conscripts_still_raised,
+    /// A nation offers the player's peace, a separate peace included, and waits for an answer
+    /// (Ben, 2026-12-31). `nation` is who offers.
+    peace_offered,
 };
 
 /// One alert as drawn this frame, so a check presses the real control.
@@ -43,6 +52,7 @@ struct alert_drawn
 {
     alert_kind  kind = alert_kind::research_not_set;
     std::string text;
+    entity_id   nation = null_entity; ///< `peace_offered` only: who offers.
     float       x = -1.0f, y = -1.0f; ///< The press's centre, screen px.
     float       top = -1.0f;            ///< The press's top edge, screen px.
 };

@@ -356,6 +356,110 @@ void draw_recruit(const world& w, const recipe_registry& reg, ui_state& s)
         return;
     }
 
+    // ── Conscripts (Ben, 2026-12-29; MILITARY.md § Conscripts) ────────────────
+    {
+        const int  serving = conscripts_serving(w, actor);
+        const int  mustering = conscripts_mustering(w, actor);
+        const int  limit   = conscript_limit(w, reg, actor);
+        const bool war     = nation_at_war(w, actor);
+        int raise = 0, provinces = 0;
+        for (const conscript_share& c : conscript_plan(w, reg, actor))
+        {
+            raise += c.units;
+            ++provinces;
+        }
+        const int quality = conscript_quality_permille(w, reg, actor);
+        chrome::label("Conscripts");
+        ImGui::Text("%d of %d units standing", serving, limit);
+        if (mustering > 0)
+        {
+            int soonest = 0; // the next to stand
+            for (const world::conscript_muster& m : w.conscript_musters)
+                if (m.nation == actor && (soonest == 0 || m.days < soonest))
+                    soonest = m.days;
+            ImGui::Text("%d called up, the next in %d day%s", mustering, soonest, soonest == 1 ? "" : "s");
+        }
+        char label[48];
+        // At peace with some still standing the press sends them home (Ben, 2026-12-31).
+        int ashore = 0;
+        for (const auto& [uid, u] : w.units)
+            ashore += u.owner == actor && u.conscript_permille > 0 && u.count > 0 ? 1 : 0;
+        const bool disband = !war && serving > 0;
+        if (disband)
+            std::snprintf(label, sizeof label, "Disband %d###conscripts_home", ashore);
+        else
+            std::snprintf(label, sizeof label, "Raise %d###conscripts", raise);
+        if (mustering == 0)
+            ImGui::SameLine();
+        ImGui::BeginDisabled(disband ? ashore == 0 : (!war || raise == 0));
+        if (disband)
+        {
+            if (ImGui::Button(label))
+            {
+                corp_command cmd;
+                cmd.corp = viewing_seat(w); // re-pointed to the nation by app::player_command
+                cmd.verb = corp_verb::disband_conscripts;
+                s.pending_order_commands.push_back(cmd);
+            }
+        }
+        else if (ImGui::Button(label))
+        {
+            corp_command cmd;
+            cmd.corp = viewing_seat(w); // re-pointed to the nation by app::player_command
+            cmd.verb = corp_verb::raise_conscripts;
+            s.pending_order_commands.push_back(cmd);
+        }
+        ImGui::EndDisabled();
+        if (disband && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        {
+            ImGui::BeginTooltip();
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+            ImGui::TextUnformatted("The war is over. Sends every conscript unit home: its soldiers go back to work in your towns. "
+                                   "Until then they draw supply and upkeep as any unit does.");
+            if (ashore < serving)
+                ImGui::Text("%d aboard ship must land first.", serving - ashore);
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+        else if (!disband && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        {
+            ImGui::BeginTooltip();
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+            if (!war)
+                ImGui::TextUnformatted("You can raise them once you are at war.");
+            else if (serving + mustering >= limit)
+                ImGui::TextUnformatted("Every conscript your people can give is called up.");
+            else if (raise == 0 && conscripts_supplied(w, reg, actor) > 0)
+                ImGui::TextUnformatted("No province can give more conscripts now.");
+            else if (raise == 0)
+                ImGui::TextUnformatted("Your Strategic Headquarters does not hold the goods for one unit.");
+            else
+                ImGui::Text("Calls up %d unit%s from %d province%s, by population. They stand at each province's largest town "
+                            "after %d days.",
+                            raise, raise == 1 ? "" : "s", provinces, provinces == 1 ? "" : "s",
+                            reg.military().recruits.conscript_muster_days);
+            ImGui::Text("Each fights at %d%% of a rifle unit's strength. Research raises it.", quality / 10);
+            if (const int missing = limit - serving - mustering; missing > 0)
+            {
+                const std::array<float, resource_count> per = conscript_fill_goods(w, reg, actor);
+                ImGui::Text("Goods for all %d, held of needed:", missing);
+                for (std::size_t r = 0; r < resource_count; ++r)
+                    if (per[r] > 0.0f)
+                    {
+                        const float need = per[r] * static_cast<float>(missing), have = shq_nation_stock(w, actor, r);
+                        ImGui::TextColored(have + 1e-3f * per[r] < need ? ImGui::ColorConvertU32ToFloat4(palette::negative) : ImGui::GetStyleColorVec4(ImGuiCol_Text),
+                                           "  %s: %s of %s", resource_name(static_cast<resource_type>(r)),
+                                           goods_amount(have).c_str(), goods_amount(need).c_str());
+                    }
+            }
+            ImGui::TextDisabled("They cost no credits to raise, only these goods from your Strategic Headquarters, then supply "
+                                "and upkeep. They stand until you disband them after the war.");
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+        ImGui::Separator();
+    }
+
     // ── Bases ───────────────────────────────────────────────────────────────
     std::vector<base_row> bases;
     for (const auto& [bid, bc] : w.buildings)
@@ -738,7 +842,7 @@ void draw_recruit_air(const world& w, const recipe_registry& reg, ui_state& s)
                           wg.provinces.size() == 1 ? "" : "s");
         if (ImGui::Selectable(label, s.selected_entity == wid))
         {
-            s.clear_battle_selection();
+            s.clear_convoy_selection();
             s.clear_front_selection();
             s.clear_lens_region_selection();
             s.selected_entity      = wid;
@@ -939,7 +1043,7 @@ void draw_recruit_sea(const world& w, const recipe_registry& reg, ui_state& s)
         std::snprintf(label, sizeof label, "%s  -  %s", ship_display_name(w, sid), ship_status_text(w, reg, sid).c_str());
         if (ImGui::Selectable(label, s.selected_entity == sid))
         {
-            s.clear_battle_selection();
+            s.clear_convoy_selection();
             s.clear_front_selection();
             s.clear_lens_region_selection();
             s.selected_entity      = sid;
@@ -1791,6 +1895,9 @@ void draw_goods(const world& w, const recipe_registry& reg, ui_state& s)
         "The market's price this month.",
         "Last month: what it bought, and what units, refits and hires drew off it.",
     };
+    // What it holds over each target for the conscripts it may call up (run_shq_intake's own reading).
+    const std::array<float, resource_count> levy =
+        site == shq_capital_site(w, nation) ? conscript_reserve_goods(w, reg, nation) : std::array<float, resource_count>{};
     int rows = 0;
     for (const resource_type rt : k_shq_goods)
     {
@@ -1826,7 +1933,14 @@ void draw_goods(const world& w, const recipe_registry& reg, ui_state& s)
         ImGui::SetNextItemWidth(in_w);
         ImGui::InputFloat("##target", &target, 0.0f, 0.0f, "%.0f");
         bool send = ImGui::IsItemDeactivatedAfterEdit();
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", k_head_tips[2]);
+        if (ImGui::IsItemHovered())
+        {
+            if (levy[r] > 0.0f)
+                ImGui::SetTooltip("%s\nIt buys %s more for conscripts%s.", k_head_tips[2], fmt::sig3(levy[r]).c_str(),
+                                  q->target[r] > 0.0f ? "" : ", once a target is set");
+            else
+                ImGui::SetTooltip("%s", k_head_tips[2]);
+        }
         ImGui::TableSetColumnIndex(3);
         ImGui::SetNextItemWidth(in_w);
         ImGui::InputFloat("##cap", &cap, 0.0f, 0.0f, "%.0f");

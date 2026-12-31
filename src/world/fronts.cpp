@@ -479,6 +479,22 @@ std::vector<push_rank> push_order(const world& w, const std::map<entity_id, int6
 /// only way back behind it, and a unit that has got ahead waits for the line beside it.
 constexpr int k_push_support_min = 2;
 
+/// Does @p nation already stand at the near end of a bridge onto @p tc? A bridge has no line
+/// beside it to wait for, so its end is always supported (Ben, 2026-12-31).
+bool push_off_bridge(const world& w, raster_source& rs, entity_id nation, const tile_component& tc)
+{
+    for (int side = 0; side < 6; ++side)
+    {
+        if (road_tier_on_side(tc, side) == 0)
+            continue;
+        const entity_id n = neighbour_of(w, rs, tc, side);
+        const auto nit = w.tiles.find(n);
+        if (nit != w.tiles.end() && owner_of(w, n) == nation && is_water(nit->second.substrate))
+            return true;
+    }
+    return false;
+}
+
 /// The tiles of @p held that are supported for @p nation (`k_push_support_min`). When no
 /// tile of the front is (a span of one tile, a sharp point), every tile is: the rule spaces
 /// a line's advance, it never freezes a front that has only a point to push from.
@@ -496,7 +512,8 @@ std::set<entity_id> push_supported(const world& w, raster_source& rs, entity_id 
             if (const entity_id n = neighbour_of(w, rs, tit->second, side);
                 n != null_entity && owner_of(w, n) == nation)
                 ++ours;
-        if (ours >= k_push_support_min)
+        if (ours >= k_push_support_min || is_water(tit->second.substrate) // a bridge, or its end
+            || push_off_bridge(w, rs, nation, tit->second))
             out.insert(t);
     }
     if (out.empty())
@@ -536,7 +553,8 @@ std::vector<push_rank> push_lane_order(const world& w, const std::map<entity_id,
 }
 
 /// The push's candidate tiles (Ben, 2026-10-27: "fronts and push use tiles too"):
-/// the LAND tiles of `f.neighbour` with a hex side onto `f`'s span, ascending id.
+/// the LAND tiles of `f.neighbour` with a hex side onto `f`'s span, ascending id. A bridge
+/// is a road (Ben, 2026-12-31): its water tile is ground from the side its road enters by.
 std::set<entity_id> push_candidates(const world& w, raster_source& rs, const front& f)
 {
     std::set<entity_id> out;
@@ -551,7 +569,7 @@ std::set<entity_id> push_candidates(const world& w, raster_source& rs, const fro
             if (n == null_entity || owner_of(w, n) != f.neighbour)
                 continue;
             const auto nit = w.tiles.find(n);
-            if (nit != w.tiles.end() && !is_water(nit->second.substrate))
+            if (nit != w.tiles.end() && foot_step_open(tit->second, nit->second, side))
                 out.insert(n);
         }
     }
@@ -625,7 +643,7 @@ entity_id battery_tile(const world& w, raster_source& rs, const front& f, entity
             if (n == null_entity || steps.count(n) != 0 || owner_of(w, n) != f.nation)
                 continue;
             const auto nit = w.tiles.find(n);
-            if (nit == w.tiles.end() || is_water(nit->second.substrate) || walled(n))
+            if (nit == w.tiles.end() || !foot_step_open(tit->second, nit->second, side) || walled(n))
                 continue;
             steps[n] = d + 1;
             q.push_back(n);
@@ -929,7 +947,8 @@ bool push_tile_supported(const world& w, entity_id nation, entity_id tile)
         if (const entity_id n = neighbour_of(w, rs, tit->second, side);
             n != null_entity && owner_of(w, n) == nation)
             ++ours;
-    return ours >= k_push_support_min;
+    return ours >= k_push_support_min || is_water(tit->second.substrate)
+        || push_off_bridge(w, rs, nation, tit->second);
 }
 
 bool front_may_push(const world& w, const front& f)

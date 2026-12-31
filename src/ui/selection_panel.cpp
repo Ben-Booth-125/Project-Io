@@ -2,7 +2,6 @@
 #include "core/viewer.hpp" // BL-1899: the viewing nation (app-side)
 #include "ui_scale.hpp" // BL-1495: px, px_const
 
-#include "core/battle_dispatch_text.hpp" // battle_phase_word — SHARED with BL-468's dispatches
 #include "construction_sites.hpp"
 #include "missile_panel.hpp" // BL-1431: the unit card's missile section
 #include "world/artillery.hpp" // BL-1643: artillery_range_tiles, artillery_traits
@@ -585,7 +584,7 @@ std::vector<entity_id> money_stack_members(const world& w, const recipe_registry
     {
         const building_component& bb = sb->second;
         // A METHOD IS A BUILDING (Ben, 2026-12-17): a stack is one method's - the Steel Mills
-        // here, not the Bessemer Converter beside them; the hand-dug mines, not the Mechanised.
+        // here, not the Computerised Mill beside them; the hand-dug mines, not the Mechanised.
         if (bb.type == building_type::processing_facility)
             members = product_stack_members(w, reg, bb.tile, bb.recipe);
         else
@@ -1873,6 +1872,11 @@ std::string unit_roster_display_name(std::uint16_t type)
     return buf;
 }
 
+std::string unit_display_name(const unit_component& u)
+{
+    return u.conscript_permille > 0 ? std::string("Conscripts") : unit_roster_display_name(u.type);
+}
+
 // THE STRENGTH AND UPKEEP LINES (BL-1454 fold of the Strength page): under the
 // stat grid, the player's own unit only.
 //
@@ -1892,7 +1896,7 @@ static void draw_unit_strength_lines(const world& w, const recipe_registry& reg,
     ImGui::Text("%lld", static_cast<long long>(unit_strength(w, u)));
     ImGui::SameLine();
     ImGui::TextDisabled("= %d x %.2f quality x %.2f supply", u.count,
-                        roster_type_quality_permille(u.type) / 1000.0f,
+                        static_cast<float>(roster_type_quality_permille(u.type) * unit_conscript_scale(u)) / 1000000.0f,
                         u.supply_factor_permille / 1000.0f);
 
     const unit_upkeep_draw d = resolve_unit_upkeep(u, reg.military().upkeep);
@@ -2115,7 +2119,7 @@ void draw_unit_selection_body(const world& w, const recipe_registry& reg, ui_sta
         // The type name is the designer's second door (military.md § The designer) on
         // the player's own unit: it opens the designer for the unit's class, lit while
         // open, and pressing it again closes it. A rival's unit shows the name only.
-        const std::string nm = unit_roster_display_name(u.type);
+        const std::string nm = unit_display_name(u);
         if (is_player_side(w, u.owner) && kit_slot_count(unit_land_class(u)) > 0)
         {
             const land_class lc = unit_land_class(u);
@@ -2711,7 +2715,7 @@ void draw_unit_group_selection(const world& w, const recipe_registry& reg, ui_st
             }
 
             ImGui::TableSetColumnIndex(c0 + 0);
-            if (ImGui::Selectable(unit_roster_display_name(u.type).c_str(), false,
+            if (ImGui::Selectable(unit_display_name(u).c_str(), false,
                                   ticks ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_SpanAllColumns))
                 open = uid;
             if (ImGui::IsItemHovered())
@@ -2972,146 +2976,6 @@ bool draw_convoy_selection(const world& w, ui_state& ui)
     ImGui::SetNextItemWidth(std::min(ImGui::GetContentRegionAvail().x, 320.0f));
     ImGui::ProgressBar(c.progress, ImVec2{std::min(ImGui::GetContentRegionAvail().x, ui::px(320.0f)), 0.0f}, overlay);
     return true;
-}
-
-const active_battle* selected_battle(const world& w, ui_state& ui)
-{
-    if (!ui.has_battle_selection())
-        return nullptr;
-    for (const active_battle& b : w.battles)
-        if (b.province == ui.selected_battle_province
-            && b.attacker == ui.selected_battle_attacker
-            && b.defender == ui.selected_battle_defender)
-            return &b;
-    ui.clear_battle_selection(); // the fight ended; stop pointing at it
-    return nullptr;
-}
-
-// The phase word is SHARED with the dispatch stream, not redefined here — BL-468
-// requires that the two surfaces never disagree about what phase a fight is in,
-// and a second copy of the vocabulary is exactly how they would come to.
-// battle_phase_word lives in core/battle_dispatch_text.hpp.
-
-
-/// One side's strength bar, with the decomposition the unit card already prints
-/// kept intact — count x quality x supply — so an unsupplied unit VISIBLY fights
-/// weaker here for the same reason it does there.
-void draw_battle_side(const world& w, const char* label, entity_id corp,
-                      const std::vector<entity_id>& units, int strength_permille,
-                      bool show_units)
-{
-    const char* side_name = owner_display_name(w, corp); // BL-1406: a nation's side
-    chrome::label(label); // BL-1781: a field label
-    ImGui::SameLine();
-    ImGui::TextUnformatted(side_name != nullptr ? side_name : "Unknown");
-
-    // The aggregate first: it is the number that answers "am I winning".
-    ImGui::ProgressBar(std::clamp(strength_permille / 1000.0f, 0.0f, 1.0f),
-                       ImVec2(-1.0f, 0.0f));
-    ImGui::TextDisabled("%.1f%% readiness", strength_permille / 10.0f); // BL-1421: side readiness
-
-    if (!show_units)
-    {
-        // BL-068: a rival's internals stay private. Say so rather than leaving a
-        // gap — an absent section reads as a bug, a stated rule reads as a rule.
-        ImGui::TextDisabled("Composition unknown — a rival's forces are not yours to count.");
-        return;
-    }
-
-    for (const entity_id uid : units)
-    {
-        const auto uit = w.units.find(uid);
-        if (uit == w.units.end() || uit->second.count <= 0)
-            continue;
-        const unit_component& u = uit->second;
-        ImGui::Text("%d %s", u.count, unit_element_noun(u, u.count)); // BL-1748: men, tanks, guns
-        ImGui::SameLine();
-        ImGui::TextDisabled("x %.2f quality x %.2f supply = %lld",
-                            roster_type_quality_permille(u.type) / 1000.0f,
-                            u.supply_factor_permille / 1000.0f,
-                            static_cast<long long>(unit_strength(w, u)));
-        if (u.supply_factor_permille < 1000)
-        {
-            ImGui::SameLine();
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative),
-                               "  unsupplied");
-        }
-    }
-}
-
-void draw_battle_selection(world& w, ui_state& ui)
-{
-    // The caller has already resolved and validated the pointer — a stale battle
-    // selection falls through to the ordinary kind resolution there rather than
-    // being rendered as an empty card here.
-    const active_battle& b = *selected_battle(w, ui);
-
-    // BL-1406: the player's side is its nation once folded (units re-owned).
-    const entity_id player = is_player_side(w, b.attacker) ? b.attacker
-                           : is_player_side(w, b.defender) ? b.defender : viewing_seat(w);
-    const bool mine = (b.attacker == player || b.defender == player);
-    // The spectator god view lifts the redaction in the UI ONLY (BL-408) — the
-    // same pair-test every other read-site uses, never a world-side change.
-    const bool show_all = mine || (ui.spectating && ui.god_view);
-
-    const campaign_battle_params params{};
-    const battle_phase phase =
-        read_battle_phase(b, 0, 0, params); // no swing context on a redraw; state alone
-
-    // --- header -----------------------------------------------------------
-    const chrome::title_line tl = chrome::card_title("Battle", palette::selection); // BL-1781
-    chrome::same_line(tl);
-    ImGui::Text("%s", battle_phase_word(phase));
-    ImGui::SameLine();
-    // The days fought so far, with no denominator: a battle has no maximum duration
-    // (Ben, 2026-10-29) - it runs until a side is broken or withdraws.
-    // battle_day(): 1-based, the day the next round is fought on (BL-1453 cold review).
-    ImGui::TextDisabled("day %d", battle_day(b, params));
-    ImGui::Separator();
-
-    // --- the map ----------------------------------------------------------
-    // The province's hexes drawn large, with each participating unit a marker on
-    // its OWN tile — positions are real, because ruling 1 kept them: the province
-    // frames the fight, it does not pool the forces into it.
-    //
-    // FRAMED ROUND THE GROUND THE FIGHT IS ON (BL-1145): the battle's own
-    // `ground_tile`, the defender tile the resolver read its terrain from,
-    // stored at open — so the frame is the battle's, and does not wander as the
-    // units it was picked from move or die. Falls back (a record with none) to
-    // the province anchor (`province_anchor_tile`, itself falling back to the
-    // lowest-id tile when no centre stands there) — never the lowest-id tile
-    // first, which in a province of a thousand tiles frames empty country.
-    if (const province* pv = w.provinces.find(b.province); pv && !pv->tiles.empty())
-    {
-        entity_id frame = b.ground_tile;
-        if (frame == null_entity || w.tiles.find(frame) == w.tiles.end())
-            frame = province_anchor_tile(w, *pv);
-        const float avail = ImGui::GetContentRegionAvail().x;
-        const float h     = std::min(avail * 0.55f, 220.0f);
-        ImVec2 origin = ImGui::GetCursorScreenPos();
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        request_neighbourhood_page(w, ui, frame, 2);
-        draw_tile_neighbourhood(dl, w, frame, origin, ImVec2(avail, h), 2, &ui.ground);
-        ImGui::Dummy(ImVec2(avail, h));
-    }
-
-    // --- the two sides ----------------------------------------------------
-    draw_battle_side(w, "Attacker", b.attacker, b.attacker_units,
-                     b.state.attacker_strength_permille,
-                     show_all || b.attacker == player);
-    ImGui::Spacing();
-    draw_battle_side(w, "Defender", b.defender, b.defender_units,
-                     b.state.defender_strength_permille,
-                     show_all || b.defender == player);
-
-    // --- leaving -------------------------------------------------------------
-    // The priced Withdraw press is RETIRED (Ben, 2026-11-27): a unit leaves a battle by
-    // marching away, free (MILITARY.md § Battles, "Breaking off").
-    if (mine)
-    {
-        ImGui::Spacing();
-        ImGui::TextDisabled("To break off, march your units away.");
-    }
 }
 
 // --- The PROVINCE readings the tile element folds in (BL-598) ---------------
@@ -6341,7 +6205,7 @@ bool draw_front_selection(const world& w, ui_state& ui)
                 ImGui::PushID(static_cast<int>(uid));
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
-                if (ImGui::Selectable(unit_roster_display_name(u.type).c_str(), false,
+                if (ImGui::Selectable(unit_display_name(u).c_str(), false,
                                       ImGuiSelectableFlags_SpanAllColumns))
                     open = uid;
                 if (ImGui::IsItemHovered())
@@ -6981,23 +6845,7 @@ void draw_selection_content(world& w, const recipe_registry& reg,
     // survives as a derived mirror the canvas outline reads; nothing here reads
     // it, which is the point — a card can no longer be routed by a stale id.
     //
-    // BL-469: a BATTLE resolves before everything else, for the same structural
-    // reason a province resolves before selection_kind_of — it is not an entity,
-    // so the kind resolution cannot see it — and for one reason of its own: a
-    // fight on the ground you are looking at is the most urgent thing that ground
-    // has to say. It owns its whole card, so it returns rather than falling
-    // through to the shared header.
-    // A battle that has CONCLUDED is erased from `world::battles`, so a selection
-    // can go stale between frames. `selected_battle` clears it and returns null,
-    // and the element falls through to the ordinary resolution — the fallback is
-    // a normal selection, never a blank card. Same shape as BL-511's "a province
-    // id that no longer resolves clears itself here".
-    if (ui.has_battle_selection() && selected_battle(w, ui) != nullptr)
-    {
-        draw_battle_selection(w, ui);
-        return;
-    }
-    // BL-1506: a CONVOY, the same non-entity shape — its id in its own field. One that
+    // BL-1506: a CONVOY, not an entity — its id in its own field. One that
     // has landed clears itself and falls through.
     if (ui.selected_convoy != 0 && draw_convoy_selection(w, ui))
         return;
@@ -7851,7 +7699,7 @@ void draw_construction_ledger_body(world& w, const recipe_registry& reg, ui_stat
     }
 
     // A METHOD IS A BUILDING (Ben, 2026-12-17; PRODUCTION.md § A method is a building): every
-    // method is its own row - the Steel Mill, the Bessemer Converter, the iron-nickel mill -
+    // method is its own row - the Steel Mill, the Computerised Mill, the iron-nickel mill -
     // priced on its own economics, an upgrade at its trade-in where the tier below stands here.
 
     // Two-tier alphabetical (BL-326): group name, then row name — Ben's explicit call

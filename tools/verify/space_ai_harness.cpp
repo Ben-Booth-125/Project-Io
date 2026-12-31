@@ -214,6 +214,8 @@ int assets_of_nation(const world& w, entity_id n)
 /// pick, the assets, the stations.
 std::vector<space_ai_pick> quarter(world& w, const recipe_registry& reg, int tick)
 {
+    for (int day = 0; day < k_econ_tick_days; ++day) // the month's days run before its close
+        run_station_fitting_day(w);
     w.current_econ_tick = tick;
     {
         economy_report intake;

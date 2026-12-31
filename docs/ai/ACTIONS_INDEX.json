@@ -823,7 +823,7 @@
   ],
   [
    "canvas.battle_mark_press",
-   "The Planetary canvas: a battle mark (two crossed blades on a dark disc) at the midpoint of the edge between the attacking stack's tile and the defended tile, one per live battle (BL-1750; SELECTION.md § The battle element, § The battle viewer). A white ring round it while its viewer is open."
+   "The Planetary canvas: a battle mark (two crossed blades on a dark disc) at the midpoint of the edge between the attacking stack's tile and the defended tile, one per live battle (BL-1750; SELECTION.md § The battle mark, § The battle viewer). A white ring round it while its viewer is open."
   ],
   [
    "canvas.battle_viewer_controls",
@@ -1292,6 +1292,14 @@
   [
    "gameplay.set_army_supply",
    "Military ledger, Goods tab: the Cap at N units input at its head. Issued the same way against the corp-command seam, or over --serve."
+  ],
+  [
+   "gameplay.raise_conscripts",
+   "Military ledger, Recruit tab, Land view: the Raise N press under Conscripts. Issued the same way against the corp-command seam, or over --serve."
+  ],
+  [
+   "gameplay.disband_conscripts",
+   "Military ledger, Recruit tab, Land view: the Disband N press under Conscripts, in place of Raise while the nation is at peace with conscripts standing. Issued the same way against the corp-command seam, or over --serve."
   ],
   [
    "ledger.military_open_ship_designer",

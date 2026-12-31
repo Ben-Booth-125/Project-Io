@@ -63,6 +63,15 @@ void draw_market_bands(ImDrawList* dl, const world& w, const ui_state& state, ca
                        const space_camera& cam, const std::vector<circum_node_mark>& nodes,
                        const std::vector<space_lens_body>& flat_bodies);
 
+/// The body whose orbital-market band lies under @p mouse, as last drawn; null_entity = none.
+/// The canvas asks once nothing else on it answers the pointer. On Solar the gap between the
+/// disc and its band answers too.
+entity_id hit_market_band(const space_camera& cam, ImVec2 mouse);
+
+/// The pointer is on @p body's band: name it, light the band, and on a left click open the Market
+/// ledger at the body's orbital market, the body selected. False when it is on none.
+bool market_band_input(const world& w, ui_state& state, entity_id body);
+
 /// The caption the last draw_space_lens drew, "title | line"; empty when the
 /// active lens drew none (the verify read, `verify.space_lens`).
 const std::string& space_lens_caption();

@@ -1495,7 +1495,7 @@ std::string building_group_name(const world& w, const recipe_registry& reg, cons
     }
     if (b.type == building_type::processing_facility)
     {
-        // A METHOD IS A BUILDING (Ben, 2026-12-17): the Bessemer Converter by its own name,
+        // A METHOD IS A BUILDING (Ben, 2026-12-17): the Computerised Mill by its own name,
         // as the Build door lists it.
         if (const std::string& n = reg.building_name(b.recipe); !n.empty())
             return n;

@@ -234,7 +234,6 @@ economy = {
                 computers_contact_grade = 1084.58, -- Computer Works: 1100
                 steel_from_regolith = 469.58, -- Steel Mill: 485
                 ordnance = 2484.58, -- Ordnance Works: 2500
-                steel_bessemer = 469.58, -- Steel Mill: 485
                 oil_power_plant = 209.58, -- Power Plant: 225
                 coal_power_plant = 209.58, -- Power Plant: 225
                 small_arms = 2484.58, -- Small Arms Works: 2500
@@ -985,6 +984,17 @@ economy = {
             air_share_permille  = 1,
             sea_share_permille  = 1,
             lp_per_recruit = 1.0,
+            -- Conscripts (Ben, 2026-12-29; MILITARY.md, Conscripts): a nation at war may call up one unit
+            -- for each whole 1000 of this share of its people, at most the maximum.
+            conscript_share_permille     = 35,
+            conscript_units_max          = 30,
+            -- Their combat stats against a rifle unit's, and what each of three techs adds.
+            conscript_quality_permille   = 600,
+            conscript_tech_permille      = 100,
+            -- Readiness on the day they are raised, and the months of supply the SHQ holds for them.
+            conscript_readiness_permille = 250,
+            conscript_stock_months       = 3,
+            conscript_muster_days        = 30, -- from the call-up until they stand (Ben, 2026-12-31)
         },
 
         -- BL-454: standing-force UPKEEP — what it costs to KEEP a unit, as

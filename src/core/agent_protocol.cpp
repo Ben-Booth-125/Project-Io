@@ -220,6 +220,8 @@ bool wire_nation_verb(corp_verb v)
         case corp_verb::set_shq_intake: // BL-1868: the seat's own SHQ; good rides target=, figures quantity= / floor_price=
         case corp_verb::set_shq_limit:   // BL-1940: the limit rides quantity=, set/clear order= 1/0
         case corp_verb::set_army_supply: // BL-1940: the units ride order=
+        case corp_verb::raise_conscripts: // the cap rides order=
+        case corp_verb::disband_conscripts:
             return true;
         default:
             return false;

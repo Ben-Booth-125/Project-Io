@@ -2531,6 +2531,12 @@ struct unit_component
     /// only when set.
     bool class_sized = false;
 
+    /// CONSCRIPTS (Ben, 2026-12-29; MILITARY.md § Conscripts): 0 is a regular unit; above it the
+    /// unit was conscripted for a war, and its combat stats are this many thousandths of a
+    /// regular's (`conscript_quality_permille`, raised by research). At peace it goes home: a player's
+    /// when it is disbanded, a rival's at once.
+    int32_t conscript_permille = 0;
+
     /// BL-1749 (MILITARY.md § Battles, "Sub-units"): the unit's sub-units in line order,
     /// or EMPTY for a unit that has never fought - read as its class's count, levelled
     /// (`reconcile_sub_units`). Held in step with `count` and `readiness_permille` by the

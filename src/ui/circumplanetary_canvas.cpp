@@ -481,6 +481,12 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         draw_circum_node_card(w, m, mouse);
     }
 
+    // The Market lens's band answers where nothing on the canvas does (LENSES.md § The space
+    // rungs' answers); a press on it opens the body's orbital market.
+    const bool on_band = apply_view && hovered_body == null_entity && hovered_asset < 0 && hovered_fleet < 0
+                      && hovered_rocket == 0 && hovered_node < 0
+                      && market_band_input(w, state, hit_market_band(cam, mouse));
+
     // Click handling. Single-click selects (no view change); double-click
     // navigates (descend to the body's surface). On the minimap a single click
     // ascends. See SELECTION.md / CANVASES.md.
@@ -502,7 +508,7 @@ void draw_circumplanetary_canvas(const world& w, ui_state& state, ImVec2 origin,
         {
             state.selected_entity = hovered_asset_id;
         }
-        else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && hovered_node < 0)
+        else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && hovered_node < 0 && !on_band)
         {
             state.selected_entity = hovered_body;
         }

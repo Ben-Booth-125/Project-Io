@@ -1104,12 +1104,12 @@
      "DG-NE-MK-D1"
     ]
    ],
-   "advantage": "the Launchpad may operate (with the staffed pad and propellant reserve); convoys may dispatch to other bodies; satellites and station cores may be launched; the Astronaut Training Centre may be built",
+   "advantage": "the Launchpad, Propellant Plant and Spacecraft Assembly Plant may be built; convoys may dispatch to other bodies; satellites and station cores may be launched; the Astronaut Training Centre may be built",
    "effects": [
     {
      "kind": "mechanic",
      "key": "space_dispatch",
-     "what": "the Launchpad may operate; satellites may be launched; convoys may dispatch to other bodies"
+     "what": "the Launchpad, Propellant Plant and Spacecraft Assembly Plant may be built; satellites may be launched; convoys may dispatch to other bodies"
     },
     {
      "kind": "mechanic",
@@ -3746,6 +3746,72 @@
     }
    ],
    "cost_units": 3
+  },
+  {
+   "id": "DG-ST-FO-K1",
+   "name": "Reserve Training",
+   "tier": "minor",
+   "ring": 1,
+   "tree": "ST",
+   "branch": "ST-FO",
+   "requires": [
+    [
+     "DG-ST-FO-T1"
+    ]
+   ],
+   "advantage": "conscripts fight a step closer to a rifle unit's strength",
+   "effects": [
+    {
+     "kind": "mechanic",
+     "key": "conscript_training_1",
+     "what": "conscripts fight at 10% more of a rifle unit’s strength"
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "DG-ST-FO-K2",
+   "name": "Weekend Drill",
+   "tier": "minor",
+   "ring": 2,
+   "tree": "ST",
+   "branch": "ST-FO",
+   "requires": [
+    [
+     "DG-ST-FO-T3"
+    ]
+   ],
+   "advantage": "conscripts fight a step closer to a rifle unit's strength",
+   "effects": [
+    {
+     "kind": "mechanic",
+     "key": "conscript_training_2",
+     "what": "conscripts fight at 10% more of a rifle unit’s strength"
+    }
+   ],
+   "cost_units": 2
+  },
+  {
+   "id": "DG-ST-FO-K3",
+   "name": "Territorial Defence",
+   "tier": "minor",
+   "ring": 3,
+   "tree": "ST",
+   "branch": "ST-FO",
+   "requires": [
+    [
+     "DG-ST-FO-K2"
+    ]
+   ],
+   "advantage": "conscripts fight a step closer to a rifle unit's strength",
+   "effects": [
+    {
+     "kind": "mechanic",
+     "key": "conscript_training_3",
+     "what": "conscripts fight at 10% more of a rifle unit’s strength"
+    }
+   ],
+   "cost_units": 2
   }
  ]
 }

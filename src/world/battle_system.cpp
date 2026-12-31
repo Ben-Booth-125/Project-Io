@@ -220,8 +220,8 @@ entity_id retreat_tile(world& w, const unit_component& u, uint32_t province,
         if (n == null_entity || foreign_tiles.count(n) != 0)
             continue;
         const auto tit = w.tiles.find(n);
-        if (tit == w.tiles.end() || is_water(tit->second.substrate))
-            continue;
+        if (tit == w.tiles.end() || !foot_step_open(here->second, tit->second, side))
+            continue; // water, less a bridge from the side its road enters by (Ben, 2026-12-31)
         if (mil != nullptr && terrain_class_effects_for_type(*mil, u.type, tit->second).walled)
             continue; // a retreat never steps onto ground its class cannot enter
         if (own_only && w.tile_controller(n) != u.owner)
@@ -242,6 +242,28 @@ entity_id retreat_tile(world& w, const unit_component& u, uint32_t province,
     return best;
 }
 
+/// THE LAST STAND (Ben, 2026-12-31; MILITARY.md § Battles, "Retreat"): mark each of
+/// @p side's combatants with no tile of its own ground to fall back to (`retreat_tile`,
+/// the retreat's own test). It fights on past its readiness, until it has no men. A unit
+/// in the surf falls back on its transport and is never cornered. Read once a day.
+/// @p held keeps each nation's foreign-held tiles for the day's pass, read on first use.
+void mark_cornered(world& w, std::vector<land_combatant>& side, entity_id owner, uint32_t province,
+                   const military_capability_params* mil, std::map<entity_id, std::set<entity_id>>& held)
+{
+    if (side.empty())
+        return;
+    auto hit = held.find(owner);
+    if (hit == held.end())
+        hit = held.emplace(owner, foreign_held_tiles(w, owner)).first;
+    const std::set<entity_id>& foreign = hit->second;
+    for (land_combatant& c : side)
+    {
+        const unit_component& u = w.units.at(c.unit);
+        c.cornered = u.landing_ship == null_entity
+                  && retreat_tile(w, u, province, foreign, true, mil, nullptr, true) == null_entity;
+    }
+}
+
 /// Retreat every unit of @p units with men standing that is spent (readiness 0)
 /// or, when @p all, every one of them: each moves one tile away from its enemies,
 /// clears its order, loses morale ONCE, and leaves EVERY battle's unit list — a unit
@@ -250,12 +272,9 @@ entity_id retreat_tile(world& w, const unit_component& u, uint32_t province,
 /// the order units retreat in cannot change where they go (a side is one nation, so
 /// its own units sharing a tile is a stack, never a breach). @return units retreated.
 ///
-/// ENCIRCLED (Ben, 2026-11-27; MILITARY.md § Battles, "The field"): a unit that leaves
-/// beaten - spent, or with its side's withdrawal - and has NO tile to fall back to
-/// loses every soldier. Its count goes to 0 where it stands; @p men_destroyed and
-/// @p ref_destroyed (when given) gain the personnel and reference men it held, so the
-/// day's record and the sentiment note count them. A unit in the surf (BL-1531) falls
-/// back on its transport and is never encircled.
+/// CORNERED (Ben, 2026-12-31): a spent unit with NO tile to fall back to does not leave.
+/// It stays in its battles and fights on (`mark_cornered`). A unit in the surf (BL-1531)
+/// falls back on its transport and is never cornered.
 ///
 /// OWN GROUND, WALKED (Ben, 2026-11-27; MILITARY.md § Battles, Retreat): the step is only
 /// onto a tile the unit's nation controls (owner or occupier), and it is not taken at once:
@@ -264,7 +283,6 @@ entity_id retreat_tile(world& w, const unit_component& u, uint32_t province,
 /// no other order and joins no fight beside it; on the lost tile it can still be caught.
 int retreat_side(world& w, std::vector<entity_id>& units, entity_id owner, uint32_t province,
                  bool all, const campaign_battle_params& p, const military_capability_params* mil,
-                 int day, int64_t* men_destroyed = nullptr, int64_t* ref_destroyed_milli = nullptr,
                  std::vector<entity_id>* walking = nullptr)
 {
     std::vector<entity_id> leaving;
@@ -279,7 +297,7 @@ int retreat_side(world& w, std::vector<entity_id>& units, entity_id owner, uint3
         return 0;
 
     const std::set<entity_id> foreign = foreign_held_tiles(w, owner);
-    bool occupation_batch = false; // BL-1502: a retreat enters ground like any other move
+    std::set<entity_id> gone;
     for (const entity_id uid : leaving)
     {
         unit_component& u = w.units.at(uid);
@@ -299,15 +317,8 @@ int retreat_side(world& w, std::vector<entity_id>& units, entity_id owner, uint3
                 walking->push_back(uid); // walked from tomorrow, as an advance is
         }
         else if (u.landing_ship == null_entity)
-        {
-            // Encircled: nowhere to fall back to, and the battle lost - every soldier.
-            if (men_destroyed != nullptr)
-                *men_destroyed += unit_personnel(u);
-            if (ref_destroyed_milli != nullptr)
-                *ref_destroyed_milli += unit_reference_men_milli(u);
-            u.count = 0;
-            u.sub_units.clear();
-        }
+            continue; // cornered: nowhere to fall back to, so it fights on
+        gone.insert(uid);
         if (!u.order.retreat)
             u.order = movement_order{};
         u.morale_permille = std::clamp(u.morale_permille - p.morale_loss, 0, 1000);
@@ -315,7 +326,6 @@ int retreat_side(world& w, std::vector<entity_id>& units, entity_id owner, uint3
         u.battle_hp_carry    = 0;
     }
 
-    const std::set<entity_id> gone(leaving.begin(), leaving.end());
     auto strip = [&](std::vector<entity_id>& v) {
         v.erase(std::remove_if(v.begin(), v.end(), [&](entity_id x) { return gone.count(x) != 0; }),
                 v.end());
@@ -326,9 +336,7 @@ int retreat_side(world& w, std::vector<entity_id>& units, entity_id owner, uint3
         strip(other.defender_units);
     }
     strip(units); // a no-op when @p units is one of w.battles' own lists; kept for a caller's copy
-    if (occupation_batch)
-        reanchor_fronts(w);
-    return static_cast<int>(leaving.size());
+    return static_cast<int>(gone.size());
 }
 
 /// The six hex neighbours of @p tile, ascending and unique — "adjacent" for the
@@ -625,6 +633,15 @@ std::function<bool(const tile_component&)> domain_wall(uint16_t type)
         return {};
     const roster_row* row = &rows[type];
     return [row](const tile_component& t) { return tile_domain_blocks(*row, t); };
+}
+
+bool attacks_over_bridge(const world& w, entity_id from, entity_id onto)
+{
+    const auto deck = [&w](entity_id t) {
+        const auto it = w.tiles.find(t);
+        return it != w.tiles.end() && is_water(it->second.substrate) && tile_has_road(it->second);
+    };
+    return deck(from) || deck(onto);
 }
 
 bool tile_domain_blocks(const roster_row& row, const tile_component& t)
@@ -1263,6 +1280,7 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
     // and land recon's rates (BL-1453, the air's share of the attacker's recon).
     const campaign_battle_params params{};
     bool occupation_batch = false; // BL-1502: the fronts re-anchor once, after the pass
+    std::map<entity_id, std::set<entity_id>> held; // foreign-held tiles per nation (mark_cornered)
 
     // `tick` is today's day stamp: a battle's seed was folded when it opened, and the
     // day stamps the tiles units retreat or advance onto (BL-1453).
@@ -1318,6 +1336,8 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
         // BL-1455: each unit's fight scale on the battle ground (the defended tile).
         std::vector<land_combatant> atk = build_combatants(w, b.attacker_units, &reg.military(), b.tile);
         std::vector<land_combatant> def = build_combatants(w, b.defender_units, &reg.military(), b.tile);
+        mark_cornered(w, atk, b.attacker, b.province, &reg.military(), held);
+        mark_cornered(w, def, b.defender, b.province, &reg.military(), held);
 
         // BL-1531 (MILITARY.md § Sea, landings): the first days of a landing, the attackers
         // still in the surf fight at the authored penalty, on the terrain scale's own arithmetic.
@@ -1325,6 +1345,13 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
             for (land_combatant& c : atk)
                 if (w.units.at(c.unit).landing_ship != null_entity)
                     c.terrain = c.terrain * sp.landing_penalty_permille / 1000;
+
+        // A BRIDGE FAVOURS THE DEFENDER (Ben, 2026-12-31; MILITARY.md § Battles): the same
+        // arithmetic, for every attacker whose way in is a bridge. One in the surf came by sea.
+        for (land_combatant& c : atk)
+            if (const unit_component& u = w.units.at(c.unit);
+                u.landing_ship == null_entity && attacks_over_bridge(w, u.position, b.tile))
+                c.terrain = c.terrain * std::clamp(params.bridge_attack_permille, 0, 1000) / 1000;
 
         // BL-1426 (MILITARY.md § Fortifications): the defender's own bunker on the
         // defended tile raises the defence and hardness of the defending units ON
@@ -1434,31 +1461,31 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
                 b.days.push_back(std::move(day));
         }
         // A spent unit leaves the fight one tile away from its enemies; a side that
-        // withdrew leaves whole. An encircled one - beaten with no tile to step to -
-        // loses every soldier (Ben, 2026-11-27), and its men join the day's losses.
-        int64_t enc_men_a = 0, enc_men_d = 0, enc_ref_a = 0, enc_ref_d = 0;
+        // withdrew leaves whole. A cornered one - spent with no tile to step to - stays
+        // and fights on until it has no men (Ben, 2026-12-31).
         retreat_side(w, b.attacker_units, b.attacker, b.province,
-                     left == withdrawing_side::attacker, params, &reg.military(), tick,
-                     &enc_men_a, &enc_ref_a, &out.advancing);
+                     left == withdrawing_side::attacker, params, &reg.military(), &out.advancing);
         retreat_side(w, b.defender_units, b.defender, b.province,
-                     left == withdrawing_side::defender, params, &reg.military(), tick,
-                     &enc_men_d, &enc_ref_d, &out.advancing);
-        const int all_lost_a = lost_a + static_cast<int>(enc_ref_a / 1000);
-        const int all_lost_d = lost_d + static_cast<int>(enc_ref_d / 1000);
-        out.losses += (all_lost_a - lost_a) + (all_lost_d - lost_d);
-        if ((enc_men_a > 0 || enc_men_d > 0) && !b.days.empty())
+                     left == withdrawing_side::defender, params, &reg.military(), &out.advancing);
+        // THE WAY OUT CLOSED TODAY: a side broke on units that had ground to fall back to
+        // this morning and have none now (another battle's move took it). They are cornered,
+        // so the fight is not over.
+        if (left == withdrawing_side::none)
         {
-            battle_day_record& last = b.days.back();
-            const auto add = [](int32_t prior, int64_t more) {
-                return static_cast<int32_t>(std::min<int64_t>(int64_t{prior} + more, std::numeric_limits<int32_t>::max()));
+            const auto stands = [&](const std::vector<entity_id>& units) {
+                for (const entity_id uid : units)
+                    if (const auto it = w.units.find(uid); it != w.units.end() && it->second.count > 0)
+                        return true;
+                return false;
             };
-            last.attacker_lost = add(last.attacker_lost, enc_men_a);
-            last.defender_lost = add(last.defender_lost, enc_men_d);
+            if ((b.state.end == campaign_battle_end::attacker_broken && stands(b.attacker_units))
+                || (b.state.end == campaign_battle_end::defender_broken && stands(b.defender_units)))
+                b.state.end = campaign_battle_end::in_progress;
         }
         // BL-1458 (RELATIONS.md § Who emits): force_used, the side that lost
         // men toward the other, magnitude the men lost. Queued, folded at the
         // next tick's fold.
-        note_battle_losses(w, b.attacker, b.defender, all_lost_a, all_lost_d);
+        note_battle_losses(w, b.attacker, b.defender, lost_a, lost_d);
 
         // The strength reading follows the units STILL IN the fight, so the next
         // withdrawal price and phase are read against the force that is there, not
@@ -1592,8 +1619,7 @@ battle_tick run_battles(world& w, const recipe_registry& reg, int tick)
                 // THE ADVANCE (Ben, 2026-10-27): when the attacker holds the field, the
                 // stack whose march made the attack steps onto the defended tile — the
                 // units of it still in the fight and standing. Joined stacks stay where
-                // they stood. Never onto a tile another nation still holds: a defender
-                // with nowhere to retreat to stays put, and the advance waits on it.
+                // they stood. Never onto a tile another nation still holds.
                 // THE ADVANCE IS A MARCH (Ben, 2026-11-25; MILITARY.md § Battles, "The
                 // field"): the stack is given the one hop as an ordinary order, walked at
                 // its class's pace from tomorrow (`battle_tick::advancing` holds it out of

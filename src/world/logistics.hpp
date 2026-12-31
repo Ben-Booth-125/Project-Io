@@ -97,6 +97,13 @@ float tile_traversal_cost(const tile_component& tc);
 /// same geometry (BL-1340).
 int road_side_between(const world& w, entity_id a, entity_id b);
 
+/// May a land unit step from @p from across hex side @p side onto @p to? Land, or a bridge
+/// from a side its road enters by (LOGISTICS.md § 4: a bridge is a road). Ben, 2026-12-31.
+inline bool foot_step_open(const tile_component& from, const tile_component& to, int side)
+{
+    return !is_water(to.substrate) || road_tier_on_side(from, side) > 0;
+}
+
 /// The tile across hex side @p side of @p tile, honouring the east-west cylinder wrap;
 /// null_entity where the grid has no such neighbour — the top and bottom rows do not
 /// wrap (BL-1340). The CONST overload is the placement-rule / UI read: it uses the

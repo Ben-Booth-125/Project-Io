@@ -1481,6 +1481,26 @@ void recipe_registry::load_from_lua(lua_state& lua)
                         (key == "land_share_permille" ? rp.land_share_permille
                          : key == "air_share_permille" ? rp.air_share_permille : rp.sea_share_permille) = static_cast<int>(v);
                     }
+                    else if (key.rfind("conscript_", 0) == 0)
+                    {
+                        int* const at = key == "conscript_share_permille"     ? &rp.conscript_share_permille
+                                      : key == "conscript_quality_permille"   ? &rp.conscript_quality_permille
+                                      : key == "conscript_tech_permille"      ? &rp.conscript_tech_permille
+                                      : key == "conscript_readiness_permille" ? &rp.conscript_readiness_permille
+                                      : key == "conscript_units_max"          ? &rp.conscript_units_max
+                                      : key == "conscript_stock_months"       ? &rp.conscript_stock_months
+                                      : key == "conscript_muster_days"        ? &rp.conscript_muster_days
+                                                                              : nullptr;
+                        if (at == nullptr)
+                            throw std::runtime_error("Unknown key '" + key + "' in " + ctx);
+                        const int top = at == &rp.conscript_units_max      ? k_conscript_units_limit
+                                      : at == &rp.conscript_stock_months   ? k_conscript_months_limit
+                                                                           : k_recruit_share_max_permille;
+                        if (!std::isfinite(v) || v < 0.0 || v > static_cast<double>(top) || v != std::floor(v))
+                            throw std::runtime_error(ctx + "." + key + " = " + std::to_string(v)
+                                                     + " is not an integer in [0, " + std::to_string(top) + "]");
+                        *at = static_cast<int>(v);
+                    }
                     else if (key == "lp_per_recruit")
                     {
                         if (!std::isfinite(v) || v < 0.0 || v > 1000.0)

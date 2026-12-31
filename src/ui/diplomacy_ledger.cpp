@@ -2042,6 +2042,26 @@ void draw_wars(const world& w, const recipe_registry& reg, ui_state& s, entity_i
         // other war is one line, its sides and its score bar, and a press expands it.
         bool open_row = mine || d.wars_open.count(key) != 0;
         const std::string sides = side_names(w, war, 0) + "  vs  " + side_names(w, war, 1);
+        if (key == d.war_focus)
+        {
+            constexpr double k_lit = 2.5; // seconds the heading stays lit
+            if (d.scroll_to_war)
+            {
+                ImGui::SetScrollHereY(0.0f);
+                d.scroll_to_war = false;
+                d.war_focus_at  = ImGui::GetTime();
+            }
+            const double age = ImGui::GetTime() - d.war_focus_at;
+            if (age < k_lit)
+            {
+                const ImVec2 p = ImGui::GetCursorScreenPos();
+                ImVec4 c = col4(palette::selection);
+                c.w = 0.30f * static_cast<float>(1.0 - age / k_lit);
+                ImGui::GetWindowDrawList()->AddRectFilled(
+                    p, {p.x + ImGui::GetContentRegionAvail().x, p.y + ImGui::GetTextLineHeightWithSpacing()},
+                    ImGui::ColorConvertFloat4ToU32(c), 2.0f);
+            }
+        }
         if (mine)
         {
             ImGui::TextColored(col4(palette::selection), "%s", sides.c_str());
@@ -2220,6 +2240,22 @@ void navigate_diplomacy_to(const world& w, ui_state& s, entity_id nation)
     s.diplomacy.view          = 0;
     s.diplomacy.expanded      = nation;
     s.diplomacy.scroll_to_row = true;
+}
+
+void open_war(const world& w, ui_state& s, entity_id enemy)
+{
+    const war_record* war = war_between(w, me_of(w), enemy);
+    if (war == nullptr || s.diplomacy.declare_target != null_entity) // an open declaration keeps the ledger
+        return;
+    if (!s.show_diplomacy_ledger)
+    {
+        close_all_panels(s);
+        s.show_diplomacy_ledger = true;
+    }
+    diplomacy_ledger_state& d = s.diplomacy;
+    d.view          = 1; // Wars
+    d.war_focus     = {war->declarer, war->defender};
+    d.scroll_to_war = true;
 }
 
 void reset_diplomacy_ui(ui_state& s)

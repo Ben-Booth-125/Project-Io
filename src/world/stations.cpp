@@ -113,6 +113,7 @@ station_op station_launch(world& w, const space_asset_params& sp, entity_id nati
     }
     w.nations.at(nation).astronauts -= crew;
     w.space_assets.at(q.asset).crew = crew;
+    w.space_assets.at(q.asset).fit_days = station_fit_days(q.travel_quarters);
     op.asset = q.asset;
     return op;
 }
@@ -152,6 +153,7 @@ void lose_asset(space_asset& a)
     a.state = space_asset_state::lost;
     a.unpaid_quarters = std::max<int32_t>(1, a.unpaid_quarters); // the reader's lost-state rule
     a.refit_done_tick = -1;
+    a.fit_days = 0;
 }
 
 } // namespace
@@ -372,6 +374,7 @@ station_op refit_station_module(world& w, const station_params& stp, entity_id n
     st->slots[static_cast<std::size_t>(from)] = null_entity;
     ait->second.station_slot    = static_cast<int16_t>(to);
     ait->second.refit_done_tick = w.current_econ_tick + std::max<int32_t>(1, stp.refit_quarters);
+    ait->second.fit_days        = station_fit_days(stp.refit_quarters);
     op.asset  = aid;
     op.result = station_result::ok;
     return op;
@@ -563,7 +566,7 @@ station_budget evaluate_station_budget(const world& w, const station_params& stp
             b.crew_aboard += std::max(0, a.crew);
         if (!b.core_in_place || a.state != space_asset_state::active)
             b.not_ready.push_back(aid);
-        else if (a.refit_done_tick >= 0 && econ_tick < a.refit_done_tick)
+        else if (a.refit_done_tick >= 0 && (a.fit_days > 0 || econ_tick < a.refit_done_tick))
             b.refitting.push_back(aid);
         else if (spec_of(stp, a.module).edge_only && !station_slot_on_edge(st.level, a.station_slot))
             b.idle_edge.push_back(aid);
@@ -678,6 +681,25 @@ int run_astronaut_training(world& w, const station_params& stp)
     return trained;
 }
 
+void run_station_fitting_day(world& w)
+{
+    if (w.stations.empty())
+        return;
+    for (auto& [aid, a] : w.space_assets) // ascending
+    {
+        (void)aid;
+        if (a.fit_days <= 0 || --a.fit_days > 0)
+            continue;
+        if (a.state == space_asset_state::in_transit)
+        {
+            a.state        = space_asset_state::active;
+            a.transit_from = {};
+            a.depart_tick  = 0;
+        }
+        a.refit_done_tick = -1;
+    }
+}
+
 void run_station_step(world& w, const station_params& stp, int econ_tick, station_step_report* out)
 {
     station_step_report r;
@@ -735,7 +757,7 @@ void run_station_step(world& w, const station_params& stp, int econ_tick, statio
 
     // Refits that have run their quarter.
     for (auto& [aid, a] : w.space_assets)
-        if (a.refit_done_tick >= 0 && econ_tick >= a.refit_done_tick)
+        if (a.refit_done_tick >= 0 && a.fit_days <= 0 && econ_tick >= a.refit_done_tick)
         {
             a.refit_done_tick = -1;
             ++r.refits_done;

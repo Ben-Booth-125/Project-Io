@@ -416,6 +416,10 @@ std::function<bool(const tile_component&)> domain_wall(uint16_t type);
 /// not stand on @p t. The campaign's rule; the Era -1 sim keeps its own.
 bool tile_domain_blocks(const roster_row& row, const tile_component& t);
 
+/// Does a unit standing on @p from attack @p onto over a bridge: off its deck, or onto it?
+/// (Ben, 2026-12-31; `campaign_battle_params::bridge_attack_permille`.)
+bool attacks_over_bridge(const world& w, entity_id from, entity_id onto);
+
 /// The domain wall and, when given and non-empty, @p class_wall_fn in one test: what a
 /// march's path search is solved around.
 std::function<bool(const tile_component&)>

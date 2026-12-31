@@ -246,6 +246,9 @@ for modules. The core itself supplies a little power, room for two crew and life
 station's node; it occupies its grid slot when it arrives. An occupied slot refuses a second
 module; removing a module frees its slot and returns nothing.
 
+**Fitting is counted in days (Ben, 2026-12-29).** A module's fitting and a move both run down a day at
+a time, and the module works from the day it is done, not from the next month.
+
 **Templates are saved layouts.** A **template** is a named layout: a module for each slot of a grid
 size. Applying a template to a station queues a launch for every slot the station has not yet
 filled to match it. A template is the nation's own, like a unit design.
@@ -259,7 +262,7 @@ Space tree.
 **Edge modules.** A **Dock** and a **Shipyard** must sit on an **edge slot** — a slot on the grid's
 outer ring — because ships come and go from them. Every other module may sit anywhere. When an
 upgrade grows the grid, an edge module that is no longer on the edge **stops working** until it is
-moved to an edge slot; moving a module is a launch-free refit that takes three months.
+moved to an edge slot; moving a module is a launch-free refit that takes 90 days.
 
 **Power and crew are budgets.** Each module draws power and needs crew. The station's power is what
 its Power modules and its core supply; its crew room is what its Habitation modules and core hold;
@@ -279,7 +282,7 @@ yields less further out.
 | **Habitation** | Adds crew room. |
 | **Life support** | Adds life support; buys food rations and water each month. |
 | **Shipyard** | Builds space units too large to launch from a surface. A mid-game module that takes its material from space (Ben, 2026-12-02). Edge only. |
-| **Microgravity factory** | Grows **orbital crystals** from silicon and sells them on the orbital market (Ben, 2026-12-28; `RESOURCES.md` § Era goods). Orbit is the only place they are made. |
+| **Microgravity factory** | Grows **orbital crystals** from silicon and sells them on the orbital market (Ben, 2026-12-28; `RESOURCES.md` § Era goods). Orbit is the only place they are made. It runs whenever it can buy silicon, at a profit or not (Ben, 2026-12-29); a shortfall of power or crew still stops it. |
 
 **Six modules are retired (Ben, 2026-12-28):** Research, Observatory, Comms relay, Cargo hold and
 Market have no job a satellite, the orbital market or the Dock does not do, and the Fuel depot is part

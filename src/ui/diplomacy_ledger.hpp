@@ -48,6 +48,11 @@ void draw_diplomacy_ledger(const world& w, const recipe_registry& reg, const eco
 void open_declaration(const world& w, ui_state& s, entity_id target, entity_id attack_tile = null_entity,
                       const std::vector<entity_id>& units = {});
 
+/// Opens the Wars tab on the player's war with @p enemy: scrolled to it, its heading lit
+/// for a moment (a front pin's press, LAYOUT.md § Pinned items). Does nothing with no such
+/// war, or while a declaration is open.
+void open_war(const world& w, ui_state& s, entity_id enemy);
+
 /// Closes the declaration without effect (Cancel, Escape): no goal, no attack, nothing queued.
 void close_declaration(ui_state& s);
 

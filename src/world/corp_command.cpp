@@ -431,6 +431,8 @@ bool nation_self_shared_verb(corp_verb v)
         case corp_verb::set_shq_intake:
         case corp_verb::set_shq_limit:   // BL-1940
         case corp_verb::set_army_supply: // BL-1940
+        case corp_verb::raise_conscripts: // Ben, 2026-12-29
+        case corp_verb::disband_conscripts: // Ben, 2026-12-31
             return true;
         default:
             return false;
@@ -1707,6 +1709,29 @@ corp_command_result apply_corp_command_body(world& w, const recipe_registry& reg
             else
                 w.shq_supply_units[cmd.corp] = cmd.order;
             return corp_command_result::applied;
+        }
+
+        case corp_verb::disband_conscripts:
+            if (w.nations.find(cmd.corp) == w.nations.end())
+                return corp_command_result::rejected_not_owner;
+            if (nation_at_war(w, cmd.corp))
+                return corp_command_result::rejected_state;
+            return send_conscripts_home(w, reg, cmd.corp) > 0 ? corp_command_result::applied
+                                                              : corp_command_result::rejected_state;
+
+        case corp_verb::raise_conscripts:
+        {
+            // A rival's scorer may issue it too (AI_OPPONENT.md § 11, Ben 2026-12-29).
+            if (w.nations.find(cmd.corp) == w.nations.end())
+                return corp_command_result::rejected_not_owner;
+            if (cmd.order > static_cast<uint32_t>(k_conscript_units_limit))
+                return corp_command_result::rejected_invalid;
+            if (!nation_at_war(w, cmd.corp))
+                return corp_command_result::rejected_state;
+            if (conscripts_called(w, cmd.corp) < conscript_limit(w, reg, cmd.corp) && conscripts_supplied(w, reg, cmd.corp) <= 0)
+                return corp_command_result::rejected_funds; // the SHQ holds no unit's goods (Ben, 2026-12-31)
+            return raise_conscripts(w, reg, cmd.corp, static_cast<int>(cmd.order)) > 0 ? corp_command_result::applied
+                                                          : corp_command_result::rejected_no_recruits;
         }
 
         case corp_verb::clear_trade:

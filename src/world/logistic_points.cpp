@@ -1005,15 +1005,21 @@ entity_id unit_supply_draw_tile(world& w, const std::function<bool(entity_id)>& 
             const int row = w.tiles.at(cur).grid_y;
             for (int side = 0; side < 6; ++side)
             {
-                if (!hex_side_is_cardinal(side, row))
-                    continue; // off the road: the four cardinal sides (BL-1862 keeps them)
+                // Off the road: the four cardinal sides (BL-1862 keeps them), and any side a
+                // road crosses onto or off a bridge.
+                const bool on_road = road_tier_on_side(w.tiles.at(cur), side) > 0;
+                if (!hex_side_is_cardinal(side, row) && !on_road)
+                    continue;
                 const entity_id nb = road_edge_neighbour(w, cur, side);
                 if (nb == null_entity || seen.count(nb) != 0)
                     continue;
                 const auto nit = w.tiles.find(nb);
                 if (nit == w.tiles.end() || nit->second.body != body
-                    || is_water(nit->second.substrate))
-                    continue; // crossable LAND only: a water gap is no step
+                    || !foot_step_open(w.tiles.at(cur), nit->second, side))
+                    continue; // crossable land, a bridge included (Ben, 2026-12-31): a water gap is no step
+                if (!hex_side_is_cardinal(side, row) && !is_water(nit->second.substrate)
+                    && !is_water(w.tiles.at(cur).substrate))
+                    continue; // a diagonal road over land is not this walk's
                 seen.insert(nb);
                 next.push_back(nb);
             }

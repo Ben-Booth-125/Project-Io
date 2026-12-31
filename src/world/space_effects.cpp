@@ -248,8 +248,9 @@ void run_space_effects(world& w, const space_effects_params& p, const station_pa
             {
             case station_module_kind::microgravity_factory:
             {
+                // At any price (Ben, 2026-12-29): a factory with silicon on sale runs, at a loss too.
                 const float paid = station_buy(w, sw.owner, sw.node, resource_type::silicon,
-                                               p.factory_input_lot, reservation_mult);
+                                               p.factory_input_lot, 0.0f);
                 if (paid < 0.0f)
                     break; // no input lot: the factory idles this quarter
                 rep.factory_spent  += paid;

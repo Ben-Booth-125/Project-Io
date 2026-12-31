@@ -2816,6 +2816,18 @@ boilerplate: pure, seeded, deterministic, replayable, legal verbs only, never a 
   the player's or another nation's intake; a
   stockpiling schedule planned ahead of a war. Pure, seeded, deterministic, replayable, legal verbs
   only, never a planner.
+  **Rival nations call up conscripts — granted (Ben, 2026-12-29; `../military/MILITARY.md` § Conscripts).**
+  A new action: a unit raised from the people at once, where every hire before it spent recruits and
+  credits at a base. Raised with the design and granted: *"Yes, let rivals."* A rival nation's war pass
+  may call up conscripts through the verb the player's press uses, only while it is at war, only when
+  its force is worth no more than its enemies' together, and only as many as its SHQ could feed
+  (`shq_feeds`, NR-1450). **Not admitted:** calling them up for the player's nation; a stock laid in
+  for them ahead of a war (the SHQ grant above refuses it). Pure, seeded, deterministic, replayable,
+  legal verbs only, never a planner.
+  **Its conscripts go to the fronts of its war (Ben, 2026-12-31).** Ben: *"The AI seems to station its
+  conscripts evenly across borders, even when it's only fighting one other nation."* Inside the fronts
+  grant (2026-10-27): the same assign verb on its own units and fronts, with fewer fronts to choose from.
+  The regular army's posting is unchanged.
   **A rival hires only men it can feed — ruled (Ben, 2026-12-21, NR-1450; BL-1955 (FEED_BEFORE_HIRE)).**
   Not a widening: a narrowing of the hiring grant. A rival nation's force scorer may raise or refill
   men only while its SHQ could feed them at the posted price and its treasury (`shq_feeds`), so an

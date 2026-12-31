@@ -130,7 +130,7 @@ tiles**, of which roughly 18,000 are land.
 | **Icon rail** (left) | One glyph per ledger. Clicking a glyph opens its ledger; clicking it again closes it. |
 | **Minimap** (bottom right) | The rung one step out from the main view, and the way back up the zoom ladder. |
 | **Lens bar** (under the minimap) | Map overlays. One click applies a lens; clicking the active one clears it. |
-| **Selection band** (bottom) | Detail on whatever is currently selected, and the actions available on it. A live battle of yours selects ahead of everything else, as a battle card. |
+| **Selection band** (bottom) | Detail on whatever is currently selected, and the actions available on it. |
 | **Time column** (top right) | The clock, the pause control and the speed tiers. |
 
 ### 2.3 Your first ten minutes
@@ -208,7 +208,7 @@ flow, Nations**; in space **Supply routes** and **Survey**. The cycle keys reach
 | Action | Control |
 |---|---|
 | Hire a unit | Select a tile carrying your completed military base → **Hire** on a roster row |
-| Follow a battle | Select the battle; the Selection band shows the battle card |
+| Follow a battle | Press the battle's mark on the map; the battle viewer opens |
 
 ### 3.6 Markets
 
@@ -391,7 +391,7 @@ share a province — declared hostility between nations — and plays out over t
 rounds. A side leaves a battle by marching its units away, free.
 Each round resolves unit class matchup by formation doctrine, modified by terrain, supply state and
 season. Winter costs the attacker attrition and the defender readiness. Your own battles show as a
-marker on the map and a battle card.
+mark on the map, and pressing it opens the battle viewer.
 
 *Authority: `docs/military/MILITARY.md`; the rival's decisions are `docs/ai/AI_OPPONENT.md`.*
 

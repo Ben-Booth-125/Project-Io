@@ -1,12 +1,12 @@
 -- Verify the battle viewer (BL-1750; docs/ui/SELECTION.md § The battle viewer).
 --
--- The staging is battle_card.lua's (the player's nearest unit marched onto a rival
--- stack, hostility both ways, days stepped until contact): getting a battle to exist
--- is the hard part, and that script owns why. Then the check this one exists for:
+-- The staging: the player's nearest unit is marched onto a rival stack, hostility both
+-- ways, and days (never whole months: a short fight opens and ends inside one) are
+-- stepped until contact. Then the check this one exists for:
 --
 --   1. the battle mark draws on the CONTACT EDGE, and a press on it - a real click,
 --      through the input path - opens the viewer on the fight (the toggle rule's
---      first half), with the card selected;
+--      first half), and leaves the selection as it was;
 --   2. the viewer reads the day record live: mid-fight it shows today, and a capture
 --      shows both sides' sub-units and the readiness curves (live only, Ben 2026-11-27);
 --   3. once the battle concludes the viewer stays open on its last day;
@@ -104,7 +104,7 @@ verify.clear_selection()
 local in_battle = false
 for _ = 1, 720 do
     verify.day_step(1)
-    if verify.select_battle(theirs.col, theirs.row) then in_battle = true; break end
+    if verify.battle_here(theirs.col, theirs.row) then in_battle = true; break end
     for _, u in ipairs(verify.units()) do
         if u.id == mine.id and (_G.__bv_n or 0) % 10 == 0 then
             print(string.format("battle_viewer: tick at (%s,%s) marching=%s", tostring(u.col), tostring(u.row), tostring(u.marching)))

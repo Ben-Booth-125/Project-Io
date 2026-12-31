@@ -48,7 +48,9 @@ recipes = {
         name    = "steel",
         era     = "industrial", -- BL-429
         group   = "Steel Mill", -- BL-1641: the product building
-        inputs  = { iron_ore = 2.0, coal = 1.0 },
+        -- The converter's recipe (Ben, 2026-12-31: "we don't need day 1 upgrades"); it was
+        -- iron ore 2 + coal 1, with the Bessemer Converter as its upgrade (id 30, now a slot).
+        inputs  = { iron_ore = 1.5, coal = 0.5, machinery = 0.05 },
         outputs = { steel = 1.0 },
         -- BL-615: the heavy processor class — a steel mill must sit NEAR a
         -- population centre ("you can't build a steel mill far from a
@@ -118,6 +120,7 @@ recipes = {
     -- recipe rather than given a resource_type — nothing else would ever hold it.
     {
         name    = "propellant_atmospheric",
+        mechanic = "space_dispatch", -- built once Rocketry is held (Ben, 2026-12-31)
         era     = "industrial", -- BL-433
         group   = "Propellant Plant", -- BL-1641: the product building
         inputs  = { refined_fuel = 2.0 },
@@ -246,6 +249,7 @@ recipes = {
     -- the militia's BL-350 contracts are its only buyer.
     {
         name    = "spacecraft_components",
+        mechanic = "space_dispatch", -- built once Rocketry is held (Ben, 2026-12-31)
         era     = "industrial", -- BL-433
         group   = "Spacecraft Assembly Plant", -- BL-1641: the product building
         -- Alloys 4 -> 3 (Ben, 2026-12-09, NR-1342): at 4 the route sat at its own
@@ -448,6 +452,7 @@ recipes = {
     -- produced machinery and nothing in the roster wanted any.
     {
         name         = "spacecraft_components_heavy",
+        mechanic     = "space_dispatch", -- built once Rocketry is held (Ben, 2026-12-31)
         display_name = "Heavy Assembly Plant",
         era          = "industrial",
         group        = "Spacecraft Assembly Plant", -- BL-1641: the product building
@@ -608,27 +613,9 @@ recipes = {
         outputs      = { charcoal = 1.0 },
     },
 
-    -- id 30 — Bessemer Converter: a second route to industrial steel,
-    -- sharing both `iron_ore` and `coal` with id 0's Smelter. Reagent
-    -- `machinery` (required depth 2) puts this route below the Smelter's
-    -- shallow one (required depth 0) on the same growth-track logic as id
-    -- 29 above — a corp needs an existing machine-tool chain before it can
-    -- build the converter that then makes its own steel cheaper. The
-    -- industrial arc's counterpart to the ancient Kiln, on the same axis.
-    {
-        name         = "steel_bessemer",
-        display_name = "Bessemer Converter",
-        era          = "industrial",
-        group        = "Steel Mill", -- BL-1641: the product building
-        upgrade_of   = "steel", -- BL-1641: the deeper method, one way
-        -- BL-744 (2026-09-02): machinery 0.15 -> 0.05 per unit. The converter
-        -- saves coal for capital; at 0.15 the capital share alone (8.3 at
-        -- machinery's anchored price) exceeded the whole steel price.
-        inputs       = { iron_ore = 1.5, coal = 0.5, machinery = 0.05 },
-        outputs      = { steel = 1.0 },
-        centre_proximity_radius = 6, -- BL-615: heavy processor class — see the steel recipe's note.
-        qualified_workforce = 0.15, -- BL-613: the latest steel method wants some specialists; the plain Smelter wants none
-    },
+    -- id 30: the Bessemer Converter, retired (Ben, 2026-12-31): the Steel Mill runs its recipe.
+    -- The row stays as a slot so later ids hold (BL-1438); a save's converter loads as a Steel Mill.
+    { name = "steel_bessemer", display_name = "Bessemer Converter (retired)", group = "Steel Mill", era = "industrial", retired = true },
 
     -- =====================================================================
     -- BL-585/BL-586 (2026-08-24) — the wide ancient roster's first slice:
@@ -1067,7 +1054,7 @@ recipes = {
         display_name = "Computerised Mill",
         era          = "industrial",
         group        = "Steel Mill",
-        upgrade_of   = "steel_bessemer", -- one path (Ben, 2026-12-28): the Bessemer plus computers
+        upgrade_of   = "steel", -- one path (Ben, 2026-12-28): the mill's own inputs plus computers
         inputs       = { iron_ore = 1.5, coal = 0.5, machinery = 0.05, computers = 0.02 },
         outputs      = { steel = 1.25 },
         qualified_workforce = 0.2,

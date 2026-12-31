@@ -9,6 +9,9 @@
 #include "foldout_column.hpp"
 #include "format.hpp"
 #include "circum_assets.hpp" // space_asset_title: the incognito satellite's title
+#include "construction_panel.hpp" // construction_grid: the factory card's recipe columns
+#include "market_ledger.hpp"      // the factory card's good rows open it
+#include "text_fit.hpp"
 #include "icons.hpp"         // satellite_marker: the incognito satellite
 #include "ui_scale.hpp"
 #include "presentation.hpp"
@@ -813,8 +816,10 @@ void draw_launch(const world& w, const recipe_registry& reg, entity_id nation, u
         ImGui::TextWrapped("Boost %.1f of %.1f banked; %s; arrives in %d days%s.",
                            static_cast<double>(q.boost), static_cast<double>(q.boost_held),
                            charge.c_str(),
-                           // It lands at a month's close, so the days run to that (space_journey.hpp).
-                           std::max(1, std::max(1, q.travel_quarters) * k_econ_tick_days - w.construction_quarter_day),
+                           // A station's core counts its own days; the rest land at a month's close (space_journey.hpp).
+                           cls == space_asset_class::station_core
+                               ? station_fit_days(q.travel_quarters)
+                               : std::max(1, std::max(1, q.travel_quarters) * k_econ_tick_days - w.construction_quarter_day),
                            crew_part);
         ImGui::PopStyleColor();
     }
@@ -932,7 +937,7 @@ void draw_assets(const world& w, entity_id nation, ui_state& s)
             if (a.cls == space_asset_class::station_core)
             {
                 // A station row selects it: the Selection element manages it.
-                s.clear_battle_selection();
+                s.clear_convoy_selection();
                 s.clear_front_selection();
                 s.clear_lens_region_selection();
                 s.selected_entity = id;
@@ -1163,6 +1168,8 @@ void draw_template_row(const world& w, entity_id nation, const space_station& st
     }
 }
 
+std::string module_shortage(const station_params& stp, const station_budget& b, uint8_t module); // below
+
 /// Left column, the grid drawn as it is: each slot sized to fit what the column
 /// has left, not to scale. @p b is null for a rival's station (incognito: a held
 /// slot is an outline, its kind and state unread). @p levers: a press picks a
@@ -1210,7 +1217,7 @@ void draw_station_grid(const world& w, const recipe_registry* reg, entity_id nat
             d.state = (b == nullptr || !d.held) ? "" : slot_state_of(*b, a);
             // A module on its way, or refitting: the days until it works (Ben, 2026-12-06).
             // In transit it works once it and the core are both in place; a refit at its
-            // done tick. Both land on an econ step, which fires every econ_tick_days, so
+            // done tick. A part from an older save lands on an econ step, every econ_tick_days, so
             // the days left are the whole steps to go (the next one at the soonest)
             // less the days the current one has run.
             if (d.state == "not_ready" || d.state == "refitting")
@@ -1230,7 +1237,13 @@ void draw_station_grid(const world& w, const recipe_registry* reg, entity_id nat
                             ready = std::max(mod_moving ? ma.arrival_tick : 0,
                                              core_moving ? cit->second.arrival_tick : 0);
                     }
-                    if (ready >= 0)
+                    int days = d.state == "refitting" || ma.state == space_asset_state::in_transit ? ma.fit_days : 0;
+                    if (const auto cit = w.space_assets.find(st.id);
+                        cit != w.space_assets.end() && cit->second.state == space_asset_state::in_transit)
+                        days = std::max(days, cit->second.fit_days);
+                    if (days > 0) // fitted by the day (stations.hpp)
+                        d.days_left = days;
+                    else if (ready >= 0)
                     {
                         const int steps = ready - w.current_econ_tick;
                         const int into  = std::max(0, w.current_day_tick) % sim_loop::econ_tick_days;
@@ -1302,7 +1315,10 @@ void draw_station_grid(const world& w, const recipe_registry* reg, entity_id nat
                         draw_module_tip(*reg, kind, {});
                     else
                         ImGui::TextUnformatted(module_name(kind));
-                    if (d.state == "stopped")        ImGui::TextUnformatted("Stopped - a budget falls short.");
+                    if (d.state == "stopped")
+                        ImGui::TextUnformatted(("Stopped. " + (reg != nullptr && b != nullptr && kind >= 0
+                                                                   ? module_shortage(reg->stations(), *b, static_cast<uint8_t>(kind))
+                                                                   : std::string())).c_str());
                     else if (d.state == "idle_edge") ImGui::TextUnformatted("Idle - needs an edge slot.");
                     else if (d.state == "refitting") ImGui::TextUnformatted("Refitting.");
                     else if (d.state == "not_ready") ImGui::TextUnformatted("In transit.");
@@ -1351,6 +1367,305 @@ void draw_station_grid(const world& w, const recipe_registry* reg, entity_id nat
     ImGui::Dummy({0.0f, 0.0f});
 }
 
+/// What a stopped module of @p module lacks, in words: what it needs against what the working
+/// modules leave spare, and the module that supplies it.
+std::string module_shortage(const station_params& stp, const station_budget& b, uint8_t module)
+{
+    if (module >= stp.modules.size())
+        return {};
+    const station_module_spec& s = stp.modules[module];
+    char t[160] = "";
+    if (const float spare = b.power_supply - b.power_draw; s.power_draw > spare)
+        std::snprintf(t, sizeof t, "Not enough power: it needs %.0f and %.0f is spare. Fit a Power module.",
+                      static_cast<double>(s.power_draw), static_cast<double>(std::max(0.0f, spare)));
+    else if (b.crew_needed + s.crew_needed > b.crew_aboard)
+        std::snprintf(t, sizeof t, "Not enough crew aboard.");
+    else if (b.crew_needed + s.crew_needed > b.crew_room)
+        std::snprintf(t, sizeof t, "Not enough crew room. Fit a Habitation module.");
+    else if (b.crew_needed + s.crew_needed > b.life_support)
+        std::snprintf(t, sizeof t, "Not enough life support. Fit a Life support module.");
+    return t;
+}
+
+/// The Microgravity factory's card (SELECTION.md § The station element): the building card's own
+/// layout - a header with the back control, then Production beside Money. The figures are the
+/// station's factories together, as a building card's are its stack's.
+void draw_factory_card(const world& w, const recipe_registry& reg, entity_id nation, const space_station& st,
+                       entity_id asset, const station_budget& b, bool levers, ui_state& ui)
+{
+    space_ledger_state& m = ui.space;
+    const auto ait = w.space_assets.find(asset);
+    if (ait == w.space_assets.end())
+        return;
+    const space_effects_params sep{};
+    const station_module_spec& spec = reg.stations().modules[ait->second.module];
+    const std::string    state = slot_state_of(b, asset);
+    const float          em    = ImGui::GetFontSize();
+
+    int   count = 0, working = 0;
+    float upkeep = 0.0f;
+    for (const entity_id s : st.slots)
+        if (const auto it = w.space_assets.find(s);
+            it != w.space_assets.end() && it->second.module == ait->second.module && s != st.slots[static_cast<std::size_t>(st.centre())])
+        {
+            ++count;
+            upkeep += it->second.upkeep;
+            if (std::string_view(slot_state_of(b, s)) == "working")
+                ++working;
+        }
+    count = std::max(1, count);
+
+    // Where next month's silicon comes from, in the order the factory buys (station_buy).
+    constexpr std::size_t si = static_cast<std::size_t>(resource_type::silicon);
+    constexpr std::size_t cr = static_cast<std::size_t>(resource_type::orbital_crystals);
+    const entity_id home_id = space_home_market_of(w, st.owner);
+    const auto oit = w.orbital_markets.find(st.node.body);
+    const auto hit = w.markets.find(home_id);
+    const market_component* up   = oit != w.orbital_markets.end() ? &oit->second : nullptr;
+    const market_component* home = hit != w.markets.end() ? &hit->second : nullptr;
+    const auto lots = [&](const market_component* mk) {
+        return mk == nullptr ? 0 : static_cast<int>(std::min(1000.0f, mk->inventory[si] / sep.factory_input_lot));
+    };
+    const bool in_orbit = lots(up) > 0;
+    const bool at_home  = lots(home) > 0;
+    const market_component* from = in_orbit || home == nullptr ? up : home;
+    const entity_id from_id = from == up ? st.node.body : home_id;
+    const float buy  = from != nullptr ? posted_price(*from, si) : 0.0f;
+    const float sell = up != nullptr ? posted_price(*up, cr) : 0.0f;
+    const float runs = static_cast<float>(std::min(working, lots(up) + lots(home)));
+
+    // ── Header row: back, name, ×N, then the slot's two presses ──
+    if (ImGui::SmallButton("\xe2\x80\xb9##factory_back"))
+    {
+        m.slot   = -1;
+        m.moving = false;
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Back to the station");
+    ImGui::SameLine();
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(palette::selection));
+    ImGui::TextUnformatted(module_name(ait->second.module));
+    ImGui::PopStyleColor();
+    if (count > 1)
+    {
+        ImGui::SameLine(0.0f, 0.0f);
+        ImGui::TextDisabled(" \xc3\x97%d", count);
+    }
+    if (levers)
+    {
+        ImGui::SameLine();
+        // Move is a toggle: armed, the next empty slot pressed takes the module.
+        if (press(m.moving ? "Moving - press an empty slot##mv" : "Move##mv", true,
+                  "A launch-free refit: it works again 90 days later.", m.move_press))
+            m.moving = !m.moving;
+        ImGui::SameLine();
+        if (press("Remove##slot", true, "Frees the slot; nothing is refunded.", m.remove_press))
+        {
+            space_command c;
+            c.nation  = nation;
+            c.verb    = static_cast<uint8_t>(space_verb::remove_module);
+            c.subject = st.id;
+            c.slot    = m.slot;
+            m.pending.push_back(c);
+            m.moving = false;
+        }
+    }
+    ImGui::Separator();
+
+    if (!ImGui::BeginTable("##factory_card_cols", 2, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp
+                                                         | ImGuiTableFlags_NoSavedSettings))
+        return;
+    ImGui::TableSetupColumn("##production", ImGuiTableColumnFlags_WidthStretch, 0.85f);
+    ImGui::TableSetupColumn("##money", ImGuiTableColumnFlags_WidthStretch, 1.4f);
+    ImGui::TableNextRow();
+
+    // ── Production: what does it make, and is it running? ──
+    ImGui::TableSetColumnIndex(0);
+    ImGui::TextUnformatted("Orbital crystals");
+    std::string line;
+    ImU32       col = palette::station_stopped;
+    if (state == "working" && !in_orbit && !at_home)
+    {
+        char t[128];
+        std::snprintf(t, sizeof t, "Idle: no market has the %.1f silicon it needs each month.",
+                      static_cast<double>(sep.factory_input_lot));
+        line = t;
+    }
+    else if (state == "working")
+    {
+        line = "Running";
+        col  = palette::positive;
+    }
+    else if (state == "stopped")
+        line = "Stopped. " + module_shortage(reg.stations(), b, ait->second.module);
+    else if (state == "refitting")
+        line = "Being moved: it works again in " + std::to_string(std::max(1, ait->second.fit_days)) + " days.";
+    else if (ait->second.state == space_asset_state::in_transit)
+        line = "Being fitted" + (ait->second.fit_days > 0 ? ": " + std::to_string(ait->second.fit_days) + " days left." : std::string("."));
+    else if (b.storm_struck)
+        line = "Stopped by a solar storm this month.";
+    else
+        line = "Not working: its upkeep went unpaid.";
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(col));
+    ImGui::TextWrapped("%s", line.c_str());
+    ImGui::PopStyleColor();
+    ImGui::Spacing();
+
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, {construction_grid::pad, 0.0f});
+    if (ImGui::BeginTable("##factory_recipe", 4, ImGuiTableFlags_NoPadInnerX | ImGuiTableFlags_SizingFixedFit))
+    {
+        const float gap = ui::px(3.0f);
+        ImGui::TableSetupColumn("##pip", ImGuiTableColumnFlags_WidthFixed, construction_grid::makes + gap);
+        ImGui::TableSetupColumn("##good", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+        ImGui::TableSetupColumn("##fig", ImGuiTableColumnFlags_WidthFixed, std::ceil(ImGui::CalcTextSize("Est./mo").x) + gap);
+        ImGui::TableSetupColumn("##shelf", ImGuiTableColumnFlags_WidthFixed, std::ceil(ImGui::CalcTextSize("Shelf").x) + gap);
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(1);
+        ImGui::TextDisabled("Recipe");
+        ImGui::TableSetColumnIndex(2);
+        ImGui::TextDisabled("Est./mo");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("What one running factory takes and makes in a month.");
+        ImGui::TableSetColumnIndex(3);
+        ImGui::TextDisabled("Shelf");
+        const auto row = [&](resource_type g, float q, const market_component* shelf) {
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            const float  h = ImGui::GetTextLineHeight();
+            icons::resource(ImGui::GetWindowDrawList(), {p.x + construction_grid::makes * 0.5f, p.y + h * 0.5f},
+                            construction_grid::makes * 0.42f, g);
+            ImGui::Dummy({construction_grid::makes, h});
+            ImGui::TableSetColumnIndex(1);
+            fit_text(text_box::table_cell, "selection.station.factory.recipe", presentation_of(g).name,
+                     std::max(ui::px(16.0f), ImGui::GetContentRegionAvail().x));
+            ImGui::TableSetColumnIndex(2);
+            ImGui::Text("%+.1f", static_cast<double>(q));
+            ImGui::TableSetColumnIndex(3);
+            if (shelf != nullptr)
+                ImGui::TextDisabled("%s", fmt::abbreviate(static_cast<double>(shelf->inventory[static_cast<std::size_t>(g)])).c_str());
+        };
+        row(resource_type::orbital_crystals, sep.factory_output_lot, nullptr);
+        row(resource_type::silicon, -sep.factory_input_lot, from);
+        ImGui::EndTable();
+    }
+    ImGui::PopStyleVar();
+
+    ImGui::Dummy({0.0f, ImGui::GetTextLineHeight() * 0.6f});
+    ImGui::TextDisabled("Workforce");
+    ImGui::SameLine();
+    {
+        const bool  on    = state == "working";
+        const float pct_w = ImGui::CalcTextSize("100%").x;
+        ImGui::ProgressBar(on ? 1.0f : 0.0f,
+                           {std::max(ui::px(40.0f), ImGui::GetContentRegionAvail().x - pct_w - ImGui::GetStyle().ItemSpacing.x),
+                            ImGui::GetTextLineHeight()}, "");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("It works with %d astronauts aboard, and %.0f of the station's power.", spec.crew_needed,
+                              static_cast<double>(spec.power_draw));
+        ImGui::SameLine();
+        ImGui::TextUnformatted(on ? "100%" : "0%");
+    }
+
+    // ── Money: does it pay? ── the building card's table, for next month.
+    ImGui::TableSetColumnIndex(1);
+    const float in   = buy * sep.factory_input_lot * runs;
+    const float out  = sell * sep.factory_output_lot * runs;
+    const float net  = out - in - upkeep;
+    const float each = sell * sep.factory_output_lot - buy * sep.factory_input_lot - ait->second.upkeep;
+    const float cell_y  = ImGui::GetStyle().CellPadding.y;
+    const float table_h = std::max((em + 2.0f * cell_y) * 5.0f, std::floor(ImGui::GetContentRegionAvail().y - cell_y - 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
+    const bool open = ImGui::BeginTable("##factory_money", 4, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings
+                                                                  | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY,
+                                        {0.0f, table_h});
+    ImGui::PopStyleColor();
+    if (open)
+    {
+        ImGui::TableSetupScrollFreeze(0, 3); // heads, Net / building, Net
+        ImGui::TableSetupColumn("Good", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("Qty", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Price", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Total", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+        for (int ci = 0; ci < 4; ++ci)
+        {
+            ImGui::TableSetColumnIndex(ci);
+            ImGui::TextDisabled("%s", ImGui::TableGetColumnName(ci));
+        }
+        const ImU32 plain = ImGui::GetColorU32(ImGuiCol_Text);
+        const ImU32 mute  = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+        const auto right = [](const std::string& t, ImU32 c) {
+            const float slack = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(t.c_str()).x;
+            if (slack > 0.0f)
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + slack);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(c), "%s", t.c_str());
+        };
+        const auto cost = [](float v) {
+            if (std::fabs(v) >= 10.0f)
+                return std::string(fmt::credits(v));
+            char t[32];
+            std::snprintf(t, sizeof t, "Cr %.2f", static_cast<double>(v));
+            return std::string(t);
+        };
+        const auto label_row = [&](const char* label, const std::string& fig, ImU32 c) {
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::TextDisabled("%s", label);
+            const bool over = ImGui::IsItemHovered();
+            ImGui::TableSetColumnIndex(3);
+            right(fig, c);
+            return over || ImGui::IsItemHovered();
+        };
+        const float per = net / static_cast<float>(count);
+        const bool  hov = label_row("Net / building", fmt::rate(per, "mo"), ui::value_colour(static_cast<double>(per)));
+        if (label_row("Net", fmt::rate(net, "mo"), ui::value_colour(static_cast<double>(net))) || hov)
+            ImGui::SetTooltip("Next month, at today's prices, for the %d factor%s here.\nOne running factory nets %s.\n"
+                              "It runs whenever it can buy silicon, at a loss too.",
+                              count, count == 1 ? "y" : "ies", fmt::rate(each, "mo").c_str());
+        const auto good_row = [&](resource_type g, float q, float unit, bool input, entity_id market) {
+            char t[48];
+            ImGui::TableNextRow();
+            ImGui::PushID(static_cast<int>(g));
+            ImGui::TableSetColumnIndex(0);
+            const ImVec2 c0 = ImGui::GetCursorScreenPos();
+            const bool pressed = ImGui::Selectable("##good_row", false,
+                ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap, {0.0f, em});
+            const bool hovered = ImGui::IsItemHovered();
+            ImGui::SetCursorScreenPos(c0);
+            icons::item(ImGui::GetWindowDrawList(), {c0.x + em * 0.5f, c0.y + em * 0.5f}, em * 0.5f, g);
+            ImGui::Dummy({em, em});
+            ImGui::SameLine();
+            fit_text(text_box::table_cell, "selection.station.factory.good", presentation_of(g).name,
+                     std::max(ui::px(16.0f), ImGui::GetContentRegionAvail().x));
+            ImGui::TableSetColumnIndex(1);
+            std::snprintf(t, sizeof t, "%.1f", static_cast<double>(q));
+            right(t, mute);
+            ImGui::TableSetColumnIndex(2);
+            std::snprintf(t, sizeof t, "%.2f", static_cast<double>(unit));
+            right(t, mute);
+            ImGui::TableSetColumnIndex(3);
+            right(cost(input && q > 0.0f ? -q * unit : q * unit), plain);
+            if (hovered)
+            {
+                ImGui::BeginTooltip();
+                ImGui::TextDisabled("%s, %s next month", input ? "Input" : "Output", input ? "bought" : "sold");
+                draw_market_good_row_card(w, market, g, nullptr);
+                ImGui::TextDisabled("Press to open the Market ledger at this good.");
+                ImGui::EndTooltip();
+            }
+            if (pressed)
+                open_market_ledger_at_good(ui, market, g);
+            ImGui::PopID();
+        };
+        good_row(resource_type::orbital_crystals, sep.factory_output_lot * runs, sell, false, st.node.body);
+        good_row(resource_type::silicon, sep.factory_input_lot * runs, buy, true, from_id);
+        label_row("Maintenance", cost(-upkeep), plain);
+        ImGui::EndTable();
+    }
+    ImGui::EndTable();
+}
+
 /// The Dock's month. The orbital market it trades on is the Market ledger's to show.
 void draw_station_dock(const world& w, const space_station& st)
 {
@@ -1394,8 +1709,17 @@ void draw_station_budgets(const world& w, const recipe_registry& reg, entity_id 
     draw_budget_cell(icons::stat_glyph::life_support, "Life support", b.life_support, b.crew_aboard, true, false, "Life support / crew aboard.");
     draw_budget_cell(icons::stat_glyph::crew, "Crew", b.crew_aboard, b.crew_needed, true, true, "Crew aboard / crew the working modules need.");
     if (!b.stopped.empty())
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::station_stopped), "%d module%s stopped by a shortfall",
-                           static_cast<int>(b.stopped.size()), b.stopped.size() == 1 ? "" : "s");
+    {
+        std::string why;
+        for (const entity_id a : b.stopped) // the first is enough to act on: fixing it re-reads the rest
+            if (why.empty())
+                if (const auto it = w.space_assets.find(a); it != w.space_assets.end())
+                    why = module_shortage(reg.stations(), b, it->second.module);
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(palette::station_stopped));
+        ImGui::TextWrapped("%d module%s stopped. %s", static_cast<int>(b.stopped.size()),
+                           b.stopped.size() == 1 ? "" : "s", why.c_str());
+        ImGui::PopStyleColor();
+    }
     if (!b.core_in_place)
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::station_idle),
                            "The core is in transit: nothing works until it arrives.");
@@ -1491,7 +1815,7 @@ void draw_station_modules(const world& w, const recipe_registry& reg, entity_id 
         ImGui::SameLine();
         // Move is a toggle: armed, the next empty slot pressed takes the module.
         const char* mv = m.moving ? "Moving - press an empty slot##mv" : "Move##mv";
-        if (press(mv, true, "A launch-free refit: it works again three months later.", m.move_press))
+        if (press(mv, true, "A launch-free refit: it works again 90 days later.", m.move_press))
             m.moving = !m.moving;
     }
 
@@ -1614,6 +1938,29 @@ void draw_element_columns(space_ledger_state& m, Left&& left, Centre&& centre, R
     ImGui::EndTable();
 }
 
+/// The element with a factory picked: the grid, then the factory's card over the other two columns.
+template <typename Left, typename Card>
+void draw_element_with_card(space_ledger_state& m, Left&& left, Card&& card)
+{
+    if (!ImGui::BeginTable("##station_element_card", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings
+                                                        | ImGuiTableFlags_BordersInnerV))
+        return;
+    ImGui::TableSetupColumn("grid", ImGuiTableColumnFlags_WidthStretch, 0.32f);
+    ImGui::TableSetupColumn("card", ImGuiTableColumnFlags_WidthStretch, 0.68f);
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
+    {
+        element_column c("##stn_left", m.col_top[0], m.col_bottom[0]);
+        if (c.open) left();
+    }
+    ImGui::TableSetColumnIndex(1);
+    {
+        element_column c("##stn_card", m.col_top[1], m.col_bottom[1]);
+        if (c.open) card();
+    }
+    ImGui::EndTable();
+}
+
 // ── Stations: the inventory ─────────────────────────────────────────────────
 
 /// One row per station the player holds; a row SELECTS the station, and the
@@ -1643,7 +1990,7 @@ void draw_stations(const world& w, entity_id nation, ui_state& s)
         // from the toggle rule): re-pressing the selected row keeps it selected.
         if (wrapped_selectable(label, s.selected_entity == id))
         {
-            s.clear_battle_selection();
+            s.clear_convoy_selection();
             s.clear_front_selection();
             s.clear_lens_region_selection();
             s.selected_entity = id;
@@ -2237,16 +2584,24 @@ bool draw_station_selection(const world& w, const recipe_registry& reg, ui_state
             m.moving = false;
         }
         const station_budget b = evaluate_station_budget(w, reg.stations(), st.id, w.current_econ_tick);
+        const auto grid = [&] {
+            if (levers)
+            {
+                draw_template_row(w, me, st, m);
+                ImGui::Spacing();
+            }
+            draw_station_grid(w, &reg, me, st, &b, levers, m);
+        };
+        const entity_id picked = m.slot >= 0 && m.slot != st.centre() ? st.slots[static_cast<std::size_t>(m.slot)] : null_entity;
+        if (const auto pit = w.space_assets.find(picked);
+            pit != w.space_assets.end() && pit->second.module == static_cast<uint8_t>(station_module_kind::microgravity_factory))
+        {
+            draw_element_with_card(m, grid, [&] { draw_factory_card(w, reg, me, st, picked, b, levers, ui); });
+            return true;
+        }
         draw_element_columns(
             m,
-            [&] {
-                if (levers)
-                {
-                    draw_template_row(w, me, st, m);
-                    ImGui::Spacing();
-                }
-                draw_station_grid(w, &reg, me, st, &b, levers, m);
-            },
+            grid,
             [&] { draw_station_budgets(w, reg, me, st, b, levers, m); },
             [&] {
                 if (levers)

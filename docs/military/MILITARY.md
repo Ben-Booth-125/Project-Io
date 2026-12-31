@@ -225,7 +225,9 @@ reads is shown on the surface that reads it.
 `soft_attack × (1 − target.hardness) + hard_attack × target.hardness`, scaled by its morale and
 its carried supplies (§ Carried supplies), then — for an attacker — by its **recon against the target's stealth**
 (§ Recon). The defender's ground divides the attacker's hits (`terrain_defence`: a mountain halves
-them). The target absorbs up to its defence (defending) or breakthrough (attacking), raised by
+them). **A bridge favours the defender (Ben, 2026-12-31: *"Bridges should give a large defensive
+advantage too"*):** a unit attacking off a bridge, or onto one, fights at 40% of its strength
+(`bridge_attack_permille`), on top of the ground's own. The target absorbs up to its defence (defending) or breakthrough (attacking), raised by
 fortification; absorbed hits land at a fraction, the rest in full. Landed damage
 splits between HP and readiness, readiness taking the larger share, so most fights end in a
 retreat rather than a death — which is how real units fail. **There is no piercing-versus-armour
@@ -518,6 +520,44 @@ stances and Mandate); it opens no second source.
   air and sea - as an icon, recruits held against the cap, and a bar of the pool's fill beneath
   (`../ui/HEADER.md`).
 
+### Conscripts (Ben, 2026-12-29)
+
+**A nation at war may call up conscripts: rifle units, weaker than regulars, from every province.**
+Ben: *"every province should provide weaker units than riflemen scaled to their population sizes. I'm
+thinking we should get 20-30 units from conscription."* It is a press, never automatic. The numbers
+are `economy.military.recruits`. The *Conscription* law is a different thing: it speeds how bases make
+recruits (§ Recruits).
+
+- **How many.** One unit of 1000 men for each whole 1000 of an authored share of the people (3.5%),
+  at most 30 standing. The people counted include the conscripts' own men, so a call-up never moves
+  the figure.
+- **From where.** Each province gives in proportion to the people of its towns, and never more than
+  half of them. Its units stand at its largest town. A province with another nation's unit on that
+  town gives none.
+- **What it takes.** The men leave the towns directly, not the land pool, and count against no
+  recruit limit. It costs no credits; the units then draw supply and upkeep as any rifle unit does.
+- **What they come with.** A full load of food, ammunition and small arms off the capital's Strategic
+  Headquarters. **No unit is called up without it (Ben, 2026-12-31):** a call-up raises as many whole
+  units as the stock supplies, and none when it cannot supply one. It binds every nation.
+- **How long it takes.** Thirty days (Ben, 2026-12-31). The men and the goods leave on the day of the
+  press; the units stand together on the thirtieth. A peace before then, or the loss of the town,
+  sends the men home and the goods back to the Strategic Headquarters. While another nation's unit
+  stands on the town they wait. Units on their way count against the limit.
+- **How they fight.** At 60% of a rifle unit's combat stats, and at a quarter readiness on the day they stand.
+  Three technologies in the Force branch add 10 points each: *Reserve Training*, *Weekend Drill* and
+  *Territorial Defence*. Each reaches the units already standing. There is no conscript unit type.
+- **They neither refill nor refit.** The next call-up replaces units lost, up to the same limit.
+- **The player sends them home (Ben, 2026-12-31).** Once its nation is at war with nobody, one press
+  disbands every conscript unit ashore and its living men return to the towns. Until then they stand,
+  drawing supply and upkeep, and an alert says so. One aboard ship must land first. A rival's go home
+  by themselves on the first day it is at peace.
+- **A player's Strategic Headquarters stocks for them ahead of the war** (`../economy/MARKETS.md` § The one
+  held stock).
+- **Rivals call them up too (Ben, 2026-12-29).** A rival at war whose force is worth no more than its
+  enemies' together calls up as many as its Strategic Headquarters could feed on top of its army. One
+  clearly ahead leaves its people at work. A rival lays in no stock ahead of a war, so it raises only
+  what its Strategic Headquarters happens to hold goods for (`../ai/AI_OPPONENT.md` § 11).
+
 ### Land — on the canvas
 
 A land unit is drawn as a **rectangle within its tile**, showing how many units stand there, their
@@ -625,7 +665,8 @@ side. Tiles off that line sit beside their nearest line tile. Every tie goes to 
 **Slots.** A front with *n* units on its line cuts its span into *n* equal stretches. Unit *i*, in
 ascending unit id, takes the middle tile of stretch *i*. A unit is on its slot once it stands on
 the slot tile; a march ends on its tile (§ Marching). The front re-issues a march whenever a unit's
-order points anywhere else. **A front fits land tiles only, bridges excepted (Ben, 2026-11-09).** Coast and lake
+order points anywhere else. **A bridge is a road to an army (Ben, 2026-12-31):** a push takes an enemy's bridge and the ground at
+its far end, a beaten unit falls back over one, and supply reaches across it. **A front fits land tiles only, bridges excepted (Ben, 2026-11-09).** Coast and lake
 tiles never enter a land front's span, so a land unit is never given a water slot. To
 move an assigned unit by hand, unassign it first. A unit in a battle or refitting is left alone. A dead unit frees its slot, and
 the rest re-space on the next tick.
@@ -677,6 +718,11 @@ whose nearest enterable span tile to the span's middle a march would accept. A u
 no front stays unassigned. A rival pushes where it is hostile to
 the neighbour and its assigned strength exceeds 3:2 over the push target's defence. Otherwise it
 holds. It never declares the hostility a push needs.
+
+**A rival's conscripts go to the war (Ben, 2026-12-31).** While one can reach a front toward a nation its
+own is at war with, it joins only such fronts, the fewest units per span tile first among them. That holds
+for those raised in the capital province too. One posted to another front comes off it. The regular army
+is posted as above.
 
 **A rival weighs a march's supply (Ben, 2026-11-07; BL-1540, rival march supply; `../ai/AI_OPPONENT.md` § 11).**
 A march's price is how fast the ground would kill the unit: the cover where it would stand, run through
@@ -1822,7 +1868,7 @@ open").** A battle is not a fixed pair of stacks; each unit is in it or out of i
   field is won. Its march stops on its own tile, as any attack's does (§ Marching).
 - **A defender joins by arriving.** Every unit of the defending nation standing on the defended
   tile with readiness left is in the defence, so one that steps onto it joins the defence that day.
-  A spent unit there with nowhere to retreat is encircled and destroyed (§ Retreat). Its own nation's
+  A spent unit there with nowhere to retreat fights on to the last (§ Retreat). Its own nation's
   tile is never a foreign one, so the march takes it there as any march.
 - **Only units ordered into the fight join.** An idle unit beside the tile joins only on the day
   the battle opens (the adjacent stacks of ruling 1); after that, standing next to a battle joins
@@ -1895,8 +1941,8 @@ day's landed damage is shared back out to them by what each fired:
 - **Readiness is priced per reference man as it is now** (`readiness_cost`), so emptying one
   sub-unit costs its share of what emptying the unit costs. What does not make a whole point of
   readiness or a whole man carries in its unit to the next day.
-- **A unit is spent when its line is empty.** It retreats on its own (§ Retreat, below). A side
-  whose units' lines are all empty is broken that day. **The overrun** is the one case a fallen-back
+- **A unit is spent when its line is empty.** It retreats on its own, or makes a last stand where it
+  has nowhere to go (§ Retreat, below). A side whose units' lines are all empty is broken that day. **The overrun** is the one case a fallen-back
   sub-unit is hit: a battle opened on a defender with no line at all lands its first day's deaths
   across the defender's sub-units in index order, and the defender breaks that day.
 - **No sub-unit rallies in a battle.** Readiness recovers only out of contact (Ben, 2026-11-27):
@@ -1937,12 +1983,13 @@ other order — no march, no halt, no front's — so it cannot turn back onto th
 joins no fight beside it. A unit walking a retreat off a tile does not hold it: the winner's advance
 is ordered, and a march onto that tile waits for it to clear, attacking nothing. If another nation
 takes the fall-back tile first, the retreat ends where the unit stands.
-**A unit with nowhere to go is encircled, and loses every soldier (Ben, 2026-11-27).**
-Beaten — spent — with no tile of its own ground to fall back
-to, its count goes to 0 where it stands. Its men are counted in that day's losses, in the battle record
-and in what sentiment weighs. A unit in the surf of a contested landing falls back on its
-transport instead, and is never encircled. The side's strength reading is then re-read over the
-units still in it.
+**A unit with nowhere to go makes a last stand (Ben, 2026-12-31).** Spent, with no tile of its own
+ground to fall back to, it does not leave the battle and it does not die at once. Every sub-unit it
+has left stands in the line again at no readiness, fires as the line does, and is fired at. It has no
+readiness left to spend, so every hit on it costs men. It fights until it has no soldiers left, or the
+enemy breaks first. If ground of its own opens beside it, it falls back that day. The test is read
+each day, for either side. A side with a unit in a last stand is not broken. A unit in the surf of a
+contested landing falls back on its transport instead, and never makes one.
 
 **Breaking off (Ben, 2026-11-27).** A unit leaves a battle by marching away, free: no men, no
 morale, no price. An attacking unit may march anywhere but onto the defended tile. A defending unit
@@ -1972,8 +2019,8 @@ its nation controls, the push's own test (§ Fronts, "A push keeps its line"); o
 the field from where it stood. A unit on a hand march advances as before. The advance
 never puts two nations on one tile: while another nation's unit with men still stands there, the
 attacking stack stays where it stood. A beaten unit walking its retreat off the tile is the
-exception: the advance is ordered, and its march waits on the tile's edge until the tile clears. A beaten defender with nowhere to retreat does not stay — it
-is encircled and destroyed (§ Retreat). `world::province_holder` is what tracks *who currently holds a province*
+exception: the advance is ordered, and its march waits on the tile's edge until the tile clears. A beaten defender with nowhere to retreat holds the tile, and the battle goes on, until
+its last soldier is lost (§ Retreat). `world::province_holder` is what tracks *who currently holds a province*
 across battles (BL-569, province holder): seeded at generation from the territorial plurality,
 moved by a decisive battle's `field_held_by`, and left untouched by a stalemate (which a saved
 battle alone can carry). **A won battle

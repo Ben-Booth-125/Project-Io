@@ -640,6 +640,11 @@ uint64_t world::state_hash(int tick) const
             }
             if (u.class_sized) // BL-1748: only a unit counted in its class's elements
                 fnv1a_u32(h, 0x53495A45u); // "SIZE"
+            if (u.conscript_permille > 0)
+            {
+                fnv1a_u32(h, 0x4C455659u); // "LEVY"
+                fnv1a_i32(h, u.conscript_permille);
+            }
             if (!u.sub_units.empty()) // BL-1749: only a unit that has fought
             {
                 fnv1a_u32(h, 0x53554255u); // "SUBU"
@@ -683,6 +688,21 @@ uint64_t world::state_hash(int tick) const
             uint32_t bits = 0;
             std::memcpy(&bits, &q.escrow, sizeof bits);
             fnv1a_u32(h, bits);
+        }
+    }
+
+    // The conscripts called up (Ben, 2026-12-31): issue order, folded only when there are any.
+    if (!conscript_musters.empty())
+    {
+        fnv1a_u32(h, 0x43414C4Cu); // "CALL"
+        fnv1a_u32(h, static_cast<uint32_t>(conscript_musters.size()));
+        for (const conscript_muster& m : conscript_musters)
+        {
+            fnv1a_u32(h, m.nation);
+            fnv1a_u32(h, m.province);
+            fnv1a_u32(h, m.tile);
+            fnv1a_i32(h, m.units);
+            fnv1a_i32(h, m.days);
         }
     }
 
@@ -966,6 +986,11 @@ uint64_t world::state_hash(int tick) const
                     }
                     if (u.class_sized) // BL-1748: aboard as ashore, only when set
                         fnv1a_u32(h, 0x53495A45u); // "SIZE"
+                    if (u.conscript_permille > 0)
+                    {
+                        fnv1a_u32(h, 0x4C455659u); // "LEVY"
+                        fnv1a_i32(h, u.conscript_permille);
+                    }
                     if (!u.sub_units.empty()) // BL-1749: aboard as ashore
                     {
                         fnv1a_u32(h, 0x53554255u); // "SUBU"
@@ -1261,6 +1286,13 @@ uint64_t world::state_hash(int tick) const
                 fnv1a_u32(h, static_cast<uint32_t>(a.node.kind));
             }
         }
+        for (const auto& [aid, a] : space_assets)
+            if (a.fit_days > 0) // fitted by the day; silent with nothing under way
+            {
+                fnv1a_u32(h, 0xF17Du);
+                fnv1a_u32(h, aid);
+                fnv1a_i32(h, a.fit_days);
+            }
         // BL-1583 / BL-1585: the stations, their templates, the station fields on
         // the assets and the astronaut pools — folded only when any is non-empty
         // or non-default, so a world without them hashes as it did before.

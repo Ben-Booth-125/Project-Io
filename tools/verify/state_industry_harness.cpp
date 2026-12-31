@@ -417,7 +417,7 @@ void run_seed(lua_state& lua, std::uint32_t seed)
     // legal commands, never of hand-edited ownership.
     std::printf("--- S2b state builds through the verbs ---\n");
     {
-        const char* const k_recipes[] = {"steel", "steel_bessemer", "refined_fuel", "coal_power_plant",
+        const char* const k_recipes[] = {"steel", "refined_fuel", "coal_power_plant",
                                          "oil_power_plant", "ordnance", "propellant_atmospheric"};
         agent_protocol::session ps;
         ps.actor = w.player_entity;

@@ -290,6 +290,8 @@ entity_id defended_station(fixture& f, entity_id nation, int defences)
     fit_station_module(w, sp, stp, nation, s.station, slot_of(4, 2), station_module_kind::power);
     for (int i = 0; i < defences; ++i)
         fit_station_module(w, sp, stp, nation, s.station, slot_of(1 + i, 2), station_module_kind::defence);
+    for (int day = 0; day < k_econ_tick_days; ++day)
+        run_station_fitting_day(w);
     run_space_asset_step(w, sp, 1);
     run_station_step(w, stp, 1);
     return s.station;

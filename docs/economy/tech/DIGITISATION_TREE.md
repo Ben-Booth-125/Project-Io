@@ -253,7 +253,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 
 <!-- BEGIN GENERATED NODES (tools/session/tech_tree_store.js) -->
 
-**132 nodes** — 40 travel (0 joints, 10 masteries), 40 minor, 41 major, 11 quest; 0 placeholder nodes. Whole age: 399 cost units.
+**135 nodes** — 40 travel (0 joints, 10 masteries), 43 minor, 41 major, 11 quest; 0 placeholder nodes. Whole age: 405 cost units.
 
 ### Production — what the nation can extract and make
 
@@ -314,7 +314,7 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | Id | Node | Tier | Ring | Advantage | Requires |
 |---|---|---|---|---|---|
 | `DG-NE-MK-D1` | Pad Ground Support | minor | 3 | Launchpad build cost -25% | Trade Desk III |
-| `DG-NE-MK-D` | Rocketry | major | 3 | the Launchpad may operate (with the staffed pad and propellant reserve); convoys may dispatch to other bodies; satellites and station cores may be launched; the Astronaut Training Centre may be built | Pad Ground Support |
+| `DG-NE-MK-D` | Rocketry | major | 3 | the Launchpad, Propellant Plant and Spacecraft Assembly Plant may be built; convoys may dispatch to other bodies; satellites and station cores may be launched; the Astronaut Training Centre may be built | Pad Ground Support |
 | `DG-NE-MK-Q2` | First Cargo to Orbit | quest | 4 | launch propellant -5%. **Deed:** one convoy completed to another body. **Keys next age:** Interplanetary Convoys | Rocketry |
 | `DG-NE-MK-T1` | Trade Desk I | travel | 1 | +2% trade capacity at every Marketplace | — (open) |
 | `DG-NE-MK-A2` | Consumer Credit | minor | 1 | household demand in your markets +3% | Trade Desk I |
@@ -403,6 +403,9 @@ shape; `nation_tech_harness` holds the store to what the code reads.
 | `DG-ST-FO-H` | Active Protection | major | 4 | opens active protection (armour, the heavy fighting vehicle); opens the armoured self-propelled chassis (artillery tow) | Wheeled Carriers |
 | `DG-ST-FO-P1` | Composite Armour | minor | 2 | opens composite armour (armour, the light-armour applique); opens the ceramic plate carrier (infantry, motorised and mechanised armour) | Drill & Training III |
 | `DG-ST-FO-P` | Reactive Armour | major | 3 | opens reactive armour (armour) | Composite Armour + Tracked Chassis |
+| `DG-ST-FO-K1` | Reserve Training | minor | 1 | conscripts fight a step closer to a rifle unit's strength | Drill & Training I |
+| `DG-ST-FO-K2` | Weekend Drill | minor | 2 | conscripts fight a step closer to a rifle unit's strength | Drill & Training II |
+| `DG-ST-FO-K3` | Territorial Defence | minor | 3 | conscripts fight a step closer to a rifle unit's strength | Weekend Drill |
 
 #### Air & Signals (`ST-AS`)
 

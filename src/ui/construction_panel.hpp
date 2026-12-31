@@ -174,7 +174,7 @@ void construction_site_card(const world& w, const recipe_registry& reg, entity_i
 /// "Well" where `placement_rules::is_well_site` holds, BL-1198, and "Fishing
 /// Wharf" where `placement_rules::is_wharf_site` does, BL-1199 — so it needs @p w),
 /// the method's own building for a processing facility (`recipe_registry::building_name`: the
-/// Steel Mill, the Bessemer Converter - a method is a building, Ben 2026-12-17), a deeper
+/// Steel Mill, the Computerised Mill - a method is a building, Ben 2026-12-17), a deeper
 /// extraction method's prefix on a site ("Mechanised Iron Mine"), and `building_type_name`
 /// for everything else.
 ///

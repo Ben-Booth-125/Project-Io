@@ -320,7 +320,7 @@ state_handover_report hand_over_state_industry(world& w, const recipe_registry& 
     // ---- THE FOUNDING (Ben, 2026-10-14): every major still holding none ----
     {
         static const char* const k_found_recipes[] = {
-            "steel", "steel_bessemer", "refined_fuel", "coal_power_plant",
+            "steel", "refined_fuel", "coal_power_plant",
             "oil_power_plant", "ordnance", "propellant_atmospheric"};
         std::vector<std::uint16_t> recipes;
         for (const char* rn : k_found_recipes)

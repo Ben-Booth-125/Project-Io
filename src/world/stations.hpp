@@ -292,6 +292,17 @@ int run_astronaut_training(world& w, const station_params& stp);
 /// The pool cap @p nation's running training centres give.
 int astronaut_cap(const world& w, const station_params& stp, entity_id nation);
 
+/// The days a station part launched on a trip of @p travel_months takes to work: a month at least.
+inline constexpr int station_fit_days(int travel_months)
+{
+    return (travel_months < 1 ? 1 : travel_months) * k_econ_tick_days;
+}
+
+/// One day of fitting: every part on its way, and every module being moved, is a day nearer
+/// working; one that reaches zero works from today (its first upkeep is the month's end).
+/// Ascending asset id; a world with no station does nothing.
+void run_station_fitting_day(world& w);
+
 /// The quarterly step, once per econ tick inside the nation step, AFTER the
 /// space-asset step: trains astronauts, sweeps losses (a lost core loses its
 /// station and every part of it; a lost module frees its slot), completes refits,

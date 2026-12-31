@@ -1321,7 +1321,7 @@ public:
     {
         return 1000 - static_cast<int>(1000.0f / m_recipe_switch.upgrade_build_mult + 0.5f);
     }
-    /// What the player calls @p id's building: its authored name ("Bessemer Converter",
+    /// What the player calls @p id's building: its authored name ("Computerised Mill",
     /// "Bloomery Furnace"); else, for a product's plain method, the product's building
     /// (`group`, "Steel Mill"); else its method's display name or name.
     const std::string& building_name(uint16_t id) const

@@ -1231,6 +1231,8 @@ entity_id stage_station(fixture& f, const recipe_registry& reg, orbital_node nod
     fit_station_module(w, sp, stp, f.a, s.station, 3, station_module_kind::dock);
     for (int i = 0; i < 12; ++i) // months, until every part is in place
     {
+        for (int day = 0; day < k_econ_tick_days; ++day)
+            run_station_fitting_day(w);
         run_space_asset_step(w, sp, w.current_econ_tick);
         run_station_step(w, stp, w.current_econ_tick);
         ++w.current_econ_tick;

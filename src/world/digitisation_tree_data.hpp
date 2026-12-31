@@ -23,10 +23,10 @@ enum class tier : std::uint8_t { travel = 0, minor = 1, major = 2, quest = 3 };
 enum class effect_kind : std::uint8_t { modifier = 0, unlock_recipe = 1, unlock_structure = 2, mechanic = 3, unread = 4, unlock_kit = 5 };
 enum class effect_op : std::uint8_t { multiply = 0, add = 1 };
 
-inline constexpr int node_count        = 132;
+inline constexpr int node_count        = 135;
 inline constexpr int max_groups        = 2; ///< Most requirement groups any node has.
 inline constexpr int max_group_members = 2; ///< Most members any one group has.
-inline constexpr int effect_count      = 295; ///< Rows in `effects` (a list scope is one row per member).
+inline constexpr int effect_count      = 298; ///< Rows in `effects` (a list scope is one row per member).
 
 /// One node of the Digitisation tree. `groups[g][m]` is a node index, -1 past the group's end;
 /// a node is open when every one of its `group_count` groups has at least one held member.
@@ -107,7 +107,7 @@ inline constexpr std::array<node, node_count> nodes = {{
     /*  32 */ {"DG-PR-EN-M", "Energy Security", tier::travel, 4, 1, 2, {{{29, -1}, {31, -1}}}, -1, false, false, false, true, false, "PR-EN", "", "", "-3% fuel draw at every building; Battery Works may make lithium-ion cells; Drone Works may make battery-electric drones", 73, 76, ""},
     /*  33 */ {"DG-PR-EN-Q", "Propellant at Scale", tier::quest, 4, 3, 1, {{{31, -1}, {-1, -1}}}, -1, true, false, false, false, false, "PR-EN", "", "a propellant plant fully staffed for 24 months", "propellant throughput +5%", 76, 77, "deed history"},
     /*  34 */ {"DG-NE-MK-D1", "Pad Ground Support", tier::minor, 3, 2, 1, {{{41, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-MK", "", "", "Launchpad build cost -25%", 77, 78, ""},
-    /*  35 */ {"DG-NE-MK-D", "Rocketry", tier::major, 3, 6, 1, {{{34, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-MK", "", "", "the Launchpad may operate (with the staffed pad and propellant reserve); convoys may dispatch to other bodies; satellites and station cores may be launched; the Astronaut Training Centre may be built", 78, 81, ""},
+    /*  35 */ {"DG-NE-MK-D", "Rocketry", tier::major, 3, 6, 1, {{{34, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-MK", "", "", "the Launchpad, Propellant Plant and Spacecraft Assembly Plant may be built; convoys may dispatch to other bodies; satellites and station cores may be launched; the Astronaut Training Centre may be built", 78, 81, ""},
     /*  36 */ {"DG-NE-MK-Q2", "First Cargo to Orbit", tier::quest, 4, 3, 1, {{{35, -1}, {-1, -1}}}, -1, true, false, false, false, false, "NE-MK", "", "one convoy completed to another body", "launch propellant -5%", 81, 82, "deed history"},
     /*  37 */ {"DG-NE-MK-T1", "Trade Desk I", tier::travel, 1, 1, 0, {{{-1, -1}, {-1, -1}}}, -1, false, false, true, false, false, "NE-MK", "", "", "+2% trade capacity at every Marketplace", 82, 83, ""},
     /*  38 */ {"DG-NE-MK-A2", "Consumer Credit", tier::minor, 1, 2, 1, {{{37, -1}, {-1, -1}}}, -1, false, false, false, false, false, "NE-MK", "", "", "household demand in your markets +3%", 83, 84, ""},
@@ -204,6 +204,9 @@ inline constexpr std::array<node, node_count> nodes = {{
     /* 129 */ {"DG-ST-AS-T5", "Flight Hours III", tier::travel, 2, 1, 1, {{{107, -1}, {-1, -1}}}, -1, false, false, false, false, false, "ST-AS", "", "", "Airframe Works +1% and Drone Works +1% throughput", 290, 292, ""},
     /* 130 */ {"DG-ST-AS-M", "Air Power", tier::travel, 4, 1, 1, {{{98, -1}, {-1, -1}}}, -1, false, false, false, true, false, "ST-AS", "", "", "Airframe Works +2% and Drone Works +2% throughput", 292, 294, ""},
     /* 131 */ {"DG-ST-AS-Q", "Command of the Air", tier::quest, 2, 3, 1, {{{107, -1}, {-1, -1}}}, -1, true, false, false, false, false, "ST-AS", "", "an enemy air wing destroyed in a war", "Airframe Works +3% throughput", 294, 295, "war outcomes"},
+    /* 132 */ {"DG-ST-FO-K1", "Reserve Training", tier::minor, 1, 2, 1, {{{57, -1}, {-1, -1}}}, -1, false, false, false, false, false, "ST-FO", "", "", "conscripts fight a step closer to a rifle unit's strength", 295, 296, ""},
+    /* 133 */ {"DG-ST-FO-K2", "Weekend Drill", tier::minor, 2, 2, 1, {{{61, -1}, {-1, -1}}}, -1, false, false, false, false, false, "ST-FO", "", "", "conscripts fight a step closer to a rifle unit's strength", 296, 297, ""},
+    /* 134 */ {"DG-ST-FO-K3", "Territorial Defence", tier::minor, 3, 2, 1, {{{133, -1}, {-1, -1}}}, -1, false, false, false, false, false, "ST-FO", "", "", "conscripts fight a step closer to a rifle unit's strength", 297, 298, ""},
 }};
 
 inline constexpr std::array<effect, effect_count> effects = {{
@@ -285,7 +288,7 @@ inline constexpr std::array<effect, effect_count> effects = {{
     /*  75 */ {32, effect_kind::unlock_recipe, "", "", effect_op::multiply, 1.0f, "drones_battery_electric", "", ""},
     /*  76 */ {33, effect_kind::modifier, "processing_rate", "resource:propellant", effect_op::multiply, 1.05f, "", "", ""},
     /*  77 */ {34, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "Launchpad build cost -25%", "construction cost by nation"},
-    /*  78 */ {35, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_dispatch", "the Launchpad may operate; satellites may be launched; convoys may dispatch to other bodies", ""},
+    /*  78 */ {35, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_dispatch", "the Launchpad, Propellant Plant and Spacecraft Assembly Plant may be built; satellites may be launched; convoys may dispatch to other bodies", ""},
     /*  79 */ {35, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "space_station_core", "station cores may be launched", ""},
     /*  80 */ {35, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "astronaut_training", "the Astronaut Training Centre may be built", ""},
     /*  81 */ {36, effect_kind::unread, "", "", effect_op::multiply, 1.0f, "", "launch propellant -5%", "launch draw by nation"},
@@ -502,6 +505,9 @@ inline constexpr std::array<effect, effect_count> effects = {{
     /* 292 */ {130, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.02f, "", "", ""},
     /* 293 */ {130, effect_kind::modifier, "processing_rate", "group:Drone Works", effect_op::multiply, 1.02f, "", "", ""},
     /* 294 */ {131, effect_kind::modifier, "processing_rate", "group:Airframe Works", effect_op::multiply, 1.03f, "", "", ""},
+    /* 295 */ {132, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "conscript_training_1", "conscripts fight at 10% more of a rifle unit\342\200\231s strength", ""},
+    /* 296 */ {133, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "conscript_training_2", "conscripts fight at 10% more of a rifle unit\342\200\231s strength", ""},
+    /* 297 */ {134, effect_kind::mechanic, "", "", effect_op::multiply, 1.0f, "conscript_training_3", "conscripts fight at 10% more of a rifle unit\342\200\231s strength", ""},
 }};
 
 /// One branch of the ring, in store order (tree by tree, Production / Network / State). The
@@ -663,9 +669,12 @@ inline constexpr std::array<const char*, node_count> keys_next_branch = {{
     /* 129 */ "",
     /* 130 */ "",
     /* 131 */ "Orbital Reconnaissance",
+    /* 132 */ "",
+    /* 133 */ "",
+    /* 134 */ "",
 }};
 
-/// The index of the node with store id @p id, or -1. Linear over 132 nodes: a lookup, not a hot path.
+/// The index of the node with store id @p id, or -1. Linear over 135 nodes: a lookup, not a hot path.
 constexpr int find_node(std::string_view id)
 {
     for (int i = 0; i < node_count; ++i)

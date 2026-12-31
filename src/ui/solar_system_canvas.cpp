@@ -505,6 +505,10 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
         ImGui::SetTooltip("%s", tip);
     }
 
+    // The Market lens's band answers where nothing on the canvas does, as on Circumplanetary.
+    const bool on_band = apply_view && hovered_body == null_entity && hovered_fleet < 0 && hovered_rocket == 0
+                      && market_band_input(w, state, hit_market_band(cam, mouse));
+
     // Click handling. Single-click selects (fills the Selection info element, no
     // view change); double-click navigates (descend). On the minimap a single
     // click ascends. See SELECTION.md and CANVASES.md (the zoom ladder).
@@ -519,7 +523,7 @@ void draw_solar_system_canvas(const world& w, ui_state& state, ImVec2 origin, Im
     {
         // A single left-click selects whatever is hovered (null clears the
         // selection on empty space) without moving the view.
-        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !on_band)
         {
             // BL-1609: a fleet mark selects its lead unit.
             state.selected_entity = hovered_fleet_id != null_entity ? hovered_fleet_id : hovered_body;

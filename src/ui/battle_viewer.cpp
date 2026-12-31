@@ -93,6 +93,17 @@ void note_units(const world& w, battle_viewer_state& v, const active_battle* b)
             }
         }
     v.units_noted = v.days.size();
+    // Whether each is in the fight today: a spent unit still in it is making a last stand.
+    for (battle_viewer_state::unit_info& ui : v.units)
+    {
+        const auto uit = w.units.find(ui.id);
+        ui.over_bridge = b != nullptr && ui.side == 0 && uit != w.units.end()
+                      && uit->second.landing_ship == null_entity
+                      && attacks_over_bridge(w, uit->second.position, b->tile);
+        ui.in_fight = b != nullptr
+                   && (std::find(b->attacker_units.begin(), b->attacker_units.end(), ui.id) != b->attacker_units.end()
+                       || std::find(b->defender_units.begin(), b->defender_units.end(), ui.id) != b->defender_units.end());
+    }
 }
 
 /// How long a hit's smoke lasts, in seconds.
@@ -131,9 +142,9 @@ void draw_smoke(ImDrawList* dl, ImVec2 p, ImVec2 q, float age, bool heavy)
 /// out once destroyed. Hits are never drawn between the sides; a sub-unit hit on the day
 /// shown puffs smoke from its corner (@p smoke_age, < 0 for none).
 void draw_sub_tile(ImDrawList* dl, ImVec2 p, ImVec2 sz, const unit_art& art, const sub_unit_state& s,
-                   ImU32 side_col, float smoke_age, bool heavy)
+                   ImU32 side_col, float smoke_age, bool heavy, bool stand = false)
 {
-    const sub_unit_line st = sub_unit_status(s);
+    const sub_unit_line st = stand && s.elements > 0 ? sub_unit_line::in_line : sub_unit_status(s);
     const float alpha = st == sub_unit_line::in_line ? 1.0f : st == sub_unit_line::fallen_back ? 0.45f : 0.28f;
     const auto a = [&](ImU32 c) {
         const int al = static_cast<int>(((c >> IM_COL32_A_SHIFT) & 0xFF) * alpha);
@@ -242,8 +253,22 @@ void draw_side(battle_viewer_state& v, int k, uint8_t side, bool left, ImU32 sid
                     before = &du.subs;
 
         ++drawn;
-        int elements = 0;
-        for (const sub_unit_state& s : shown) elements += s.elements;
+        int elements = 0, ready = 0;
+        for (const sub_unit_state& s : shown) { elements += s.elements; ready += s.pool; }
+        // THE LAST STAND (MILITARY.md § Battles, "Retreat"): a unit still in the fight on a
+        // later day, or in it now, with no readiness left has nowhere to fall back to. Its
+        // sub-units are drawn in the line: they fire.
+        bool stand = false;
+        if (!gone && elements > 0 && ready == 0)
+        {
+            if (k + 1 < static_cast<int>(v.days.size()))
+            {
+                for (const battle_day_unit& du : v.days[static_cast<std::size_t>(k + 1)].units)
+                    stand = stand || du.unit == ui.id;
+            }
+            else
+                stand = ui.in_fight;
+        }
         const std::string name = unit_roster_display_name(ui.type);
         const float x0 = ImGui::GetCursorScreenPos().x + (left ? std::max(0.0f, avail - block_w) : 0.0f);
         ImGui::SetCursorScreenPos({ x0, ImGui::GetCursorScreenPos().y });
@@ -253,6 +278,22 @@ void draw_side(battle_viewer_state& v, int k, uint8_t side, bool left, ImU32 sid
         {
             ImGui::SameLine();
             ImGui::TextDisabled("(joined from beside)");
+        }
+        if (ui.over_bridge && ui.in_fight)
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled("(over a bridge)");
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Attacking over a bridge: it fights at %d%% of its strength.",
+                                  campaign_battle_params{}.bridge_attack_permille / 10);
+        }
+        if (stand)
+        {
+            ImGui::SameLine();
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(palette::negative), "(surrounded, last stand)");
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("No readiness left and no ground of its own to fall back to.\n"
+                                  "It fights on until every soldier is lost.");
         }
         if (gone && elements > 0)
         {
@@ -269,7 +310,7 @@ void draw_side(battle_viewer_state& v, int k, uint8_t side, bool left, ImU32 sid
             const int row = i / 5;
             float x = x0 + (left ? pull : 0.0f) + static_cast<float>(col) * (tile_w + pad);
             const float y = o.y + static_cast<float>(row) * (tile_h + pad);
-            if (sub_unit_status(shown[static_cast<std::size_t>(i)]) == sub_unit_line::fallen_back)
+            if (!stand && sub_unit_status(shown[static_cast<std::size_t>(i)]) == sub_unit_line::fallen_back)
                 x += left ? -pull : pull; // pulled outward, away from the centre
             const sub_unit_state& now = shown[static_cast<std::size_t>(i)];
             float age = -1.0f;
@@ -281,7 +322,7 @@ void draw_side(battle_viewer_state& v, int k, uint8_t side, bool left, ImU32 sid
                 if (heavy || now.pool < was.pool)
                     age = smoke_age;
             }
-            draw_sub_tile(dl, { x, y }, { tile_w, tile_h }, art, now, side_col, age, heavy);
+            draw_sub_tile(dl, { x, y }, { tile_w, tile_h }, art, now, side_col, age, heavy, stand);
             if (ImGui::IsMouseHoveringRect({ x, y }, { x + tile_w, y + tile_h }))
             {
                 const sub_unit_state& s = shown[static_cast<std::size_t>(i)];
@@ -292,7 +333,7 @@ void draw_side(battle_viewer_state& v, int k, uint8_t side, bool left, ImU32 sid
                             s.elements == 1 ? ui.noun_one.c_str() : ui.noun_many.c_str(),
                             s.elements > 0 ? sub_unit_readiness(s) / 10 : 0);
                 ImGui::TextDisabled("%s", st == sub_unit_line::in_line ? "In the line"
-                                          : st == sub_unit_line::fallen_back ? "Fallen back"
+                                          : st == sub_unit_line::fallen_back ? (stand ? "Last stand" : "Fallen back")
                                                                              : "Destroyed");
                 ImGui::EndTooltip();
             }

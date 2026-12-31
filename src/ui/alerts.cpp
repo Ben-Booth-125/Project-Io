@@ -13,6 +13,7 @@
 #include "world/carried_supplies.hpp" // unit_carries_fuel
 #include "world/economy_system.hpp"
 #include "world/nation_ai.hpp"    // research_queue_idle
+#include "world/recruits.hpp"     // conscript_plan
 #include "world/shq.hpp"          // shq_unset_goods
 #include "world/war.hpp"          // at_war
 #include "world/world.hpp"
@@ -75,6 +76,14 @@ const char* alert_why(alert_kind k)
     case alert_kind::upgradeable_buildings:
         return "These buildings can be upgraded, and you can pay for at least one now.\n"
                "Opens the list in the Buildings tab.";
+    case alert_kind::conscripts_not_raised:
+        return "You are at war and have conscripts left to call up. Each unit needs its food, ammunition and\n"
+               "kit in your Strategic Headquarters first. Opens Recruit, where the press is.";
+    case alert_kind::conscripts_still_raised:
+        return "The war is over and these units still draw supply and upkeep. Disbanding them sends the\n"
+               "soldiers back to work. Opens Recruit, where the press is.";
+    case alert_kind::peace_offered:
+        return "They wait for your answer. Opens the war, with their terms.";
     case alert_kind::rocket_lost:
         return "Destroyed on its way by a hostile armed unit.\nOpens Convoys, which says where.";
     }
@@ -119,6 +128,14 @@ void open_answer(alert_kind k, ui_state& ui)
         break;
     case alert_kind::units_low_supply:
         ui.show_military_ledger = true;
+        break;
+    case alert_kind::peace_offered:
+        break; // its war: opened by the caller, which holds who offers
+    case alert_kind::conscripts_not_raised:
+    case alert_kind::conscripts_still_raised:
+        ui.show_military_ledger = true;
+        ui.military.view = 0; // Recruit
+        ui.military.theatre[0] = 0; // Land
         break;
     case alert_kind::supplies_not_set:
         ui.show_military_ledger = true;
@@ -198,6 +215,38 @@ std::vector<alert_drawn> read_alerts(const world& w, const recipe_registry& reg,
     }
     if (wars > 0)
         add(alert_kind::wars, wars == 1 ? std::string("At war") : counted(wars, "war", "wars"));
+
+    // Peace offers to the player: on a war it leads a side of, or a separate peace with it.
+    std::vector<entity_id> offering;
+    for (const auto& [key, o] : w.peace_offers)
+        if ((key.first == nation || key.second == nation) && o.offerer != nation)
+            offering.push_back(o.offerer);
+    for (const auto& [key, o] : w.separate_peace_offers)
+        if ((key.first == nation || key.second == nation) && o.offerer != nation)
+            offering.push_back(o.offerer);
+    for (const entity_id n : offering)
+        if (const auto nit = w.nations.find(n); nit != w.nations.end())
+        {
+            add(alert_kind::peace_offered, nit->second.name + " offers peace");
+            out.back().nation = n;
+        }
+
+    if (const int standing = nation_at_war(w, nation) ? 0 : conscripts_serving(w, nation); standing > 0)
+        add(alert_kind::conscripts_still_raised,
+            counted(standing, "conscript unit still raised", "conscript units still raised"));
+
+    if (nation_at_war(w, nation))
+    {
+        int raise = 0;
+        for (const conscript_share& c : conscript_plan(w, reg, nation))
+            raise += c.units;
+        if (raise > 0)
+            add(alert_kind::conscripts_not_raised,
+                counted(raise, "conscript unit not raised", "conscript units not raised"));
+        else if (conscripts_called(w, nation) == 0 && conscript_limit(w, reg, nation) > 0
+                 && conscripts_supplied(w, reg, nation) <= 0)
+            add(alert_kind::conscripts_not_raised, "No goods for conscripts");
+    }
 
     // Below the break-even cover a stock drains: the refill no longer keeps up with a
     // full-rate spend (MILITARY.md § Carried supplies). Food for every unit; fuel only
@@ -339,7 +388,11 @@ void draw_alert_strip(const world& w, const recipe_registry& reg,
             row_w = bw;
         ImGui::PushID(static_cast<int>(i)); // two alerts may share a kind
         if (ImGui::Button(a.text.c_str()))
+        {
             open_answer(a.kind, ui);
+            if (a.kind == alert_kind::peace_offered)
+                open_war(w, ui, a.nation);
+        }
         ImGui::PopID();
         const ImVec2 mn = ImGui::GetItemRectMin();
         const ImVec2 mx = ImGui::GetItemRectMax();

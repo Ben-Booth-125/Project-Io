@@ -491,7 +491,7 @@ void run_space_asset_step(world& w, const space_asset_params& p, int econ_tick,
             continue;
         if (a.state == space_asset_state::in_transit)
         {
-            if (econ_tick < a.arrival_tick)
+            if (a.fit_days > 0 || econ_tick < a.arrival_tick)
                 continue; // still travelling; no upkeep in transit
             a.state = space_asset_state::active;
             a.transit_from = {}; // BL-1614: arrived — no transit to draw

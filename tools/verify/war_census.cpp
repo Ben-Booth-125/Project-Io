@@ -113,6 +113,7 @@ const char* choice_name(war_ai_choice c)
         case war_ai_choice::accept_join:    return "accept-join";
         case war_ai_choice::refuse_join:    return "refuse-join";
         case war_ai_choice::capitulate:     return "CAPITULATE";
+        case war_ai_choice::conscript:      return "CONSCRIPT";
     }
     return "?";
 }

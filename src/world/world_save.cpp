@@ -18,6 +18,7 @@
 #include "survey_system.hpp" // BL-1600: survey_knowledge_applies, survey_region_count - the v85 checks
 #include "army_groups.hpp"   // BL-1737: k_army_groups_max - the v101 section's cap
 #include "orbital_market.hpp" // k_orbital_goods - the v128 section
+#include "recruit_params.hpp" // k_conscript_units_limit - the v130 section
 #include "shq.hpp"           // BL-1868: shq_good and the setting caps - the v124 section's checks
 #include "unit_roster.hpp" // BL-1437: unit_roster_table — the obsolete flips' range check // BL-1407: fold_legacy_firms -- a pre-v56 stream's corporations
 
@@ -3416,6 +3417,50 @@ void write_world_snapshot_at(const world& w, std::ostream& out, uint32_t version
         }
     }
     // ===== END v128 =====
+    // ===== BEGIN v129: STATION PARTS FITTED BY THE DAY, the last section (Ben, 2026-12-29) =====
+    if (world_stream_has_fit_days(version))
+    {
+        uint32_t n = 0;
+        for (const auto& [id, a] : w.space_assets)
+            n += a.fit_days > 0 ? 1u : 0u;
+        w_u32(out, n);
+        for (const auto& [id, a] : w.space_assets) // ascending
+            if (a.fit_days > 0)
+            {
+                w_id(out, id);
+                w_i32(out, a.fit_days);
+            }
+        // The conscripts, ashore and aboard, ascending: each its share of a regular's strength.
+        std::map<entity_id, int32_t> levy;
+        for (const auto& [uid, u] : w.units)
+            if (u.conscript_permille > 0)
+                levy.emplace(uid, u.conscript_permille);
+        for (const auto& [sid, sh] : w.ships)
+            for (const auto& [uid, u] : sh.aboard)
+                if (u.conscript_permille > 0)
+                    levy.emplace(uid, u.conscript_permille);
+        w_u32(out, static_cast<uint32_t>(levy.size()));
+        for (const auto& [uid, q] : levy)
+        {
+            w_id(out, uid);
+            w_i32(out, q);
+        }
+    }
+    // ===== END v129 =====
+    // ===== BEGIN v130: CONSCRIPTS CALLED UP, the last section (Ben, 2026-12-31) =====
+    if (world_stream_has_conscript_musters(version))
+    {
+        w_u32(out, static_cast<uint32_t>(w.conscript_musters.size()));
+        for (const world::conscript_muster& m : w.conscript_musters) // issue order
+        {
+            w_id(out, m.nation);
+            w_u32(out, m.province);
+            w_id(out, m.tile);
+            w_i32(out, m.units);
+            w_i32(out, m.days);
+        }
+    }
+    // ===== END v130 =====
 }
 
 void write_world_snapshot_pre_space_books(const world& w, std::ostream& out)
@@ -3722,6 +3767,34 @@ void write_world_snapshot_pre_orbital(const world& w, std::ostream& out)
     write_world_snapshot_at(w, out, k_world_save_version_pre_orbital);
 }
 
+void write_world_snapshot_pre_fit_days(const world& w, std::ostream& out)
+{
+    write_world_snapshot_at(w, out, k_world_save_version_orbital);
+}
+
+void write_world_snapshot_pre_conscript_musters(const world& w, std::ostream& out)
+{
+    write_world_snapshot_at(w, out, k_world_save_version_fit_days);
+}
+
+std::size_t world_save_conscript_musters_section_bytes(const world& w)
+{
+    return 4 + 20 * w.conscript_musters.size();
+}
+
+std::size_t world_save_fit_days_section_bytes(const world& w)
+{
+    std::size_t n = 8;
+    for (const auto& [id, a] : w.space_assets)
+        n += a.fit_days > 0 ? 8 : 0;
+    for (const auto& [uid, u] : w.units)
+        n += u.conscript_permille > 0 ? 8 : 0;
+    for (const auto& [sid, sh] : w.ships)
+        for (const auto& [uid, u] : sh.aboard)
+            n += u.conscript_permille > 0 ? 8 : 0;
+    return n;
+}
+
 std::size_t world_save_orbital_section_bytes(const world& w)
 {
     std::size_t n = 20 + 24 * w.rocket_holds.size() + w.orbital_markets.size() * (4 + 24 * k_orbital_good_count)
@@ -3841,7 +3914,9 @@ std::size_t world_save_engines_bytes(const world& w)
     write_world_snapshot_pre_engines(w, narrow);
     return wide.str().size() - narrow.str().size() - world_save_upgrade_sites_section_bytes(w)
          - world_save_shq_section_bytes(w) // BL-1868 (v125)
-         - world_save_orbital_section_bytes(w); // v128
+         - world_save_orbital_section_bytes(w) // v128
+         - world_save_fit_days_section_bytes(w) // v129
+         - world_save_conscript_musters_section_bytes(w); // v130
 }
 
 void write_world_snapshot_pre_upgrade_sites(const world& w, std::ostream& out)
@@ -3883,7 +3958,9 @@ std::size_t world_save_rocket_width_bytes(const world& w)
     return wide.str().size() - narrow.str().size() - world_save_rockets_section_bytes(w)
          - world_save_upgrade_sites_section_bytes(w)
          - world_save_shq_section_bytes(w) // BL-1868 (v125)
-         - world_save_orbital_section_bytes(w); // v128
+         - world_save_orbital_section_bytes(w) // v128
+         - world_save_fit_days_section_bytes(w) // v129
+         - world_save_conscript_musters_section_bytes(w); // v130
 }
 
 std::size_t world_save_era_goods_bytes(const world& w)
@@ -3903,7 +3980,9 @@ std::size_t world_save_era_goods_bytes(const world& w)
          - world_save_rockets_section_bytes(w) // BL-1920 (v122)
          - world_save_upgrade_sites_section_bytes(w) // BL-1931 (v124)
          - world_save_shq_section_bytes(w)    // BL-1868 (v125)
-         - world_save_orbital_section_bytes(w); // v128
+         - world_save_orbital_section_bytes(w) // v128
+         - world_save_fit_days_section_bytes(w) // v129
+         - world_save_conscript_musters_section_bytes(w); // v130
 }
 
 std::size_t world_save_carve_pricing_section_bytes(const world& w)
@@ -4750,6 +4829,8 @@ std::size_t tail_bytes_after_key(int version, const world& w)
         // BL-1868: after the rockets in writer order.
         { 2 * k_space_key + k_world_save_version_shq, world_save_shq_section_bytes }, // v125
         { 2 * k_space_key + k_world_save_version_orbital, world_save_orbital_section_bytes }, // v128
+        { 2 * k_space_key + k_world_save_version_fit_days, world_save_fit_days_section_bytes }, // v129
+        { 2 * k_space_key + k_world_save_version_conscript_musters, world_save_conscript_musters_section_bytes }, // v130
     };
     // BL-1891: v113 adds no section either (it widens the arrays: world_save_era_goods_bytes).
     // BL-1641: v94 (one building per product) adds no section, nor does v95 (BL-1642, the
@@ -4780,7 +4861,11 @@ std::size_t tail_bytes_after_key(int version, const world& w)
     // BL-1931: v124 the upgrade sites.
     // BL-1868: v125 the SHQ stockpiles.
     // v128 the orbital markets (126 and 127 are another branch's).
-    static_assert(world_save_version == k_world_save_version_orbital
+    // v129 the station parts' fitting days.
+    // v130 the conscripts called up.
+    static_assert(world_save_version == k_world_save_version_conscript_musters
+                      && k_world_save_version_conscript_musters == k_world_save_version_fit_days + 1
+                      && k_world_save_version_fit_days == k_world_save_version_orbital + 1
                       && k_world_save_version_pre_orbital == k_world_save_version_shq
                       && k_world_save_version_shq == k_world_save_version_upgrade_sites + 1
                       && k_world_save_version_upgrade_sites == k_world_save_version_engines + 1
@@ -4930,6 +5015,8 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
             && version != k_world_save_version_pre_seats // BL-1899: v116, one seat or none
             && version != k_world_save_version_pre_seat_views // BL-1882: v117, no seat's own views
             && version != k_world_save_version_pre_rival_held // BL-1880: v118, no seat held by the rival layer
+            && version != k_world_save_version_fit_days // v129, no call-ups under way
+            && version != k_world_save_version_orbital // v128, no fitting days
             && version != k_world_save_version_pre_orbital // v125, no orbital market
             && version != k_world_save_version_pre_shq // BL-1868: v124, no SHQ record
             && version != k_world_save_version_pre_rockets // BL-1920: v121, 66 wide, no rocket
@@ -9235,6 +9322,69 @@ bool read_world_snapshot(world& w, std::istream& in, const military_capability_p
         }
     }
     // ===== END v128 =====
+    // ===== BEGIN v129: the fitting days. Untrusted, refused whole (world_save.hpp's v129 paragraph). =====
+    if (world_stream_has_fit_days(version))
+    {
+        uint32_t n = 0;
+        if (!r_u32(in, n) || n > s.space_assets.size())
+            return false;
+        entity_id prev = null_entity;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id id   = null_entity;
+            int32_t   days = 0;
+            if (!r_id(in, id) || (k > 0 && id <= prev) || !r_i32(in, days) || days < 1 || days > k_station_fit_days_max)
+                return false;
+            prev = id;
+            const auto it = s.space_assets.find(id);
+            if (it == s.space_assets.end() || it->second.station == null_entity
+                || it->second.state == space_asset_state::lost
+                || (it->second.state != space_asset_state::in_transit && it->second.refit_done_tick < 0))
+                return false;
+            it->second.fit_days = days;
+        }
+        std::map<entity_id, unit_component*> live;
+        for (auto& [uid, u] : s.units)
+            live.emplace(uid, &u);
+        for (auto& [sid, sh] : s.ships)
+            for (auto& [uid, u] : sh.aboard)
+                live.emplace(uid, &u);
+        if (!r_u32(in, n) || n > live.size())
+            return false;
+        prev = null_entity;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            entity_id uid = null_entity;
+            int32_t   q   = 0;
+            if (!r_id(in, uid) || (k > 0 && uid <= prev) || !r_i32(in, q) || q < 1 || q > 1000)
+                return false;
+            prev = uid;
+            const auto it = live.find(uid);
+            if (it == live.end() || !it->second->class_sized)
+                return false;
+            it->second->conscript_permille = q;
+        }
+    }
+    // ===== END v129 =====
+    // ===== BEGIN v130: the call-ups. Untrusted, refused whole (world_save.hpp's v130 paragraph). =====
+    if (world_stream_has_conscript_musters(version))
+    {
+        uint32_t n = 0;
+        if (!r_u32(in, n) || n > s.tiles.size())
+            return false;
+        for (uint32_t k = 0; k < n; ++k)
+        {
+            world::conscript_muster m;
+            if (!r_id(in, m.nation) || !r_u32(in, m.province) || !r_id(in, m.tile) || !r_i32(in, m.units)
+                || !r_i32(in, m.days))
+                return false;
+            if (s.nations.count(m.nation) == 0 || s.tiles.count(m.tile) == 0 || m.units < 1
+                || m.units > k_conscript_units_limit || m.days < 1 || m.days > k_conscript_units_limit)
+                return false;
+            s.conscript_musters.push_back(m);
+        }
+    }
+    // ===== END v130 =====
 
     // BL-1266 (v46): every manual trade names a live owner and two distinct
     // standing markets, and holds an id below the next one to be issued, all

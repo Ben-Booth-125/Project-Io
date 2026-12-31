@@ -370,6 +370,11 @@ shq_intake_tick run_shq_intake(world& w, const recipe_registry& reg, economy_rep
             live.emplace_back(site, buy_at);
             ++out.shqs;
         }
+        // THE EXPECTED CONSCRIPTS (Ben, 2026-12-29; MILITARY.md § Conscripts): a seat's capital holds
+        // their goods over its own targets, for each good its player has it buy at all.
+        const entity_id capital = shq_capital_site(w, n);
+        const std::array<float, resource_count> levy =
+            played ? conscript_reserve_goods(w, reg, n) : std::array<float, resource_count>{};
         float spent = 0.0f;
         // FOOD FIRST, THEN THE REST (2026-12-18): the line is one purse over every SHQ of the
         // nation, good by good; in enum order a fleet's fuel took all of it while the army
@@ -381,7 +386,8 @@ shq_intake_tick run_shq_intake(world& w, const recipe_registry& reg, economy_rep
             {
                 shq_component& s = w.shqs.at(site);
                 market_component& m = w.markets.at(buy_at);
-                const float gap = s.target[r] - std::max(0.0f, s.stock[r]);
+                const float extra = site == capital && s.target[r] > 0.0f ? levy[r] : 0.0f;
+                const float gap = s.target[r] + extra - std::max(0.0f, s.stock[r]);
                 if (!(gap > 0.0f) || !(m.base_price[r] > 0.0f)) // unpriced == unbuyable
                     continue;
                 const float price = posted_price(m, r);
@@ -405,8 +411,9 @@ shq_intake_tick run_shq_intake(world& w, const recipe_registry& reg, economy_rep
                 const float purse    = std::max(0.0f, off_line ? left : std::min(line - spent, left));
                 float want = gap * rate;
                 // The month's limit: one pass a month, so it bounds the pass. A player's setting.
+                // The levy's goods ride over it, a month's share at a time; a limit of 0 still buys none.
                 if (s.limit[r] >= 0.0f && played)
-                    want = std::min(want, s.limit[r]);
+                    want = std::min(want, s.limit[r] > 0.0f ? s.limit[r] + extra / 3.0f : 0.0f);
                 if (want <= 0.0f)
                     continue;
                 const float full_want = want;
@@ -678,6 +685,16 @@ int shq_handoff_floor(world& w, const recipe_registry& reg)
             floor_to(resource_type::refined_fuel,
                      std::max(0.0f, p.handoff_months) * monthly[static_cast<std::size_t>(resource_type::refined_fuel)]
                          + p.kit_reserve_refined_fuel);
+            // AND A FULL CALL-UP'S GOODS over those (Ben, 2026-12-31): what the SHQ holds for its
+            // expected conscripts (`conscript_reserve_goods`), so a day-one war can raise them.
+            const std::array<float, resource_count> levy = conscript_reserve_goods(w, reg, s.nation);
+            std::array<float, resource_count> base{};
+            for (const resource_type rt : { resource_type::food_rations, resource_type::ordnance,
+                                            resource_type::refined_fuel })
+                base[static_cast<std::size_t>(rt)] = std::max(0.0f, p.handoff_months) * monthly[static_cast<std::size_t>(rt)];
+            base[static_cast<std::size_t>(resource_type::small_arms)] = p.kit_reserve_small_arms;
+            for (const resource_type rt : { resource_type::food_rations, resource_type::ordnance, resource_type::small_arms })
+                floor_to(rt, base[static_cast<std::size_t>(rt)] + levy[static_cast<std::size_t>(rt)]);
         }
         topped += any;
     }

@@ -300,7 +300,7 @@ runs capture-only.
   helpers), confirm it captures what the requirement needs, then run it through
   this skill — that is how a check becomes a permanent, reusable asset.
 
-- **`battle_card.lua`** (BL-468/BL-469, 2026-08-21) — the battle card. **Read it before writing any check that needs a simulation state
+- **`battle_viewer.lua`** (BL-1750) — the battle mark and the viewer it opens. **Read it before writing any check that needs a simulation state
   the script must CREATE rather than find.** Most checks here open a panel and look;
   this one has to stage a fight: identify the player corp from the buildings table's
   own `player` flag (never a hard-coded corp id), declare hostility in both
@@ -315,9 +315,6 @@ runs capture-only.
   NR-472). If a surface you are checking has no reachable path from a script, that is
   the bug to fix first; a capture of a state the script could not produce proves
   nothing.
-
-  **Not yet run** — authored 2026-08-21 in a container with no SDL3, so it awaits a
-  Windows/Linux-with-SDL run plus the live click the standing rule requires.
 
 ## The shell pass (2026-08-24)
 

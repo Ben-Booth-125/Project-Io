@@ -2,6 +2,7 @@
 // § Markets are founded and closed.
 
 #include "market_found.hpp"
+#include "recipe_registry.hpp" // convert_retired_converters
 
 #include <algorithm>
 #include <cstdio>
@@ -58,6 +59,27 @@ void unprice_retired_goods(world& w)
             mc.price[r]      = 0.0f;
         }
     }
+}
+
+int convert_retired_converters(world& w, const recipe_registry& reg)
+{
+    const std::uint16_t from = reg.recipe_id("steel_bessemer"), to = reg.recipe_id("steel");
+    if (from == no_recipe || to == no_recipe)
+        return 0;
+    int n = 0;
+    for (auto& [bid, b] : w.buildings) // each row alone: the walk order cannot matter
+        if (b.type == building_type::processing_facility && b.recipe == from)
+        {
+            b.recipe = to;
+            ++n;
+        }
+    for (world::queued_build& q : w.build_queue)
+        if (q.type == building_type::processing_facility && q.recipe == from)
+        {
+            q.recipe = to;
+            ++n;
+        }
+    return n;
 }
 
 void reprice_old_rockets(world& w)

@@ -145,7 +145,7 @@ struct state_handover_report
 ///
 /// THEN EVERY MAJOR STILL HOLDING NONE FOUNDS ONE (Ben, 2026-10-14; NATIONS.md
 /// § State industry, "Every major founds one"), ascending nation id. The plant
-/// is the FIRST strategic recipe of a fixed list — steel, steel_bessemer,
+/// is the FIRST strategic recipe of a fixed list — steel,
 /// refined_fuel, coal_power_plant, oil_power_plant, ordnance,
 /// propellant_atmospheric — on the FIRST tile of the nation's own ground, in
 /// its territory order (grown out from its seed, so nearest the heartland

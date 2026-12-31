@@ -161,6 +161,14 @@ attention, and **each alert clicks through** to the surface that answers it. It 
   raises it; it leaves once every one is set. Opens the Military ledger on Goods.
 - **Idle buildings**
 - **Wars**
+- **[Nation] offers peace** (Ben, 2026-12-31) — one for each peace offer to the player's nation, a
+  separate peace included, until it is answered or lapses. It opens the Wars tab on that war.
+- **Conscript units still raised** (Ben, 2026-12-31) — the player's nation is at peace and conscripts
+  still stand. It opens Recruit, where the Disband press is.
+- **Conscript units not raised** (Ben, 2026-12-29) — the player's nation is at war and can still call up
+  conscripts (`../military/MILITARY.md` § Conscripts); the count is what a call-up would raise. With none called up and no goods for
+  one, it reads **No goods for conscripts**. It leaves
+  once they are raised or the war ends. Opens the Military ledger on Recruit, Land.
 - **Low runway**
 - **Construction stalled**
 - **Deposit exhausted**
@@ -272,7 +280,7 @@ It is an **action surface**, not a stat block: a header row (`[kind icon] Name �
 the left, a **go-to** `>` button on the right; no close button — the band is always open)
 over the kind's content — except a **tile**, which draws no header and gives the band's whole
 height to four columns (preview, province card, tile card, action grid; a building is that
-card with one stack expanded in place). A **unit** and a **battle** use the purpose-built
+card with one stack expanded in place). A **unit** uses the purpose-built
 three-column band layout (left image, centre accordion, right 2×3 action grid — § SELECTION.md); the remaining kinds
 (body, market, nation) use an action|facts split — a **body** offers *Dispatch
 Survey* or *Go to surface* beside its commercial-activity pulse.
@@ -314,7 +322,7 @@ former first column, moved out so the Selection band has the width and the corne
 left is not an empty tile. A selected **station** draws there as a small turning 3D model of its
 grid (`SELECTION.md` § The station element; BL-1810 (station 3D render)), and a selected **ship or
 fleet** as its ships' models (`SELECTION.md` § The space-unit element; BL-1825 (ship 3D models)). Any other selection with
-no one tile (a convoy, a deposit, a plate, a front) leaves it dark; a battle's card shows the battle's ground there. It is a plan view: the canvas's
+no one tile (a convoy, a deposit, a plate, a front) leaves it dark. It is a plan view: the canvas's
 3D buildings appear in it seen from above (`SELECTION.md` § the tile element, Preview).
 
 **A ledger covers it.** With a ledger open the column runs to the screen's bottom over the
@@ -329,8 +337,8 @@ column's right edge rather than the dock's.
 
 Nothing it carried moves to another surface. What the player must know already has a home
 that does not scroll away: a war opened on them is the **war notice** and the **alert strip**
-(above); a war's record is the History ledger's; a battle is its marker on the canvas and its
-own card. Ambient lines — a rival nation's heaviest event of the month, a persona's counsel —
+(above); a war's record is the History ledger's; a battle is its mark on the canvas and the
+viewer it opens. Ambient lines — a rival nation's heaviest event of the month, a persona's counsel —
 and the quick save's "Saved to" line go with the dock.
 
 ## Pinned items — right column, middle
@@ -375,9 +383,11 @@ pin** for every body where the war has a front (`../military/MILITARY.md` § Spa
 every body"). A front pin is placed and removed by the war itself, not by the player: it appears when
 a front opens and goes when it closes. It shows the body, the enemy and the front's state; a
 double-click takes the canvas to that body's front, so a war on a moon is one click from a war at
-home. Front pins sit above the player's own pins. A single click selects the player's front toward
-that enemy on that body (its front card), or the enemy nation where there is no land front; a
-double click lands on the middle of that front, else a contested province, else the enemy's
+home. Front pins sit above the player's own pins. **A single click opens the war (Ben, 2026-12-31):**
+the Diplomacy ledger on its Wars tab, scrolled to that war with its heading lit for a moment. It also
+selects the player's front toward that enemy on that body (its front card), or the enemy nation where
+there is no land front. While a declaration is being written the ledger stays on it. A
+double click does the same and lands on the middle of that front, else a contested province, else the enemy's
 province nearest the player's ground. The front's state is the provinces each side holds there,
 the provinces occupied either way, and the war score from the player's side.
 

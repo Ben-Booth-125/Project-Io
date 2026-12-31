@@ -77,6 +77,16 @@ const char* good_abbrev(resource_type r)
 
 constexpr ImU32 k_market = IM_COL32(40, 200, 110, 255);
 
+/// A band as last drawn, on the flat plane. `hit_r0` is where it starts answering the pointer.
+struct market_band
+{
+    entity_id body = null_entity;
+    ImVec2    c {0.0f, 0.0f};
+    float     hit_r0 = 0.0f, r1 = 0.0f;
+};
+std::vector<market_band> g_market_bands;
+entity_id                g_market_band_lit = null_entity; ///< under the pointer last frame
+
 /// The caption, and a count of the shaded bodies this rung shows. The bands themselves are
 /// `draw_market_bands`, under the bodies.
 int draw_market(ImDrawList* dl, const world& w, const std::vector<space_lens_body>& bodies, ImVec2 origin, ImVec2 size)
@@ -436,12 +446,17 @@ void draw_market_bands(ImDrawList* dl, const world& w, const ui_state& state, ca
                        const space_camera& cam, const std::vector<circum_node_mark>& nodes,
                        const std::vector<space_lens_body>& flat_bodies)
 {
+    g_market_bands.clear();
+    const entity_id lit = g_market_band_lit;
+    g_market_band_lit   = null_entity; // set again while the pointer stays
     if (state.overlay != overlay_mode::market || !space_lens_on_rung(state.overlay, rung))
         return;
-    const auto band = [&](ImVec2 c, float r0, float r1) {
-        fill_space_band(dl, cam, c, r0, r1, with_alpha(k_market, 80));
-        draw_space_ring(dl, cam, c, r0, with_alpha(k_market, 190), 1.0f);
-        draw_space_ring(dl, cam, c, r1, with_alpha(k_market, 190), 1.0f);
+    const auto band = [&](entity_id body, ImVec2 c, float r0, float r1, float hit_r0) {
+        const bool on = body == lit;
+        fill_space_band(dl, cam, c, r0, r1, with_alpha(k_market, on ? 130 : 80));
+        draw_space_ring(dl, cam, c, r0, with_alpha(k_market, on ? 255 : 190), on ? 2.0f : 1.0f);
+        draw_space_ring(dl, cam, c, r1, with_alpha(k_market, on ? 255 : 190), on ? 2.0f : 1.0f);
+        g_market_bands.push_back({ body, c, hit_r0, r1 });
     };
     if (rung == canvas_level::circumplanetary)
     {
@@ -449,15 +464,51 @@ void draw_market_bands(ImDrawList* dl, const world& w, const ui_state& state, ca
             if (lo.node.kind == orbital_node_kind::low_orbit && w.orbital_markets.count(lo.node.body) != 0)
                 for (const circum_node_mark& hi : nodes)
                     if (hi.node.kind == orbital_node_kind::high_orbit && hi.node.body == lo.node.body)
-                        band(lo.flat_pos, lo.flat_ring_r, hi.flat_ring_r);
+                        band(lo.node.body, lo.flat_pos, lo.flat_ring_r, hi.flat_ring_r, lo.flat_ring_r);
         return;
     }
     for (const space_lens_body& b : flat_bodies)
         if (w.orbital_markets.count(b.id) != 0)
         {
             const float s = std::max(0.01f, cam.scale_at(b.pos)); // screen px to flat px
-            band(b.pos, (b.r * 1.5f + 3.0f) / s, (b.r * 2.4f + 7.0f) / s);
+            band(b.id, b.pos, (b.r * 1.5f + 3.0f) / s, (b.r * 2.4f + 7.0f) / s, 0.0f);
         }
+}
+
+entity_id hit_market_band(const space_camera& cam, ImVec2 mouse)
+{
+    ImVec2 m;
+    if (g_market_bands.empty() || !cam.unproject(mouse, m))
+        return null_entity;
+    entity_id best = null_entity;
+    float     best_d = 0.0f;
+    for (const market_band& b : g_market_bands)
+    {
+        const float dx = m.x - b.c.x, dy = m.y - b.c.y, d = std::sqrt(dx * dx + dy * dy);
+        if (d >= b.hit_r0 && d <= b.r1 && (best == null_entity || d < best_d))
+        {
+            best   = b.body;
+            best_d = d;
+        }
+    }
+    return best;
+}
+
+bool market_band_input(const world& w, ui_state& state, entity_id body)
+{
+    const auto it = w.bodies.find(body);
+    if (it == w.bodies.end() || w.orbital_markets.count(body) == 0)
+        return false;
+    g_market_band_lit = body;
+    ImGui::SetTooltip("%s orbital market\nClick: open it in the Market ledger.", it->second.name.c_str());
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+    {
+        close_all_panels(state);
+        state.show_market_ledger  = true;
+        state.market_ledger_focus = body; // the orbital market goes by its body's id
+        state.selected_entity     = body;
+    }
+    return true;
 }
 
 const std::string& space_lens_caption()
