@@ -487,14 +487,15 @@ float forecast_glut_multiplier(const world& w, entity_id tile, resource_type tar
 pending_output_map pending_plant_output(const world& w, const recipe_registry& reg);
 
 /// BL-1981 (price ahead; AI_OPPONENT.md § 2B): what every mine and works still to come - under
-/// construction, or waiting in `world::build_queue` (Ben, 2026-12-29) - will make and draw a
-/// month, per (its tile's market, good), at the staffing construction gives it. An upgrade
-/// counts by what it changes: the plant it replaces is taken off. Fixed order. Pure.
+/// construction, or waiting in @p viewer's own `world::build_queue` orders (Ben, 2026-12-29) - will make and
+/// draw a month, per (its tile's market, good), at the staffing construction gives it. An upgrade
+/// counts by what it changes: the plant it replaces is taken off. Another nation's waiting
+/// orders are private and never read (Ben, 2026-12-31). Fixed order. Pure.
 struct plants_to_come
 {
     pending_output_map makes, draws;
 };
-plants_to_come coming_plants(const world& w, const recipe_registry& reg);
+plants_to_come coming_plants(const world& w, const recipe_registry& reg, entity_id viewer);
 
 /// BL-1981: the price of good @p r market @p m is heading for once @p add_supply more is listed
 /// and @p add_demand more is wanted a month - the clearing's own law (`price_target`)

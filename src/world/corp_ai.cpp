@@ -990,7 +990,7 @@ pending_output_map pending_plant_output(const world& w, const recipe_registry& r
     return out;
 }
 
-plants_to_come coming_plants(const world& w, const recipe_registry& reg)
+plants_to_come coming_plants(const world& w, const recipe_registry& reg, entity_id viewer)
 {
     plants_to_come out;
     // What @p b makes and draws a month as it stands complete, added or (an upgrade's old
@@ -1035,11 +1035,11 @@ plants_to_come coming_plants(const world& w, const recipe_registry& reg)
             take_off(b.replaces);
     }
 
-    // The orders waiting, as the building each will be, at construction's staffing.
+    // The viewer's own orders waiting (another nation's are private), as the building each will be, at construction's staffing.
     std::map<std::tuple<entity_id, building_type, resource_type, std::uint16_t>, int> ahead; // like orders before this one
     for (const world::queued_build& q : w.build_queue) // issue order: a fixed sum
     {
-        if (!is_plant(q.type))
+        if (q.nation != viewer || !is_plant(q.type))
             continue;
         building_component b{};
         b.tile               = q.tile;
@@ -5506,13 +5506,14 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
             pending_ctx = pending_plant_output(w, reg);
         return *pending_ctx;
     };
-    // BL-1981 (price ahead): every building to come, the build queue's orders included (Ben,
-    // 2026-12-29, "Pricing should include the buildings in the queue as well"): what they
-    // will make, and what they will draw.
+    // BL-1981 (price ahead): every building to come, the actor's own build queue included (Ben,
+    // 2026-12-29, "Pricing should include the buildings in the queue as well"; another nation's
+    // queue is private, Ben, 2026-12-31): what they will make, and what they will draw.
+    entity_id coming_for = null_entity;
     std::optional<plants_to_come> coming_ctx;
     const auto coming = [&]() -> const plants_to_come& {
         if (!coming_ctx)
-            coming_ctx = coming_plants(w, reg);
+            coming_ctx = coming_plants(w, reg, coming_for);
         return *coming_ctx;
     };
     // BL-1981 (price ahead; AI_OPPONENT.md § 2B): a new works is priced at the prices it and the
@@ -5851,6 +5852,7 @@ void run_corp_strategic_step(world& w, const recipe_registry& reg,
         standing_ctx.reset(); // BL-1183: likewise the standing construction draw
         pending_ctx.reset();  // BL-1442: likewise the pending output
         coming_ctx.reset();   // BL-1981: and the buildings to come
+        coming_for = corp;    // ... as this actor may see them
 
         // BL-1401: the champion's state-industry branch (BL-1296) RETIRED. A
         // champion no longer dials its nation's buildings: the nation is its own

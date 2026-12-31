@@ -1977,8 +1977,8 @@ int main()
         enum class work { mine, works, generator };
         const int limit = corp_ai_params{}.launchpad_saving_months;
         // @p queued >= 0 stages G9: a works with upkeep in a small market, that many of the same
-        // works waiting in the player's build queue, and @p margin to clear.
-        const auto run = [&](float treasury, int months, work what = work::mine, int queued = -1, float margin = 0.0f) {
+        // works waiting in its own build queue (the player's, @p own false), and @p margin to clear.
+        const auto run = [&](float treasury, int months, work what = work::mine, int queued = -1, float margin = 0.0f, bool own = true) {
             ground g;
             build_ground(g);
             world& w = g.w;
@@ -2021,7 +2021,7 @@ int main()
                 for (int i = 0; i < queued; ++i)
                 {
                     world::queued_build o;
-                    o.nation = g.player;
+                    o.nation = own ? g.a : g.player;
                     o.tile   = g.tiles_a[1];
                     o.type   = building_type::processing_facility;
                     o.target = resource_type::steel;
@@ -2092,9 +2092,11 @@ int main()
 
         const float ask = 0.35f;
         const auto alone = run(900.0f, 0, work::works, 0, ask), behind = run(900.0f, 0, work::works, 100, ask),
-                   lax   = run(900.0f, 0, work::works, 100, 0.0f);
+                   lax   = run(900.0f, 0, work::works, 100, 0.0f),
+                   unseen = run(900.0f, 0, work::works, 100, ask, false);
         check(alone.works > 0, "G9", fmt("nothing else to come: the works is built (%d)", alone.works));
-        check(behind.works == 0, "G9", fmt("a build queue that will floor its price: it is not (%d)", behind.works));
+        check(behind.works == 0, "G9", fmt("its own build queue will floor its price: it is not (%d)", behind.works));
+        check(unseen.works == alone.works, "G9", fmt("the player's waiting orders are private: it is built as with none (%d)", unseen.works));
         check(lax.works > 0, "G9", fmt("it is the margin that stops it: with none asked it is built (%d)", lax.works));
     }
 

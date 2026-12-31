@@ -365,8 +365,9 @@ int main()
             w.buildings[id] = b;
             return id;
         };
-        const auto made  = [&] { auto c = coming_plants(w, reg); return c.makes[std::make_pair(mid, st)]; };
-        const auto drawn = [&] { auto c = coming_plants(w, reg); return c.draws[std::make_pair(mid, fe)]; };
+        const entity_id me = w.create_entity(), other = w.create_entity();
+        const auto made  = [&] { auto c = coming_plants(w, reg, me); return c.makes[std::make_pair(mid, st)]; };
+        const auto drawn = [&] { auto c = coming_plants(w, reg, me); return c.draws[std::make_pair(mid, fe)]; };
         const entity_id old = plant("lo", 0.0f);
         check(made() == 0.0f && drawn() == 0.0f, "BL-1981 R5: a standing plant is not to come");
         const entity_id up = plant("hi", 4.0f);
@@ -375,12 +376,15 @@ int main()
         check(near(made(), 15.0f) && near(drawn(), 10.0f), "BL-1981 R5: an upgrade counts by what it changes");
         const float m0 = made(), d0 = drawn();
         world::queued_build q;
+        q.nation = other;
         q.tile = tile;
         q.type = building_type::processing_facility;
         q.target = resource_type::steel;
         q.recipe = reg.recipe_id("lo");
         w.build_queue.push_back(q);
-        check(made() > m0 && drawn() > d0, "BL-1981 R5: an order waiting in the build queue is to come");
+        check(made() == m0 && drawn() == d0, "BL-1981 R5: another nation's waiting order is private");
+        w.build_queue.back().nation = me;
+        check(made() > m0 && drawn() > d0, "BL-1981 R5: an order waiting in its own build queue is to come");
     }
 
     // =====================================================================

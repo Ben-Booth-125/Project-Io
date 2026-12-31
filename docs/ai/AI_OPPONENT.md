@@ -939,9 +939,10 @@ the floor; stage B layers priority buckets and predictive spending over it (§ 2
 - **Price ahead (Ben, 2026-12-29).** A new works is priced at the prices it will leave, not at
   today's: its output at the lower of the two, each input at the dearer. The price it will leave is
   the clearing's own target (`../economy/MARKETS.md` § Price resolution) once this works and every
-  plant to come stand. **Plants to come are those under construction and those waiting in a build
-  queue** (Ben: *"Pricing should include the buildings in the queue as well, not just its own
-  price"*); an upgrade counts by what it changes over the plant it replaces. The shelf is read where
+  plant to come stand. **Plants to come are those under construction and those waiting in the
+  nation's own build queue** (Ben: *"Pricing should include the buildings in the queue as well, not just its own
+  price"*). Another nation's waiting orders are private and never read, the player's included
+  (Ben, 2026-12-31). An upgrade counts by what it changes over the plant it replaces. The shelf is read where
   it is heading: a market that will list more than it wants fills its shelf, so a month's want on it
   counts as supply; one that will list less drains it, so it counts for nothing.
   - **Buyers answer the price.** Households and background buyers want more as a price falls, so the
