@@ -10,6 +10,18 @@ sessions can be scoped and paced with less waste.
 
 ---
 
+## 2026-12-31 — Merged into main, and the digests re-blessed
+
+**Runtime:** about four hours, mostly harnesses; the tech ages session; Full mode.
+
+- claude/tech-tree-planning-6d0b74 is on main (9f65d2563), with the 2026-12-22 playtest work it was built on.
+- Ben: "Yes, re-bless". All four digests moved on all sixteen library worlds and are re-pinned.
+- What moved, by the shape probe: the playtest work takes processing plants from 216 to 163 a world, steel from 17 to 5, and mines and farms from 543 to 493. The rival changes add 3% to processing plants. Cities, roads and people move under 3%.
+- Likely cause of the steel fall, read from the diff and not isolated: arms works run a quarter batch, so far less steel is wanted.
+- Left: some harness fixtures are out of date since the fuel ruling (its own session).
+
+---
+
 ## 2026-12-31 — Rivals price a new plant at the prices it will leave
 
 **Runtime:** about two hours, mostly gates; the tech ages session on claude/tech-tree-planning-6d0b74; Full mode.
